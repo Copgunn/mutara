@@ -11,7 +11,7 @@ digest prefixes and map names from the commercial IWAD appear here; nothing is s
 
 **Tic convention (as in [WIRE27](WIRE27.md)).** A session tic is the 0-based index of a tic; a refusal at session tic N keeps the
 state after N tics. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. Real-map figures
-are from the final replays of 2026-11-27 and 11-28 ([§8](#8-real-maps-and-the-session)), run with binaries built from `1861257f`.
+are from the final replays of 2026-11-27 and 11-28 ([§8](#8-real-maps-and-the-session)), run with binaries built from `7ebc0de0`.
 
 ## 1. What wire 29 is, in one paragraph
 
@@ -233,10 +233,12 @@ The pause kind inserts five pause pairs per run (a pair `0x81` ... `0x81`, `0x81
 paused run's captures on its unpaused level tics equal the unpaused run's one for one (the two fields an inserted byte changes are left out;
 runs with a forward above 50 also leave out the turbo message). `0x83` is not inserted: its use bit would reborn a dead player.
 
-**Results (the final replays, 2026-11-27 23:55 to 2026-11-28 08:38 PST, 8 h 42 min wall-clock in all).** Binaries built from `1861257f`
-(`wire29_real` sha256 prefix `bbfcc6ba485ce09f`, `wire29_session_real` `65b06df5e5d5ed2b`); no non-test source changed after that commit (run:
-`git diff --stat` to `cc4569e4` shows only `nightmare_tests.rs`, `crates/doom-game/tests` and documents). Up to five replay jobs ran at once, on a machine that was
-not idle (mutation runs beside them), so this is **not a timing**. Earlier batches were stopped for corrections of the tools (an encoder deficiency on pending mobjs, a
+**Results (the final replays, 2026-11-28 10:39 to 15:00 PST, 4 h 21 min wall-clock in all).** Binaries built from `7ebc0de0`
+(`wire29_real` sha256 prefix `a6b5f41aea1d269e`, `wire29_session_real` `a3bf24f5e46ae102`), the last commit that changes non-test source. Up to five replay jobs ran at once, on a machine that was
+not idle (the gates and CI checks ran beside them), so this is **not a timing**. This is the second complete run: the first (2026-11-27 23:55 to 11-28 08:38 PST, 8 h 42 min, binaries from `1861257f`,
+mutation runs beside it) gave the same figures in every row below, for all 305 replays, the 61 pause replays and the six hand recordings. It was repeated because CI on `de85178c` failed in the frozen
+`wire27_read.py` check (that tool compiles `intercept_vector.rs` alone, and the wire 29 fallback there used the world's parameters and the planted-fault switch, which its stub lacks; the local gates had not run that tool).
+`7ebc0de0` moved the fallback's body to `nightmare.rs` unchanged, and since that is simulation source every replay was run again. Earlier batches were stopped for corrections of the tools (an encoder deficiency on pending mobjs, a
 shifted-comparison digest), never for speed.
 
 **Simulation level, 305 runs (5 kinds x 61 recordings), exit 0, 0 failures:**
@@ -368,8 +370,8 @@ rules, never Rust output. **Not run:** tier B for survivors 1 and 2, rustdoc, `d
 ## 13. The frozen wires, and the instruction counts
 
 **Wires 1 to 28 gain and lose no refusal and change no result (run).** Of the files that hold the walk, only `intercept_vector.rs`
-differs from master (35 insertions, 1 deletion: wire 27's `.ok()` became a match whose error goes to a cold wire 29 function that
-returns `None` at once when the world has no parameters; parameters are set only under wire 29). `movement.rs` and `combat_trace.rs`
+differs from master (29 insertions, 2 deletions at `7ebc0de0`: wire 27's `.ok()` became a match whose error goes to a cold wire 29 method, now in `nightmare.rs`, that
+returns `None` at once when the world has no parameters; parameters are set only under wire 29. `intercept_vector.rs` keeps a small trait whose default returns `None`, which is what the frozen `wire27_read.py` build uses; that check exits 0 at `7ebc0de0`, run). `movement.rs` and `combat_trace.rs`
 are master's text. The base (`682de22c`) and the head were built in release and compared: the 51 examples that run without arguments
 exit 0 in both (`wire28_witness_timing` exits 1 in both: its usage message), 104 output files and 170 stdout lines identical,
 `overshoot_walk`'s two tests pass in both, every `doom-sim` release test has the same status at both heads (1,461 passed at the base,
@@ -503,7 +505,7 @@ the target and threshold fields); (b) read a freed pointer as NULL at the read o
 Each is resolved unless said. `wire29_mixer.py --check` exited 1 on `REBORNP` (§16, fixed). Authoring exits: `wire29_pause.py --only DEADEXIT` exit 1 (a declared address-build stop that did not occur: the build ran clean, the declaration was removed); `wire29_pause.py --only LOADP,REBORNP`
 exit 1 ("the state build differs from strict": a missing directory, fixed); `cargo fmt --all --check` exit 1 three times on my own new tests (formatted); clippy exit 101 once (`filter_map_bool_then` in the `MELTP` session test, fixed);
 `pkill -f` exit 144 twice, which killed my own shell and a background search (not repeated); the first documents-step GIF run (`no glyph for ;`, fixed); `wire28_witness_timing` exit 1 in base and head (its usage message). Expected failures, each reverted: the can-fail runs of the
-`WRAP`, `STEPREAD`, `REBORNP`, `MELTP`, R1/R3, R2, R4 and `doom-play` tests, and the R2 and R1/R3 confirmations before their fixes. Last gates at `1861257f`: `cargo test --workspace` (debug) 180 result lines, 2,334 passed, 0 failed, 17 ignored; the release
+`WRAP`, `STEPREAD`, `REBORNP`, `MELTP`, R1/R3, R2, R4 and `doom-play` tests, and the R2 and R1/R3 confirmations before their fixes. CI on `de85178c` failed in one job (`wire27_read.py`, above; fixed by `7ebc0de0`, on which all 37 local checks, every step of that job among them, and CI are exit 0 and green; the mutation runs were not repeated on the moved function). Earlier gates at `1861257f`: `cargo test --workspace` (debug) 180 result lines, 2,334 passed, 0 failed, 17 ignored; the release
 tests of `doom-sim` and `doom-types` 1,487 passed (91 lines), of `doom-game`, `doom-render`, `doom-sound` and `doom-play` 814 passed (77 lines); `--check` of `wire29_goldens` (19 items, 9,318 captures, 33 variant rows), `wire29_stale` (38 files, 10 items, 14,104 captures),
 `wire29_pause` (61 files, 13 pinned streams, 6 new items), `wire29_mixer`, `wire29_border` (5 files) and `wire29_wrap` (5 files) all exit 0; `bench.sh` exit 0 within 3 % (largest +2.13 %), run beside a mutation run, so only instruction counts. Not run: fuzz builds, MSRV and Windows and macOS CI, rustdoc at that head.
 
