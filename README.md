@@ -27,8 +27,11 @@ matches, which is what speedrun and tool-assisted (TAS) research need.
 - **More than 550,000** real-map tics from distinct recordings, each compared with the original and every one equal.
 - **More than 1,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
   settings: different games that no one played by hand. Every one equal.
+- **More than 500** entries in the [quirk register](docs/QUIRKS.md), which catalogues bugs, accidents and surprises in the original
+  source, each with the C file and line that causes it, what a player sees, and where this engine stands on it. None is fixed, on
+  purpose, because vanilla means quirks included.
 
-[How each is summed](docs/validation/M6A.md#142-the-readmes-evidence-figures-summed-from-the-records), and [wire 29's additions](docs/validation/WIRE29.md#8-real-maps-and-the-session).
+[How each tic figure is summed](docs/validation/M6A.md#142-the-readmes-evidence-figures-summed-from-the-records), and [wire 29's additions](docs/validation/WIRE29.md#8-real-maps-and-the-session).
 
 <table><tr>
 <td align="center"><a href="docs/GALLERY.md#game-logic"><img src="docs/media/m4b-tele1-side-by-side.svg" width="250" alt="The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches."></a><br>Game logic</td>
@@ -101,18 +104,12 @@ cargo test --workspace --locked
 cargo run -p doom-sim --example player_barrels --locked  # exploding barrels, chain reactions, monsters
 ```
 
-## The original's quirks
-
-The [quirk register](docs/QUIRKS.md) lists more than 400 bugs, accidents and surprises in the original source, each
-with the C file and line that causes it, what a player sees, and where this engine stands on it. None is fixed, on
-purpose: vanilla means quirks included. Planned, not promised: an optional "fixed" mode, off unless chosen, with the
-register as its list of bugs to correct.
-
 ## Where it's (maybe) going
 
 Everything the original does is planned, bar a few DOS-era and X11 pieces. The rest are ideas, not promises.
 
 - **[Track 1: Faithful](docs/ROADMAP.md#track-1-faithful).** Planned: original demo playback, the other episodes and Doom II, just as exact.
+  Planned, not promised: an optional "fixed" mode, off unless chosen, with the [quirk register](docs/QUIRKS.md) as its list of bugs to correct.
 - **[Track 2: Presentation](docs/ROADMAP.md#track-2-presentation).** Ideas: a modern renderer, smooth high frame rates, VR; none can change gameplay.
 - **[Track 3: Beyond vanilla](docs/ROADMAP.md#track-3-beyond-vanilla).** Ideas: scripting, a live editor with rewind, TAS tools, all as separate optional modes.
 

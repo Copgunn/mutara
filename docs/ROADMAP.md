@@ -1096,7 +1096,7 @@ Vanilla behavior stays exact forever; everything here either proves it or builds
 - **An optional "fixed" mode.** A separate opt-in mode, off unless chosen, would correct known
   original bugs. The [quirk register](QUIRKS.md) and the fidelity gaps and quirks documented in
   [compatibility](COMPATIBILITY.md) become its to-do list, much like the compatibility levels of
-  other source ports. The README summarizes this idea in its section on the original's quirks.
+  other source ports. The README summarizes this idea under Track 1 of "Where it's (maybe) going".
 - **The full original game and Doom II.** After Episode 1, the remaining episodes and then
   Doom II, each with the same source-first evidence and exactness. Not optional: they are what
   the original does; no milestone is named for them yet.
