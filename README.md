@@ -47,7 +47,7 @@ matches, which is what speedrun and tool-assisted (TAS) research need.
 - **Game logic.** One player, six weapons, seven kinds of monster and Episode 1's map features
   ([what is admitted](docs/COMPATIBILITY.md#policies)).
 - **Real maps.** All nine Episode 1 maps and the original's own `DEMO1`: every scripted run stays in sync with the
-  original C code, tic for tic, and so do the 80 hand-played sessions checked so far (over 280,000 tics).
+  original C code, tic for tic, and so do the 86 hand-played sessions checked so far (over 290,000 tics).
   Two honest figures. From distinct recordings, more than 550,000 real-map tics have been compared with the original, every one
   equal. Counting also the same recordings replayed on other skills or with the fast or respawn setting or both (where the game plays
   out differently, but which no one played), more than 1,700,000 tics in all, every one equal. Pause commands inserted into the

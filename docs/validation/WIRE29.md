@@ -280,6 +280,9 @@ recordings, figure 2 the same recordings replayed another way, their sum the all
 **Where the rule left a choice, the smaller figure was taken:** the hand recordings count as their 10,805 compared captures, not their 11,481 session tics (the
 difference, 676 tics, would give 555,619 and 1,762,641; the README's rounded figures are the same either way). The README says "more than 550,000" and "more than 1,700,000".
 
+**The README's hand-played sessions (owner's ruling, 2026-11-28):** 80 + 6 = 86 sessions and 281,990 + 11,481 = 293,471 session tics (the 80 and the 281,990 are
+[M6A §14.2](M6A.md#142-the-readmes-evidence-figures-summed-from-the-records)'s subtotal; the 11,481 are the six recordings' session tics, paused tics included). The README says "86 hand-played sessions" and "over 290,000 tics".
+
 ## 9. The owner's hand test, 2026-11-27
 
 The owner played the Windows build of `f570dc36` (the CI artifact run #34) with `--bindings modern`. The check
@@ -319,7 +322,7 @@ separately. The synthetic frames and the session pass in release. Rust-only: no 
 Five new targets: `wire29_dsim45`, `wire29_dses4`, `wire29_ddsp5`, `wire29_dsnd4`, `wire29_demo4`. The workspace forbids `unsafe`, so the
 AddressSanitizer fuzz runs are the only sanitizer coverage of the new readers; nothing more is claimed. **Leak detection was on**
 (`ASAN_OPTIONS` and `LSAN_OPTIONS` unset). Seeds (written outside the repository by the ignored test `write_fuzz_seeds`): 5 saved states each
-of `DSES` 4, `DSIM` 45, `DDSP` 5 and `DSND` 4 and 44 demos.
+of `DSES` 4, `DSIM` 45, `DDSP` 5 and `DSND` 4 and 44 demos at step 9 (22 committed recordings, each as it is and with a map byte), 50 at the final head (25 recordings).
 
 | Fact | Observed |
 | --- | --- |
@@ -327,6 +330,12 @@ of `DSES` 4, `DSIM` 45, `DDSP` 5 and `DSND` 4 and 44 demos.
 | Seed replay (`-runs=0`) | exit 0 for all five (seeds 5, 5, 5, 5, 44) |
 | Campaigns, 601 s each, `-seed=1 -timeout=20 -rss_limit_mb=2048`, corpus a copy of the seeds | no crash, no leak, no artifact: `wire29_dsim45` 1,345,675 runs; `wire29_dses4` 280,156; `wire29_ddsp5` 347,693; `wire29_dsnd4` 18,967,644; `wire29_demo4` 7,673,921 |
 | Leak plant (a scratch copy of `wire29_dsim45` that leaks an accepted input) | seed replay exit 77, "LeakSanitizer: detected memory leaks", 10,889 bytes in 1 allocation; with `detect_leaks=0` exit 0; the unmodified target exit 0 |
+
+**Rebuilt at the final head (2026-11-28, `8e9a1133`, cargo 1.101.0-nightly, cargo-fuzz 0.13.2).** `cargo +nightly fuzz build --sanitizer address`: all 76 targets listed built, exit 0, with one compile warning,
+an unused import in `wire29_demo4`: that target's comment said the version 3 reader was checked, and its code never called it. The comment now says so and the import is gone; that one target was rebuilt (exit 0, no warning).
+Each wire 29 target then ran one coverage-guided AddressSanitizer campaign of 120 s from a copy of its seeds (5, 5, 5, 5, 50), `-seed=1 -timeout=20 -rss_limit_mb=2048`, leak detection on (`ASAN_OPTIONS` and `LSAN_OPTIONS` unset):
+no crash, no leak, no timeout, no out-of-memory stop, no artifact, every exit 0. Runs: `wire29_dsim45` 530,032; `wire29_dses4` 114,533; `wire29_ddsp5` 138,090; `wire29_dsnd4` 9,063,402; `wire29_demo4` 3,746,054 (the corrected target, with `-max_len=4096`;
+4,639,399 before the correction). No separate seed replay was made in this pass (the campaigns load the seeds), and the other 71 targets were built only.
 
 **Not run:** a coverage-guided campaign without the sanitizer (wire 28 made both), campaigns longer than ten minutes, a measure of how
 many mutated inputs the readers accept. The fuzz workspace's `cargo +nightly check --bins` passed at the display step (compiles only).
@@ -356,16 +365,28 @@ failed because Esc's stop releases held keys (the test presses the up arrow agai
 
 | # | Mutant | Reason | Basis |
 | ---: | --- | --- | --- |
-| 1 | `doom-sim` `lifecycle.rs:1816` guard `respawn_monsters(..)` to `true` in `tick_at` | equivalent: `corpse_think`'s first statement already returns when `!respawn_monsters(..)` | read; phase 1 and tier A missed it (run); tier B not run |
-| 2 | `doom-sim` `nightmare.rs:308:23` and its sibling `301:25`, `==` to `!=` in `sweep` | unreachable in production: `sweep` runs only when a test plants `Fault::Sweep`, and in the self-test items every target names the corpse | read; tier A missed (run); a two-target scenario was not built |
+| 1 | `doom-sim` `lifecycle.rs:1816` guard `respawn_monsters(..)` to `true` in `tick_at` | equivalent: `corpse_think`'s first statement already returns when `!respawn_monsters(..)` | read; missed by all of `doom-sim`'s tests and all of `doom-game`'s at `8e9a1133` (run, below) |
+| 2 | `doom-sim` `nightmare.rs:344` (was `308:23`), `p.attacker == Some(corpse)` to `!=` in `sweep`. Its sibling at `:337` (was `301:25`, `l.target ==` to `!=`) is **caught**, not a survivor (below) | unreachable in production: `sweep` runs only when a test plants `Fault::Sweep`, and in the self-test items every target names the corpse | read; missed by all of `doom-sim`'s tests and all of `doom-game`'s at `8e9a1133` (run, below); `doom-game`'s tests build `doom-sim` without the test-only fault, so the mutated code does nothing there |
 | 3 | `doom-render` `pause.rs:71:13`, delete `level_paused: 0` in `Pause::fresh` | unreachable: `fresh` runs only at tic 0, where the count is 0 | read; tier B with all of `doom-game` missed (run) |
 | 4 | `doom-render` `pause.rs` `check_parts`, `-` to `+` | equivalent in every state a session saves | read; not rerun |
 | 5 | `doom-sound` `chain_pause.rs` decode, `<` to `<=` | equivalent: both return `Truncated` at 67, 75 and 76 bytes | run (scratch probe) |
-| 6 | `doom-game` `app/mod.rs:581:42`, `&&` to `\|\|` in `GameData::recorder` | equivalent: it only moves a non-wire-28 session from `Recorder::new` to `new_v3`, whose bytes differ only for skills 0 and 1, which such sessions refuse at load (equal for skills 2 and 3, `demo.rs:356-358`); `admits` reads only version 4 | read; the mutant missed (run) |
+| 6 | `doom-game` `app/mod.rs:581:42`, `&&` to `\|\|` in `GameData::recorder` | equivalent: it only moves a non-wire-28 session from `Recorder::new` to `new_v3`, whose bytes differ only for skills 0 and 1, which such sessions refuse at load (equal for skills 2 and 3, `demo.rs:356-358`); `admits` reads only version 4 | read; missed by all of `doom-game`'s tests at `8e9a1133` (run, below) |
+
+**Survivors 1, 2 and 6 against the full suites (owner's request, 2026-11-28, run at `8e9a1133`).** Each mutation was applied by hand in a scratch worktree, one at a time, and judged by `cargo test -p doom-sim --no-fail-fast` (for the
+`doom-sim` mutants) and by all of `cargo test -p doom-game --no-fail-fast`. Baseline, unmutated: `doom-sim` 1,492 passed, 0 failed, 3 ignored; `doom-game` 279 passed, 0 failed, 10 ignored.
+
+| Mutant | Its own crate's tests | All of `doom-game`'s tests | Verdict |
+| --- | --- | --- | --- |
+| 1, `lifecycle.rs:1816` guard to `true` | exit 0, 1,492 passed | exit 0, 279 passed | missed: survivor, equivalence argument kept |
+| 2, `nightmare.rs:344` `p.attacker ==` to `!=` | exit 0, 1,492 passed | exit 0, 279 passed | missed: survivor, argument kept |
+| 2's sibling, `nightmare.rs:337` `l.target ==` to `!=` | exit 101: `nightmare_genuine_tests::the_sweep_fault_is_caught_at_the_variants_capture` fails (1,491 passed, 1 failed) | exit 0, 279 passed | **caught**: not a survivor |
+| 6, `app/mod.rs:581` `&&` to `\|\|` | (the same suite) | exit 0, 279 passed | missed: survivor, argument kept |
+
+The sibling had been listed with survivor 2 because cargo-mutants selected it with the `:308` mutant in the tier A run; the test that catches it was added afterwards.
 
 New tests that kill mutants: `dsnd4_reader.rs` (2), `chain_pause_tests.rs` (2), the sound-session test in `wire29_restore.rs`, `wire29_display.rs` (5, plus one for the two planted faults),
 `nightmare_tests.rs` (13, all below the public API), `wire29_app_mutants.rs`; their expected values are the genuine `paused` column, `m6b_genuine.txt`'s R rows and written module
-rules, never Rust output. **Not run:** tier B for survivors 1 and 2, rustdoc, `doom-render`/`doom-sound`/`doom-play` tests at the final head.
+rules, never Rust output. **Not run:** a rerun of survivor 4, rustdoc, `doom-render`/`doom-sound`/`doom-play` tests at the final head.
 
 ## 13. The frozen wires, and the instruction counts
 
