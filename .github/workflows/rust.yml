@@ -50,19 +50,38 @@ jobs:
           # previous head must have a successful run of this workflow, and every
           # path changed since it must end in .md and lie outside docs/validation/
           # (whose historical records the migration check guards). A pull request
-          # that is opened, reopened or whose base changes, a push without a
-          # comparable previous head, a failed or cancelled previous run and a
-          # manual run all take the full run. An empty output means a full run.
+          # that is reopened or whose base changes, a push without a comparable
+          # previous head, a failed or cancelled previous run and a manual run all
+          # take the full run. An empty output means a full run.
+          # A newly opened pull request has no previous head, so it is compared
+          # with its base instead: the checked-out merge commit against its first
+          # parent (the base tip the run tests against, right even for a branch
+          # behind its base), under the same path rule and with no green run
+          # asked of the base. That needs HEAD to have exactly two parents, the
+          # second being the event's pull-request head; anything else is a full run.
           docs_only=false
+          opened=false
           case "$EVENT_NAME" in
             pull_request) [ "$EVENT_ACTION" = synchronize ] && base="$BEFORE" && head="$AFTER" || base="" ;;
             push) base="$BEFORE"; head="$AFTER" ;;
             *) base="" ;;
           esac
+          if [ "$EVENT_NAME" = pull_request ] && [ "$EVENT_ACTION" = opened ]; then
+            read -r -a commit <<<"$(git rev-list --parents -n 1 HEAD 2>/dev/null || true)"
+            if [ "${#commit[@]}" -eq 3 ] && [ -n "$PR_HEAD" ] && [ "${commit[2]}" = "$PR_HEAD" ]; then
+              base="${commit[1]}"; head="${commit[0]}"; opened=true
+            fi
+          fi
           if [ -n "${base:-}" ] && [ -n "${head:-}" ] && git cat-file -e "$base^{commit}" 2>/dev/null && git cat-file -e "$head^{commit}" 2>/dev/null; then
-            green=$(gh api "repos/$REPO/actions/workflows/rust.yml/runs?head_sha=$base&status=success&per_page=1" --jq '.total_count' 2>/dev/null || echo 0)
+            if [ "$opened" = true ]; then
+              green=1
+              basis="base tip of a newly opened pull request, merged into head; no green run is asked of it"
+            else
+              green=$(gh api "repos/$REPO/actions/workflows/rust.yml/runs?head_sha=$base&status=success&per_page=1" --jq '.total_count' 2>/dev/null || echo 0)
+              basis="successful runs of this workflow: $green"
+            fi
             changed="$(git diff --name-only --no-renames "$base" "$head")"
-            printf 'previous head %s (successful runs of this workflow: %s)\nhead %s\nchanged paths:\n%s\n' "$base" "$green" "$head" "$changed"
+            printf 'previous head %s (%s)\nhead %s\nchanged paths:\n%s\n' "$base" "$basis" "$head" "$changed"
             if [ "$green" -ge 1 ] && [ -n "$changed" ] && ! grep -qvE '\.md$' <<<"$changed" && ! grep -qE '^docs/validation/' <<<"$changed"; then
               docs_only=true
             fi
