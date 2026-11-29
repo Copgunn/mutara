@@ -4,8 +4,8 @@ This is a Rust rewrite of the DOOM engine that accepts only behavior checked aga
 source, tic by tic (a tic is the game's 1/35-second step). Anything not proven identical to the original is refused.
 Most ports go for playable first and exact second; this one goes the other way round. (Mutara is the engine; its vanilla core, in this repository, is mutara-doom.)
 
-It is meant for exact-behavior work: recorded demos (files of a player's inputs) stay in sync only if every tic
-matches, which is what speedrun and tool-assisted (TAS) research need.
+The vanilla core comes first because everything planned after it, from a modern renderer to new modes and new games,
+is built on top of it, and proven behavior is worth building on.
 
 > **Machine-Maintained, Human-Directed Project**
 >
@@ -20,6 +20,9 @@ matches, which is what speedrun and tool-assisted (TAS) research need.
 
 ## Parity evidence
 
+- **86 hand-played sessions** (over 290,000 tics), every one in sync with the original
+  ([M5c](docs/validation/M5C.md#hand-played-checks), [M5d](docs/validation/M5D.md#hand-played-checks), [M6a](docs/validation/M6A.md#5-after-the-hand-test-gate-2026-11-22-evening)).
+  So is the original's own [`DEMO1` recording](docs/validation/M4B.md#real-maps-and-demo1).
 - **More than 550,000** real-map tics from distinct recordings, each compared with the original and every one equal.
 - **More than 1,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
   settings: different games that no one played by hand. Every one equal.
@@ -49,58 +52,36 @@ Who writes the code, who decides and how each change is reviewed: [how it's buil
 
 ## Where it stands
 
-- **Game logic.** One player, six weapons, seven kinds of monster and Episode 1's map features
-  ([what is admitted](docs/COMPATIBILITY.md#policies)).
-- **Real maps.** All nine Episode 1 maps and the original's own `DEMO1`: every scripted run stays in sync with the original C code, tic for tic, and so do the 86 hand-played sessions checked so far (over 290,000 tics)
-  ([scripted runs](docs/validation/M4B.md#real-maps-and-demo1); by hand: [M5c](docs/validation/M5C.md#hand-played-checks), [M5d](docs/validation/M5D.md#hand-played-checks), [M6a](docs/validation/M6A.md#5-after-the-hand-test-gate-2026-11-22-evening);
-  figures under [Parity evidence](#parity-evidence)).
-- **Picture.** Renderer, status bar, messages and palette flashes: frames equal the original's wherever compared ([what is and is not](docs/COMPATIBILITY.md#playable-build-m5b)).
-- **Sound.** Effects, no music: sounds started and samples mixed equal the original's own sound code on the runs
-  checked ([which build, which runs](docs/COMPATIBILITY.md#sound-effects-m5c)).
-- **Playable, in a limited way.** One Episode 1 session at 35 tics a second, from any start map: both exits, the
-  intermission, the next map with what the player carries, dying and coming back, the secret route, the screen melt
-  between screens and, after E1M8, the finale's text and picture
-  ([what it supports](docs/COMPATIBILITY.md#episode-1-as-one-session-m6a); [evidence](docs/validation/M6A.md)).
-- **Easy skills, and E1M7 on `uv`.** Skills 0 and 1 (double ammunition and half damage on 0) and E1M7 on `uv` play
-  ([evidence](docs/validation/WIRE28.md)). If a monster or a corpse would be thrown through a wall, which the original lets happen, the
-  session stops at that tic instead of guessing ([what it supports](docs/COMPATIBILITY.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)).
-- **Nightmare, `-respawn`, `-fast` and the original's pause.** Skill 4 (fast monsters, corpses that come back to life, double ammunition),
-  the two options and the original's pause (the level stops; the status bar and sound go on) play
-  ([evidence](docs/validation/WIRE29.md); figures under [Parity evidence](#parity-evidence)). If the original would read memory that a respawned
-  monster's corpse freed, the session stops at that tic instead of guessing ([what it supports](docs/COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause)).
+**Works now**
 
-Not yet, later: the automap, music, menus, general demo playback, other episodes, or any claim of a match beyond the runs
-recorded so far
-([what is missing](docs/ROADMAP.md#vanilla-completeness-checklist)).
+- **Episode 1, playable as one session** from any start map: all nine maps including the secret level, intermissions, the screen melt and the finale ([details](docs/COMPATIBILITY.md#episode-1-as-one-session-m6a)).
+- **All five skills**, Nightmare included, with `-fast`, `-respawn` and the original's pause ([details](docs/COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause)).
+- **Picture.** Renderer, status bar, messages and palette flashes; frames equal the original's wherever compared ([details](docs/COMPATIBILITY.md#playable-build-m5b)).
+- **Sound effects**, equal to the original's own sound code on the runs checked ([details](docs/COMPATIBILITY.md#sound-effects-m5c)). No music yet.
+
+Where the original does something this engine has not proven, such as throwing a monster through a wall, the session stops at that tic instead of guessing ([what is admitted](docs/COMPATIBILITY.md#policies)).
+
+**Not yet**
+
+Episodes 2 to 4, menus, the automap, music and general playback of recorded demos ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)).
 
 ## Play it
 
-`doom-play` plays Episode 1 with your own `DOOM.WAD`, from the map you pick (E1M1 to E1M9). Skills run 0 to 4: `hmp` and `uv`
-are 2 and 3, `nightmare` is 4. `--respawn` and `--fast` are the original's flags. Each exit leads to the tally screen and the
-next map, and E1M8's exit leads to the episode's ending text and picture. To really play
-Doom, use an established source port such as [Chocolate Doom](https://www.chocolate-doom.org/).
-
-There is no download yet: playing and the tests below both build from source. You need Rust 1.85.0 or later
-([rustup](https://rustup.rs/)) and a C compiler (on Windows, the Visual Studio build tools). From the cloned top folder:
+There is no download yet, so it builds from source. You need your own `DOOM.WAD`, Rust 1.85.0 or later
+([rustup](https://rustup.rs/)) and a C compiler (on Windows, the Visual Studio build tools). Then:
 
 ```sh
-cargo run --release -p doom-play -- --iwad /path/to/DOOM.WAD --map 1 --skill hmp --sessions /path/for/sessions
+git clone https://github.com/Copgunn/mutara
+cd mutara
+cargo run --release -p doom-play -- --iwad /path/to/DOOM.WAD --map 1 --skill hmp
 ```
 
-- **Controls.** The original's defaults: arrows move and turn, right Ctrl fires, Space uses, right Shift runs, `1`-`8`
-  pick weapons, mouse left fires (`--bindings modern` gives WASD). Pause is the original's pause (`P` too with `--bindings modern`), Esc pauses the window (R restarts, Q quits), End mutes.
-- **Limits.** Needs an OpenGL 2.1 driver; no menus, saving or cheat codes
-  ([every limit, and what has been tried](docs/COMPATIBILITY.md#playable-build-m5b)). On Nightmare or with `--respawn`, a session can stop early where
-  the original reads memory that belonged to a monster which has since respawned, and Mutara stops there instead of guessing
-  (four causes, [listed](docs/COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause)).
+- **Options.** `--map 1` to `9` picks the start map. `--skill` takes 0 (easiest) to 4 (Nightmare); `hmp` and `uv` also work for 2 and 3. `--respawn` and `--fast` are the original's flags. Each session is recorded to `doom-sessions/`, so it can be checked against the original afterwards.
+- **Controls.** The original's defaults: arrows move and turn, right Ctrl fires, Space uses, right Shift runs, `1`-`8` pick weapons, left mouse fires. `--bindings modern` gives WASD.
+- **Other keys.** Esc pauses; from there R restarts and Q quits. End mutes.
+- **Limits.** Needs an OpenGL 2.1 driver. No menus, saving or cheat codes ([every limit](docs/COMPATIBILITY.md#playable-build-m5b)).
 
-## Run the tests (no game files needed)
-Built with the same Rust and C compiler as above; no game files, graphics, audio or network:
-
-```sh
-cargo test --workspace --locked
-cargo run -p doom-sim --example player_barrels --locked  # exploding barrels, chain reactions, monsters
-```
+To really play Doom today, use an established source port such as [Chocolate Doom](https://www.chocolate-doom.org/).
 
 ## Where it's (maybe) going
 
@@ -113,6 +94,7 @@ Everything the original does is planned, bar a few DOS-era and X11 pieces. The r
 
 ## For developers, contributing and license
 
-Docs start at the [index](docs/README.md); contributors read [CONTRIBUTING.md](CONTRIBUTING.md), AI agents
-[AGENTS.md](AGENTS.md). id Software's source, history and attribution are preserved; the Rust workspace is GPL-2.0-only
-([license](LICENSE.TXT), [original README](README.TXT)); game data is never distributed ([assets](docs/ASSETS.md)).
+- Docs start at the [index](docs/README.md). Contributors read [CONTRIBUTING.md](CONTRIBUTING.md); AI agents read [AGENTS.md](AGENTS.md).
+- The tests need no game files: `cargo test --workspace --locked` ([testing](docs/TESTING.md)).
+- The Rust workspace is GPL-2.0-only ([license](LICENSE.TXT)). id Software's source, history and attribution are preserved ([original README](README.TXT)).
+- Game data is never distributed ([assets](docs/ASSETS.md)).

@@ -1597,9 +1597,14 @@ ubuntu-latest`, `Stable / windows-latest`, `Stable / macos-latest`, `Minimum Rus
 toolchain install, build, test, evidence, example and measurement step is skipped by a
 step-level `if`, while the checkout, the documentation link check and a one-line report
 always run, so every required check still runs and reports success without building or
-testing. A newly opened or reopened pull request, a base change, a code or mixed change,
-a push whose previous head cannot be found or whose run failed or was cancelled, and a
-manual run keep every step. A change under `docs/validation/` is never documentation-only,
+testing. A newly opened pull request has no previous head, so it is compared with its base
+instead: the job diffs the checked-out merge commit against its first parent (the tip of
+the base the run tests against, which is right even for a branch behind its base) under
+the same path rule, without asking a green run of the base. It does so only when `HEAD` has
+exactly two parents and the second is the event's pull-request head; otherwise the pull
+request takes the full run. A reopened pull request, a base change, a code or mixed change,
+a workflow edit, a push whose previous head cannot be found or whose run failed or was
+cancelled, and a manual run keep every step. A change under `docs/validation/` is never documentation-only,
 because the historical evidence records there are guarded by the migration check
 (`evidence_storage.py verify-git`), which must keep running on them. If the detect-changes
 job itself fails, the required jobs still run in full (`!cancelled()`), and renames are not
