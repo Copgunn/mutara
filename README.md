@@ -5,7 +5,7 @@ source, tic by tic (a tic is the game's 1/35-second step). Anything not proven i
 Most ports go for playable first and exact second; this one goes the other way round. (Mutara is the engine; its vanilla core, in this repository, is mutara-doom.)
 
 The vanilla core comes first because everything planned after it, from a modern renderer to new modes and new games,
-is built on top of it, and only proven behavior is worth building on.
+is built on top of it, and proven behavior is worth building on.
 
 > **Machine-Maintained, Human-Directed Project**
 >
@@ -20,12 +20,12 @@ is built on top of it, and only proven behavior is worth building on.
 
 ## Parity evidence
 
+- **86 hand-played sessions** (over 290,000 tics), every one in sync with the original
+  ([M5c](docs/validation/M5C.md#hand-played-checks), [M5d](docs/validation/M5D.md#hand-played-checks), [M6a](docs/validation/M6A.md#5-after-the-hand-test-gate-2026-11-22-evening)).
+  So is the original's own [`DEMO1` recording](docs/validation/M4B.md#real-maps-and-demo1).
 - **More than 550,000** real-map tics from distinct recordings, each compared with the original and every one equal.
 - **More than 1,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
   settings: different games that no one played by hand. Every one equal.
-- **86 hand-played sessions** (over 290,000 tics, included in the first figure), every one in sync with the original
-  ([M5c](docs/validation/M5C.md#hand-played-checks), [M5d](docs/validation/M5D.md#hand-played-checks), [M6a](docs/validation/M6A.md#5-after-the-hand-test-gate-2026-11-22-evening)).
-  So is the original's own [`DEMO1` recording](docs/validation/M4B.md#real-maps-and-demo1).
 - **More than 500** entries in the [quirk register](docs/QUIRKS.md), which catalogues bugs, accidents and surprises in the original
   source, each with the C file and line that causes it, what a player sees, and where this engine stands on it. None is fixed, on
   purpose, because vanilla means quirks included.
@@ -63,20 +63,22 @@ Where the original does something this engine has not proven, such as throwing a
 
 **Not yet**
 
-Episodes 2 to 4, menus, the automap, music and general demo playback ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)).
+Episodes 2 to 4, menus, the automap, music and general playback of recorded demos ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)).
 
 ## Play it
 
 There is no download yet, so it builds from source. You need your own `DOOM.WAD`, Rust 1.85.0 or later
-([rustup](https://rustup.rs/)) and a C compiler (on Windows, the Visual Studio build tools). From the cloned top folder:
+([rustup](https://rustup.rs/)) and a C compiler (on Windows, the Visual Studio build tools). Then:
 
 ```sh
+git clone https://github.com/Copgunn/mutara
+cd mutara
 cargo run --release -p doom-play -- --iwad /path/to/DOOM.WAD --map 1 --skill hmp
 ```
 
-- **Options.** `--map 1` to `9` picks the start map. `--skill` takes 0 to 4 (`hmp` is 2, `uv` is 3, `nightmare` is 4). `--respawn` and `--fast` are the original's flags. Each session is recorded to `doom-sessions/`.
+- **Options.** `--map 1` to `9` picks the start map. `--skill` takes 0 (easiest) to 4 (Nightmare); `hmp` and `uv` also work for 2 and 3. `--respawn` and `--fast` are the original's flags. Each session is recorded to `doom-sessions/`, so it can be checked against the original afterwards.
 - **Controls.** The original's defaults: arrows move and turn, right Ctrl fires, Space uses, right Shift runs, `1`-`8` pick weapons, left mouse fires. `--bindings modern` gives WASD.
-- **Other keys.** Esc pauses (R restarts, Q quits), End mutes.
+- **Other keys.** Esc pauses; from there R restarts and Q quits. End mutes.
 - **Limits.** Needs an OpenGL 2.1 driver. No menus, saving or cheat codes ([every limit](docs/COMPATIBILITY.md#playable-build-m5b)).
 
 To really play Doom today, use an established source port such as [Chocolate Doom](https://www.chocolate-doom.org/).
@@ -92,6 +94,7 @@ Everything the original does is planned, bar a few DOS-era and X11 pieces. The r
 
 ## For developers, contributing and license
 
-Docs start at the [index](docs/README.md); contributors read [CONTRIBUTING.md](CONTRIBUTING.md), AI agents
-[AGENTS.md](AGENTS.md). The tests need no game files: `cargo test --workspace --locked` ([testing](docs/TESTING.md)). id Software's source, history and attribution are preserved; the Rust workspace is GPL-2.0-only
-([license](LICENSE.TXT), [original README](README.TXT)); game data is never distributed ([assets](docs/ASSETS.md)).
+- Docs start at the [index](docs/README.md). Contributors read [CONTRIBUTING.md](CONTRIBUTING.md); AI agents read [AGENTS.md](AGENTS.md).
+- The tests need no game files: `cargo test --workspace --locked` ([testing](docs/TESTING.md)).
+- The Rust workspace is GPL-2.0-only ([license](LICENSE.TXT)). id Software's source, history and attribution are preserved ([original README](README.TXT)).
+- Game data is never distributed ([assets](docs/ASSETS.md)).
