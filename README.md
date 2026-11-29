@@ -23,10 +23,9 @@ matches, which is what speedrun and tool-assisted (TAS) research need.
 - **More than 550,000** real-map tics from distinct recordings, each compared with the original and every one equal.
 - **More than 1,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
   settings: different games that no one played by hand. Every one equal.
-- **86 hand-played sessions** (over 290,000 tics), each checked against the original and every one in sync
+- **86 hand-played sessions** (over 290,000 tics, included in the first figure), every one in sync with the original
   ([M5c](docs/validation/M5C.md#hand-played-checks), [M5d](docs/validation/M5D.md#hand-played-checks), [M6a](docs/validation/M6A.md#5-after-the-hand-test-gate-2026-11-22-evening)).
-  These sessions are already counted in the first figure above, not on top of it. The original's own `DEMO1` recording
-  [stays in sync](docs/validation/M4B.md#real-maps-and-demo1) too.
+  So is the original's own [`DEMO1` recording](docs/validation/M4B.md#real-maps-and-demo1).
 - **More than 500** entries in the [quirk register](docs/QUIRKS.md), which catalogues bugs, accidents and surprises in the original
   source, each with the C file and line that causes it, what a player sees, and where this engine stands on it. None is fixed, on
   purpose, because vanilla means quirks included.
@@ -55,7 +54,7 @@ Who writes the code, who decides and how each change is reviewed: [how it's buil
 
 **Works now**
 
-- **Episode 1, playable as one session** from any start map: all nine maps, both exits, intermissions, the screen melt and the finale ([details](docs/COMPATIBILITY.md#episode-1-as-one-session-m6a)).
+- **Episode 1, playable as one session** from any start map: all nine maps including the secret level, intermissions, the screen melt and the finale ([details](docs/COMPATIBILITY.md#episode-1-as-one-session-m6a)).
 - **All five skills**, Nightmare included, with `-fast`, `-respawn` and the original's pause ([details](docs/COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause)).
 - **Picture.** Renderer, status bar, messages and palette flashes; frames equal the original's wherever compared ([details](docs/COMPATIBILITY.md#playable-build-m5b)).
 - **Sound effects**, equal to the original's own sound code on the runs checked ([details](docs/COMPATIBILITY.md#sound-effects-m5c)). No music yet.
