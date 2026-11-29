@@ -24,8 +24,6 @@ matches, which is what speedrun and tool-assisted (TAS) research need.
 
 ## Parity evidence
 
-Show your work.
-
 - **More than 550,000** real-map tics from distinct recordings, each compared with the original and every one equal.
 - **More than 1,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
   settings: different games that no one played by hand. Every one equal.
