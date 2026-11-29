@@ -67,32 +67,19 @@ Episodes 2 to 4, menus, the automap, music and general demo playback ([the full 
 
 ## Play it
 
-`doom-play` plays Episode 1 with your own `DOOM.WAD`, from the map you pick (E1M1 to E1M9). Skills run 0 to 4: `hmp` and `uv`
-are 2 and 3, `nightmare` is 4. `--respawn` and `--fast` are the original's flags. Each exit leads to the tally screen and the
-next map, and E1M8's exit leads to the episode's ending text and picture. To really play
-Doom, use an established source port such as [Chocolate Doom](https://www.chocolate-doom.org/).
-
-There is no download yet: playing and the tests below both build from source. You need Rust 1.85.0 or later
+There is no download yet, so it builds from source. You need your own `DOOM.WAD`, Rust 1.85.0 or later
 ([rustup](https://rustup.rs/)) and a C compiler (on Windows, the Visual Studio build tools). From the cloned top folder:
 
 ```sh
-cargo run --release -p doom-play -- --iwad /path/to/DOOM.WAD --map 1 --skill hmp --sessions /path/for/sessions
+cargo run --release -p doom-play -- --iwad /path/to/DOOM.WAD --map 1 --skill hmp
 ```
 
-- **Controls.** The original's defaults: arrows move and turn, right Ctrl fires, Space uses, right Shift runs, `1`-`8`
-  pick weapons, mouse left fires (`--bindings modern` gives WASD). Pause is the original's pause (`P` too with `--bindings modern`), Esc pauses the window (R restarts, Q quits), End mutes.
-- **Limits.** Needs an OpenGL 2.1 driver; no menus, saving or cheat codes
-  ([every limit, and what has been tried](docs/COMPATIBILITY.md#playable-build-m5b)). On Nightmare or with `--respawn`, a session can stop early where
-  the original reads memory that belonged to a monster which has since respawned, and Mutara stops there instead of guessing
-  (four causes, [listed](docs/COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause)).
+- **Options.** `--map 1` to `9` picks the start map. `--skill` takes 0 to 4 (`hmp` is 2, `uv` is 3, `nightmare` is 4). `--respawn` and `--fast` are the original's flags. Each session is recorded to `doom-sessions/`.
+- **Controls.** The original's defaults: arrows move and turn, right Ctrl fires, Space uses, right Shift runs, `1`-`8` pick weapons, left mouse fires. `--bindings modern` gives WASD.
+- **Other keys.** Esc pauses (R restarts, Q quits), End mutes.
+- **Limits.** Needs an OpenGL 2.1 driver. No menus, saving or cheat codes ([every limit](docs/COMPATIBILITY.md#playable-build-m5b)).
 
-## Run the tests (no game files needed)
-Built with the same Rust and C compiler as above; no game files, graphics, audio or network:
-
-```sh
-cargo test --workspace --locked
-cargo run -p doom-sim --example player_barrels --locked  # exploding barrels, chain reactions, monsters
-```
+To really play Doom today, use an established source port such as [Chocolate Doom](https://www.chocolate-doom.org/).
 
 ## Where it's (maybe) going
 
@@ -106,5 +93,5 @@ Everything the original does is planned, bar a few DOS-era and X11 pieces. The r
 ## For developers, contributing and license
 
 Docs start at the [index](docs/README.md); contributors read [CONTRIBUTING.md](CONTRIBUTING.md), AI agents
-[AGENTS.md](AGENTS.md). id Software's source, history and attribution are preserved; the Rust workspace is GPL-2.0-only
+[AGENTS.md](AGENTS.md). The tests need no game files: `cargo test --workspace --locked` ([testing](docs/TESTING.md)). id Software's source, history and attribution are preserved; the Rust workspace is GPL-2.0-only
 ([license](LICENSE.TXT), [original README](README.TXT)); game data is never distributed ([assets](docs/ASSETS.md)).
