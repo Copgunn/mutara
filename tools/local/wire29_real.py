@@ -42,10 +42,17 @@ levels, a projection refusal, an unclean genuine run, a failed Rust run (reader,
 
 Per-run lines and logs go to --work/logs (IWAD-derived digests, scratch only); only counts are printed for the record.
 
+The genuine side between runs (--work/g/digests, scratch only, never committed): what genuine() returns for a run, the
+per-capture digests and per-tic G columns, is kept under a key of everything that determines it (cache_key: the
+runner binary, the IWAD, the recording, the mode, skill, parameters and switches, and the source of every module of
+tools/ this process loaded, the projection among them). A later pass then runs only the Rust side. A run that fails
+on kept digests is run again in full, as without them, and that result is the one reported; a kept entry that a
+fresh genuine run does not reproduce is a failure of its own. --no-cache neither reads nor writes entries.
+
     python3 tools/local/wire29_real.py --iwad PATH --work DIR --kind KIND[,KIND] [--only NAME,..] [--jobs N] [--cc CC]
 """
-import argparse, concurrent.futures as cf, functools, inspect, json, multiprocessing as mp, random, re, shutil, subprocess
-import sys, threading, types
+import argparse, concurrent.futures as cf, functools, hashlib, inspect, json, multiprocessing as mp, os, random, re, shutil
+import subprocess, sys, threading, types
 from collections import Counter
 from pathlib import Path
 
@@ -112,7 +119,58 @@ def build(work, cc):
     finally: B6A.driver_text, B6A.SESSION_C = plain_driver, plain_session
 
 
+CACHE = dict(on=False, read=True, hits=0, stored=0, stale=0)    # per process (a pool worker runs one replay at a time)
+
+
+@functools.lru_cache(maxsize=None)
+def file_sha(path):
+    return hashlib.sha256(Path(path).read_bytes()).hexdigest()
+
+
+@functools.lru_cache(maxsize=None)
+def sources_sha():
+    """One digest of the source of every loaded module under tools/ (this file, the projection and all they import)."""
+    files = sorted({str(Path(m.__file__).resolve()) for m in list(sys.modules.values())
+                    if getattr(m, '__file__', None) and ROOT / 'tools' in Path(m.__file__).resolve().parents})
+    return hashlib.sha256(''.join(f'{Path(f).relative_to(ROOT)}:{file_sha(f)}\n' for f in files).encode()).hexdigest()
+
+
+def cache_key(binary, item, respawn, fast, extra, paused):
+    """The digest of everything that determines genuine()'s result for a run."""
+    what = dict(format=1, runner=file_sha(str(binary)), wads=[file_sha(str(w)) for w in item['wads']],
+                recording=hashlib.sha256(Path(item['lmp_path']).read_bytes()).hexdigest(), name=item['name'],
+                lump=item['lump'], mode=item['mode'], skill=item['skill'], map=item['map'], respawn=respawn, fast=fast,
+                extra=list(extra), paused=bool(paused), switches=G.M5C.RECOMMENDED,
+                env={k: G.ENV.get(k) for k in ('ASAN_OPTIONS', 'UBSAN_OPTIONS')}, sources=sources_sha(),
+                python=sys.version)
+    return hashlib.sha256(json.dumps(what, sort_keys=True).encode()).hexdigest()
+
+
+def restored(j):
+    """A kept entry with genuine()'s own types (tuples, integer keys)."""
+    return dict(j, levels=[(*v[:4], [tuple(c) for c in v[4]]) for v in j['levels']],
+                grows={int(t): tuple(c) for t, c in j['grows'].items()})
+
+
 def genuine(binary, item, out, respawn, fast, at=None, extra=(), paused=False):
+    """genuine_run's result, from the kept digests when the run's key has an entry (never for a diagnosis)."""
+    if not CACHE['on'] or at is not None: return genuine_run(binary, item, out, respawn, fast, at, extra, paused)
+    entry = out.parent / 'digests' / f'{cache_key(binary, item, respawn, fast, extra, paused)}.json'
+    if CACHE['read'] and entry.exists():
+        CACHE['hits'] += 1
+        return restored(json.loads(entry.read_text()))
+    g = genuine_run(binary, item, out, respawn, fast, at, extra, paused)
+    if 'fail' in g: return g
+    text = json.dumps(g)
+    assert restored(json.loads(text)) == g, 'a kept entry must read back as the run'
+    if entry.exists() and restored(json.loads(entry.read_text())) != g: CACHE['stale'] += 1
+    entry.parent.mkdir(parents=True, exist_ok=True)
+    tmp = entry.with_suffix(f'.{os.getpid()}.tmp'); tmp.write_text(text); os.replace(tmp, entry)
+    CACHE['stored'] += 1
+    return g
+
+
+def genuine_run(binary, item, out, respawn, fast, at=None, extra=(), paused=False):
     """dict(levels [(load, tic, map, kind, [(leveltime, digest)])], tics, end) or dict(fail); with `at` (level,
     leveltime) also the projected fields of that capture (diagnosis)."""
     if out.exists(): shutil.rmtree(out)
@@ -222,7 +280,21 @@ def with_pauses(data, gs, seed, bad=False):
     return bytes(out + data[13 + 4 * last:]), len(plan)
 
 
-def one(kind, a, binary, example, work, kr, flip=None, extra=(), bad=False):
+def one(kind, a, binary, example, work, kr, **faults):
+    """once, on the kept genuine digests where there are any; a run that fails on them is run again in full (the
+    genuine engine and its projection, as with --no-cache) and that result is the one reported."""
+    CACHE.update(on=not a.no_cache, read=True, hits=0, stored=0, stale=0)
+    rec = once(kind, a, binary, example, work, kr, **faults)
+    used = 'kept' if CACHE['hits'] else 'stored' if CACHE['stored'] else 'off'
+    if 'fail' in rec and CACHE['hits']:
+        CACHE.update(read=False)
+        rec, used = once(kind, a, binary, example, work, kr, **faults), 'full'
+        if CACHE['stale']: rec = dict(rec, fail=f"kept genuine digests differ from a fresh run ({CACHE['stale']} replaced)"
+                                      + (f"; {rec['fail']}" if 'fail' in rec else ''))
+    return dict(rec, genuine_side=used)
+
+
+def once(kind, a, binary, example, work, kr, flip=None, extra=(), bad=False):
     """One run of a kind; `flip` (a session tic: the Rust demo's command there changed) and `extra` (the genuine
     runner's switches) are the self-test's faults."""
     k, run = kr
@@ -301,6 +373,7 @@ def main():
     ap.add_argument('--session-example', type=Path, default=ROOT / 'target/release/examples/wire29_session_real')
     ap.add_argument('--recording', type=Path, action='append', default=[])
     ap.add_argument('--selftest-recording', type=int, metavar='TICS')
+    ap.add_argument('--no-cache', action='store_true', help='neither read nor keep genuine digests (--work/g/digests)')
     a = ap.parse_args()
     kinds = a.kind.split(',')
     if any(k not in KINDS for k in kinds): sys.exit(f'--kind: one of {", ".join(KINDS)}')
@@ -323,6 +396,7 @@ def main():
         if not runs: sys.exit('--kind sessions needs --recording or --selftest-recording')
     elif 'sessions' in kinds: sys.exit('--kind sessions goes alone')
     (work / 'logs').mkdir(parents=True, exist_ok=True)
+    sources_sha()       # before the pool forks: every worker keys on the same module set
     fails = []
     for kind in kinds:
         log = (work / 'logs' / f'{kind}.jsonl').open('a')
@@ -351,6 +425,9 @@ def main():
                   f"{sum(r.get('session_captures', 0) for r in recs)} captures equal, {sum(r.get('paused_tics', 0) for r in recs)}"
                   f" paused tics, {sum(sw.values())} end at a refusal {dict(sw)}; (2): "
                   f"{sum(r.get('shift_equal', 0) for r in recs)} captures equal shifted")
+        side = Counter(r['genuine_side'] for r in recs)
+        print(f"  genuine side: {side['kept']} runs on kept digests, {side['stored']} run and kept, {side['full']} run again in "
+              f"full after a failure on kept digests, {side['off']} without (--no-cache or a failed genuine run)")
         for w, n in wit.most_common():
             fr = [r['end'][1] / r['session_tics'] for r in ok if r.get('witness') == w]
             print(f"  {w}: {n} runs, at {min(fr):.0%} to {max(fr):.0%} of the run (median {sorted(fr)[len(fr) // 2]:.0%})")
@@ -369,13 +446,14 @@ def main():
             else:
                 ok = ok and rec['first'][1] >= t + 1
             print(f"selftest {'pass' if ok else 'FAIL'}: {what} at session tic {t} ({kinds[0]} {rec['name']}): first "
-                  f"difference at (level, leveltime) {rec.get('first')}; session level: {rec.get('session_first')}")
+                  f"difference at (level, leveltime) {rec.get('first')}; session level: {rec.get('session_first')}"
+                  f" [genuine side {rec['genuine_side']}]")
             if not ok: fails.append(f'selftest: {what}')
         if kinds[0] == 'pause':
             rec = one('pause', a, binary, a.example, work, (0, runs[0]), bad=True)
             ok = rec.get('fail', '').startswith('(2)')
             print(f"selftest {'pass' if ok else 'FAIL'}: unpausing commands without their tic's movement fail (2): "
-                  f"{rec.get('fail')}")
+                  f"{rec.get('fail')} [genuine side {rec['genuine_side']}]")
             if not ok: fails.append('selftest: (2)')
     print(f'{len(fails)} failures'); [print(f) for f in fails]
     return 1 if fails else 0
