@@ -1,25 +1,25 @@
 # Gallery
 
-Every animation and figure the README has shown, all nine, each with a link to how it is made. All nine run on synthetic maps.
-Back to the [README](../README.md#parity-evidence).
+Every animation and figure the README has shown, all nine, each with a link to how it is made. All nine use synthetic maps,
+because the game's own maps are id's and cannot be redistributed. Back to the [README](../README.md#parity-evidence).
 
-**What to watch for:** the third panel is the difference between the original's picture and Rust's, and it stays black.
-Three have no such panel: the pause and the two-skills run show Rust frames only (their third panel shows what changes,
-on purpose), and the game-logic recording sets the two engines' values side by side. For sound, the difference is a flat line.
+**What to watch for:**
 
-## Session
+- In the side-by-sides with the original, the third panel is the difference between the two pictures, and it stays black.
+- The two-skills run and the pause show Rust frames only: their third panel shows where the two skills differ, or what
+  changed since the last tic.
+- For game logic, each tic's line shows both engines' values, and they agree. For sound, the bottom lane is the difference,
+  and it is flat.
 
-![The genuine engine, the Rust session and their per-pixel difference playing one screen wipe from a synthetic level to the intermission screen, one step a frame.](media/m6a2-melt-side-by-side.gif)
+## Game logic
 
-*A screen melt, step by step: the difference panel stays black ([how](TESTING.md#readme-animations)).*
+![The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches.](media/m4b-tele1-side-by-side.svg)
 
-![The genuine engine, the Rust session and their per-pixel difference playing a sampled text crawl on a synthetic finale and the melt to its art screen.](media/m6a2-finale-side-by-side.gif)
+*Game logic: one synthetic run in the original's code and in Rust, tic by tic ([how](TESTING.md#m4b-synthetic-mechanism-wads)).*
 
-*The end-of-episode text crawl (sampled) and its melt: the difference stays black ([how](TESTING.md#readme-animations)).*
+![The same recorded commands on a synthetic map at skill 0 and skill 1 side by side with their per-pixel difference; the runs part at tic 32.](media/wire28-skills-side-by-side.gif)
 
-![A synthetic room before and after the original's pause command: the level stops, a black picture marks the pause, and the third panel shows no changed pixels.](media/wire29-pause.gif)
-
-*The original's pause (Rust frames, each equal to the original engine's); the PAUSE picture is our own placeholder, a black box ([how](TESTING.md#m6b-phase-2-wire-29-against-the-genuine-engine)).*
+*One recording on skill 0 and skill 1 (Rust frames, each equal to the original engine's; [how](TESTING.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)).*
 
 ## Picture
 
@@ -35,18 +35,22 @@ on purpose), and the game-logic recording sets the two engines' values side by s
 
 *Renderer: three synthetic rooms; the difference stays black ([how](TESTING.md#readme-animations)).*
 
-## Game logic
-
-![The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches.](media/m4b-tele1-side-by-side.svg)
-
-*Game logic: one synthetic run in the original's code and in Rust, tic by tic ([how](TESTING.md#m4b-synthetic-mechanism-wads)).*
-
-![The same recorded commands on a synthetic map at skill 0 and skill 1 side by side with their per-pixel difference; the runs part at tic 32.](media/wire28-skills-side-by-side.gif)
-
-*One recording on skill 0 and skill 1 (Rust frames, each equal to the original engine's; [how](TESTING.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)).*
-
 ## Sound
 
 ![Waveforms of the genuine sound mixer, the Rust sound mixer and their difference for one synthetic session, in three panels; the difference panel is flat.](media/m5c-mixer-waveforms.svg)
 
 *Sound: one synthetic session through both mixers; the difference is flat ([how](TESTING.md#readme-animations)).*
+
+## Session
+
+![The genuine engine, the Rust session and their per-pixel difference playing one screen wipe from a synthetic level to the intermission screen, one step a frame.](media/m6a2-melt-side-by-side.gif)
+
+*A screen melt, step by step: the difference panel stays black ([how](TESTING.md#readme-animations)).*
+
+![The genuine engine, the Rust session and their per-pixel difference playing a sampled text crawl on a synthetic finale and the melt to its art screen.](media/m6a2-finale-side-by-side.gif)
+
+*The end-of-episode text crawl (sampled) and its melt: the difference stays black ([how](TESTING.md#readme-animations)).*
+
+![A synthetic room before and after the original's pause command: the level stops, a black picture marks the pause, and the third panel shows no changed pixels.](media/wire29-pause.gif)
+
+*The original's pause (Rust frames, each equal to the original engine's); the PAUSE picture is our own placeholder, a black box ([how](TESTING.md#m6b-phase-2-wire-29-against-the-genuine-engine)).*

@@ -26,14 +26,11 @@ matches, which is what speedrun and tool-assisted (TAS) research need.
 
 Show your work.
 
-Two honest figures.
+- **More than 550,000** real-map tics from distinct recordings, each compared with the original and every one equal.
+- **More than 1,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
+  settings: different games that no one played by hand. Every one equal.
 
-- From distinct recordings, **more than 550,000** real-map tics have been compared with the original, every one equal
-  ([how each is summed](docs/validation/M6A.md#142-the-readmes-evidence-figures-summed-from-the-records), [wire 29's additions](docs/validation/WIRE29.md#8-real-maps-and-the-session)).
-- Counting also the same recordings replayed on other skills or with the fast or respawn setting or both (where the game plays out differently, but which no one played), **more than 1,700,000** tics in all, every one equal
-  ([how each is summed](docs/validation/M6A.md#142-the-readmes-evidence-figures-summed-from-the-records), [wire 29's additions](docs/validation/WIRE29.md#8-real-maps-and-the-session)).
-
-Pause commands inserted into the existing recordings changed nothing in play and are in neither figure.
+[How each is summed](docs/validation/M6A.md#142-the-readmes-evidence-figures-summed-from-the-records), and [wire 29's additions](docs/validation/WIRE29.md#8-real-maps-and-the-session).
 
 <table><tr>
 <td align="center"><a href="docs/GALLERY.md#game-logic"><img src="docs/media/m4b-tele1-side-by-side.svg" width="250" alt="The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches."></a><br>Game logic</td>
@@ -41,11 +38,13 @@ Pause commands inserted into the existing recordings changed nothing in play and
 <td align="center"><a href="docs/GALLERY.md#sound"><img src="docs/media/m5c-mixer-waveforms.svg" width="250" alt="Waveforms of the genuine sound mixer, the Rust sound mixer and their difference for one synthetic session, in three panels; the difference panel is flat."></a><br>Sound</td>
 </tr></table>
 
-[See it match: 9 visuals; in all 5 picture side-by-sides with the original, the difference stays black.](docs/GALLERY.md)
+[See it match: 9 animations and figures. In every side-by-side picture comparison with the original, the difference panel stays black.](docs/GALLERY.md)
 
 The original C source is the ground truth. Each behavior runs in both the original and the Rust code, and the whole game state is
 compared after every tic. Expected results come from a separate program written from the C output alone, so Rust is never checked
 against itself; sanitizers, fuzzing and mutation testing back that up. Anything not proven identical is refused, not guessed.
+
+Not counted: pause commands inserted into the existing recordings, which changed nothing in play.
 
 Who writes the code, who decides and how each change is reviewed: [how it's built](docs/HOW_ITS_BUILT.md).
 
@@ -77,8 +76,9 @@ recorded so far
 
 ## Play it
 
-`doom-play` plays Episode 1 from the map you pick (E1M1 to E1M9, skill 0 to 4: `hmp` and `uv` are 2 and 3, `nightmare` is 4; `--respawn` and `--fast` are the original's flags) with your own `DOOM.WAD`: each exit
-leads to the tally screen and the next map, and E1M8's exit leads to the episode's ending text and picture. To really play
+`doom-play` plays Episode 1 with your own `DOOM.WAD`, from the map you pick (E1M1 to E1M9). Skills run 0 to 4: `hmp` and `uv`
+are 2 and 3, `nightmare` is 4. `--respawn` and `--fast` are the original's flags. Each exit leads to the tally screen and the
+next map, and E1M8's exit leads to the episode's ending text and picture. To really play
 Doom, use an established source port such as [Chocolate Doom](https://www.chocolate-doom.org/).
 
 There is no download yet: playing and the tests below both build from source. You need Rust 1.85.0 or later
@@ -91,8 +91,9 @@ cargo run --release -p doom-play -- --iwad /path/to/DOOM.WAD --map 1 --skill hmp
 - **Controls.** The original's defaults: arrows move and turn, right Ctrl fires, Space uses, right Shift runs, `1`-`8`
   pick weapons, mouse left fires (`--bindings modern` gives WASD). Pause is the original's pause (`P` too with `--bindings modern`), Esc pauses the window (R restarts, Q quits), End mutes.
 - **Limits.** Needs an OpenGL 2.1 driver; no menus, saving or cheat codes
-  ([every limit, and what has been tried](docs/COMPATIBILITY.md#playable-build-m5b)). A session with monsters respawning (skill 4, or `--respawn`) can stop at a read of
-  freed memory the original would follow (a pointer to a removed corpse; four causes, [listed](docs/COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause)).
+  ([every limit, and what has been tried](docs/COMPATIBILITY.md#playable-build-m5b)). On Nightmare or with `--respawn`, a session can stop early in a rare
+  case where the original reads memory that belonged to a monster which has since respawned; Mutara stops there instead of guessing
+  (four causes, [listed](docs/COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause)).
 
 ## Run the tests (no game files needed)
 Built with the same Rust and C compiler as above; no game files, graphics, audio or network:
