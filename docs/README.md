@@ -21,6 +21,7 @@ status tables, test-count lists, commit histories or schema definitions.
 | Runtime instance provenance and boundary trust | [COMPATIBILITY](COMPATIBILITY.md#game-instance-provenance), with design in [ARCHITECTURE](ARCHITECTURE.md#game-instance-provenance) |
 | Canonical simulation snapshot schemas | [STATE_FORMAT](STATE_FORMAT.md) |
 | Build, test and reproduction commands | [TESTING](TESTING.md) |
+| Every animation and figure, each with its caption and how it is made | [GALLERY](GALLERY.md) |
 | Validation methodology and evidence navigation | [VALIDATION](VALIDATION.md) |
 | Original-C investigation and technical findings | The corresponding REFERENCE note below |
 | Detailed milestone test observations | The corresponding `docs/validation/` record, such as [M3d3j](validation/M3D3J.md) |
