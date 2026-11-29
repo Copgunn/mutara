@@ -35,25 +35,19 @@ Two honest figures.
 
 Pause commands inserted into the existing recordings changed nothing in play and are in neither figure.
 
+<table><tr>
+<td align="center"><a href="docs/GALLERY.md#game-logic"><img src="docs/media/m4b-tele1-side-by-side.svg" width="250" alt="The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches."></a><br>Game logic</td>
+<td align="center"><a href="docs/GALLERY.md#picture"><img src="docs/media/wire29-resp4-intermission.gif" width="250" alt="The genuine engine, the Rust session and their per-pixel difference playing a Nightmare intermission on a synthetic map as the kill counter runs from 0 to 200 percent; the difference stays black."></a><br>Picture</td>
+<td align="center"><a href="docs/GALLERY.md#sound"><img src="docs/media/m5c-mixer-waveforms.svg" width="250" alt="Waveforms of the genuine sound mixer, the Rust sound mixer and their difference for one synthetic session, in three panels; the difference panel is flat."></a><br>Sound</td>
+</tr></table>
+
+[See it match: 9 visuals in the gallery, and in the 5 that set the original's picture beside Rust's, the difference panel stays black in every one.](docs/GALLERY.md)
+
 The original C source is the ground truth. Each behavior runs in both the original and the Rust code, and the whole game state is
 compared after every tic. Expected results come from a separate program written from the C output alone, so Rust is never checked
 against itself; sanitizers, fuzzing and mutation testing back that up. Anything not proven identical is refused, not guessed.
 
 Who writes the code, who decides and how each change is reviewed: [how it's built](docs/HOW_ITS_BUILT.md).
-
-![The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches.](docs/media/m4b-tele1-side-by-side.svg)
-
-*Game logic: one synthetic run in the original's code and in Rust, tic by tic ([how](docs/TESTING.md#m4b-synthetic-mechanism-wads)).*
-
-![The genuine engine, the Rust session and their per-pixel difference playing a Nightmare intermission on a synthetic map as the kill counter runs from 0 to 200 percent; the difference stays black.](docs/media/wire29-resp4-intermission.gif)
-
-*Kills past 100 percent in a Nightmare intermission on a synthetic map: the original engine's and Rust's pictures are equal in all 200 tics (every 4th shown; [how](docs/TESTING.md#m6b-phase-2-wire-29-against-the-genuine-engine)).*
-
-![Waveforms of the genuine sound mixer, the Rust sound mixer and their difference for one synthetic session, in three panels; the difference panel is flat.](docs/media/m5c-mixer-waveforms.svg)
-
-*Sound: one synthetic session through both mixers; the difference is flat ([how](docs/TESTING.md#readme-animations)).*
-
-Every animation and figure, all nine: the [gallery](docs/GALLERY.md).
 
 ## Where it stands
 
