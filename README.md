@@ -18,10 +18,6 @@ matches, which is what speedrun and tool-assisted (TAS) research need.
 > not guarantee correctness. This project is not affiliated with id Software or
 > Bethesda.
 
-![The genuine linuxdoom-1.10 engine, the Rust port and their per-pixel difference playing the same scripted session on a synthetic room: a pickup message with its bonus palette flash, then barrel damage with the red palette flashes and the face reacting](docs/media/m5b-status-bar-side-by-side.gif)
-
-*The original engine, the Rust engine and their difference, one scripted session: the difference panel stays black ([how](docs/TESTING.md#readme-animations)).*
-
 ## Parity evidence
 
 - **More than 550,000** real-map tics from distinct recordings, each compared with the original and every one equal.
@@ -35,7 +31,7 @@ matches, which is what speedrun and tool-assisted (TAS) research need.
 
 <table><tr>
 <td align="center"><a href="docs/GALLERY.md#game-logic"><img src="docs/media/m4b-tele1-side-by-side.svg" width="250" alt="The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches."></a><br>Game logic</td>
-<td align="center"><a href="docs/GALLERY.md#picture"><img src="docs/media/wire29-resp4-intermission.gif" width="250" alt="The genuine engine, the Rust session and their per-pixel difference playing a Nightmare intermission on a synthetic map as the kill counter runs from 0 to 200 percent; the difference stays black."></a><br>Picture</td>
+<td align="center"><a href="docs/GALLERY.md#picture"><img src="docs/media/m5b-status-bar-side-by-side.gif" width="250" alt="The genuine linuxdoom-1.10 engine, the Rust port and their per-pixel difference playing the same scripted session on a synthetic room: a pickup message with its bonus palette flash, then barrel damage with the red palette flashes and the face reacting"></a><br>Picture</td>
 <td align="center"><a href="docs/GALLERY.md#sound"><img src="docs/media/m5c-mixer-waveforms.svg" width="250" alt="Waveforms of the genuine sound mixer, the Rust sound mixer and their difference for one synthetic session, in three panels; the difference panel is flat."></a><br>Sound</td>
 </tr></table>
 

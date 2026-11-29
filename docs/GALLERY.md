@@ -1,6 +1,6 @@
 # Gallery
 
-Every animation and figure the README has shown, all nine, each with a link to how it is made. All nine use synthetic maps,
+The project's nine animations and figures, each with a link to how it is made; the README shows three of them small. All nine use synthetic maps,
 because the game's own maps are id's and cannot be redistributed. Back to the [README](../README.md#parity-evidence).
 
 **What to watch for:**
