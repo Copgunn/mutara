@@ -4,8 +4,8 @@ This is a Rust rewrite of the DOOM engine that accepts only behavior checked aga
 source, tic by tic (a tic is the game's 1/35-second step). Anything not proven identical to the original is refused.
 Most ports go for playable first and exact second; this one goes the other way round. (Mutara is the engine; its vanilla core, in this repository, is mutara-doom.)
 
-It is meant for exact-behavior work: recorded demos (files of a player's inputs) stay in sync only if every tic
-matches, which is what speedrun and tool-assisted (TAS) research need.
+The vanilla core comes first because everything planned after it, from a modern renderer to new modes and new games,
+is built on top of it, and only proven behavior is worth building on.
 
 > **Machine-Maintained, Human-Directed Project**
 >
