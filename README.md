@@ -29,21 +29,21 @@ matches, which is what speedrun and tool-assisted (TAS) research need.
 
 [How each tic figure is summed](docs/validation/M6A.md#142-the-readmes-evidence-figures-summed-from-the-records), and [wire 29's additions](docs/validation/WIRE29.md#8-real-maps-and-the-session).
 
+Not counted: pause commands inserted into the existing recordings, which changed nothing in play.
+
 <table><tr>
 <td align="center"><a href="docs/GALLERY.md#game-logic"><img src="docs/media/m4b-tele1-side-by-side.svg" width="250" alt="The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches."></a><br>Game logic</td>
 <td align="center"><a href="docs/GALLERY.md#picture"><img src="docs/media/m5b-status-bar-side-by-side.gif" width="250" alt="The genuine linuxdoom-1.10 engine, the Rust port and their per-pixel difference playing the same scripted session on a synthetic room: a pickup message with its bonus palette flash, then barrel damage with the red palette flashes and the face reacting"></a><br>Picture</td>
 <td align="center"><a href="docs/GALLERY.md#sound"><img src="docs/media/m5c-mixer-waveforms.svg" width="250" alt="Waveforms of the genuine sound mixer, the Rust sound mixer and their difference for one synthetic session, in three panels; the difference panel is flat."></a><br>Sound</td>
 </tr></table>
 
-[See it match: 9 animations and figures. In every side-by-side picture comparison with the original, the difference panel stays black.](docs/GALLERY.md)
+[See it match: all 9 animations and figures. In every side-by-side picture comparison with the original, the difference panel stays black.](docs/GALLERY.md)
 
 The original C source is the ground truth. Each behavior runs in both the original and the Rust code, and the whole game state is
 compared after every tic. Expected results come from a separate program written from the C output alone, so Rust is never checked
 against itself; sanitizers, fuzzing and mutation testing (a mind-numbing amount of it:
 [more than 750](docs/validation/WIRE29.md#12-mutation-testing) deliberately planted bugs for the last change alone) back that up.
 Anything not proven identical is refused, not guessed.
-
-Not counted: pause commands inserted into the existing recordings, which changed nothing in play.
 
 Who writes the code, who decides and how each change is reviewed: [how it's built](docs/HOW_ITS_BUILT.md).
 
