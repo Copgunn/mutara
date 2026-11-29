@@ -3567,12 +3567,19 @@ python3 tools/local/wire29_real.py --iwad IWAD --work DIR --kind sessions --reco
   columns and every level capture, paused tics included). `--selftest` must catch a changed command and an extra `P_Random` draw (and, for
   the pause kind, commands that replace meaningful input). It does **not** compare frames, sound or mixer buffers on real maps; the synthetic
   items do that in CI. `--selftest-recording TICS` makes a recording headlessly through `doom-play`'s own app for a self-run.
-- **Kept genuine digests.** The genuine engine never changes, so `wire29_real.py` keeps each run's genuine side (per-capture digests and
-  per-tic G columns) under `DIR/g/digests`, outside the repository and never committed. An entry's key covers the runner binary, the IWAD,
-  the recording, the mode, skill, parameters and switches, and the source of every `tools/` module the run loaded (the projection included).
-  A later pass with the same `--work DIR` runs only the Rust side. A run that fails on kept digests is run again in full and that result is
-  reported, so a first differing tic is found as before; a kept entry that a fresh genuine run does not reproduce is itself a failure.
-  `--no-cache` neither reads nor writes entries. The digests are IWAD-derived: they stay in scratch.
+- **Kept genuine digests.** The genuine engine never changes, so the genuine side of each run (per-capture digests and per-tic G columns) is
+  kept under `DIR/g/digests`, outside the repository and never committed. The genuine side is its own module, `tools/local/wire29_genuine.py`
+  (the runner's build, its run, the projection and the kept entries); `wire29_real.py` (the command line, the Rust side, the comparison and
+  the report) is not in the key, so editing it keeps the entries. An entry's key covers the runner binary, the IWAD's content and file name,
+  the recording, the mode, skill, parameters and switches, and the content of the keyed set: every repository file opened for reading while
+  the module and its imports load (their own source, the `linuxdoom-1.10` text and the `tests/reference` tables the projection parses),
+  recorded by an audit hook, not listed by hand. The hook stays on: a repository file outside that set read during a genuine run makes
+  the run a failure that names the file, and it is never kept. The key does **not** cover the system's libc and libm or the Python standard
+  library beyond `sys.version`; a fresh run depends on them the same way. A later pass with the same `--work DIR` runs only the Rust side.
+  A run that fails on kept digests is run again in full and that result is reported, so a first differing tic is found as before; a kept
+  entry that a fresh genuine run does not reproduce is itself a failure. `--no-cache` neither reads nor writes entries. The digests are
+  IWAD-derived: they stay in scratch. The owner's ruling of 2026-11-29: figures quoted in an evidence record come from a `--no-cache` run at
+  the record's final head; warm passes are for the work in between.
 - **The tests added after the first record** (each can fail; the record's [sections 15 to 17](validation/WIRE29.md#15-the-walks-step-sums-wrap-and-stepread) say how):
   `nightmare_genuine_tests` (`WRAP`, `STEPREAD`, the barrel and missile items and the `sweep` fault), `nightmare_tests::dsim45_kills_pass_the_total_only_with_respawning` (reader rule R4),
   `wire29_frames` (`REBORNP`, `MELTP`, `DEADEXIT`, the mixer rows), `wire29_session` (`MELTP`; `later_levels_equal_the_genuine_dsim45_captures`, 5 items),
