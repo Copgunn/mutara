@@ -433,6 +433,7 @@ state belongs to GitHub.
   Episode 1 need more actor slots (the M3h9b note's §5.3 formula) and their own evidence.
   Easy and hard skill (E4 option ii) were deferred by decision F10, not dropped: hard skill came
   with M4b, and easy skill is ruled into M6a (owner's ruling, 2026-11-21, under [Later](#later); parts 1 and 2 merged without it, and by his ruling of 2026-11-24 it is wire 28, built on the draft [PR #86](https://github.com/Copgunn/DOOM/pull/86)).
+- **A faster `DSIM` reader (parked; a later, separate PR that starts with an investigation).** The reader check on every capture was 53% of the real-map replay example's instructions in one Callgrind run ([PR #91](https://github.com/Copgunn/mutara/pull/91)); the reader is in `crates/doom-sim`.
 
 Also revisit the rules the 14 other IWAD maps break (13 with one-sided walls of odd
 degree, crossing or facing away from their sector, one BLOCKMAP with missing listings)

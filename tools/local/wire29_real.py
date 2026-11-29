@@ -42,103 +42,28 @@ levels, a projection refusal, an unclean genuine run, a failed Rust run (reader,
 
 Per-run lines and logs go to --work/logs (IWAD-derived digests, scratch only); only counts are printed for the record.
 
+The genuine side (the runner's build, its run, the projection) is tools/local/wire29_genuine.py, which keeps what a
+run returns between passes (--work/g/digests, scratch only, never committed) under a key of everything that determines
+it; this file is not in the key. A later pass then runs only the Rust side. A run that fails on kept digests is run
+again in full, as without them, and that result is the one reported; a kept entry that a fresh genuine run does not
+reproduce is a failure of its own. --no-cache neither reads nor writes entries.
+
     python3 tools/local/wire29_real.py --iwad PATH --work DIR --kind KIND[,KIND] [--only NAME,..] [--jobs N] [--cc CC]
 """
-import argparse, concurrent.futures as cf, functools, inspect, json, multiprocessing as mp, random, re, shutil, subprocess
-import sys, threading, types
+import argparse, concurrent.futures as cf, functools, json, multiprocessing as mp, random, re, subprocess, sys
 from collections import Counter
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/reference')); sys.path.insert(0, str(ROOT / 'tools/local'))
 sys.dont_write_bytecode = True
-import m6a_state as ST                # noqa: E402  (read-only: the state patches, levels)
-import m6a_build as B6A               # noqa: E402
-import m6b_build as B6B               # noqa: E402  (read-only)
-import m6b_goldens as G               # noqa: E402  (read-only: RECOMMENDED switches, ENV, tables_of)
-import level_snapshot_m6a as S6       # noqa: E402
-import level_snapshot_wire29 as E     # noqa: E402
-import wire29_goldens as W29          # noqa: E402  (read-only: check_table)
-import m6a_session_real as SR         # noqa: E402  (read-only: cut_at)
+import wire29_genuine as GEN          # noqa: E402  first: it records what the genuine side reads as it loads
+import m6a_session_real as SR         # noqa: E402  (read-only: item_for)
 from m5a_real import runs_selected, demo_path   # noqa: E402
+from wire29_genuine import CACHE, genuine       # noqa: E402
 
 KINDS = {'skill4': (4, 0, 0), 'respawn': (None, 1, 0), 'fast': (None, 0, 1), 'both': (None, 1, 1), 'own': (None, 0, 0),
          'pause': (None, 0, 0), 'sessions': (None, None, None)}
-SESSION_COLUMNS = ('gamestate', 'map', 'leveltime', 'gametic', 'levelstarttic', 'prndindex', 'rndindex', 'paused')
-# m6a_state.levels for runs with paused tics (in memory, the module file unchanged): a paused tic's dump repeats its
-# leveltime, so the captures are those after the load dump and their session tics must be consecutive
-_SRC = inspect.getsource(ST.levels).replace('def levels(', 'def levels_paused(')
-for _old, _new in (('            if d.tic == 0: continue\n', '            if j == 0: continue\n'),
-                   ('        if [c[0] for c in caps] != list(range(1, len(caps) + 1)):',
-                    '        if caps and [c[1] for c in caps] != list(range(caps[0][1], caps[0][1] + len(caps))):')):
-    assert _SRC.count(_old) == 1, _old
-    _SRC = _SRC.replace(_old, _new)
-exec(_SRC, ST.__dict__)
-TL = threading.local()        # per genuine run: the parameters, the capture to record (diagnosis), what was recorded
-
-
-def projector(mapdata, skill, map_number, sounds, start):
-    """m6a_state.levels' projector, over DSIM45 (the declared override, as wire28_real.py's over DSIM44)."""
-    pr = E.Projector(mapdata, skill, map_number, sounds, start, *TL.parameters)
-    step, k, TL.made = pr.step, TL.made, TL.made + 1
-
-    def recorded(d, following=None):
-        out = step(d, following)
-        if (k, d.tic) == TL.at: TL.seen['fields'] = out[0]
-        return out
-    pr.step = recorded
-    found = pr.respawned
-
-    def counted(d):
-        out = found(d)
-        TL.respawns += len(out)
-        return out
-    pr.respawned = counted
-    return pr
-
-
-SHIM = types.SimpleNamespace(**{k: getattr(S6, k) for k in dir(S6) if not k.startswith('__')})
-SHIM.VERSION, SHIM.Projector = E.VERSION, projector
-
-
-def build(work, cc):
-    """The M6b strict runner with m6a_state's later-load dumps (module text)."""
-    session = work / 'patched' / B6A.SESSION_C.name
-    session.parent.mkdir(parents=True, exist_ok=True)
-    session.write_bytes(ST.patched(B6A.text(B6A.SESSION_C), ST.SESSION_PATCHES).encode('latin-1'))
-    plain_driver, plain_session = B6A.driver_text, B6A.SESSION_C
-    B6A.driver_text, B6A.SESSION_C = (lambda: ST.patched(plain_driver(), [ST.DRIVER_PATCH])), session
-    try: return B6B.build('strict', work / 'build', cc)
-    finally: B6A.driver_text, B6A.SESSION_C = plain_driver, plain_session
-
-
-def genuine(binary, item, out, respawn, fast, at=None, extra=(), paused=False):
-    """dict(levels [(load, tic, map, kind, [(leveltime, digest)])], tics, end) or dict(fail); with `at` (level,
-    leveltime) also the projected fields of that capture (diagnosis)."""
-    if out.exists(): shutil.rmtree(out)
-    (out / 'dumps' / 'loads').mkdir(parents=True)
-    cmd = [str(binary), '--wad', str(item['wads'][0]), '--wad', str(item['lmp_path']), '--demo', item['lump'],
-           '--game-mode', item['mode'], '--out', str(out / 'dumps'), *[x for kv in G.M5C.RECOMMENDED.items() for x in kv],
-           '--render', 'none', '--sound-out', str(out / 'sound.txt'), '--session-out', str(out / 'session.txt'),
-           '--m6b-out', str(out / 'm6b.txt'), *extra]
-    p = subprocess.run(cmd, capture_output=True, text=True, env=G.ENV)
-    rd = lambda n: (out / n).read_text() if (out / n).exists() else ''
-    r = dict(session=rd('session.txt'), sound=rd('sound.txt'), m6b=rd('m6b.txt'), dumps=out / 'dumps')
-    try:
-        if p.returncode or ' end=marker ' not in p.stdout: return dict(fail=f'genuine exit {p.returncode}: {p.stderr[-300:]}')
-        W29.check_table(item['name'], r, item['skill'], respawn, fast)
-        gs = S6.rows(r['session'], 'G')
-        victory = next((g['tic'] for g in gs if g['gamestate'] == 2), None)
-        if victory is not None: r = dict(r, session=SR.cut_at(r['session'], victory), sound=SR.cut_at(r['sound'], victory))
-        TL.made, TL.seen, TL.parameters, TL.at, TL.respawns = 0, {}, (respawn, fast), at, 0
-        lv = (ST.levels_paused if paused else ST.levels)(r, item)
-    except (ST.L.ProjectionError, SystemExit) as e:
-        return dict(fail=f'genuine side: {e}')
-    finally:
-        shutil.rmtree(out, ignore_errors=True)
-    return dict(levels=[(v['load'], max(v['tic'], 0), v['map'], v['kind'], [(c[0], c[2].hex(), c[1]) for c in v['captures']])
-                        for v in lv], tics=len(gs), victory=victory, fields=TL.seen.get('fields'), respawns=TL.respawns,
-                grows={g['tic']: tuple(g[c] for c in SESSION_COLUMNS) for g in gs})
 
 
 def rust(example, item, sched, twin, at=None):
@@ -222,11 +147,24 @@ def with_pauses(data, gs, seed, bad=False):
     return bytes(out + data[13 + 4 * last:]), len(plan)
 
 
-def one(kind, a, binary, example, work, kr, flip=None, extra=(), bad=False):
+def one(kind, a, binary, example, work, kr, **faults):
+    """once, on the kept genuine digests where there are any; a run that fails on them is run again in full (the
+    genuine engine and its projection, as with --no-cache) and that result is the one reported."""
+    CACHE.update(on=not a.no_cache, read=True, hits=0, stored=0, stale=0)
+    rec = once(kind, a, binary, example, work, kr, **faults)
+    used = ('part' if CACHE['stored'] else 'kept') if CACHE['hits'] else 'stored' if CACHE['stored'] else 'off'
+    if 'fail' in rec and CACHE['hits']:
+        CACHE.update(read=False)
+        rec, used = once(kind, a, binary, example, work, kr, **faults), 'full'
+        if CACHE['stale']: rec = dict(rec, fail=f"kept genuine digests differ from a fresh run ({CACHE['stale']} replaced)"
+                                      + (f"; {rec['fail']}" if 'fail' in rec else ''))
+    return dict(rec, genuine_side=used)
+
+
+def once(kind, a, binary, example, work, kr, flip=None, extra=(), bad=False):
     """One run of a kind; `flip` (a session tic: the Rust demo's command there changed) and `extra` (the genuine
     runner's switches) are the self-test's faults."""
     k, run = kr
-    ST.S = SHIM
     skill, respawn, fast = KINDS[kind]
     d = work / 'demos' / kind; d.mkdir(parents=True, exist_ok=True)
     if kind == 'sessions':
@@ -301,6 +239,7 @@ def main():
     ap.add_argument('--session-example', type=Path, default=ROOT / 'target/release/examples/wire29_session_real')
     ap.add_argument('--recording', type=Path, action='append', default=[])
     ap.add_argument('--selftest-recording', type=int, metavar='TICS')
+    ap.add_argument('--no-cache', action='store_true', help='neither read nor keep genuine digests (--work/g/digests)')
     a = ap.parse_args()
     kinds = a.kind.split(',')
     if any(k not in KINDS for k in kinds): sys.exit(f'--kind: one of {", ".join(KINDS)}')
@@ -308,7 +247,7 @@ def main():
     work = a.work.resolve()
     if work == ROOT or ROOT in work.parents: sys.exit('--work must lie outside the repository')
     if not a.example.is_file(): sys.exit(f'build it first: cargo build --release -p doom-sim --example wire29_real')
-    binary = build(work / 'runner', a.cc)
+    binary = GEN.build(work / 'runner', a.cc)
     only = {x.upper() for x in a.only.split(',')} if a.only else None
     runs = [r for r in runs_selected(a.maps.split(',') if a.maps else None, None)
             if not only or f"{r['map']}_{Path(r['script']).stem.upper()}" in only]
@@ -323,6 +262,7 @@ def main():
         if not runs: sys.exit('--kind sessions needs --recording or --selftest-recording')
     elif 'sessions' in kinds: sys.exit('--kind sessions goes alone')
     (work / 'logs').mkdir(parents=True, exist_ok=True)
+    GEN.sources_sha()   # before the pool forks: every worker keys on the same content of the keyed set
     fails = []
     for kind in kinds:
         log = (work / 'logs' / f'{kind}.jsonl').open('a')
@@ -351,6 +291,11 @@ def main():
                   f"{sum(r.get('session_captures', 0) for r in recs)} captures equal, {sum(r.get('paused_tics', 0) for r in recs)}"
                   f" paused tics, {sum(sw.values())} end at a refusal {dict(sw)}; (2): "
                   f"{sum(r.get('shift_equal', 0) for r in recs)} captures equal shifted")
+        side = Counter(r['genuine_side'] for r in recs)
+        assert sum(side.values()) == len(recs)
+        print(f"  genuine side: {side['kept']} runs on kept digests, {side['part']} partly (some of the genuine runs kept, the "
+              f"others run and kept), {side['stored']} run and kept, {side['full']} run again in full after a failure on kept "
+              f"digests, {side['off']} without (--no-cache or a failed genuine run)")
         for w, n in wit.most_common():
             fr = [r['end'][1] / r['session_tics'] for r in ok if r.get('witness') == w]
             print(f"  {w}: {n} runs, at {min(fr):.0%} to {max(fr):.0%} of the run (median {sorted(fr)[len(fr) // 2]:.0%})")
@@ -369,13 +314,14 @@ def main():
             else:
                 ok = ok and rec['first'][1] >= t + 1
             print(f"selftest {'pass' if ok else 'FAIL'}: {what} at session tic {t} ({kinds[0]} {rec['name']}): first "
-                  f"difference at (level, leveltime) {rec.get('first')}; session level: {rec.get('session_first')}")
+                  f"difference at (level, leveltime) {rec.get('first')}; session level: {rec.get('session_first')}"
+                  f" [genuine side {rec['genuine_side']}]")
             if not ok: fails.append(f'selftest: {what}')
         if kinds[0] == 'pause':
             rec = one('pause', a, binary, a.example, work, (0, runs[0]), bad=True)
             ok = rec.get('fail', '').startswith('(2)')
             print(f"selftest {'pass' if ok else 'FAIL'}: unpausing commands without their tic's movement fail (2): "
-                  f"{rec.get('fail')}")
+                  f"{rec.get('fail')} [genuine side {rec['genuine_side']}]")
             if not ok: fails.append('selftest: (2)')
     print(f'{len(fails)} failures'); [print(f) for f in fails]
     return 1 if fails else 0
