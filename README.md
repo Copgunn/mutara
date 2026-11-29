@@ -39,7 +39,9 @@ matches, which is what speedrun and tool-assisted (TAS) research need.
 
 The original C source is the ground truth. Each behavior runs in both the original and the Rust code, and the whole game state is
 compared after every tic. Expected results come from a separate program written from the C output alone, so Rust is never checked
-against itself; sanitizers, fuzzing and mutation testing back that up. Anything not proven identical is refused, not guessed.
+against itself; sanitizers, fuzzing and mutation testing (a mind-numbing amount of it:
+[more than 750](docs/validation/WIRE29.md#12-mutation-testing) deliberately planted bugs for the last change alone) back that up.
+Anything not proven identical is refused, not guessed.
 
 Not counted: pause commands inserted into the existing recordings, which changed nothing in play.
 
