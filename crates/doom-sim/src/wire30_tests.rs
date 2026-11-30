@@ -138,7 +138,7 @@ fn dsim46_is_dsim45_with_the_wire_30_fields() {
 }
 
 /// The DSIM46 reader's own rules on a capture with a lift: the texture table's
-/// presence and framing, a plat's `active_slot` (0 to 29) and `tag` (its
+/// presence and framing, the game mode (registered 1 or retail 3), a plat's `active_slot` (0 to 29) and `tag` (its
 /// sector's), and a door type it widens but a plat status it bounds.
 #[test]
 fn the_dsim46_reader_refuses_what_wire_30_cannot_hold() {
@@ -171,6 +171,19 @@ fn the_dsim46_reader_refuses_what_wire_30_cannot_hold() {
         read46(&set("map.texture_heights", Some(vec![0; 9]))),
         Err(DiagnosticError::Structure)
     );
+    for (mode, want) in [
+        (None, Err(DiagnosticError::Structure)),
+        (Some(vec![3]), Ok(46)),
+        (Some(vec![0]), Err(DiagnosticError::Structure)),
+        (Some(vec![2]), Err(DiagnosticError::Structure)),
+        (Some(vec![1, 0]), Err(DiagnosticError::Structure)),
+    ] {
+        assert_eq!(
+            read46(&set("actors.game_mode", mode.clone())),
+            want,
+            "{mode:?}"
+        );
+    }
     assert_eq!(
         read46(&set(".active_slot", Some(vec![30]))),
         Err(DiagnosticError::Identity)
@@ -198,4 +211,79 @@ fn the_dsim46_reader_refuses_what_wire_30_cannot_hold() {
         read46(&set(".status", Some(vec![4]))),
         Err(DiagnosticError::Identity)
     );
+}
+
+/// The constructor's game mode (ruling R3): registered and retail load the plats
+/// room; shareware, commercial and indetermined are refused
+/// ([`Wire30Stop::GameMode`]); a texture of the mode's switch list or a sidedef
+/// texture missing from the table is refused ([`Wire30Stop::UnknownTexture`]:
+/// `R_TextureNumForName` stops the original, p_switch.c:144-145, p_setup.c:456-458),
+/// except that retail never looks up Episode 2's switch textures
+/// (p_switch.c:113-119), so their absence loads there.
+#[test]
+fn the_constructor_admits_registered_and_retail_with_their_switch_textures() {
+    let load = |mode: GameMode, table: TextureHeights| {
+        let bytes = reference("m4a_wads/plats.wad");
+        let wad = doom_wad::Wad::parse(&bytes, doom_wad::Limits::default()).expect("wad");
+        let map =
+            doom_map::Map::from_wad(&wad, "E1M1", doom_map::MapLimits::default()).expect("map");
+        Simulation::original_player_episode2_v1_level_at(
+            map,
+            1,
+            Skill::Medium,
+            GameParameters::default(),
+            table,
+            mode,
+            MapContextOptions::default(),
+            LevelStart::NewGame,
+            0,
+        )
+        .map(|s| s.world.game_mode)
+        .map_err(|e| match e {
+            LevelStartError::Setup(SimError::Wire30Stop(stop)) => stop,
+            e => panic!("{e:?}"),
+        })
+    };
+    for mode in [GameMode::Registered, GameMode::Retail] {
+        assert_eq!(load(mode, textures()), Ok(Some(mode)));
+    }
+    for mode in [
+        GameMode::Shareware,
+        GameMode::Commercial,
+        GameMode::Indetermined,
+    ] {
+        assert_eq!(load(mode, textures()), Err(Wire30Stop::GameMode));
+    }
+    let without = |name: &[u8]| -> TextureHeights {
+        textures()
+            .into_iter()
+            .filter(|(t, _)| !t.starts_with(name))
+            .collect()
+    };
+    let cases: [(&[u8], GameMode, Result<Option<GameMode>, Wire30Stop>); 5] = [
+        (
+            b"SW2BLUE",
+            GameMode::Registered,
+            Err(Wire30Stop::UnknownTexture),
+        ),
+        (b"SW2BLUE", GameMode::Retail, Ok(Some(GameMode::Retail))),
+        (
+            b"SW1STRTN",
+            GameMode::Retail,
+            Err(Wire30Stop::UnknownTexture),
+        ),
+        (
+            b"STARTAN2",
+            GameMode::Retail,
+            Err(Wire30Stop::UnknownTexture),
+        ),
+        (
+            b"PLAT1",
+            GameMode::Registered,
+            Err(Wire30Stop::UnknownTexture),
+        ),
+    ];
+    for (name, mode, want) in cases {
+        assert_eq!(load(mode, without(name)), want, "{mode:?} without {name:?}");
+    }
 }

@@ -371,8 +371,9 @@ fn the_slime5_fault_is_caught_at_the_variants_capture() {
 }
 
 /// The golden's shape, without the inputs: 32 items in [`EXPECTED`]'s order, a
-/// digest per projected capture, a `V` row for SECT45's `slime5` and for each
-/// floor fault, and RAISE30P's two `U` rows one capture past its refusal tic.
+/// digest per projected capture, a `V` row for SECT45's `slime5`, for each floor
+/// fault and for `swmode` on each game-mode item, and RAISE30P's two `U` rows one
+/// capture past its refusal tic.
 #[test]
 fn the_wire_30_golden_lists_the_items_and_the_slime5_row() {
     let (items, variants) = golden();
@@ -388,10 +389,11 @@ fn the_wire_30_golden_lists_the_items_and_the_slime5_row() {
             .iter()
             .any(|v| v.0 == "slime5" && v.1 == "SECT45" && v.2.is_some())
     );
-    for (_, name, item) in
-        FLOOR_FAULTS
-            .iter()
-            .chain(&[(lines::Fault::Lacbound, "lacbound", "LACFAR")])
+    let modes = MODE_ITEMS.map(|i| (lines::Fault::Swmode, "swmode", i));
+    for (_, name, item) in FLOOR_FAULTS
+        .iter()
+        .chain(&[(lines::Fault::Lacbound, "lacbound", "LACFAR")])
+        .chain(&modes)
     {
         assert!(
             variants
@@ -544,4 +546,40 @@ fn the_floor_faults_are_caught_at_their_variants_captures() {
         Some(k - 1),
         "swbot first differs at the capture D2 refuses"
     );
+}
+
+/// The items whose game mode decides what a switch does (ruling R3): an S1 103
+/// (SWBLUE, SWBLUER: `e2_goldens.py`), an SR 61 then an S1 102 (SWE2, SWE2R) and
+/// an S1 102 above a 30's sector (D2BLUE, D2BLUER), each textured with an
+/// Episode 2 switch texture, in registered then retail.
+const MODE_ITEMS: [&str; 6] = ["SWBLUE", "SWBLUER", "SWE2", "SWE2R", "D2BLUE", "D2BLUER"];
+
+/// `swmode` (`e2_goldens.py`, p_switch.c:115 tests `gamemode == retail`): with
+/// it planted, registered builds the shareware switch list and retail Episode 2's,
+/// and the port first differs from the genuine engine at the variant's `V` row
+/// capture of each game-mode item, and there equals the variant's DSIM46 capture
+/// (a switch sound and, for SWE2, a button the press makes or not).
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
+fn the_swmode_fault_is_caught_at_its_variants_captures() {
+    let (items, variants) = golden();
+    for item in MODE_ITEMS {
+        let (_, _, k, d) = variants
+            .iter()
+            .find(|v| v.0 == "swmode" && v.1 == item)
+            .unwrap_or_else(|| panic!("the swmode row of {item}"));
+        let k = k.expect("a differing capture");
+        let it = items.iter().find(|i| i.name == item).expect(item);
+        let p = lines::with_fault(lines::Fault::Swmode, || play(it, false));
+        assert_eq!(
+            p.difference,
+            Some(k),
+            "swmode {item}: first differing capture"
+        );
+        assert_eq!(p.digests[k], *d, "swmode {item}: the variant's capture");
+        eprintln!(
+            "planted swmode: {item} ({:?}) caught at capture {k}",
+            it.mode
+        );
+    }
 }
