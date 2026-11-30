@@ -283,6 +283,14 @@ pub(crate) enum Fault {
     /// `undo77`: a lowering ceiling's last step is undone without crushing
     /// (p_floor.c:144).
     Undo77,
+    /// `flag9`: `PIT_CheckLine` treats linedef flag bit 9 as `ML_BLOCKING`
+    /// (p_map.c:216).
+    Flag9,
+    /// `slot1`: `P_StartButton`'s free-slot search starts at 1 (p_switch.c:176).
+    Slot1,
+    /// `landfit`: `EV_Teleport` skips a landing taller than its sector
+    /// (p_telept.c:96).
+    Landfit,
 }
 #[cfg(test)]
 thread_local! {

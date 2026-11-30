@@ -682,3 +682,55 @@ fn the_crush_blood_faults_are_caught_at_their_variants_captures() {
     ]);
 }
 
+/// Step 8 (ruling K8): `flag9` (p_map.c:216, linedef flag bit 9 read as
+/// `ML_BLOCKING`: FLAGS's player stops at its first two-sided line), `slot1`
+/// (p_switch.c:176, `P_StartButton`'s free-slot search from 1: BUTTONS's ten
+/// buttons take slots 1 to 10) and `landfit` (p_telept.c:96, a landing taller
+/// than its sector skipped: neither LANDC's player nor LANDM's zombieman
+/// teleports), the `wire30_goldens.py` variants.
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
+fn the_load_rule_faults_are_caught_at_their_variants_captures() {
+    faults_caught(&[
+        (lines::Fault::Flag9, "flag9", "FLAGS"),
+        (lines::Fault::Slot1, "slot1", "BUTTONS"),
+        (lines::Fault::Landfit, "landfit", "LANDC"),
+        (lines::Fault::Landfit, "landfit", "LANDM"),
+    ]);
+}
+
+/// Wire 29 keeps the three load rules ruling K8 lifts for wire 30: its
+/// constructor refuses FLAGS (flag bits 9 to 15), BUTTONS (20 reusable switch
+/// lines against `MAXBUTTONS`) and LANDC and LANDM (a landing that does not fit
+/// its closed sector), each map the genuine engine plays (`wire30_state.txt`).
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
+fn wire_29_still_refuses_the_three_load_rule_maps() {
+    let (items, _) = golden();
+    for (name, rule) in [
+        ("FLAGS", MapScaleError::Geometry),
+        ("BUTTONS", MapScaleError::MoverCount),
+        ("LANDC", MapScaleError::Fit),
+        ("LANDM", MapScaleError::Fit),
+    ] {
+        let item = items.iter().find(|i| i.name == name).expect(name);
+        let refused = Simulation::original_player_episode1_v7_level_at(
+            map_of(item),
+            item.map,
+            item.skill,
+            GameParameters::default(),
+            MapContextOptions::default(),
+            LevelStart::NewGame,
+            0,
+        )
+        .err()
+        .map(|e| format!("{e:?}"));
+        assert!(
+            refused
+                .as_deref()
+                .is_some_and(|e| e.contains(&format!("(MapScale({rule:?}))"))),
+            "{name}: {refused:?}"
+        );
+        eprintln!("wire 29 refuses {name}: {}", refused.unwrap_or_default());
+    }
+}

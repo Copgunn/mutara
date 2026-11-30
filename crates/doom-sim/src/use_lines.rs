@@ -178,6 +178,9 @@ fn start_button(world: &StaticWorld, buttons: &mut Buttons, line: u16) -> Result
     let sector = map.sidedefs()[usize::from(front)].sector;
     let slot = buttons
         .iter_mut()
+        .skip(usize::from(
+            cfg!(test) && crate::lines::planted(crate::lines::Fault::Slot1),
+        ))
         .find(|b| b.is_none())
         .ok_or(crate::MapScaleError::MoverCount)?;
     *slot = Some(Button {

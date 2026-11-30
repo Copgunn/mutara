@@ -301,7 +301,14 @@ fn find_landing<A: ActorAccess>(
         return Ok(None);
     }
     for i in crate::mover_rules::tagged(map, tag) {
-        if let Some(&(id, _)) = landings.iter().find(|(_, s)| usize::from(*s) == i) {
+        // The planted `landfit` fault skips a landing taller than its sector.
+        let unfit = cfg!(test)
+            && crate::lines::planted(crate::lines::Fault::Landfit)
+            && h.sectors[i].ceiling - h.sectors[i].floor < Fixed::from_map_units(16);
+        if let Some(&(id, _)) = landings
+            .iter()
+            .find(|(_, s)| usize::from(*s) == i && !unfit)
+        {
             return Ok(Some(id));
         }
     }
