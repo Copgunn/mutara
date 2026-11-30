@@ -1,8 +1,8 @@
 //! Wire 30 (`PlayerMonstersEpisode2V1`, DSIM46) against the genuine engine on the
 //! 19 line and sector special items of the M7a investigation §8.1, its SWBLUE and
 //! SWBLUER (§5.8), the seven floor items of `tools/reference/wire30_wad.py` (step
-//! 6), its four game-mode items (ruling R3) and its two step-7 items (MINUS1M,
-//! GUN24B). Each item runs in the game mode
+//! 6), its four game-mode items (ruling R3), its two step-7 items (MINUS1M,
+//! GUN24B) and ruling D3's crush blood item (CRUSHB). Each item runs in the game mode
 //! of its `I` row, which the constructor is given. The goldens,
 //! `tests/reference/wire30_state.txt`, come from `tools/reference/wire30_goldens.py`:
 //! the genuine Episode 2 runner (strict build; its dump sets are those pinned in
@@ -274,7 +274,7 @@ const fn stop(tic: usize, stop: Wire30Stop) -> End {
 /// builds stop, `U` rows) or depends on a switch (D2NEP, D2NEU: ruling D2, at the
 /// 30's tic, pressed or not; D2BLUE: SW1BLUE is a switch in registered, ruling R3,
 /// while D2BLUER, retail, runs whole); `None` for the whole run.
-const EXPECTED: [(&str, End); 34] = [
+const EXPECTED: [(&str, End); 35] = [
     ("MINUS1", None),
     ("CLOSE3", None),
     ("CLOSE75", None),
@@ -312,6 +312,7 @@ const EXPECTED: [(&str, End); 34] = [
     ("D2BLUER", None),
     ("MINUS1M", None),
     ("GUN24B", None),
+    ("CRUSHB", None),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -611,5 +612,19 @@ fn the_light_gun_and_minus1_faults_are_caught_at_their_variants_captures() {
         (lines::Fault::Minus1, "minus1", "MINUS1"),
         (lines::Fault::Spechit1, "spechit1", "MINUS1M"),
         (lines::Fault::Gun24, "gun24", "GUN24B"),
+    ]);
+}
+
+/// Ruling D3's item CRUSHB: `bloodx` (p_spec.c:508, crush blood barred from
+/// `P_CrossSpecialLine`), `ownsec` (p_map.c:1257-1334, `P_ChangeSector` limited to
+/// the sector's own things) and `undo77` (p_floor.c:144, the undo of a lowering
+/// ceiling's last step without crushing), the `wire30_goldens.py` variants.
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
+fn the_crush_blood_faults_are_caught_at_their_variants_captures() {
+    faults_caught(&[
+        (lines::Fault::Bloodx, "bloodx", "CRUSHB"),
+        (lines::Fault::Ownsec, "ownsec", "CRUSHB"),
+        (lines::Fault::Undo77, "undo77", "CRUSHB"),
     ]);
 }
