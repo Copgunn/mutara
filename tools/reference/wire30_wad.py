@@ -2,7 +2,8 @@
 """Synthetic rooms and demos of the wire 30 genuine-engine items added at pull request 2, step 6 (floors): the search
 bound of floor 37 (Q-p_floor-411), floor 30 with no two-sided line (Q-p_floor-374) and the switch-list bottom textures
 of ruling D2 (docs/M7A_REFERENCE_INVESTIGATION.md sections 4.5 and 9); and, for ruling R3 (the game mode), Episode 2
-switch textures on wire 30's switch lines and under a 30's bottom, each run in registered and in retail.
+switch textures on wire 30's switch lines and under a 30's bottom, each run in registered and in retail; step 7: a -1
+line in a monster's spechit and under shots, and a shotgun blast on two G1 24 lines.
 
 Everything is built by this tool with tools/reference/e2_wad.py's room builder, script format and WAD set (imported
 read-only; e2_wad.py is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files
@@ -16,6 +17,7 @@ compares byte for byte with a fresh generation.
                high (SW1COMM stays 128), a switch pair of unequal heights.
   w30m.wad     an IWAD with the rooms of ruling R3 (ROOMS[MODES]).
   w30m_gfx.wad the same for SW2BLUE (SW1BLUE stays 128), loaded by D2BLUE and D2BLUER only.
+  w30x.wad     an IWAD with the rooms of step 7 (ROOMS[XGROUP]).
   <ITEM>.lmp   one version-110 demo per item (e2_wad.py's lump writer).
 
 `install()` registers ROOMS, ITEMS and the extra PWAD in e2_wad's tables in memory, for e2_goldens.run and
@@ -39,6 +41,7 @@ import m6a_wad as W              # noqa: E402  the WAD writer (read-only)
 INPUTS, INPUTS_SCHEMA = ROOT / 'tests/reference/wire30_inputs.txt', 'DOOM-WIRE30-INPUTS-v1'
 GROUP, GFX = 'w30', 'w30_gfx.wad'
 MODES, GFXM = 'w30m', 'w30m_gfx.wad'
+XGROUP = 'w30x'
 hall, E = WAD.hall, WAD.E
 
 
@@ -116,9 +119,40 @@ def switch_e2():
     return p
 
 
+def minus1_monster():
+    """MINUS1M (step 7): a zombieman walks along the north wall of a low floor toward the player on a ledge 32 higher;
+    the ledge's edge is a -1 line, so the monster's failed step onto it finds the line in spechit (p_map.c:240-244)
+    and P_Move sets DI_NODIR (p_enemy.c:310-324), which P_NewChaseDir then reads as its old direction; the player's
+    shot down at the monster crosses the line (p_map.c:907-908, P_ShootSpecialLine with no case)."""
+    p = WAD.Room('minus1m', wall='M5WALLA')
+    low = hall(p, 'LOW', -128, 256, -128, 48)
+    ledge = hall(p, 'LEDGE', 256, 448, -128, 128, floor=32, ceil=160, fpic='M5FLAT3')
+    p.special(low, ledge, (256, 0), WAD.MINUS1)
+    p.thing(400, 40, WAD.WE, WAD.PLAYER)
+    p.thing(176, 28, E, WAD.ZOMBIE, WAD.ALL)
+    return p
+
+
+def gun24_both():
+    """GUN24B (step 7): two G1 24 switches side by side (alcoves A and B), both tagged to one pit at -64; a shotgun
+    blast at their junction: the first pellet to hit raises the floor and clears its line, a pellet on the other
+    line finds the sector busy and still clears it (p_spec.c:982-986), and later pellets find special 0."""
+    p = WAD.Room('gun24b', wall='M5WALLF')
+    hall(p, 'HALL', -64, 512, -128, 128)
+    hall(p, 'PIT', 128, 256, 128, 192, floor=-64, tag=1, fpic='M5FLAT4')
+    a = hall(p, 'ALCA', 512, 544, -128, 0, fpic='M5FLAT3')
+    b = hall(p, 'ALCB', 512, 544, 0, 128, fpic='M5FLAT3')
+    p.switch(a, (544, -64), 24, 1, 'SW1BRCOM')
+    p.switch(b, (544, 64), 24, 1, 'SW1BRCOM')
+    p.thing(0, 0, E, WAD.PLAYER)
+    p.thing(64, 0, E, WAD.SHOTGUN)
+    return p
+
+
 ROOMS = {GROUP: {'E2M1': lac_early, 'E2M2': lac_far, 'E2M3': lambda: raise30_alone(-16), 'E2M4': lambda: raise30_alone(16),
                  'E2M5': d2_room},
-         MODES: {'E2M1': switch_e2, 'E2M2': lambda: d2_room('d2blue', 'SW1BLUE')}}
+         MODES: {'E2M1': switch_e2, 'E2M2': lambda: d2_room('d2blue', 'SW1BLUE')},
+         XGROUP: {'E2M1': minus1_monster, 'E2M2': gun24_both}}
 PRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 30 -25 0 0 0', 'idle 120']
 SWPRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 11 0 -40 0 0', 'idle 10', 'cmd 1 0 0 0 USE', 'idle 80']
 ITEMS = {
@@ -137,15 +171,21 @@ ITEMS = {
     'SWE2R': WAD.item(MODES, 1, SWPRESS, 'ruling R3: the same in retail', mode='retail'),
     'D2BLUE': WAD.item(MODES, 2, PRESS, 'rulings D2, R3: SW1BLUE below the S1 102, SW2BLUE 64 high, pressed, registered'),
     'D2BLUER': WAD.item(MODES, 2, PRESS, 'rulings D2, R3: the same in retail', mode='retail'),
+    'MINUS1M': WAD.item(XGROUP, 1, ['idle 30', 'cmd 1 0 0 0 ATTACK', 'idle 120'],
+                        'a -1 line in a monster\'s spechit (its failed step onto a ledge) and under the player\'s shot'),
+    'GUN24B': WAD.item(XGROUP, 2, ['cmd 6 25 0 0 0', 'idle 40', 'cmd 1 0 0 0 ATTACK', 'idle 100'],
+                       'a shotgun blast on two G1 24 lines tagged to one sector: both cleared, one floor'),
 }
 EXTRA = {'D2NEP': [GFX], 'D2NEU': [GFX], 'D2BLUE': [GFXM], 'D2BLUER': [GFXM]}
 # The sanitizer builds' expected stop (wire30_goldens.py): the signed overflow of raiseToTexture's floor + MAXINT.
 STOPS = {'RAISE30P': 'p_floor.c'}
 # The sectors whose floor, flat and special each item's facts follow (wire30_goldens.py prints them).
 FACT_SECTORS = {'LACEARLY': 2, 'LACFAR': 3, 'RAISE30Z': 2, 'RAISE30P': 2, 'D2EQ': 2, 'D2NEP': 2, 'D2NEU': 2, 'SWE2': 2,
-                'SWE2R': 2, 'D2BLUE': 2, 'D2BLUER': 2}
+                'SWE2R': 2, 'D2BLUE': 2, 'D2BLUER': 2, 'MINUS1M': 1, 'GUN24B': 1}
 # The items of ruling R3 whose switch lines, sounds and buttons wire30_goldens.py prints as well.
-SWITCH_ITEMS = ('SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER')
+SWITCH_ITEMS = ('SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER', 'GUN24B')
+# The items whose things, lines and movers wire30_goldens.py prints as well (step 7).
+THING_ITEMS = ('MINUS1M', 'GUN24B')
 
 
 def wads(name):

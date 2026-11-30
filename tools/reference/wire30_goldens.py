@@ -14,7 +14,8 @@ Inputs are tools/reference/e2_wad.py's generated files (read-only), written unde
 Items: the 19 "line and sector specials" items of e2_wad.ITEMS (docs/M7A_REFERENCE_INVESTIGATION.md section 8.1)
 and its SWBLUE and SWBLUER (an S1 103 switch textured SW1BLUE in registered and retail, section 5.8; ruling R3), then
 the NEW items of tools/reference/wire30_wad.py (pull request 2, step 6: the 37 search bound, the 30 with no
-two-sided line, ruling D2; step R3: Episode 2 switch textures in both modes), registered in e2_wad's tables in memory (wire30_wad.install). Each run's captures (load
+two-sided line, ruling D2; step R3: Episode 2 switch textures in both modes; step 7: the -1 line and the gun line),
+registered in e2_wad's tables in memory (wire30_wad.install). Each run's captures (load
 dump and every session tic) are projected by the DSIM46 encoder. A NEW item has no e2_genuine.txt row: it runs in the
 strict, overflow and address builds (each with the observer), whose dumps and streams must be identical, except an
 item of wire30_wad.STOPS, where both sanitizer builds must stop at a runtime error in that file with dumps equal to the
@@ -67,6 +68,10 @@ NEW_VARIANTS = {
                  'P_ChangeSwitchTexture leaves a bottom switch texture unchanged'),
     # e2_goldens' swmode (p_switch.c:115 tests retail): registered gets the shareware list, retail Episode 2's
     'swmode': (G.VARIANTS['swmode'][0], ['SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER'], G.VARIANTS['swmode'][2]),
+    # step 7: a -1 line kept out of spechit; e2_goldens' gun24 on the two-line blast
+    'spechit1': G.v('p_map.c', 240, 'if (ld->special)', 'if (ld->special > 0)', ['MINUS1M'],
+                    'PIT_CheckLine adds only a positive special to spechit'),
+    'gun24': (G.VARIANTS['gun24'][0], ['GUN24B'], G.VARIANTS['gun24'][2]),
 }
 BUILDS = ('strict', 'overflow', 'address')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
@@ -229,6 +234,34 @@ def switch_facts(r):
     return dict(line_changes=lines, switch_sounds=[x for x in sfx if x[1] in ('swtchn', 'swtchx')], buttons=buttons)
 
 
+def thing_facts(dumps):
+    """What the things and lines of a run did (printed, not pinned): each mobj's health and movedir where they change
+    (by type and spawn position), the player's health and playerstate, every line special change, every sector mover
+    created (kind, sector, dump tic), and each blood with momentum (dump tic, position, momentum)."""
+    F, out = 65536, dict(things={}, player=[], lines=[], movers=[], blood=[])
+    prev_lines, seen = {}, set()
+    for d in dumps:
+        t = d.h['tic']
+        for i, l in d.lines.items():
+            if i in prev_lines and prev_lines[i] != l['special']: out['lines'].append([t, i, prev_lines[i], l['special']])
+            prev_lines[i] = l['special']
+        for k, m in d.thinkers:
+            if k in ('PL', 'FL', 'CE', 'DR') and (k, m['sector']) not in seen:
+                seen.add((k, m['sector'])); out['movers'].append([t, k, m['sector']])
+            if k != 'M': continue
+            if m['type'] == 38:
+                if m['momx'] or m['momy']: out['blood'].append([t, m['x'] / F, m['y'] / F, m['momx'] / F, m['momy'] / F])
+            elif m['player'] < 0:
+                key = (m['type'], m['sp_x'], m['sp_y'])
+                v = (m['health'], m['movedir'])
+                h = out['things'].setdefault(str(key), [])
+                if not h or h[-1][1:] != list(v): h.append([t, *v])
+        p = d.players[0]
+        if not out['player'] or out['player'][-1][1:] != [p['health'], p['playerstate']]:
+            out['player'].append([t, p['health'], p['playerstate']])
+    return out
+
+
 def new_record(name, bins, inputs, work):
     """A NEW item: its runs in the three builds (module documentation) and its DSIM46 projection; (record, U rows)."""
     data, tics = WAD.lump(name)
@@ -251,6 +284,7 @@ def new_record(name, bins, inputs, work):
     dumps = [L.Dump(str(s['dumps'] / n)) for n in s['names']]
     facts = {f: G.series(dumps, ('S', k, f), {}, 6) for f in ('floorheight', 'floorpic', 'special')}
     if name in W30.SWITCH_ITEMS: facts.update(switch_facts(s))
+    if name in W30.THING_ITEMS: facts.update(thing_facts(dumps))
     shutil.rmtree(work / 'runs', ignore_errors=True)
     return dict(name=name, mode=game_mode(s), map=data[3], skill=data[1], tics=tics, run_captures=len(s['digests']),
                 dumps=sha(''.join(s['digests'])), captures=caps, mapg=mapg, wads=';'.join(WAD.wads(name)), facts=facts), stops
