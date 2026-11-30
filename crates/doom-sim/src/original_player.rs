@@ -453,10 +453,11 @@ impl Simulation {
                 // the expanded-map preflight; a moving monster may be falling.
                 // A barrel thrust by `P_DamageMobj` slides like a monster (M3h9b
                 // note §2.6) under the barrels policy.
-                if !p.policy.has_player_weapons()
+                if (!p.policy.has_player_weapons()
                     || !(original_registry::is_policy_monster(p.policy, l.actor_type)
                         || crate::barrels::is_barrel(p.policy, l.actor_type))
-                    || (!p.policy.has_heights() && (a.z != a.floor || a.momz != Fixed::ZERO))
+                    || (!p.policy.has_heights() && (a.z != a.floor || a.momz != Fixed::ZERO)))
+                    && !crate::lines::moving_blood(p.policy, l.actor_type)
                 {
                     return Err(PlayerBodyError::Unsupported.into());
                 }

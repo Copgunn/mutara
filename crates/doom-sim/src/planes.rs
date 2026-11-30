@@ -237,9 +237,13 @@ impl<'b> PlaneHost<'_, 'b> {
                         self.set(sector, plane, before)?;
                         // The planted `crush56` fault undoes a rising floor's
                         // last step without crushing (p_floor.c:105).
+                        // The planted `undo77` fault does so for a lowering ceiling
+                        // (p_floor.c:144).
                         if CRUSH
-                            && crate::lines::planted(crate::lines::Fault::Crush56)
-                            && (plane, direction) == (Plane::Floor, 1)
+                            && ((crate::lines::planted(crate::lines::Fault::Crush56)
+                                && (plane, direction) == (Plane::Floor, 1))
+                                || (crate::lines::planted(crate::lines::Fault::Undo77)
+                                    && (plane, direction) == (Plane::Ceiling, -1)))
                         {
                             self.change_sector::<false>(sector, leveltime)?;
                         } else {
@@ -315,6 +319,16 @@ impl<'b> PlaneHost<'_, 'b> {
         let mut nofit = false;
         for id in visit {
             if self.access.store().is_pending(id) != Some(false) {
+                continue;
+            }
+            // The planted `ownsec` fault clips the sector's own things only.
+            if crate::lines::planted(crate::lines::Fault::Ownsec)
+                && self
+                    .access
+                    .get(id)
+                    .and_then(|a| a.location)
+                    .is_none_or(|l| l.sector != sector)
+            {
                 continue;
             }
             if self.change_thing::<CRUSH>(id, leveltime)? == ClipOutcome::NoFit {

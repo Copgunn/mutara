@@ -217,6 +217,30 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
     crosser: Crosser,
     crossing: Crossing,
 ) -> Result<i16, SimError> {
+    // The planted `bloodx` fault returns for crush blood as for a missile
+    // (p_spec.c:508): the crossing is recorded with the special unchanged.
+    if planted(Fault::Bloodx)
+        && starter
+            .store
+            .mover_store()
+            .get(actor)
+            .and_then(crate::Actor::life)
+            .is_some_and(|l| {
+                crate::lines::moving_blood(
+                    crate::OriginalExecutionProfile::PlayerMonstersEpisode2V1,
+                    l.actor_type,
+                )
+            })
+    {
+        starter.events.push(Event::Mover(MoverEvent::Crossed {
+            actor,
+            line: crossing.line,
+            side: crossing.side,
+            before: crossing.special,
+            after: crossing.special,
+        }));
+        return Ok(crossing.special);
+    }
     let floor = crate::episode2_floors::cross_floor(crossing.special);
     let light = matches!(crossing.special, 13 | 104);
     if crosser == Crosser::Monster
