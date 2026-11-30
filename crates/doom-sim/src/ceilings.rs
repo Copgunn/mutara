@@ -211,7 +211,7 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
     /// p_plats.c `P_ActivateInStasis(tag)` (258-271), which only `EV_DoPlat
     /// (perpetualRaise)` (87, step 5) calls: every plat in `activeplats` with
     /// `tag` in stasis takes its `oldstatus` again.
-    #[expect(dead_code, reason = "the 87 line (step 5) calls it")]
+    #[cfg_attr(not(test), expect(dead_code, reason = "the 87 line (step 5) calls it"))]
     pub(crate) fn activate_in_stasis_plats(&mut self, tag: i16) {
         self.each_active(false, |t| {
             if let SectorThinker::Plat(p) = t {
@@ -266,3 +266,7 @@ pub(crate) fn think(
     }
     Ok(c)
 }
+
+#[cfg(test)]
+#[path = "ceilings_tests.rs"]
+mod tests;

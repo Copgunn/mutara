@@ -16,7 +16,7 @@ fn reference(path: &str) -> Vec<u8> {
 const TEXTURES: [([u8; 8], i16); 2] = [(*b"AASTINKY", 72), (*b"STARTAN3", 128)];
 
 /// The plats room under wire 29 (`lines` false) or wire 30, and PLATS1's commands.
-fn level(lines: bool) -> (Simulation, Vec<TicCommand>) {
+pub(crate) fn level(lines: bool) -> (Simulation, Vec<TicCommand>) {
     let lmp = reference("m4a_scripts/PLATS1.lmp");
     let (h, d) = demo::parse_demo_episode1_v4(&lmp, 1).expect("PLATS1");
     let skill = [Skill::Baby, Skill::Easy, Skill::Medium, Skill::Hard][usize::from(h.skill)];

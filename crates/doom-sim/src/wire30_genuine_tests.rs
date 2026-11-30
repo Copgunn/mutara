@@ -341,3 +341,35 @@ fn the_wire_30_golden_lists_the_items_and_the_slime5_row() {
             .any(|v| v.0 == "slime5" && v.1 == "SECT45" && v.2.is_some())
     );
 }
+
+/// The planted faults of the items built at steps 2 and 3, each the Rust form of
+/// the `e2_goldens.py` variant of the same name (fault, variant, item).
+const CRUSHER_FAULTS: [(lines::Fault, &str, &str); 5] = [
+    (lines::Fault::Slow73, "slow73", "CRUSH73"),
+    (lines::Fault::Fast77, "fast77", "CRUSH77"),
+    (lines::Fault::Stop74, "stop74", "STOP74"),
+    (lines::Fault::Crush56, "crush56", "CRUSH56"),
+    (lines::Fault::Drpun, "drpun", "DRCRUSH"),
+];
+
+/// `slow73` (p_ceilng.c:154), `fast77` (151), `stop74` (186), `crush56`
+/// (p_floor.c:104) and `drpun` (p_doors.c:433): with each planted, the port
+/// first differs from the genuine engine at the variant's `V` row capture of its
+/// item, and there equals the variant's DSIM46 capture.
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py --out DIR"]
+fn the_crusher_faults_are_caught_at_their_variants_captures() {
+    let (items, variants) = golden();
+    for (fault, name, item) in CRUSHER_FAULTS {
+        let (_, _, k, d) = variants
+            .iter()
+            .find(|v| v.0 == name && v.1 == item)
+            .unwrap_or_else(|| panic!("the {name} row"));
+        let k = k.expect("a differing capture");
+        let it = items.iter().find(|i| i.name == item).expect(item);
+        let p = lines::with_fault(fault, || play(it, false));
+        assert_eq!(p.difference, Some(k), "{name}: first differing capture");
+        assert_eq!(p.digests[k], *d, "{name}: the variant's capture");
+        eprintln!("planted {name}: {item} caught at capture {k}");
+    }
+}
