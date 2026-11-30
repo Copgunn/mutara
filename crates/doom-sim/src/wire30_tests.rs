@@ -260,7 +260,8 @@ fn the_constructor_admits_registered_and_retail_with_their_switch_textures() {
             .filter(|(t, _)| !t.starts_with(name))
             .collect()
     };
-    let cases: [(&[u8], GameMode, Result<Option<GameMode>, Wire30Stop>); 5] = [
+    type Loaded = Result<Option<GameMode>, Wire30Stop>;
+    let cases: [(&[u8], GameMode, Loaded); 5] = [
         (
             b"SW2BLUE",
             GameMode::Registered,
