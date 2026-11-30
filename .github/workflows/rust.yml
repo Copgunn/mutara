@@ -144,7 +144,9 @@ jobs:
         shell: bash
         run: |
           python3 tools/reference/e2_wad.py --check
+          python3 tools/reference/wire30_wad.py --check
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire30_inputs"
+          python3 tools/reference/wire30_wad.py --out "$RUNNER_TEMP/wire30_inputs"
           WIRE30_INPUTS="$RUNNER_TEMP/wire30_inputs" cargo +stable test -p doom-sim --release --locked wire30_genuine -- --ignored
       - name: Reproduce isolated reference vectors and snapshot goldens
         if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
@@ -459,6 +461,7 @@ jobs:
         if: env.DOCS_ONLY != 'true'
         run: |
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire30_inputs"
+          python3 tools/reference/wire30_wad.py --out "$RUNNER_TEMP/wire30_inputs"
           WIRE30_INPUTS="$RUNNER_TEMP/wire30_inputs" cargo +1.85.0 test -p doom-sim --locked wire30_genuine -- --ignored
       - name: Documentation-only fast path
         if: env.DOCS_ONLY == 'true'
