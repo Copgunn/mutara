@@ -83,8 +83,27 @@ struct Kinds {
     raise_change: bool,
     /// Wire 30: `perpetualRaise` (WR 87), not counted by rule 5.
     perpetual: bool,
+    /// Wire 30: `lowerFloor` (W1 19, S1 102).
+    lower: bool,
+    /// Wire 30: `lowerAndChange` (W1 37).
+    lac: bool,
+    /// Wire 30: `raiseFloor24` (W1 58, 59) and `raiseToTexture` (W1 30).
+    raise_by: bool,
 }
 impl Kinds {
+    /// Wire 30: only the floors of step 6, which read no neighbour through a
+    /// search that starts from nothing (`P_FindHighestFloorSurrounding` folds
+    /// from -500 and `P_FindLowestFloorSurrounding` from the own floor), and
+    /// `raiseToTexture` with no two-sided line is Q-p_floor-374's case: rule 3
+    /// does not refuse them.
+    fn neighbourless(self) -> bool {
+        Self {
+            lower: false,
+            lac: false,
+            raise_by: false,
+            ..self
+        } == Self::default()
+    }
     fn door(self) -> bool {
         self.dr || self.sr || self.blaze || self.open || self.close30 || self.close
     }
@@ -93,7 +112,14 @@ impl Kinds {
             self.door().then_some(Family::Door),
             (self.lift || self.change || self.lift30 || self.raise_change || self.perpetual)
                 .then_some(Family::Plat),
-            (self.turbo || self.lowest || self.raise || self.nearest || self.raise_crush)
+            (self.turbo
+                || self.lowest
+                || self.raise
+                || self.nearest
+                || self.raise_crush
+                || self.lower
+                || self.lac
+                || self.raise_by)
                 .then_some(Family::Floor),
         ]
         .into_iter()
@@ -410,9 +436,11 @@ pub(crate) fn validate_episode1_walk_exits(map: &Map) -> Result<MoverAdmission, 
 /// [`validate_episode1_walk_exits`] plus the 23 Episode 2 line specials
 /// (`crate::lines::admitted`). The built ones join the mover families and the
 /// reachable heights: the crushers (no family), the crushing floor (floor), the
-/// close and switch doors (door) and the plats 10, 21, 14 and 87 (plat, not
-/// counted by rule 5: a 31st plat is a per-tic witness, ruling K6). The others,
-/// in no family, refuse every tic that would run them ([`crate::Wire30Pending`]).
+/// close and switch doors (door), the plats 10, 21, 14 and 87 (plat, not
+/// counted by rule 5: a 31st plat is a per-tic witness, ruling K6) and the floors
+/// 19, 102, 37, 30, 58 and 59 (floor; rule 3 does not apply to a sector only they
+/// move). The others, in no family, refuse every tic that would run them
+/// ([`crate::Wire30Pending`]).
 pub(crate) fn validate_episode2_lines(map: &Map) -> Result<MoverAdmission, SimError> {
     validate_movers_with(map, Rules::Episode2Lines)
 }
@@ -549,6 +577,17 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
                     }
                 }
             }
+            // Wire 30: the floors of step 6.
+            special @ (19 | 30 | 37 | 58 | 59 | 102) if lines => {
+                for i in tagged(map, line.tag) {
+                    let k = &mut kinds[i];
+                    match special {
+                        19 | 102 => k.lower = true,
+                        37 => k.lac = true,
+                        _ => k.raise_by = true,
+                    }
+                }
+            }
             special if lines && crate::lines::admitted(special) => {}
             SCROLLING_WALL if back.is_none() || two_sided_scrollers => scrollers += 1,
             LINE_DOOR_DR => kinds[back.ok_or(MapScaleError::DoorLine)?].dr = true,
@@ -621,7 +660,7 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
         if !episode1 && crate::demon_expanded_map::is_sky_flat(&map.sectors()[i].flats[1]) {
             return Err(MapScaleError::SkyMover.into());
         }
-        if neighbors(i).next().is_none() {
+        if neighbors(i).next().is_none() && !kinds[i].neighbourless() {
             return Err(MapScaleError::MoverNeighbor.into());
         }
         if *f == Family::Door && neighbors(i).any(|n| n == i) {
@@ -841,9 +880,10 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
                 let lo = f[i][0];
                 changed |= widen(&mut f[i], lo, hi);
             }
-            if k.raise_change {
-                // Wire 30 (saturating): S1 14 adds 32 to the floor it finds, so
-                // no bound below the clamp is derived.
+            if k.raise_change || k.raise_by {
+                // Wire 30 (saturating): S1 14 adds 32, 58 and 59 add 24 and 30 a
+                // texture height (or `MAXINT`) to the floor it finds, so no bound
+                // below the clamp is derived.
                 let lo = f[i][0];
                 changed |= widen(&mut f[i], lo, SATURATED_UNITS);
             }
@@ -854,7 +894,14 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
                 let hi = highest_floor(&f, i)[1].max(f[i][1]);
                 changed |= widen(&mut f[i], lo, hi);
             }
-            if k.lift || k.lift30 || k.lowest {
+            if k.lower {
+                // P_FindHighestFloorSurrounding from -500, below or above the
+                // floor (a higher neighbour raises it, Q-p_floor-295).
+                let h = highest_floor(&f, i);
+                let (lo, hi) = (f[i][0].min(h[0]), f[i][1].max(h[1]));
+                changed |= widen(&mut f[i], lo, hi);
+            }
+            if k.lift || k.lift30 || k.lowest || k.lac {
                 // P_FindLowestFloorSurrounding starts at the sector's own floor.
                 let lo = neighbors(i).fold(f[i][0], |lo, m| lo.min(f[m][0]));
                 let hi = f[i][1];
@@ -909,7 +956,16 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
         if k.open || k.close30 || k.close {
             delta = delta.max(2);
         }
-        if k.raise || k.nearest || k.change || k.raise_crush || k.raise_change || k.perpetual {
+        if k.raise
+            || k.nearest
+            || k.change
+            || k.raise_crush
+            || k.raise_change
+            || k.perpetual
+            || k.lower
+            || k.lac
+            || k.raise_by
+        {
             delta = delta.max(1);
         }
         if k.crusher {

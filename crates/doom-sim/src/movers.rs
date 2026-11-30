@@ -157,6 +157,15 @@ pub enum FloorKind {
     RaiseFloor = 3,
     /// `raiseFloorToNearest` (4): S1 18; speed 1.
     RaiseFloorToNearest = 4,
+    /// `raiseToTexture` (5): W1 30 (wire 30); speed 1.
+    RaiseToTexture = 5,
+    /// `lowerAndChange` (6): W1 37 (wire 30); speed 1, `texture` and
+    /// `newspecial` given to the sector at the end.
+    LowerAndChange = 6,
+    /// `raiseFloor24` (7): W1 58 (wire 30); speed 1.
+    RaiseFloor24 = 7,
+    /// `raiseFloor24AndChange` (8): W1 59 (wire 30); speed 1.
+    RaiseFloor24AndChange = 8,
     /// `raiseFloorCrush` (9): W1 56 (wire 30); speed 1, `crush`, to the lowest
     /// neighbouring ceiling (at most its own) minus 8.
     RaiseFloorCrush = 9,
@@ -214,13 +223,18 @@ impl FloorMove {
         self.kind == FloorKind::RaiseFloorCrush
     }
     /// A `EV_DoFloor` floor of `kind` (`newspecial`, `texture` zero).
-    fn new(sector: u16, kind: FloorKind, floordestheight: Fixed) -> Self {
+    pub(crate) fn new(sector: u16, kind: FloorKind, floordestheight: Fixed) -> Self {
         let (direction, speed) = match kind {
-            FloorKind::LowerFloor | FloorKind::LowerFloorToLowest => (-1, FLOORSPEED),
-            FloorKind::TurboLower => (-1, FLOORSPEED * 4),
-            FloorKind::RaiseFloor | FloorKind::RaiseFloorToNearest | FloorKind::RaiseFloorCrush => {
-                (1, FLOORSPEED)
+            FloorKind::LowerFloor | FloorKind::LowerFloorToLowest | FloorKind::LowerAndChange => {
+                (-1, FLOORSPEED)
             }
+            FloorKind::TurboLower => (-1, FLOORSPEED * 4),
+            FloorKind::RaiseFloor
+            | FloorKind::RaiseFloorToNearest
+            | FloorKind::RaiseFloorCrush
+            | FloorKind::RaiseToTexture
+            | FloorKind::RaiseFloor24
+            | FloorKind::RaiseFloor24AndChange => (1, FLOORSPEED),
             FloorKind::DonutRaise => (1, 0),
         };
         Self {
@@ -801,7 +815,14 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
             FloorKind::LowerFloorToLowest | FloorKind::TurboLower => {}
             FloorKind::RaiseFloor | FloorKind::RaiseFloorToNearest => self.episode1()?,
             FloorKind::RaiseFloorCrush if self.world.episode2_lines => {}
-            FloorKind::RaiseFloorCrush | FloorKind::LowerFloor | FloorKind::DonutRaise => {
+            // `crate::episode2_floors`' starter runs the wire-30 types.
+            FloorKind::RaiseFloorCrush
+            | FloorKind::LowerFloor
+            | FloorKind::DonutRaise
+            | FloorKind::RaiseToTexture
+            | FloorKind::LowerAndChange
+            | FloorKind::RaiseFloor24
+            | FloorKind::RaiseFloor24AndChange => {
                 return Err(crate::PursuitError::Specials.into());
             }
         }
@@ -1292,7 +1313,8 @@ fn plat_raise(
 
 /// p_floor.c `T_MoveFloor` (209–253): one plane step in the floor's direction,
 /// `sfx_stnmov` when `leveltime & 7 == 0`, and at `pastdest` a rising
-/// `donutRaise` floor gives its sector `newspecial` and `texture`, then the
+/// `donutRaise` floor (wire 30: and a lowering `lowerAndChange` floor,
+/// `crate::episode2_floors`) gives its sector `newspecial` and `texture`, then the
 /// removal is followed by `sfx_pstop`. A stair step whose plane step does not fit
 /// on its first `P_ChangeSector` refuses the tic
 /// ([`crate::MapScaleError::StairBlocked`], decision H7: `EV_BuildStairs` never
@@ -1336,6 +1358,8 @@ fn move_floor(
             .ok_or(crate::GeometryError::InvalidReference)?;
         s.special = floor.newspecial;
         s.floorpic = floor.texture;
+    } else if done && floor.direction == -1 && floor.kind == FloorKind::LowerAndChange {
+        crate::episode2_floors::lower_and_change_end(host, floor)?;
     }
     Ok((SectorThinker::Floor(floor), done))
 }

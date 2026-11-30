@@ -53,8 +53,9 @@ pub use player_monsters::{
     PLAYER_REAL_MAP_CONTEXT_SCHEMA, PLAYER_SPECIALS_CONTEXT_SCHEMA,
 };
 mod lines;
-pub use lines::{LineTrigger, TextureHeights, Wire30Pending};
+pub use lines::{LineTrigger, TextureHeights, Wire30Pending, Wire30Stop};
 mod ceilings;
+mod episode2_floors;
 mod episode2_movers;
 pub use ceilings::{Ceiling, CeilingKind};
 mod nightmare;
@@ -348,10 +349,19 @@ pub enum SimError {
     /// Wire 30: a line special whose behaviour is not built yet would run this tic
     /// (temporary, M7a phase 2 pull request 2); no state is advanced.
     Wire30Pending(Wire30Pending),
+    /// Wire 30: the original would read memory the game never defined, or a
+    /// result that depends on state the simulation does not hold (rulings K6,
+    /// D2); no state is advanced.
+    Wire30Stop(Wire30Stop),
 }
 impl From<Wire30Pending> for SimError {
     fn from(e: Wire30Pending) -> Self {
         Self::Wire30Pending(e)
+    }
+}
+impl From<Wire30Stop> for SimError {
+    fn from(e: Wire30Stop) -> Self {
+        Self::Wire30Stop(e)
     }
 }
 impl fmt::Display for SimError {

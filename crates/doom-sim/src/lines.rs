@@ -47,8 +47,11 @@ const WALK: [i16; 17] = [
 ];
 /// The specials built so far, whatever their trigger: the crushers 73 and 77,
 /// the crushing floor 56 and the stop lines 74 and 89 (steps 2 and 3), the doors
-/// 3, 75, 29 and 61 (step 4), the plats 10, 21, 14 and 87 (step 5).
-const BUILT: [i16; 13] = [3, 10, 14, 21, 29, 56, 61, 73, 74, 75, 77, 87, 89];
+/// 3, 75, 29 and 61 (step 4), the plats 10, 21, 14 and 87 (step 5), the floors
+/// 19, 102, 37, 30, 58 and 59 (step 6).
+const BUILT: [i16; 19] = [
+    3, 10, 14, 19, 21, 29, 30, 37, 56, 58, 59, 61, 73, 74, 75, 77, 87, 89, 102,
+];
 /// The switch specials wire 30 adds (p_switch.c:323-652), and the -1 line, whose
 /// front-side use finds no case and returns true.
 const SWITCH: [i16; 6] = [-1, 14, 21, 29, 61, 102];
@@ -77,6 +80,29 @@ pub(crate) fn pending(special: i16, trigger: LineTrigger) -> Result<(), Wire30Pe
     } else {
         Ok(())
     }
+}
+
+/// Wire 30: a tic the original cannot be followed through (ruling K6) or whose
+/// result depends on state the simulation does not hold (ruling D2); the tic is
+/// refused with the state of the tic before kept.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Wire30Stop {
+    /// A `lowerAndChange` floor that found no model sector ends its move and
+    /// `T_MoveFloor` reads `newspecial`, which `EV_DoFloor` never wrote
+    /// (p_floor.c:241-243, 403-438; Q-p_floor-242b).
+    NoModel,
+    /// `lowerAndChange`'s model search, whose bound is the line count of the last
+    /// sector it tested (Q-p_floor-411), would read past the end of
+    /// `P_GroupLines`' buffer (p_floor.c:411-436, p_setup.c:536-547).
+    LineBuffer,
+    /// A `raiseToTexture` sector's two-sided line carries a bottom texture of the
+    /// switch list whose pair has another height: the destination depends on
+    /// whether a switch was pressed (p_floor.c:383-391, p_switch.c:224-262),
+    /// which the simulation does not hold (ruling D2).
+    SwitchTexture,
+    /// A bottom texture that names no texture of the table, which
+    /// `R_TextureNumForName` refuses at load (r_data.c:716-728).
+    UnknownTexture,
 }
 
 /// The DSIM46 `map.texture_heights` bytes: per texture its name and its height
@@ -125,6 +151,25 @@ pub(crate) enum Fault {
     Perpdraw,
     /// `stopany`: `EV_StopPlat` stops perpetual plats only (p_plats.c:280).
     Stopany,
+    /// `lower19`: `lowerFloor` aims at the lowest neighbouring floor
+    /// (p_floor.c:295).
+    Lower19,
+    /// `tex0`: `raiseToTexture` skips texture 0 (p_floor.c:385, 391).
+    Tex0,
+    /// `lacbreak`: `lowerAndChange` does not stop at a match on the line's back
+    /// side (p_floor.c:423).
+    Lacbreak,
+    /// `copy59`: 59 keeps the sector's own special (p_floor.c:369).
+    Copy59,
+    /// `lacbound`: `lowerAndChange`'s search is bounded by the tagged sector's
+    /// own line count (p_floor.c:411).
+    Lacbound,
+    /// `maxint30`: `raiseToTexture`'s `minsize` starts at 64 units, not `MAXINT`
+    /// (p_floor.c:374).
+    Maxint30,
+    /// `side1`: `raiseToTexture` reads side 0 in place of side 1
+    /// (p_floor.c:390).
+    Side1,
 }
 #[cfg(test)]
 thread_local! {

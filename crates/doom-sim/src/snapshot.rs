@@ -1541,12 +1541,21 @@ fn mover_fields(
                 if lines {
                     field(fields, format!("{prefix}.crush"), [u8::from(f.crush())]);
                 }
-                if f.kind == crate::FloorKind::DonutRaise {
+                // DSIM46: `lowerAndChange` too, `newspecial` 0 where never
+                // written (`crate::episode2_floors::NO_MODEL`).
+                if f.kind == crate::FloorKind::DonutRaise
+                    || (lines && f.kind == crate::FloorKind::LowerAndChange)
+                {
+                    let special = if f.newspecial == crate::episode2_floors::NO_MODEL {
+                        0
+                    } else {
+                        f.newspecial
+                    };
                     field(fields, format!("{prefix}.texture"), f.texture);
                     field(
                         fields,
                         format!("{prefix}.newspecial"),
-                        f.newspecial.to_le_bytes(),
+                        special.to_le_bytes(),
                     );
                 }
             }

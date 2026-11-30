@@ -139,7 +139,7 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
 
     /// The wire-30 switches of `P_UseSpecialLine` (p_switch.c:365-405, 538-542),
     /// a player's front-side use: 14 (`EV_DoPlat(raiseAndChange, 32)`), 21
-    /// (`EV_DoPlat(downWaitUpStay)`) and 29 (`EV_DoDoor(normal)`), S1, and 61
+    /// (`EV_DoPlat(downWaitUpStay)`) and 29 (`EV_DoDoor(normal)`) and 102 (`EV_DoFloor(lowerFloor)`), S1, and 61
     /// (`EV_DoDoor(open)`), SR. Returns whether the switch changes: only if the
     /// call started a mover (the planted `sw29` fault: 29 whatever it returned).
     pub(crate) fn use_switch_wire30(&mut self, line: u16, special: i16) -> Result<bool, SimError> {
@@ -149,6 +149,8 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
             21 => self.do_plat(line, PlatType::DownWaitUpStay)?,
             29 => self.do_door(line, DoorKind::Normal)? || planted(Fault::Sw29),
             61 => self.do_door(line, DoorKind::Open)?,
+            // Step 6: S1 102 `lowerFloor` (p_switch.c:449-453).
+            102 => self.do_floor_wire30(line, crate::FloorKind::LowerFloor)?,
             _ => return Err(crate::PursuitError::Specials.into()),
         })
     }
@@ -156,8 +158,9 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
 
 /// `P_CrossSpecialLine` for a crossing inside a move, with the tic's `rng`: a
 /// player's crossing of the WR 87 line runs `EV_DoPlat(perpetualRaise)`
-/// (p_spec.c:852-855; a monster's has no case, 520-534) and records the crossing
-/// (DSIM35 sub-tag 3), the special kept; every other crossing is
+/// (p_spec.c:852-855; a monster's has no case, 520-534), of a W1 floor line
+/// `crate::episode2_floors`' `EV_DoFloor`, then records the crossing (DSIM35
+/// sub-tag 3), 87 kept and the floor lines cleared; every other crossing is
 /// [`crate::line_triggers::cross`]'s. Returns the special after the call.
 pub(crate) fn cross<M: MoverAccess + ?Sized>(
     starter: &mut Starter<'_, M>,
@@ -166,18 +169,30 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
     crosser: Crosser,
     crossing: Crossing,
 ) -> Result<i16, SimError> {
-    if crossing.special != LINE_PERPETUAL || crosser == Crosser::Monster {
+    let floor = crate::episode2_floors::cross_floor(crossing.special);
+    if crosser == Crosser::Monster || (crossing.special != LINE_PERPETUAL && floor.is_none()) {
         return crate::line_triggers::cross(starter, actor, crosser, crossing);
     }
-    starter.do_plat_wire30(crossing.line, PlatType::PerpetualRaise, Some(rng))?;
+    // A player's crossing of the W1 floors 19, 30, 37, 58 and 59 (step 6), each
+    // cleared, or of the WR 87, kept.
+    let after = match floor {
+        Some(kind) => {
+            starter.do_floor_wire30(crossing.line, kind)?;
+            0
+        }
+        None => {
+            starter.do_plat_wire30(crossing.line, PlatType::PerpetualRaise, Some(rng))?;
+            LINE_PERPETUAL
+        }
+    };
     starter.events.push(Event::Mover(MoverEvent::Crossed {
         actor,
         line: crossing.line,
         side: crossing.side,
-        before: LINE_PERPETUAL,
-        after: LINE_PERPETUAL,
+        before: crossing.special,
+        after,
     }));
-    Ok(LINE_PERPETUAL)
+    Ok(after)
 }
 
 /// Wire 30: the line clears of the crossings recorded in `events` (a monster's
