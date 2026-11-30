@@ -543,8 +543,7 @@ impl Simulation {
     /// `textures` (`LevelStartError::Setup` with [`crate::Wire30Stop`]). Captures
     /// are DSIM46, read by [`crate::Diagnostic::decode_episode2_v1`]: DSIM45 under
     /// policy 30 and [`PLAYER_EPISODE2_V1_CONTEXT_SCHEMA`], with the wire-30 mover
-    /// records, `actors.game_mode` and `map.texture_heights`. Specials not built yet
-    /// refuse the tic ([`crate::Wire30Pending`]).
+    /// records, `actors.game_mode` and `map.texture_heights`.
     #[expect(
         clippy::too_many_arguments,
         reason = "wire 29's arguments plus the texture table and the game mode"

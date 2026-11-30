@@ -187,7 +187,6 @@ impl StagedWrites {
     }
     /// The runtime special of `line` under this plan's writes (`committed` holds every
     /// line's runtime special), or `None` past the table.
-    #[cfg(test)]
     pub(crate) fn line_special(&self, committed: &[i16], line: u16) -> Option<i16> {
         self.lines.view(committed).get(usize::from(line)).copied()
     }

@@ -64,7 +64,9 @@ pub(crate) fn spechit(
         return Ok(hit);
     }
     for visit in &attempt.openings {
-        if special(sectors, visit.line, cleared) == 0 {
+        let special = special(sectors, visit.line, cleared);
+        // The planted `spechit1` fault keeps a negative special out (p_map.c:240).
+        if special == 0 || (special < 0 && crate::lines::planted(crate::lines::Fault::Spechit1)) {
             continue;
         }
         let len = hit.len();
@@ -187,11 +189,6 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
         || (special == crate::episode2_movers::LINE_PERPETUAL && crosser == Crosser::Player)
     {
         return Err(crate::PursuitError::Specials.into());
-    }
-    // Wire 30: a player's crossing, or a monster's of 10 (p_spec.c:520-534), of a
-    // special not built yet refuses the tic.
-    if starter.world.episode2_lines && (crosser == Crosser::Player || special == 10) {
-        crate::lines::pending(special, crate::LineTrigger::Cross)?;
     }
     if matches!(
         special,

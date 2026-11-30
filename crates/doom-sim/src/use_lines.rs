@@ -101,7 +101,7 @@ pub(crate) fn change_switch_texture(
 /// [`change_switch_texture`] for a starter: under wire 25 a busy slot 0 places
 /// the press at that slot's line's front sector origin, read now (the value of
 /// `buttonlist[0].soundorg` before `P_StartButton`, M5c decision T12).
-fn change_switch_texture_at<M: MoverAccess + ?Sized>(
+pub(crate) fn change_switch_texture_at<M: MoverAccess + ?Sized>(
     starter: &mut Starter<'_, M>,
     buttons: &mut Buttons,
     line: u16,
@@ -300,11 +300,6 @@ pub(crate) fn use_special_line<M: MoverAccess + ?Sized>(
                 }
                 Ok(())
             };
-            // Wire 30: a player's front-side use of a special not built yet
-            // refuses the tic (a monster's returned false above).
-            if starter.world.episode2_lines {
-                crate::lines::pending(special, crate::LineTrigger::Use)?;
-            }
             if starter.world.episode1.is_none()
                 && !matches!(special, LINE_DOOR_DR | LINE_EXIT | LINE_DOOR_SR)
             {
@@ -417,26 +412,27 @@ pub(crate) fn shoot_lines<A: crate::lifecycle::ActorAccess>(
         if special == 0 || (!player && special != 46) {
             continue;
         }
-        // Wire 30: a player's shot at the gun line 24 or the -1 line refuses the tic.
-        if host.world.episode2_lines {
-            crate::lines::pending(special, crate::LineTrigger::Shoot)?;
-        }
         let listener = host.listener();
         let store = host.access.movers().ok_or(StoreError::UnsupportedThinker)?;
-        shoot_special_line(
-            &mut Starter {
-                world: host.world,
-                sectors: host.sectors,
-                store,
-                events: &mut *host.events,
-                specials: None,
-                player: None,
-                listener,
-            },
-            host.buttons.as_deref_mut(),
-            line,
-            special,
-        )?;
+        let mut starter = Starter {
+            world: host.world,
+            sectors: host.sectors,
+            store,
+            events: &mut *host.events,
+            specials: None,
+            player: None,
+            listener,
+        };
+        // Wire 30: a player's shot at the G1 gun line 24 (p_spec.c:982-986).
+        if special == crate::episode2_movers::LINE_GUN && starter.world.episode2_lines {
+            crate::episode2_movers::shoot_gun_line(
+                &mut starter,
+                host.buttons.as_deref_mut(),
+                line,
+            )?;
+            continue;
+        }
+        shoot_special_line(&mut starter, host.buttons.as_deref_mut(), line, special)?;
     }
     Ok(())
 }
@@ -483,7 +479,10 @@ pub(crate) fn use_lines<M: MoverAccess + ?Sized>(
         }
         let line = line as u16;
         let special = starter.sectors.line_special(line);
-        let continues = if special == 0 {
+        // The planted `minus1` fault reads a negative special as none (p_map.c:1099).
+        let none =
+            special == 0 || (special < 0 && crate::lines::planted(crate::lines::Fault::Minus1));
+        let continues = if none {
             // P_LineOpening: openrange 0 for a one-sided line.
             let range =
                 crate::multisector::opening(starter.world, starter.sectors, usize::from(line))

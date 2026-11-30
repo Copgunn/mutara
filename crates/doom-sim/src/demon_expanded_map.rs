@@ -1001,6 +1001,14 @@ impl Simulation {
                 plan.writes
                     .write_line_special(&self.line_specials, line, 0)?;
             }
+            // Wire 30: the gun lines the player's shots cleared.
+            if self.world.episode2_lines {
+                crate::episode2_movers::stage_gun_clears(
+                    &plan.events,
+                    &mut plan.writes,
+                    &self.line_specials,
+                )?;
+            }
             plan.exit |= used.exit || special_exit;
             plan.secret_exit |= used.secret;
             crate::episode1::powers_tick(plan.player.as_mut(), &mut plan.actors, think_live)?;

@@ -154,8 +154,7 @@ pub enum OriginalExecutionProfile {
     /// 29 in every respect, plus the Episode 2 line specials and movers
     /// (`has_lines`): ceilings, the stop lines, close and switch doors, the new
     /// plats and floors, lights 13 and 104, the gun line and the -1 line. Captures
-    /// are DSIM46, read by `Diagnostic::decode_episode2_v1`. Specials not built
-    /// yet refuse the tic (`crate::Wire30Pending`).
+    /// are DSIM46, read by `Diagnostic::decode_episode2_v1`.
     PlayerMonstersEpisode2V1,
 }
 impl OriginalExecutionProfile {

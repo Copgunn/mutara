@@ -439,8 +439,8 @@ pub(crate) fn validate_episode1_walk_exits(map: &Map) -> Result<MoverAdmission, 
 /// close and switch doors (door), the plats 10, 21, 14 and 87 (plat, not
 /// counted by rule 5: a 31st plat is a per-tic witness, ruling K6) and the floors
 /// 19, 102, 37, 30, 58 and 59 (floor; rule 3 does not apply to a sector only they
-/// move). The others, in no family, refuse every tic that would run them
-/// ([`crate::Wire30Pending`]). Rule 9 refuses no front texture: the game mode's
+/// move) and the gun line 24 (floor, as `raiseFloor`'s 5). The lights 13 and
+/// 104, the stop lines and the -1 line move no plane. Rule 9 refuses no front texture: the game mode's
 /// switch list decides at the press (ruling R3, `crate::lines::switch_found`).
 pub(crate) fn validate_episode2_lines(map: &Map) -> Result<MoverAdmission, SimError> {
     validate_movers_with(map, Rules::Episode2Lines)
@@ -579,12 +579,13 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
                     }
                 }
             }
-            // Wire 30: the floors of step 6.
-            special @ (19 | 30 | 37 | 58 | 59 | 102) if lines => {
+            // Wire 30: the floors of step 6 and the gun line 24 (`raiseFloor`).
+            special @ (19 | 24 | 30 | 37 | 58 | 59 | 102) if lines => {
                 for i in tagged(map, line.tag) {
                     let k = &mut kinds[i];
                     match special {
                         19 | 102 => k.lower = true,
+                        24 => k.raise = true,
                         37 => k.lac = true,
                         _ => k.raise_by = true,
                     }

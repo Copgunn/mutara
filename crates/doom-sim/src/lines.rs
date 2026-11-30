@@ -1,10 +1,9 @@
 //! Wire 30 (`PlayerMonstersEpisode2V1`, DSIM46): the Episode 2 line specials and
 //! movers on top of wire 29 (M7a investigation §4, §6.3; rulings K2, K6 and K8).
 //!
-//! The profile, the DSIM46 schema and the load admission of the 23 line
-//! specials exist; a special whose behaviour is not built yet refuses the tic
-//! that would run it with a temporary [`Wire30Pending`] (no state is advanced),
-//! and the steps replace the refusals family by family. `map.texture_heights`
+//! The profile, the DSIM46 schema, the load admission of the 23 line specials
+//! and their behaviour; a tic the original cannot be followed through refuses
+//! with a [`Wire30Stop`] (ruling K6). `map.texture_heights`
 //! (the `TEXTURE1`/`TEXTURE2` table that `raiseToTexture` reads,
 //! p_floor.c:372-400) is given to the constructor and written in every DSIM46
 //! capture, and so is the [`GameMode`] (ruling R3), which picks the switch list
@@ -142,72 +141,17 @@ pub(crate) fn switch_found(world: &StaticWorld, line: u16) -> Result<bool, SimEr
     }))
 }
 
-/// How the original would have run a wire-30 special.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum LineTrigger {
-    /// `P_CrossSpecialLine` (p_spec.c:492-950).
-    Cross,
-    /// `P_UseSpecialLine` from the front side (p_switch.c:276-653).
-    Use,
-    /// `P_ShootSpecialLine` (p_spec.c:959-1000).
-    Shoot,
-}
-
-/// Wire 30, temporary (M7a phase 2, pull request 2, step 1): a line special whose
-/// behaviour is not built yet would run this tic, which is refused with the state
-/// of the tic before kept. Families leave one at a time: the crushers 73 and 77
-/// and the crushing floor 56 (step 2), the stop lines 74 and 89 (step 3), the
-/// doors 3, 75, 29 and 61 (step 4), the plats 10, 21, 14 and 87 (step 5), the
-/// floors 19, 102, 37, 30, 58 and 59 (step 6), the lights 13 and 104, the gun
-/// line 24 and the -1 line (step 7).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub struct Wire30Pending {
-    /// The line's runtime special.
-    pub special: i16,
-    /// The call that would have run it.
-    pub trigger: LineTrigger,
-}
-
-/// The walk-over specials wire 30 adds (p_spec.c:539-949), the -1 line included
-/// (`maplinedef_t.special` is `short`, doomdata.h:89).
-const WALK: [i16; 17] = [
-    -1, 3, 10, 13, 19, 30, 37, 56, 58, 59, 73, 74, 75, 77, 87, 89, 104,
+/// The 23 line specials wire 30 admits beside wire 29's (M7a investigation §4):
+/// the walk-over, switch and gun specials of p_spec.c:539-949, p_switch.c:323-652
+/// and p_spec.c:982-986, and the -1 line (`maplinedef_t.special` is `short`,
+/// doomdata.h:89), which no call has a case for.
+const ADMITTED: [i16; 23] = [
+    -1, 3, 10, 13, 14, 19, 21, 24, 29, 30, 37, 56, 58, 59, 61, 73, 74, 75, 77, 87, 89, 102, 104,
 ];
-/// The specials built so far, whatever their trigger: the crushers 73 and 77,
-/// the crushing floor 56 and the stop lines 74 and 89 (steps 2 and 3), the doors
-/// 3, 75, 29 and 61 (step 4), the plats 10, 21, 14 and 87 (step 5), the floors
-/// 19, 102, 37, 30, 58 and 59 (step 6).
-const BUILT: [i16; 19] = [
-    3, 10, 14, 19, 21, 29, 30, 37, 56, 58, 59, 61, 73, 74, 75, 77, 87, 89, 102,
-];
-/// The switch specials wire 30 adds (p_switch.c:323-652), and the -1 line, whose
-/// front-side use finds no case and returns true.
-const SWITCH: [i16; 6] = [-1, 14, 21, 29, 61, 102];
-/// The gun line 24 (p_spec.c:982-986) and the -1 line, which has no case there.
-const GUN: [i16; 2] = [-1, 24];
 
-/// Whether wire 30's load rules admit `special` beside wire 29's (the 23 specials
-/// of the M7a investigation §4).
+/// Whether wire 30's load rules admit `special` beside wire 29's.
 pub(crate) fn admitted(special: i16) -> bool {
-    WALK.contains(&special) || SWITCH.contains(&special) || GUN.contains(&special)
-}
-
-/// The temporary refusal of a wire-30 special run by `trigger`; `Ok` for every
-/// special the original's call has no new case for. A monster crossing reaches the
-/// switch only for 10 among these (p_spec.c:520-534); a monster's use and shot
-/// stop before it (p_switch.c:301-319, p_spec.c:966-978), so callers pass only
-/// the crossings, uses and shots of a player and a monster's crossing of 10.
-pub(crate) fn pending(special: i16, trigger: LineTrigger) -> Result<(), Wire30Pending> {
-    let list: &[i16] = match trigger {
-        LineTrigger::Cross => &WALK,
-        LineTrigger::Use => &SWITCH,
-        LineTrigger::Shoot => &GUN,
-    };
-    if list.contains(&special) && !BUILT.contains(&special) {
-        Err(Wire30Pending { special, trigger })
-    } else {
-        Ok(())
-    }
+    ADMITTED.contains(&special)
 }
 
 /// Wire 30: a tic the original cannot be followed through (ruling K6) or whose
@@ -306,6 +250,17 @@ pub(crate) enum Fault {
     /// `swmode`: `P_InitSwitchList` tests `gamemode == retail` in place of
     /// `registered` (p_switch.c:115).
     Swmode,
+    /// `lights104`: `EV_TurnTagLightsOff` takes the brightest neighbour
+    /// (p_lights.c:258).
+    Lights104,
+    /// `gun24`: the G1 24 line is neither switched nor cleared (p_spec.c:985).
+    Gun24,
+    /// `minus1`: `PTR_UseTraverse` treats a negative special as none
+    /// (p_map.c:1099).
+    Minus1,
+    /// `spechit1`: `PIT_CheckLine` adds only a positive special to `spechit`
+    /// (p_map.c:240).
+    Spechit1,
 }
 #[cfg(test)]
 thread_local! {
