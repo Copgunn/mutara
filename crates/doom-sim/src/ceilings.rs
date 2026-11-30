@@ -49,7 +49,7 @@ pub struct Ceiling {
     /// `olddirection`: written by `EV_CeilingCrushStop` only; 0 before (the
     /// zero fill, decision N6).
     pub olddirection: i32,
-    /// The `activeceilings` index, or [`NO_SLOT`].
+    /// The `activeceilings` index, or 255 (`NO_SLOT`: no free slot, Q-p_ceilng-251).
     pub active_slot: u8,
 }
 
