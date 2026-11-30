@@ -1508,6 +1508,7 @@ fn mover_fields(
             f.kind as u8,
             vec![("floordestheight", f.floordestheight.bits())],
         ),
+        T::Ceiling(c) => return ceiling_fields(fields, prefix, c),
         _ => return,
     };
     field(fields, format!("{prefix}.{kind_name}"), [kind_value]);
@@ -1552,6 +1553,32 @@ fn mover_fields(
             _ => {}
         }
     }
+}
+
+/// A DSIM46 ceiling record after its kind (9) and sector: type, bottomheight,
+/// topheight, speed, crush, direction, tag, olddirection, stasis (direction 0)
+/// and the `activeceilings` slot.
+fn ceiling_fields(fields: &mut Vec<StateField>, prefix: &str, c: &crate::Ceiling) {
+    field(fields, format!("{prefix}.type"), [c.kind as u8]);
+    for (name, v) in [
+        ("bottomheight", c.bottomheight.bits()),
+        ("topheight", c.topheight.bits()),
+        ("speed", c.speed.bits()),
+    ] {
+        field(fields, format!("{prefix}.{name}"), v.to_le_bytes());
+    }
+    field(fields, format!("{prefix}.crush"), [u8::from(c.crush())]);
+    let direction = c.direction.to_le_bytes();
+    field(fields, format!("{prefix}.direction"), direction);
+    field(fields, format!("{prefix}.tag"), c.tag.to_le_bytes());
+    let old = c.olddirection.to_le_bytes();
+    field(fields, format!("{prefix}.olddirection"), old);
+    field(
+        fields,
+        format!("{prefix}.stasis"),
+        [u8::from(c.direction == 0)],
+    );
+    field(fields, format!("{prefix}.active_slot"), [c.active_slot]);
 }
 
 /// DSIM46 `map.texture_heights` (`crate::lines::texture_bytes`), after the other

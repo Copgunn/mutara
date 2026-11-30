@@ -44,6 +44,9 @@ pub struct Wire30Pending {
 const WALK: [i16; 17] = [
     -1, 3, 10, 13, 19, 30, 37, 56, 58, 59, 73, 74, 75, 77, 87, 89, 104,
 ];
+/// The walk-over specials built so far (steps 2 and 3): the crushers 73 and 77,
+/// the crushing floor 56 and the stop lines 74 and 89.
+const BUILT: [i16; 5] = [56, 73, 74, 77, 89];
 /// The switch specials wire 30 adds (p_switch.c:323-652), and the -1 line, whose
 /// front-side use finds no case and returns true.
 const SWITCH: [i16; 6] = [-1, 14, 21, 29, 61, 102];
@@ -67,7 +70,7 @@ pub(crate) fn pending(special: i16, trigger: LineTrigger) -> Result<(), Wire30Pe
         LineTrigger::Use => &SWITCH,
         LineTrigger::Shoot => &GUN,
     };
-    if list.contains(&special) {
+    if list.contains(&special) && !(trigger == LineTrigger::Cross && BUILT.contains(&special)) {
         Err(Wire30Pending { special, trigger })
     } else {
         Ok(())
@@ -91,6 +94,19 @@ pub(crate) fn texture_bytes(table: &[([u8; 8], i16)]) -> Vec<u8> {
 pub(crate) enum Fault {
     /// `slime5`: sector special 5 damages 5 (p_spec.c:1026).
     Slime5,
+    /// `slow73`: the slow crusher does not slow on a crushed step
+    /// (p_ceilng.c:154).
+    Slow73,
+    /// `fast77`: the fast crusher slows to 1/8 too (p_ceilng.c:151).
+    Fast77,
+    /// `stop74`: a fast-crusher line does not restart stopped ceilings
+    /// (p_ceilng.c:186).
+    Stop74,
+    /// `crush56`: the undo of a rising floor's last step does not crush
+    /// (p_floor.c:104).
+    Crush56,
+    /// `drpun`: a player's DR use does not write `direction` (p_doors.c:433).
+    Drpun,
 }
 #[cfg(test)]
 thread_local! {

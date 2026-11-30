@@ -244,8 +244,9 @@ fn play(item: &Item, check: bool) -> Play {
 
 /// A refusal: the session tic, the special and its trigger.
 type End = Option<(usize, i16, LineTrigger)>;
-/// Each item's end at this step (pull request 2, step 1): the session tic its
-/// first wire-30 special refuses (capture `N` kept, every capture before it equal
+/// Each item's end at this step (pull request 2, steps 2 and 3: the crushers,
+/// the crushing floor and the stop lines built): the session tic its first
+/// wire-30 special not built yet refuses (capture `N` kept, every capture before it equal
 /// to the genuine engine's), or `None` for the whole run.
 const EXPECTED: [(&str, End); 19] = [
     ("MINUS1", Some((29, -1, LineTrigger::Use))),
@@ -259,14 +260,14 @@ const EXPECTED: [(&str, End); 19] = [
     ("RAISE30", Some((25, 30, LineTrigger::Cross))),
     ("LAC37", Some((25, 37, LineTrigger::Cross))),
     ("RAISE58", Some((24, 58, LineTrigger::Cross))),
-    ("CRUSH73", Some((25, 73, LineTrigger::Cross))),
-    ("CRUSH77", Some((25, 77, LineTrigger::Cross))),
-    ("STOP74", Some((24, 73, LineTrigger::Cross))),
-    ("CRUSH56", Some((25, 56, LineTrigger::Cross))),
+    ("CRUSH73", None),
+    ("CRUSH77", None),
+    ("STOP74", None),
+    ("CRUSH56", None),
     ("LIGHT13", Some((24, 13, LineTrigger::Cross))),
     ("GUN24", Some((24, 24, LineTrigger::Shoot))),
     ("SECT45", None),
-    ("DRCRUSH", Some((24, 73, LineTrigger::Cross))),
+    ("DRCRUSH", None),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this

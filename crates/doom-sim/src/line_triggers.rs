@@ -133,12 +133,13 @@ pub(crate) enum Crosser {
 }
 /// Whether `P_CrossSpecialLine` clears `special` for `crosser` (the admitted W1
 /// lines crossed by a player; cleared even when their `EV_*` started nothing):
-/// 36, 38 and 109, and under the Episode 1 policy 2, 5, 8, 16, 22 and 35.
+/// 36, 38 and 109, under the Episode 1 policy 2, 5, 8, 16, 22 and 35, and under
+/// wire 30 56 (p_spec.c:694-698).
 pub(crate) fn clears(crosser: Crosser, special: i16) -> bool {
     crosser == Crosser::Player
         && matches!(
             special,
-            LINE_FLOOR_TURBO | LINE_FLOOR_LOWEST | LINE_DOOR_BLAZE | 2 | 5 | 8 | 16 | 22 | 35
+            LINE_FLOOR_TURBO | LINE_FLOOR_LOWEST | LINE_DOOR_BLAZE | 2 | 5 | 8 | 16 | 22 | 35 | 56
         )
 }
 
@@ -216,6 +217,23 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
         }
         (Crosser::Player, 35) => {
             starter.light_turn_on(line, 35)?;
+        }
+        // Wire 30 (each starter refuses outside it): the crushers (p_spec.c:792-795,
+        // 812-815), the crushing floor (694-698), the stop lines (797-800, 862-865).
+        (Crosser::Player, 73) => {
+            starter.do_ceiling(line, crate::CeilingKind::CrushAndRaise)?;
+        }
+        (Crosser::Player, 77) => {
+            starter.do_ceiling(line, crate::CeilingKind::FastCrushAndRaise)?;
+        }
+        (Crosser::Player, 74) => {
+            starter.ceiling_crush_stop(line)?;
+        }
+        (Crosser::Player, 56) => {
+            starter.do_floor(line, FloorKind::RaiseFloorCrush)?;
+        }
+        (Crosser::Player, 89) => {
+            starter.stop_plat(line)?;
         }
         // Wire 26 (only its load rules admit these lines): the walk exits, for any
         // thing whose `player` is set, alive or dead (p_spec.c:502-503 tests

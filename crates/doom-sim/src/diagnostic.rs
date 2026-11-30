@@ -2592,7 +2592,8 @@ impl<'a> Diagnostic<'a> {
             5 => {
                 mover(2)?;
                 sector(15)?;
-                (5..=7).contains(&event[14])
+                // DSIM46: a ceiling (9).
+                (5..=7).contains(&event[14]) || (self.lines && event[14] == 9)
             }
             6 => {
                 // DSIM40: `A_BossDeath`'s `EV_DoFloor` (4) names no line (65535)
@@ -2607,6 +2608,8 @@ impl<'a> Diagnostic<'a> {
                 // DSIM39: `EV_BuildStairs` (5) and `EV_DoDonut` (6) too.
                 (1..=4).contains(&event[2])
                     || (matches!(self.version, 39 | 40) && (5..=6).contains(&event[2]))
+                    // DSIM46: `EV_DoCeiling` (7).
+                    || (self.lines && event[2] == 7)
             }
             7 => {
                 sector(2)?;

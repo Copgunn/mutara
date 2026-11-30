@@ -69,6 +69,11 @@ struct Kinds {
     nearest: bool,
     /// `raiseToNearestAndChange` plat (S1 20, W1 22).
     change: bool,
+    /// Wire 30: a crusher (WR 73, 77), a ceiling between its floor plus 8 and
+    /// its ceiling.
+    crusher: bool,
+    /// Wire 30: `raiseFloorCrush` (W1 56).
+    raise_crush: bool,
 }
 impl Kinds {
     fn door(self) -> bool {
@@ -78,7 +83,8 @@ impl Kinds {
         [
             self.door().then_some(Family::Door),
             (self.lift || self.change).then_some(Family::Plat),
-            (self.turbo || self.lowest || self.raise || self.nearest).then_some(Family::Floor),
+            (self.turbo || self.lowest || self.raise || self.nearest || self.raise_crush)
+                .then_some(Family::Floor),
         ]
         .into_iter()
         .flatten()
@@ -504,7 +510,17 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
             crate::teleport::LINE_TELEPORT if teleport => {}
             // Wire 26: the walk exits move no sector (p_spec.c:677-680, 760-763).
             LINE_WALK_EXIT | LINE_WALK_SECRET_EXIT if walk_exits => {}
-            // Wire 30: no family until each special's behaviour is built.
+            // Wire 30: the crushers and the crushing floor (the stop lines 74
+            // and 89 move nothing), then the specials not built yet (no family).
+            special @ (56 | 73 | 77) if lines => {
+                for i in tagged(map, line.tag) {
+                    if special == 56 {
+                        kinds[i].raise_crush = true;
+                    } else {
+                        kinds[i].crusher = true;
+                    }
+                }
+            }
             special if lines && crate::lines::admitted(special) => {}
             SCROLLING_WALL if back.is_none() || two_sided_scrollers => scrollers += 1,
             LINE_DOOR_DR => kinds[back.ok_or(MapScaleError::DoorLine)?].dr = true,
@@ -778,11 +794,17 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
                 let hi = c[i][1];
                 changed |= widen(&mut c[i], lo, hi);
             }
-            if k.raise {
-                // P_FindLowestCeilingSurrounding, at most the own ceiling.
+            if k.raise || k.raise_crush {
+                // P_FindLowestCeilingSurrounding, at most the own ceiling (minus 8
+                // for raiseFloorCrush).
                 let hi = c[i][1];
                 let lo = f[i][0];
                 changed |= widen(&mut f[i], lo, hi);
+            }
+            if k.crusher {
+                // Down to the floor plus 8 (a step past a lower ceiling raises it
+                // there) and back to the ceiling it had.
+                changed |= widen(&mut c[i], f[i][0] + 8, f[i][1] + 8);
             }
             if k.nearest || k.change {
                 // P_FindNextHighestFloor: a neighbour floor (or the own floor).
@@ -845,8 +867,12 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
         if k.open || k.close30 {
             delta = delta.max(2);
         }
-        if k.raise || k.nearest || k.change {
+        if k.raise || k.nearest || k.change || k.raise_crush {
             delta = delta.max(1);
+        }
+        if k.crusher {
+            // A fitting thing pushed down under a crusher's step (speed 2 at most).
+            delta = delta.max(2);
         }
         if k.close30 {
             delta = delta.max(c[i][1].saturating_sub(f[i][0]));
