@@ -280,3 +280,7 @@ pub(crate) fn lower_and_change_end(
     s.floorpic = floor.texture;
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "episode2_floors_tests.rs"]
+mod tests;

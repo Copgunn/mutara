@@ -1,5 +1,6 @@
 //! Wire 30 (`PlayerMonstersEpisode2V1`, DSIM46) against the genuine engine on the
-//! 19 line and sector special items of the M7a investigation §8.1. The goldens,
+//! 19 line and sector special items of the M7a investigation §8.1 and the seven
+//! floor items of `tools/reference/wire30_wad.py` (step 6). The goldens,
 //! `tests/reference/wire30_state.txt`, come from `tools/reference/wire30_goldens.py`:
 //! the genuine Episode 2 runner (strict build; its dump sets are those pinned in
 //! `tests/reference/e2_genuine.txt`) and the independent DSIM46 encoder; no Rust
@@ -7,8 +8,10 @@
 //!
 //! **Inputs.** The items' WADs and demos are generated, not committed: the
 //! comparisons read them from the directory `WIRE30_INPUTS` names, written by
-//! `python3 tools/reference/e2_wad.py --out DIR` (digests in
-//! `tests/reference/e2_inputs.txt`), and are `#[ignore]`d without it (CI runs them
+//! `python3 tools/reference/e2_wad.py --out DIR` and
+//! `python3 tools/reference/wire30_wad.py --out DIR` (digests in
+//! `tests/reference/e2_inputs.txt` and `wire30_inputs.txt`), and are `#[ignore]`d
+//! without it (CI runs them
 //! with the variable set). WAD paths starting `tests/` are the repository's.
 //!
 //! **The episode.** Each item is a room in an Episode 2 map slot whose demo names
@@ -45,12 +48,18 @@ struct Item {
 }
 /// A `V` row: variant, item, first differing DSIM46 capture, the variant's digest.
 type Variant = (String, String, Option<usize>, String);
+/// A `U` row: item, sanitizer build, captures it wrote before its stop.
+type Stop = (String, String, usize);
 
 fn golden() -> (Vec<Item>, Vec<Variant>) {
+    let (items, variants, _) = golden_stops();
+    (items, variants)
+}
+fn golden_stops() -> (Vec<Item>, Vec<Variant>, Vec<Stop>) {
     let text = std::fs::read_to_string(repo("tests/reference/wire30_state.txt")).expect("golden");
     let mut lines = text.lines();
     assert_eq!(lines.next(), Some("#schema,DOOM-WIRE30-STATE-v1"));
-    let (mut items, mut variants) = (Vec::<Item>::new(), Vec::new());
+    let (mut items, mut variants, mut stops) = (Vec::<Item>::new(), Vec::new(), Vec::new());
     for line in lines.filter(|l| !l.starts_with('#')) {
         let f: Vec<&str> = line.split(',').collect();
         match f[0] {
@@ -72,10 +81,11 @@ fn golden() -> (Vec<Item>, Vec<Variant>) {
                 f[4].parse().ok(),
                 f[5].to_owned(),
             )),
+            "U" => stops.push((f[1].to_owned(), f[2].to_owned(), f[5].parse().expect(line))),
             _ => panic!("row {line}"),
         }
     }
-    (items, variants)
+    (items, variants, stops)
 }
 const SKILLS: [Skill; 5] = [
     Skill::Baby,
@@ -242,37 +252,60 @@ fn play(item: &Item, check: bool) -> Play {
     p
 }
 
-/// A refusal: the session tic, the special and its trigger.
-type End = Option<(usize, i16, LineTrigger)>;
-/// Each item's end at this step (pull request 2, steps 2 to 5: the crushers,
-/// the crushing floor, the stop lines, the close and switch doors and the plats
-/// 10, 21, 14 and 87 built): the session tic its first
-/// wire-30 special not built yet refuses (capture `N` kept, every capture before it equal
-/// to the genuine engine's), or `None` for the whole run.
-const EXPECTED: [(&str, End); 19] = [
-    ("MINUS1", Some((29, -1, LineTrigger::Use))),
+/// A refusal: the session tic and the error.
+type End = Option<(usize, SimError)>;
+const fn pending(tic: usize, special: i16, trigger: LineTrigger) -> End {
+    Some((
+        tic,
+        SimError::Wire30Pending(Wire30Pending { special, trigger }),
+    ))
+}
+const fn stop(tic: usize, stop: Wire30Stop) -> End {
+    Some((tic, SimError::Wire30Stop(stop)))
+}
+/// Each item's end at this step (pull request 2, steps 2 to 6: the crushers,
+/// the crushing floor, the stop lines, the close and switch doors, the plats
+/// 10, 21, 14 and 87 and the floors 19, 102, 37, 30, 58 and 59 built): the
+/// session tic it refuses (capture `N` kept, every capture before it equal to
+/// the genuine engine's): a wire-30 special not built yet, or where the
+/// original reads `newspecial` never written (LACEARLY, at the end of the move,
+/// Q-p_floor-242b), overflows (RAISE30P: p_floor.c:399, where the sanitizer
+/// builds stop, `U` rows) or depends on a switch (D2NEP, D2NEU: ruling D2, at the
+/// 30's tic, pressed or not); `None` for the whole run.
+const EXPECTED: [(&str, End); 26] = [
+    ("MINUS1", pending(29, -1, LineTrigger::Use)),
     ("CLOSE3", None),
     ("CLOSE75", None),
     ("SW29", None),
     ("PLAT10", None),
     ("PLAT14", None),
     ("PERP87", None),
-    ("LOWER19", Some((25, 19, LineTrigger::Cross))),
-    ("RAISE30", Some((25, 30, LineTrigger::Cross))),
-    ("LAC37", Some((25, 37, LineTrigger::Cross))),
-    ("RAISE58", Some((24, 58, LineTrigger::Cross))),
+    ("LOWER19", None),
+    ("RAISE30", None),
+    ("LAC37", None),
+    ("RAISE58", None),
     ("CRUSH73", None),
     ("CRUSH77", None),
     ("STOP74", None),
     ("CRUSH56", None),
-    ("LIGHT13", Some((24, 13, LineTrigger::Cross))),
-    ("GUN24", Some((24, 24, LineTrigger::Shoot))),
+    ("LIGHT13", pending(24, 13, LineTrigger::Cross)),
+    ("GUN24", pending(24, 24, LineTrigger::Shoot)),
     ("SECT45", None),
     ("DRCRUSH", None),
+    ("LACEARLY", stop(89, Wire30Stop::NoModel)),
+    ("LACFAR", None),
+    ("RAISE30Z", None),
+    (
+        "RAISE30P",
+        Some((25, SimError::MapScale(MapScaleError::Arithmetic))),
+    ),
+    ("D2EQ", None),
+    ("D2NEP", stop(24, Wire30Stop::SwitchTexture)),
+    ("D2NEU", stop(24, Wire30Stop::SwitchTexture)),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
-/// step; the refusals are the specials not built yet, each with the state kept.
+/// step, each refusal with the state kept.
 #[test]
 #[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py --out DIR"]
 fn wire_30_equals_the_genuine_engine_up_to_each_items_end() {
@@ -289,10 +322,7 @@ fn wire_30_equals_the_genuine_engine_up_to_each_items_end() {
             p.refusal,
             p.difference
         );
-        let got = p.refusal.map(|(tic, e)| match e {
-            SimError::Wire30Pending(w) => (tic, w.special, w.trigger),
-            e => panic!("{name}: refused at {tic} with {e:?}"),
-        });
+        let got = p.refusal;
         let whole = end.is_some() || p.digests.len() == item.captures.len();
         if p.difference.is_some() || got != end || !whole {
             wrong.push(name);
@@ -324,8 +354,9 @@ fn the_slime5_fault_is_caught_at_the_variants_capture() {
     eprintln!("planted slime5: SECT45 caught at capture {k}");
 }
 
-/// The golden's shape, without the inputs: 19 items in [`EXPECTED`]'s order, a
-/// digest per projected capture, and a `V` row for SECT45's `slime5`.
+/// The golden's shape, without the inputs: 26 items in [`EXPECTED`]'s order, a
+/// digest per projected capture, a `V` row for SECT45's `slime5` and for each
+/// floor fault, and RAISE30P's two `U` rows one capture past its refusal tic.
 #[test]
 fn the_wire_30_golden_lists_the_items_and_the_slime5_row() {
     let (items, variants) = golden();
@@ -340,6 +371,27 @@ fn the_wire_30_golden_lists_the_items_and_the_slime5_row() {
         variants
             .iter()
             .any(|v| v.0 == "slime5" && v.1 == "SECT45" && v.2.is_some())
+    );
+    for (_, name, item) in
+        FLOOR_FAULTS
+            .iter()
+            .chain(&[(lines::Fault::Lacbound, "lacbound", "LACFAR")])
+    {
+        assert!(
+            variants
+                .iter()
+                .any(|v| v.0 == *name && v.1 == *item && v.2.is_some())
+        );
+    }
+    let (_, _, stops) = golden_stops();
+    let tic = EXPECTED
+        .iter()
+        .find(|e| e.0 == "RAISE30P")
+        .and_then(|e| e.1)
+        .map(|e| e.0);
+    assert_eq!(
+        stops,
+        ["overflow", "address"].map(|b| ("RAISE30P".to_owned(), b.to_owned(), tic.unwrap() + 1))
     );
 }
 
@@ -408,4 +460,72 @@ fn the_door_and_plat_faults_are_caught_at_their_variants_captures() {
         assert_eq!(p.digests[k], *d, "{name}: the variant's capture");
         eprintln!("planted {name}: {item} caught at capture {k}");
     }
+}
+
+/// The planted faults of the floors (step 6), each the Rust form of the variant
+/// of the same name in `e2_goldens.py` (lower19, tex0, lacbreak, copy59) or
+/// `wire30_goldens.py` (lacbound, maxint30, side1): fault, variant, item.
+const FLOOR_FAULTS: [(lines::Fault, &str, &str); 7] = [
+    (lines::Fault::Lower19, "lower19", "LOWER19"),
+    (lines::Fault::Tex0, "tex0", "RAISE30"),
+    (lines::Fault::Lacbreak, "lacbreak", "LAC37"),
+    (lines::Fault::Copy59, "copy59", "RAISE58"),
+    (lines::Fault::Lacbound, "lacbound", "LACEARLY"),
+    (lines::Fault::Maxint30, "maxint30", "RAISE30Z"),
+    (lines::Fault::Side1, "side1", "D2EQ"),
+];
+
+/// `lower19` (p_floor.c:295), `tex0` (385, 391), `lacbreak` (423), `copy59`
+/// (369), `lacbound` (411), `maxint30` (374) and `side1` (390): with each
+/// planted, the port first differs from the genuine engine at the variant's `V`
+/// row capture of its item, and there equals the variant's DSIM46 capture.
+/// `lacbound` on LACFAR finds no model, so the faulty port refuses the tic that
+/// made the variant's capture ([`Wire30Stop::NoModel`]): caught there too.
+/// (`swbot`, D2NEP's variant, first differs one capture after the port's D2
+/// refusal, which is pinned by [`EXPECTED`].)
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
+fn the_floor_faults_are_caught_at_their_variants_captures() {
+    let (items, variants) = golden();
+    let row = |name: &str, item: &str| {
+        let (_, _, k, d) = variants
+            .iter()
+            .find(|v| v.0 == name && v.1 == item)
+            .unwrap_or_else(|| panic!("the {name} row"));
+        (k.expect("a differing capture"), d.clone())
+    };
+    for (fault, name, item) in FLOOR_FAULTS {
+        let (k, d) = row(name, item);
+        let it = items.iter().find(|i| i.name == item).expect(item);
+        let p = lines::with_fault(fault, || play(it, false));
+        assert_eq!(p.difference, Some(k), "{name}: first differing capture");
+        assert_eq!(p.digests[k], d, "{name}: the variant's capture");
+        eprintln!("planted {name}: {item} caught at capture {k}");
+    }
+    let (k, _) = row("lacbound", "LACFAR");
+    let it = items.iter().find(|i| i.name == "LACFAR").expect("LACFAR");
+    let p = lines::with_fault(lines::Fault::Lacbound, || play(it, false));
+    assert_eq!(
+        p.refusal,
+        Some((k - 1, SimError::Wire30Stop(Wire30Stop::NoModel)))
+    );
+    assert_eq!(
+        p.difference, None,
+        "every capture taken equals the genuine engine's"
+    );
+    eprintln!(
+        "planted lacbound: LACFAR refused at tic {} (capture {k})",
+        k - 1
+    );
+    let (k, _) = row("swbot", "D2NEP");
+    let tic = EXPECTED
+        .iter()
+        .find(|e| e.0 == "D2NEP")
+        .and_then(|e| e.1)
+        .map(|e| e.0);
+    assert_eq!(
+        tic,
+        Some(k - 1),
+        "swbot first differs at the capture D2 refuses"
+    );
 }
