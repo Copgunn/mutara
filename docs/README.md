@@ -202,7 +202,10 @@ original evidence and former guide contents with exact-byte copies and digests.
 - [M6b Nightmare skill and the original's pause investigation](M6B_REFERENCE_INVESTIGATION.md) (phase 1, merged as pull
   request #88: the C facts of every Nightmare site and of the pause, the genuine-engine items that ran them, what the Rust code
   would need, and decisions N1–N11 with the owner's rulings).
-- Wire 29, Nightmare, respawn, fast and the original's pause (draft PR #89): [observations](validation/WIRE29.md),
+- [M7a Episode 2 investigation](M7A_REFERENCE_INVESTIGATION.md) (phase 1: a census of the nine maps as counts, the C facts of
+  every monster, weapon, item and special Episode 2 adds and of the episode itself, the genuine-engine items that ran them,
+  what the Rust code lacks, and decisions K1–K12 for the owner).
+- Wire 29, Nightmare, respawn, fast and the original's pause (PR #89, merged 2026-11-28): [observations](validation/WIRE29.md),
   [support](COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause) and
   [DSIM45 and the session formats](STATE_FORMAT.md#dsim-v45--wire-29-nightmare-and-the-originals-pause).
 - Wire 27, the wrapping `P_InterceptVector`: [observations](validation/WIRE27.md),

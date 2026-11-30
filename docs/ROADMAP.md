@@ -405,18 +405,19 @@ commits and CI belong to GitHub. See
 
 ## Current milestone
 
-The current milestone is **M6a: Episode 1 from start to finish, in one session** (the intermission, the next map and
-the finale of Episode 1), which lands in two parts by the owner's ruling of 2026-11-22. **Part 1** (the level chain) is
-merged: [PR #65](https://github.com/Copgunn/DOOM/pull/65), 2026-11-23, with the held-keys fix
-([PR #79](https://github.com/Copgunn/DOOM/pull/79)) merged the same day. **Part 2** (the finale and the melt
-pictures) is merged (pull request #80, 2026-11-25) after it passed the owner's hand test on 2026-11-24
-([record](validation/M6A.md#9-the-owners-hand-test-of-9e3734ae-and-his-five-sessions-against-the-genuine-engine-2026-11-24)); a follow-up (pull request #84, merged 2026-11-25) ends the session on a refused victory-tic frame and adds mutation-survivor tests. The easy skills and E1M7 on skill 3 are **wire 28**, in progress as the draft
-[PR #86](https://github.com/Copgunn/DOOM/pull/86) (below). M6b, Nightmare and the original's pause, is **wire 29**, built on the draft
-[PR #89](https://github.com/Copgunn/mutara/pull/89) (below). Both are
-described under [Later](#later), with the merged M4b to M5d milestones before them. The items of the
+The current milestone is **M7a: Episode 2, The Shores of Hell** (E2M1 to E2M9, played as exactly as Episode 1 is
+now). The name is proposed and waits for the owner (decision K1). **Phase 1**, the investigation, is written
+(2026-11-29): a census of the nine maps as counts, the C facts of everything Episode 2 adds, 55 synthetic items run in
+the genuine engine with a CI step that checks them, and decisions K1 to K12 for the owner, in the
+[investigation note](M7A_REFERENCE_INVESTIGATION.md). No Rust behaviour changed. Today's build refuses all nine maps at
+load: they need 38 thing types and 23 line specials it does not have. Phase 2 starts after the owner's rulings; the note
+proposes wires 30 to 32 and four pull requests.
+
+Before it: M6a (Episode 1 as one session, with the finale, the easy skills and E1M7 on skill 3, wires 26 to 28) and M6b
+(Nightmare, `-fast`, `-respawn` and the original's pause, wire 29) are merged; both are described under
+[Later](#later), with the merged M4b to M5d milestones before them. The items of the
 [vanilla completeness checklist](#vanilla-completeness-checklist) that waited for a ruling were ruled on on
-2026-11-21 (declined, or in M6b, or in a later milestone the owner will name). Exact review
-state belongs to GitHub.
+2026-11-21 (declined, or in M6b, or in a later milestone the owner will name). Exact review state belongs to GitHub.
 
 ## Open follow-ups and plans from earlier milestones
 
@@ -513,11 +514,11 @@ The entries marked merged below are done; they keep their place here because thi
   performance milestone below).
 - **M4c (proposed, pending the owner): superseded by the owner's rulings of 2026-11-21.** It proposed pause, easy
   skill and the reborn reload as an admitted transition. By the rulings, pause goes to M6b below, and easy skills
-  and the reborn reload to M6a (the reborn reload merged with part 1, PR #65; easy skills were not in part 2, merged 2026-11-25, and are wire 28, draft PR #86); no M4c will be made. Level transitions stay a
+  and the reborn reload to M6a (the reborn reload merged with part 1, PR #65; easy skills were not in part 2, merged 2026-11-25, and are wire 28, PR #86, merged 2026-11-26); no M4c will be made. Level transitions stay a
   later direction.
 - **M6b, nightmare skill and the original's pause (named by the owner's ruling of 2026-11-21; phase 1, the
   [investigation note](M6B_REFERENCE_INVESTIGATION.md) and the genuine-engine items, merged as pull request #88; the owner ruled on
-  decisions N1 to N11 on 2026-11-26; phase 2 is wire 29, built on the draft PR #89, below).**
+  decisions N1 to N11 on 2026-11-26; phase 2 is wire 29, merged as PR #89 on 2026-11-28, below).**
   Nightmare: respawning monsters (`P_NightmareRespawn`, `p_mobj.c:356-409`, with its trigger at `p_mobj.c:452-470`
   and the unchanged reaction time at `p_mobj.c:503-504`), fast monsters and the skill's other sites
   (the spawn option bit `p_mobj.c:743-751`; the skill limit and the respawn and fast set-up in `G_InitNew`,
@@ -675,7 +676,7 @@ The entries marked merged below are done; they keep their place here because thi
   sessions that wire 26 refuses ([rule](COMPATIBILITY.md#wire-27-the-wrapping-p_interceptvector),
   [evidence](validation/WIRE27.md)). Not done, by the owner's rulings:
   - **Refused caller and wrap-class pairs are known gaps for a later wire**; the E1M8 finale is expected, not guaranteed.
-  - **Wire 28:** the easy skills and E1M7 on skill 3, [built on the draft PR #86](COMPATIBILITY.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)
+  - **Wire 28:** the easy skills and E1M7 on skill 3, [merged as PR #86 on 2026-11-26](COMPATIBILITY.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)
     (see the Wire 28 item below). PR #80 (M6a part 2, merged 2026-11-25) ran its finale-and-melt session on wire 27.
   - **A later pull request audits what the old certificate argument covers** (**done in draft PR #87, 2026-11-26**:
     [record](validation/AUDIT1.md)). It added tests, tools, synthetic goldens and CI steps, and no engine line. Results: the sector-11 cap
@@ -697,7 +698,7 @@ The entries marked merged below are done; they keep their place here because thi
   - **A `doom-play` wall-clock test** (`a_stalled_disk_keeps_the_queue_bounded_and_loses_no_tic`) failed once on macOS
     in an unrelated run; **changed in draft PR #87** (the measurement, not the bound or the assertions;
     [AUDIT1 section 7](validation/AUDIT1.md#7-the-flaky-doom-play-wall-clock-test)).
-- **Wire 28: the easy skills and E1M7 on skill 3 (draft PR #86, 2026-11-25).** `PlayerMonstersEpisode1V6`, `DSIM` 44, `DSES` 3: skills
+- **Wire 28: the easy skills and E1M7 on skill 3 (PR #86, merged 2026-11-26).** `PlayerMonstersEpisode1V6`, `DSIM` 44, `DSES` 3: skills
   0 and 1 (double ammunition and half damage at skill 0), the Demon bite taking the sector-11 cap, and E1M7 on skill 3 through spawn rule S'' and
   the monster escape witness; `doom-play` plays skills 0 to 3 and refuses nightmare. Built and compared with the genuine engine on twelve
   synthetic items, SKILL0 and SKILL1, and locally on E1M7 at skill 3, the owner's five sessions of 2026-11-25, the 61 committed recordings replayed on skills 0 and 1 (2026-11-26, [§5.3](validation/WIRE28.md#53-real-maps-on-skills-0-and-1)) and the owner's hand test of 2026-11-26 (E1M7 on skill 3, E1M8 to the finale on skills 0 and 1; [§5.4](validation/WIRE28.md#54-e1m8-on-the-easy-skills))
@@ -705,7 +706,7 @@ The entries marked merged below are done; they keep their place here because thi
   [source note](M6A_REFERENCE_INVESTIGATION.md#8-wire-28-the-easy-skills-and-e1m7-on-skill-3-source-investigation-2026-11-25)). Not done, by design:
   the witness is a refuse-the-tic stop, not the original's behaviour, and no recorded run has reached it; three engine questions were ruled on by the owner on 2026-11-26 (a direct monster spawn follows S''; `DSES` 3 refuses a skill byte its level does not have; `damage_actor` without the sector-11 cap stays, a known divergence: [record §12](validation/WIRE28.md#12-the-owners-rulings-of-2026-11-26)); nightmare is M6b; the wires 23 to 27
   keep the bite divergence ([COMPATIBILITY](COMPATIBILITY.md#silent-divergence-in-wires-23-to-27-the-bite-on-a-sector-of-special-11)).
-- **Wire 29: Nightmare, `-respawn`, `-fast` and the original's pause (M6b phase 2, draft PR #89, 2026-11-27).** `PlayerMonstersEpisode1V7`, `DSIM` 45,
+- **Wire 29: Nightmare, `-respawn`, `-fast` and the original's pause (M6b phase 2, PR #89, merged 2026-11-28).** `PlayerMonstersEpisode1V7`, `DSIM` 45,
   `DSES` 4, `DDSP` 5, `DSND` 4 and demo version 4: skill 4 (double ammunition, spawn bit, reaction time, the fast table, both `A_Chase` rules, the corpse
   respawn), the two options, kills above the level total, the pause (command byte, paused tic, turbo message, the stopped level with its picture and
   sound calls) and the block-walk's wrapping step sum; `doom-play` plays skills 0 to 4 with `--respawn`, `--fast` and the Pause key (`P` too under modern bindings;
@@ -715,6 +716,13 @@ The entries marked merged below are done; they keep their place here because thi
   freed respawned corpse (four readers: the dead player's turn, a monster's chase, a barrel's explosion, a missile's contact) is a refuse-the-tic stop (`FreedRead`), not the original's behaviour, and a non-vanilla option to play on is decision D50, for a later milestone; the other fast-table histories wait for menus, saves and cheats;
   mutation testing of the diff is done, six survivors answered ([record §12](validation/WIRE29.md#12-mutation-testing)); cheats are not in
   this milestone, and no Nightmare lockout exists; the independent read's eight findings are answered in [record §17](validation/WIRE29.md#17-the-independent-read-eight-findings).
+- **M7a, Episode 2 (current; phase 1 written 2026-11-29, decisions K1 to K12 wait for the owner; see the
+  [investigation note](M7A_REFERENCE_INVESTIGATION.md)).** The Cacodemon, the Lost Soul and the Cyberdemon; the plasma
+  rifle, cells, skull keys, berserk and invulnerability; crushers, stop lines, perpetual lifts, close doors and the
+  other line specials Episode 2 uses; a game started on episode 2, the secret route through E2M9, the boss death on
+  E2M8, the Episode 2 intermission, sky and finale; both game modes. Proposed split (decision K2): wire 30 lines and
+  movers, wire 31 things, wire 32 monsters, then the episode in the session, one pull request each. Nothing of it is
+  built in Rust yet.
 - **Simulation follow-up (decided: the THING-loading truncation is closed under wire 25 only).** `P_LoadThings` ends the
   whole THINGS loop at the first Doom II type (doomednums 64-69, 71, 84, 88, 89) when `gamemode != commercial`
   (p_setup.c:317-337). Wire 25 (decision T4, confirmed 2026-11-18) stops loading there, with a synthetic map and
@@ -755,10 +763,12 @@ and in [COMPATIBILITY](COMPATIBILITY.md) on 2026-11-21:
 - **done (M…)**: delivered by that milestone, within the support and limits COMPATIBILITY gives it. "Baseline"
   means the merged foundations at the top of [Done](#done).
 - **partly done (M…)**: what is done, then what is not.
-- **in M6a (wire 28, draft PR #86)** and **in M6b**: the milestone the owner's rulings of 2026-11-21 name for the item
-  (see [Later](#later)). M6a part 2 and its follow-up merged on 2026-11-25 (pull requests #80 and #84): the finale and the melt are marked "(M6a part 2)"; the easy skills and E1M7 on skill 3 (wire 28) are built on the draft PR #86 and not yet merged; what part 1 delivered
+- **in M6a (wire 28, PR #86, merged 2026-11-26)** and **in M6b**: the milestone the owner's rulings of 2026-11-21 name for the item
+  (see [Later](#later)). M6a part 2 and its follow-up merged on 2026-11-25 (pull requests #80 and #84): the finale and the melt are marked "(M6a part 2)"; the easy skills and E1M7 on skill 3 (wire 28) merged as PR #86 on 2026-11-26; what part 1 delivered
   ([PR #65](https://github.com/Copgunn/DOOM/pull/65), merged 2026-11-23) is marked "(M6a part 1)". Two broader directions under Later are
   also named where they apply: "M4 — Demo compatibility" and the M3e direction for moving sectors.
+- **in M7a**: Episode 2 ([Current milestone](#current-milestone)); "phase 1 investigated" means read in the source and, where the
+  row says so, run in the genuine engine on synthetic items, with nothing built in Rust yet (rows updated 2026-11-29).
 - **in a later milestone, to be named by the owner**: ruled in on 2026-11-21, no milestone named yet.
 - **not started**: no milestone is named for it yet. It is not optional; it waits for the owner to name one.
 - **declined by the owner's ruling (2026-11-21)**: code in the source that is a separate DOS program, a separate
@@ -880,17 +890,17 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | --- | --- | --- |
 | Skill: Hurt Me Plenty (medium) | `p_mobj.c:743-751` | done (M3h9c, M4a) |
 | Skill: Ultra-Violence (hard) | `p_mobj.c:743-751` | done (M4b) |
-| Skills: I'm Too Young To Die (double ammunition, half damage) and Hey, Not Too Rough | `p_mobj.c:743-751`, `p_inter.c:95-101`, `p_inter.c:799-800` | partly done (M6a, wire 28, draft PR #86): skills 0 and 1 built and compared on synthetic items, the session items and, locally, the 61 recordings replayed on both skills (63 demos each; none reached the E1M8 victory) and the owner's hand test of 2026-11-26, which reached the E1M8 finale on both skills ([WIRE28 §5.4](validation/WIRE28.md#54-e1m8-on-the-easy-skills)) ([COMPATIBILITY](COMPATIBILITY.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)); the owner ruled them into M6a on 2026-11-21 and parts 1 and 2 merged without them |
-| Skill: Nightmare: fast monsters, respawning monsters, double ammunition, its own chase rules | `g_game.c:1379-1380`, `g_game.c:1416-1436`, `p_mobj.c:356-409` (`P_NightmareRespawn`), `p_mobj.c:452-470`, `p_mobj.c:503-504`, `p_enemy.c:672` (`A_Chase`), `p_enemy.c:719-720`, `p_enemy.c:738-742`, `m_menu.c:898` | in M6b (owner's ruling, 2026-11-21); investigated in phase 1 ([note](M6B_REFERENCE_INVESTIGATION.md)); built in wire 29 (draft PR #89) and compared with the genuine engine on synthetic items, and on real maps ([rule](COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause), [evidence](validation/WIRE29.md)) |
+| Skills: I'm Too Young To Die (double ammunition, half damage) and Hey, Not Too Rough | `p_mobj.c:743-751`, `p_inter.c:95-101`, `p_inter.c:799-800` | partly done (M6a, wire 28, PR #86, merged 2026-11-26): skills 0 and 1 built and compared on synthetic items, the session items and, locally, the 61 recordings replayed on both skills (63 demos each; none reached the E1M8 victory) and the owner's hand test of 2026-11-26, which reached the E1M8 finale on both skills ([WIRE28 §5.4](validation/WIRE28.md#54-e1m8-on-the-easy-skills)) ([COMPATIBILITY](COMPATIBILITY.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)); the owner ruled them into M6a on 2026-11-21 and parts 1 and 2 merged without them |
+| Skill: Nightmare: fast monsters, respawning monsters, double ammunition, its own chase rules | `g_game.c:1379-1380`, `g_game.c:1416-1436`, `p_mobj.c:356-409` (`P_NightmareRespawn`), `p_mobj.c:452-470`, `p_mobj.c:503-504`, `p_enemy.c:672` (`A_Chase`), `p_enemy.c:719-720`, `p_enemy.c:738-742`, `m_menu.c:898` | in M6b (owner's ruling, 2026-11-21); investigated in phase 1 ([note](M6B_REFERENCE_INVESTIGATION.md)); built in wire 29 (PR #89, merged 2026-11-28) and compared with the genuine engine on synthetic items, and on real maps ([rule](COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause), [evidence](validation/WIRE29.md)) |
 | A new game: the skill and episode limits of each game mode, the random reset, each episode's sky | `g_game.c:1345`, `g_game.c:1365` (`G_InitNew`) | partly done (M4b, M5b): a new game straight onto an Episode 1 map on medium or hard; the rest not started |
 | The level exit and the secret exit | `g_game.c:1002`, `g_game.c:1009` | done (M3h8, M4a, M6a part 1): the exit tic completes and is recorded; under wire 26 the session goes on to the intermission, under wires 1-25 the next tic is still refused ([COMPATIBILITY](COMPATIBILITY.md#episode-1-as-one-session-m6a)) |
 | Finishing a level: the players finish, statistics and par times go to the intermission | `g_game.c:779`, `g_game.c:978-998`, `g_game.c:1020` | partly done (M6a part 1): one player, Episode 1 ([COMPATIBILITY](COMPATIBILITY.md#episode-1-as-one-session-m6a)); the rest not started |
 | The next map: the normal order, the secret level and the way back, Doom II's maps 15, 31 and 32 | `g_game.c:1064-1110`, `g_game.c:1147-1179` | partly done (M6a part 1): Episode 1's order, E1M3's secret exit to E1M9 and the way back to E1M4 ([COMPATIBILITY](COMPATIBILITY.md#episode-1-as-one-session-m6a)); after E1M8 the finale follows (M6a part 2); the other episodes and Doom II not started |
 | What the player carries to the next map (health, armour, weapons, ammunition, backpack) and loses (keys, powers) | `g_game.c:779-792`, `p_mobj.c:642` | done (M6a part 1), on skills 2 and 3 ([COMPATIBILITY](COMPATIBILITY.md#episode-1-as-one-session-m6a)) |
-| Every Episode 1 map on every skill (E1M1-E1M9 x skills 0-4): each pair loads and plays, with no thing refused at spawn | `p_mobj.c:743-751` (the skill spawn bits) | partly done (M4b, M5b): skills 2 and 3 load on 17 of the 18 pairs and E1M7 on skill 3 is refused at load, skills 0 and 1 are not admitted, skill 4 is not admitted ([the table](COMPATIBILITY.md#skills-and-maps-load-table)); under wire 28 (draft PR #86) skills 0 and 1 are admitted and E1M7 on skill 3 loads, skill 4 is admitted under wire 29 (draft PR #89; real-map runs equal the genuine engine, [evidence](validation/WIRE29.md)). Milestones, confirmed by the owner on 2026-11-21: **M6a** for skills 0-3 (its load report for all 36 pairs, naming the refusing thing and rule for each refusal, comes before easy skills are admitted; if M6a's size cap is reached first, the owner names the milestone the remainder moves to, and nothing is dropped) and **M6b** for skill 4. Proving a refused spawn takes: (a) the thing and the bound that refuses it (M6a's report); (b) a source investigation of what linuxdoom-1.10 does for that case, cited by file:line; (c) a synthetic scene reproducing it, run through the genuine engine and Rust in CI; (d) admission under a new explicit configuration (wire 26; wires 1-25 keep refusing, their rules are frozen); (e) real-map runs on that map and skill compared tic for tic, locally |
-| A monster or a corpse ending up behind a one-sided wall, with the game continuing: a move is refused only when the thing's box would straddle a one-sided line, so a thing whose box already overlaps such a wall can be carried wholly behind it in one move, for example by the thrust of damage | `p_map.c:189-212` (`PIT_CheckLine`), `p_mobj.c:137-164` (`P_XYMovement`), `p_inter.c:817-831` (the damage thrust) | not started, milestone to be named by the owner: not optional. By the owner's ruling of 2026-11-21, M6a (not in its merged parts 1 and 2; with E1M7 on skill 3 under wire 28, draft PR #86) admits such a monster at spawn under its new configuration only and refuses the tic, with the state preserved, if a move would put its centre behind the walls; that refusal is a declared limit, not this behaviour. Built in wire 28 as the monster escape witness ([COMPATIBILITY](COMPATIBILITY.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)). Its size and a proposed milestone follow M6a's investigation |
+| Every Episode 1 map on every skill (E1M1-E1M9 x skills 0-4): each pair loads and plays, with no thing refused at spawn | `p_mobj.c:743-751` (the skill spawn bits) | partly done (M4b, M5b): skills 2 and 3 load on 17 of the 18 pairs and E1M7 on skill 3 is refused at load, skills 0 and 1 are not admitted, skill 4 is not admitted ([the table](COMPATIBILITY.md#skills-and-maps-load-table)); under wire 28 (PR #86, merged 2026-11-26) skills 0 and 1 are admitted and E1M7 on skill 3 loads, skill 4 is admitted under wire 29 (PR #89 (merged 2026-11-28); real-map runs equal the genuine engine, [evidence](validation/WIRE29.md)). Milestones, confirmed by the owner on 2026-11-21: **M6a** for skills 0-3 (its load report for all 36 pairs, naming the refusing thing and rule for each refusal, comes before easy skills are admitted; if M6a's size cap is reached first, the owner names the milestone the remainder moves to, and nothing is dropped) and **M6b** for skill 4. Proving a refused spawn takes: (a) the thing and the bound that refuses it (M6a's report); (b) a source investigation of what linuxdoom-1.10 does for that case, cited by file:line; (c) a synthetic scene reproducing it, run through the genuine engine and Rust in CI; (d) admission under a new explicit configuration (wire 26; wires 1-25 keep refusing, their rules are frozen); (e) real-map runs on that map and skill compared tic for tic, locally |
+| A monster or a corpse ending up behind a one-sided wall, with the game continuing: a move is refused only when the thing's box would straddle a one-sided line, so a thing whose box already overlaps such a wall can be carried wholly behind it in one move, for example by the thrust of damage | `p_map.c:189-212` (`PIT_CheckLine`), `p_mobj.c:137-164` (`P_XYMovement`), `p_inter.c:817-831` (the damage thrust) | not started, milestone to be named by the owner: not optional. By the owner's ruling of 2026-11-21, M6a (not in its merged parts 1 and 2; with E1M7 on skill 3 under wire 28, PR #86, merged 2026-11-26) admits such a monster at spawn under its new configuration only and refuses the tic, with the state preserved, if a move would put its centre behind the walls; that refusal is a declared limit, not this behaviour. Built in wire 28 as the monster escape witness ([COMPATIBILITY](COMPATIBILITY.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)). Its size and a proposed milestone follow M6a's investigation |
 | Death and the reborn reload | `p_user.c:182` (`P_DeathThink`), `g_game.c:800`, `g_game.c:924` (`G_DoReborn`) | done (M3h9c, M6a part 1): the death view and the reborn request; the reload in a `doom-play` session under wire 26 ([COMPATIBILITY](COMPATIBILITY.md#episode-1-as-one-session-m6a)) |
-| The original's pause: the Pause key, the pause command in the demo, the stopped game, the pause picture, paused music | `g_game.c:426-430`, `g_game.c:561-565`, `g_game.c:698-712`, `p_tick.c:135-136`, `d_main.c:303-311`, `s_sound.c:497` | in M6b (owner's ruling, 2026-11-21); investigated in phase 1 ([note](M6B_REFERENCE_INVESTIGATION.md)); built in wire 29 (draft PR #89): the Pause key (and `P` under modern bindings) sends the command, compared on synthetic items, frames, sound and the owner's hand test ([rule](COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause), [evidence](validation/WIRE29.md)); `doom-play`'s Esc pause stays the app's own (M5b) |
+| The original's pause: the Pause key, the pause command in the demo, the stopped game, the pause picture, paused music | `g_game.c:426-430`, `g_game.c:561-565`, `g_game.c:698-712`, `p_tick.c:135-136`, `d_main.c:303-311`, `s_sound.c:497` | in M6b (owner's ruling, 2026-11-21); investigated in phase 1 ([note](M6B_REFERENCE_INVESTIGATION.md)); built in wire 29 (PR #89, merged 2026-11-28): the Pause key (and `P` under modern bindings) sends the command, compared on synthetic items, frames, sound and the owner's hand test ([rule](COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause), [evidence](validation/WIRE29.md)); `doom-play`'s Esc pause stays the app's own (M5b) |
 | The turbo message | `g_game.c:671-679` | done (M4a) |
 | The game states and what each draws (level, intermission, finale, demo screen) | `g_game.c:605` (`G_Ticker`), `d_main.c:193` (`D_Display`) | partly done (M5b, M6a parts 1 and 2): the level, Episode 1's intermission and Episode 1's finale ([COMPATIBILITY](COMPATIBILITY.md#episode-1-as-one-session-m6a)); the demo screen not started |
 
@@ -962,15 +972,17 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 
 | What | C files | Status |
 | --- | --- | --- |
-| The Lost Soul | `p_enemy.c:1419` (`A_SkullAttack`) | not started |
-| The Cacodemon | `p_enemy.c:950` (`A_HeadAttack`) | not started |
-| The Cyberdemon | `p_enemy.c:969`, `p_enemy.c:1759`, `p_enemy.c:1765` | not started |
+| The Lost Soul | `p_enemy.c:1419` (`A_SkullAttack`) | in M7a (phase 1 investigated and run in the genuine engine; not built) |
+| The Cacodemon | `p_enemy.c:950` (`A_HeadAttack`) | in M7a (phase 1 investigated and run in the genuine engine; not built) |
+| The Cyberdemon | `p_enemy.c:969`, `p_enemy.c:1759`, `p_enemy.c:1765` | in M7a (phase 1 investigated and run in the genuine engine; not built) |
 | The Spider Mastermind | `p_enemy.c:821`, `p_enemy.c:882`, `p_enemy.c:1765` | not started |
-| The boss deaths of E2M8, E3M8, E4M6 and E4M8 | `p_enemy.c:1609` (`A_BossDeath`) | partly done (M4b): E1M8's; the rest not started |
-| The plasma rifle and the BFG 9000 | `p_pspr.c:564`, `p_pspr.c:578`, `p_pspr.c:781`, `p_pspr.c:818` | not started |
-| Items wire 24 does not admit: berserk, invulnerability, skull keys, cells | `p_inter.c:339` (`P_TouchSpecialThing`) | not started |
-| The skies of episodes 2-4 | `g_game.c:1464-1479` | not started |
-| Switch textures by game mode (registered: episodes 1-2; retail: episode 1 only; commercial: all) | `p_switch.c:107-131` | partly done (M4a): the episode 1 list; a texture only in another list is refused (decision D3) |
+| The boss deaths of E2M8, E3M8, E4M6 and E4M8 | `p_enemy.c:1609` (`A_BossDeath`) | partly done (M4b): E1M8's; E2M8's is in M7a (phase 1 investigated; not built); the rest not started |
+| The plasma rifle and the BFG 9000 | `p_pspr.c:564`, `p_pspr.c:578`, `p_pspr.c:781`, `p_pspr.c:818` | the plasma rifle is in M7a (phase 1 investigated; not built); the BFG is not placed in Episode 2 and is not started |
+| Items wire 24 does not admit: berserk, invulnerability, skull keys, cells | `p_inter.c:339` (`P_TouchSpecialThing`) | in M7a (phase 1 investigated; not built) |
+| The skies of episodes 2-4, and the level load that replaces them in retail | `g_game.c:1464-1479`, `g_game.c:458-468` | episode 2's is in M7a (phase 1 investigated; not built); the rest not started |
+| Switch textures by game mode (registered: episodes 1-2; retail: episode 1 only; commercial: all) | `p_switch.c:107-131` | partly done (M4a): the episode 1 list; a texture only in another list is refused (decision D3); the episode 2 list by mode is in M7a (phase 1 investigated; not built) |
+| Episode 2's line specials that Episode 1 does not use: crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor types, two light types, a gun line | `p_ceilng.c:172`, `p_plats.c:139`, `p_doors.c:264`, `p_floor.c:260`, `p_lights.c:236` | in M7a (phase 1 investigated and run in the genuine engine; not built) |
+| Episode 2 as a game: the start on episode 2, the secret route through E2M9, the Episode 2 intermission and finale | `g_game.c:1386-1481`, `g_game.c:1097-1099`, `wi_stuff.c:240-251`, `f_finale.c:122-124` | in M7a (phase 1 investigated and run in the genuine engine; not built) |
 | Episode 4 (retail only) and the shareware limit of one episode | `g_game.c:1389-1403`, `m_menu.c:919-948` | not started |
 
 ### Doom II

@@ -3595,6 +3595,43 @@ python3 tools/local/wire29_real.py --iwad IWAD --work DIR --kind sessions --reco
 - **Fuzz campaigns** used `cargo +nightly fuzz run` with the default AddressSanitizer build, leak detection on, 601 seconds each, and a
   leak plant that must fail; options and counts are in the record's [section 11](validation/WIRE29.md#11-fuzzing-and-sanitizers).
 
+### M7a phase 1: the Episode 2 census and the genuine items
+
+Commands of M7a phase 1, the Episode 2 investigation. There is no Rust behaviour yet, so the only cargo command builds
+a load example. The facts are in the [M7a note](M7A_REFERENCE_INVESTIGATION.md). The genuine builds need a C compiler
+with the address and undefined-behaviour sanitizers.
+
+```sh
+# the synthetic IWADs, graphics and demo scripts: generated in memory and compared with tests/reference/e2_inputs.txt
+python3 tools/reference/e2_wad.py --check
+# the Episode 2 runner's contract against the regenerated driver text (writes nothing)
+python3 tools/reference/e2_build.py --check
+# the genuine engine: 55 items in the strict, overflow and address builds, the planted-fault variants, the observer and
+# scrub runs of the freed Lost Soul item and the two self-tests (--work is outside the repository)
+python3 tools/reference/e2_goldens.py --work DIR --check --selftest
+```
+
+- The three steps are in the "M6a genuine session" job of `rust.yml`.
+- The inputs are not committed: `e2_wad.py` generates them (our own maps and art, nothing from an IWAD) and
+  `tests/reference/e2_inputs.txt` pins each by digest.
+- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage.
+- To rewrite the goldens after a deliberate change, run `e2_goldens.py --work DIR --selftest` without `--check`; without
+  `--selftest` the two self-test rows are left out and the next check fails.
+
+**Local only: the census** (reads the owner's IWAD from a scratch copy, never in CI; prints counts and the names of
+id's own constants, nothing of the maps):
+
+```sh
+cargo +1.85.0 build --release -p doom-sim --example episode2_admission
+python3 -I tools/local/episode2_census.py --iwad IWAD --admission target/release/examples/episode2_admission [--episode 2] [--json OUT]
+```
+
+- `episode2_census.py` prints every thing type and every line and sector special of the episode per map, each marked
+  admitted by wire 29 or not; the lines that carry an episode 2 switch texture; whether the lumps and sky textures an
+  Episode 2 session looks up are present; and the demo lumps' headers. Its admitted marks are a reading of the Rust source; its
+  self-check exits 1 unless every type and special that Episode 1 spawns is in them.
+- `episode2_admission` loads each map on skills 0 to 4 through the wire 29 constructor and prints the first refusal.
+
 ## Mutation testing
 
 M4a used cargo-mutants 27.1.0 with cargo-nextest 0.9.151. These are separate
