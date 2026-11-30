@@ -455,6 +455,8 @@ fn the_wire_30_golden_lists_the_items_and_the_slime5_row() {
         ("slot1", "BUTTONS"),
         ("landfit", "LANDC"),
         ("landfit", "LANDM"),
+        ("swmode63", "SW63"),
+        ("swmode63", "SW63R"),
     ] {
         assert!(
             variants
@@ -736,4 +738,18 @@ fn wire_29_still_refuses_the_three_load_rule_maps() {
         );
         eprintln!("wire 29 refuses {name}: {}", refused.unwrap_or_default());
     }
+}
+
+/// Step 9's finding: an SR 63 (and an S1 11, not pressed) with an Episode 2
+/// switch texture loads under wire 30 in both modes, and with `swmode`
+/// (p_switch.c:115, the `wire30_goldens.py` variant `swmode63`) planted the port
+/// first differs from the genuine engine at the variant's `V` row capture of
+/// SW63 and SW63R (the press's texture flip, sound and button, or none).
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
+fn the_swmode_fault_is_caught_on_the_sr_63_items() {
+    faults_caught(&[
+        (lines::Fault::Swmode, "swmode63", "SW63"),
+        (lines::Fault::Swmode, "swmode63", "SW63R"),
+    ]);
 }
