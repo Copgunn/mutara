@@ -244,18 +244,19 @@ fn play(item: &Item, check: bool) -> Play {
 
 /// A refusal: the session tic, the special and its trigger.
 type End = Option<(usize, i16, LineTrigger)>;
-/// Each item's end at this step (pull request 2, steps 2 and 3: the crushers,
-/// the crushing floor and the stop lines built): the session tic its first
+/// Each item's end at this step (pull request 2, steps 2 to 5: the crushers,
+/// the crushing floor, the stop lines, the close and switch doors and the plats
+/// 10, 21, 14 and 87 built): the session tic its first
 /// wire-30 special not built yet refuses (capture `N` kept, every capture before it equal
 /// to the genuine engine's), or `None` for the whole run.
 const EXPECTED: [(&str, End); 19] = [
     ("MINUS1", Some((29, -1, LineTrigger::Use))),
-    ("CLOSE3", Some((25, 3, LineTrigger::Cross))),
-    ("CLOSE75", Some((24, 75, LineTrigger::Cross))),
-    ("SW29", Some((2, 61, LineTrigger::Use))),
-    ("PLAT10", Some((230, 10, LineTrigger::Cross))),
-    ("PLAT14", Some((2, 14, LineTrigger::Use))),
-    ("PERP87", Some((24, 87, LineTrigger::Cross))),
+    ("CLOSE3", None),
+    ("CLOSE75", None),
+    ("SW29", None),
+    ("PLAT10", None),
+    ("PLAT14", None),
+    ("PERP87", None),
     ("LOWER19", Some((25, 19, LineTrigger::Cross))),
     ("RAISE30", Some((25, 30, LineTrigger::Cross))),
     ("LAC37", Some((25, 37, LineTrigger::Cross))),
@@ -361,6 +362,41 @@ const CRUSHER_FAULTS: [(lines::Fault, &str, &str); 5] = [
 fn the_crusher_faults_are_caught_at_their_variants_captures() {
     let (items, variants) = golden();
     for (fault, name, item) in CRUSHER_FAULTS {
+        let (_, _, k, d) = variants
+            .iter()
+            .find(|v| v.0 == name && v.1 == item)
+            .unwrap_or_else(|| panic!("the {name} row"));
+        let k = k.expect("a differing capture");
+        let it = items.iter().find(|i| i.name == item).expect(item);
+        let p = lines::with_fault(fault, || play(it, false));
+        assert_eq!(p.difference, Some(k), "{name}: first differing capture");
+        assert_eq!(p.digests[k], *d, "{name}: the variant's capture");
+        eprintln!("planted {name}: {item} caught at capture {k}");
+    }
+}
+
+/// The planted faults of the items built at steps 4 and 5, each the Rust form of
+/// the `e2_goldens.py` variant of the same name (fault, variant, item).
+const DOOR_PLAT_FAULTS: [(lines::Fault, &str, &str); 7] = [
+    (lines::Fault::Close3, "close3", "CLOSE3"),
+    (lines::Fault::Close75, "close75", "CLOSE75"),
+    (lines::Fault::Sw29, "sw29", "SW29"),
+    (lines::Fault::Plat10, "plat10", "PLAT10"),
+    (lines::Fault::Plat14, "plat14", "PLAT14"),
+    (lines::Fault::Perpdraw, "perpdraw", "PERP87"),
+    (lines::Fault::Stopany, "stopany", "PERP87"),
+];
+
+/// `close3` (p_doors.c:156), `close75` (187), `sw29` (p_switch.c:403),
+/// `plat10` (p_spec.c:528), `plat14` (p_plats.c:199), `perpdraw` (246) and
+/// `stopany` (280): with each planted, the port first differs from the genuine
+/// engine at the variant's `V` row capture of its item, and there equals the
+/// variant's DSIM46 capture.
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py --out DIR"]
+fn the_door_and_plat_faults_are_caught_at_their_variants_captures() {
+    let (items, variants) = golden();
+    for (fault, name, item) in DOOR_PLAT_FAULTS {
         let (_, _, k, d) = variants
             .iter()
             .find(|v| v.0 == name && v.1 == item)

@@ -205,3 +205,7 @@ pub(crate) fn stage_clears(
     }
     Ok(())
 }
+
+#[cfg(test)]
+#[path = "episode2_movers_tests.rs"]
+mod tests;
