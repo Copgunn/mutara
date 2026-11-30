@@ -1,0 +1,231 @@
+#!/usr/bin/env python3
+"""Synthetic rooms and demos of the wire 30 genuine-engine items added at pull request 2, step 6 (floors): the search
+bound of floor 37 (Q-p_floor-411), floor 30 with no two-sided line (Q-p_floor-374) and the switch-list bottom textures
+of ruling D2 (docs/M7A_REFERENCE_INVESTIGATION.md sections 4.5 and 9).
+
+Everything is built by this tool with tools/reference/e2_wad.py's room builder, script format and WAD set (imported
+read-only; e2_wad.py is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files
+are generated, not committed: `files()` returns them, wire30_goldens.py writes them beside e2_wad.py's into its work
+directory, and tests/reference/wire30_inputs.txt (DOOM-WIRE30-INPUTS-v1) holds the SHA-256 of each, which --check
+compares byte for byte with a fresh generation.
+
+  w30.wad      an IWAD with the rooms of ROOMS in Episode 2 map slots (room order fixes sector order, and the builder
+               makes the lower sector index the front of every two-sided line).
+  w30_gfx.wad  a PWAD loaded after e2_gfx.wad by the D2NEP and D2NEU items only: e2_wad.py's TEXTURE1 with SW2COMM 64
+               high (SW1COMM stays 128), a switch pair of unequal heights.
+  <ITEM>.lmp   one version-110 demo per item (e2_wad.py's lump writer).
+
+`install()` registers ROOMS, ITEMS and the extra PWAD in e2_wad's tables in memory, for e2_goldens.run and
+wire30_goldens.py; `rooms_check()` restates P_GroupLines (p_setup.c:519-547) and the lowerAndChange search
+(p_floor.c:403-438) over each built map to assert that the 37 rooms reach the case they are for (design only: every
+expected value comes from the genuine engine).
+
+    wire30_wad.py                 write tests/reference/wire30_inputs.txt
+    wire30_wad.py --check         regenerate in memory and compare every digest (writes nothing)
+    wire30_wad.py --out DIR       write every file under DIR
+"""
+import argparse, hashlib, struct, sys
+from pathlib import Path
+
+sys.dont_write_bytecode = True
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools/reference'))
+import e2_wad as WAD             # noqa: E402  the room builder, script format and WAD set (read-only)
+import m6a_wad as W              # noqa: E402  the WAD writer (read-only)
+
+INPUTS, INPUTS_SCHEMA = ROOT / 'tests/reference/wire30_inputs.txt', 'DOOM-WIRE30-INPUTS-v1'
+GROUP, GFX = 'w30', 'w30_gfx.wad'
+hall, E = WAD.hall, WAD.E
+
+
+def lac_early():
+    """LACEARLY: a tagged sector S (64) whose first two-sided line leads to A (96, four lines) and whose fifth line
+    leads to B (0, the destination): the bound becomes A's four lines and the search ends before B (no model)."""
+    p = WAD.Room('lacearly', wall='M5WALLB')
+    a = hall(p, 'HALL', -64, 128, -64, 64)
+    b = hall(p, 'HALL2', 128, 256, -64, 64)
+    hall(p, 'S', 256, 384, 192, 320, floor=64, tag=1, fpic='M5FLAT4')
+    hall(p, 'A', 384, 448, 192, 320, floor=96)
+    hall(p, 'B', 192, 256, 256, 320, fpic='M5FLAT6', special=7)
+    p.special(a, b, (128, 0), 37, 1)
+    p.thing(0, 0, E, WAD.PLAYER)
+    return p
+
+
+def lac_far():
+    """LACFAR: a tagged sector S (0) whose only neighbour A (32) has six lines: the search reads past S's four lines
+    into A's, the next sector's in the buffer, and the front sector D (0) of A's first line, no neighbour of S, gives
+    S its flat and special."""
+    p = WAD.Room('lacfar', wall='M5WALLB')
+    a = hall(p, 'HALL', -64, 128, -64, 64)
+    b = hall(p, 'HALL2', 128, 256, -64, 64)
+    hall(p, 'D', 512, 576, 256, 320, fpic='M5FLAT6', special=7)
+    hall(p, 'S', 256, 384, 192, 320, tag=1, fpic='M5FLAT4')
+    hall(p, 'A', 384, 512, 192, 320, floor=32)
+    hall(p, 'C1', 384, 448, 320, 384, floor=48)
+    hall(p, 'C2', 448, 512, 320, 384, floor=48)
+    p.special(a, b, (128, 0), 37, 1)
+    p.thing(0, 0, E, WAD.PLAYER)
+    return p
+
+
+def raise30_alone(floor):
+    """RAISE30Z (floor -16), RAISE30P (floor 16): a W1 30 line tagged to a sector with no two-sided line."""
+    p = WAD.Room(f'raise30_{floor}', wall='M5WALLB')
+    a = hall(p, 'HALL', -64, 128, -64, 64)
+    b = hall(p, 'HALL2', 128, 256, -64, 64)
+    hall(p, 'ALONE', 256, 384, 192, 320, floor=floor, tag=1, fpic='M5FLAT4')
+    p.special(a, b, (128, 0), 30, 1)
+    p.thing(0, 0, E, WAD.PLAYER)
+    return p
+
+
+def d2_room():
+    """D2EQ, D2NEP, D2NEU: the raised sector's one two-sided line is an S1 102 switch (tagged to a step at 32 beside
+    the hall) whose front bottom texture is SW1COMM and back bottom M5W72; a W1 30 line behind the player."""
+    p = WAD.Room('d2', wall='M5WALLB')
+    h = hall(p, 'HALL', -64, 64, -64, 64)
+    w = hall(p, 'WEST', -320, -64, -64, 64)
+    r = hall(p, 'RAISE', 64, 192, -64, 64, ceil=256, tag=1, fpic='M5FLAT4')
+    hall(p, 'STEP', -64, 64, 64, 128, floor=32, tag=2, fpic='M5FLAT3')
+    p.special(h, w, (-64, 0), 30, 1)
+    p.special(h, r, (64, 0), 102, 2)
+    p.style(h, r, at=(64, 0), s0=dict(bottom='SW1COMM'), s1=dict(bottom='M5W72'))
+    p.thing(16, 0, E, WAD.PLAYER)
+    return p
+
+
+ROOMS = {GROUP: {'E2M1': lac_early, 'E2M2': lac_far, 'E2M3': lambda: raise30_alone(-16), 'E2M4': lambda: raise30_alone(16),
+                 'E2M5': d2_room}}
+PRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 30 -25 0 0 0', 'idle 120']
+ITEMS = {
+    'LACEARLY': WAD.item(GROUP, 1, ['cmd 20 25 0 0 0', 'idle 100'],
+                         'a W1 37 whose search bound becomes a four-line neighbour\'s and ends before the model (Q-p_floor-411)'),
+    'LACFAR': WAD.item(GROUP, 2, ['cmd 20 25 0 0 0', 'idle 20'],
+                       'a W1 37 whose search reads the next sector\'s lines and copies a foreign flat and special (Q-p_floor-411)'),
+    'RAISE30Z': WAD.item(GROUP, 3, ['cmd 20 25 0 0 0', 'idle 200'],
+                         'a W1 30 on a sector at -16 with no two-sided line: floor + MAXINT, one unit a tic (Q-p_floor-374)'),
+    'RAISE30P': WAD.item(GROUP, 4, ['cmd 20 25 0 0 0', 'idle 20'],
+                         'a W1 30 on a sector at 16 with no two-sided line: floor + MAXINT overflows (Q-p_floor-374)'),
+    'D2EQ': WAD.item(GROUP, 5, PRESS, 'ruling D2: an S1 102 switch with SW1COMM below pressed, then a W1 30 (pair heights equal)'),
+    'D2NEP': WAD.item(GROUP, 5, PRESS, 'ruling D2: the same with SW2COMM 64 high, pressed before the 30'),
+    'D2NEU': WAD.item(GROUP, 5, ['idle 7', 'cmd 30 -25 0 0 0', 'idle 120'], 'ruling D2: SW2COMM 64 high, the switch not pressed'),
+}
+EXTRA = {'D2NEP': [GFX], 'D2NEU': [GFX]}
+# The sanitizer builds' expected stop (wire30_goldens.py): the signed overflow of raiseToTexture's floor + MAXINT.
+STOPS = {'RAISE30P': 'p_floor.c'}
+# The sectors whose floor, flat and special each item's facts follow (wire30_goldens.py prints them).
+FACT_SECTORS = {'LACEARLY': 2, 'LACFAR': 3, 'RAISE30Z': 2, 'RAISE30P': 2, 'D2EQ': 2, 'D2NEP': 2, 'D2NEU': 2}
+
+
+def wads(name):
+    return WAD.wads(name) + EXTRA.get(name, [])
+
+
+def install():
+    """Registers the rooms, items and extra PWAD in e2_wad's tables in memory (the module file is not changed);
+    returns a function that undoes it."""
+    saved = WAD.wads
+    WAD.ROOMS.update(ROOMS); WAD.ITEMS.update(ITEMS)
+    WAD.wads = lambda name: saved(name) + EXTRA.get(name, [])
+    def undo():
+        WAD.wads = saved
+        for k in ROOMS: WAD.ROOMS.pop(k)
+        for k in ITEMS: WAD.ITEMS.pop(k)
+    return undo
+
+
+def gfx():
+    """e2_wad.py's TEXTURE1 with SW2COMM's maptexture_t height (offset 14) set to 64."""
+    t1 = bytearray(WAD.texture1()[1])
+    hits = [at for at in struct.unpack_from('<%di' % struct.unpack_from('<i', t1)[0], t1, 4) if t1[at:at + 8].rstrip(b'\0') == b'SW2COMM']
+    assert len(hits) == 1
+    struct.pack_into('<h', t1, hits[0] + 14, 64)
+    return W.wad(b'PWAD', [('TEXTURE1', bytes(t1))])
+
+
+# ------------------------------------------------------------- design checks (not expected values) ----------
+def parsed(room):
+    lumps = dict(WAD.map_lumps(room))
+    ld, sd, se = lumps['LINEDEFS'], lumps['SIDEDEFS'], lumps['SECTORS']
+    lines = [struct.unpack_from('<7h', ld, 14 * k) for k in range(len(ld) // 14)]
+    side_sector = [struct.unpack_from('<h', sd, 30 * k + 28)[0] for k in range(len(sd) // 30)]
+    floors = [struct.unpack_from('<h', se, 26 * k)[0] for k in range(len(se) // 26)]
+    groups = [[] for _ in floors]
+    for i, l in enumerate(lines):
+        f = side_sector[l[5]]; groups[f].append(i)
+        if l[6] != -1 and side_sector[l[6]] != f: groups[side_sector[l[6]]].append(i)
+    return lines, side_sector, floors, groups
+
+
+def lac_search(room, own):
+    """(destination, model or None or 'past', whether a model is among own's neighbours) of the 37 search."""
+    lines, ss, floors, groups = parsed(room)
+    other = lambda l, s: ss[l[6]] if ss[l[5]] == s else ss[l[5]]
+    nbrs = [other(lines[i], own) for i in groups[own] if lines[i][2] & 4]
+    dest = min([floors[own]] + [floors[n] for n in nbrs])
+    buf, base, sec, i = [x for g in groups for x in g], sum(len(g) for g in groups[:own]), own, 0
+    while i < len(groups[sec]):
+        if base + i >= len(buf): return dest, 'past', nbrs
+        l = lines[buf[base + i]]; i += 1
+        if l[2] & 4:
+            sec = other(l, own)
+            if floors[sec] == dest: return dest, sec, nbrs
+    return dest, None, nbrs
+
+
+def rooms_check():
+    dest, model, nbrs = lac_search(lac_early(), 2)
+    assert model is None and 4 in nbrs, ('LACEARLY must end early before its neighbour B', dest, model, nbrs)
+    dest, model, nbrs = lac_search(lac_far(), 3)
+    assert model == 2 and 2 not in nbrs, ('LACFAR must copy the foreign sector D', dest, model, nbrs)
+    for floor in (-16, 16):
+        lines, ss, floors, groups = parsed(raise30_alone(floor))
+        assert not any(lines[i][2] & 4 for i in groups[2]), 'the 30 sector has no two-sided line'
+
+
+def files():
+    rooms_check()
+    out = {f'{GROUP}.wad': W.wad(b'IWAD', W.R.framing() + [x for slot, build in sorted(ROOMS[GROUP].items())
+                                                           for x in [(slot, b'')] + WAD.map_lumps(build())]),
+           GFX: gfx()}
+    undo = install()
+    try:
+        for name in ITEMS:
+            assert len(name) <= 8, name
+            out[f'{name}.lmp'] = WAD.lump(name)[0]
+    finally: undo()
+    return out
+
+
+def inputs_text(fs):
+    return f'#schema,{INPUTS_SCHEMA}\n#columns,file,bytes,sha256\n' + ''.join(
+        f'{n},{len(b)},{hashlib.sha256(b).hexdigest()}\n' for n, b in sorted(fs.items()))
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
+    ap.add_argument('--check', action='store_true')
+    ap.add_argument('--out', type=Path, help='write every generated file under DIR')
+    a = ap.parse_args()
+    fs = files()
+    if a.out:
+        out = a.out.resolve()
+        if out == ROOT or ROOT in out.parents: sys.exit('--out must lie outside the repository')
+        out.mkdir(parents=True, exist_ok=True)
+        for n, b in fs.items(): (out / n).write_bytes(b)
+        print(f'wrote {len(fs)} files under {out}')
+        return 0
+    text = inputs_text(fs)
+    if a.check:
+        if not INPUTS.exists() or INPUTS.read_text() != text:
+            print(f'{INPUTS.relative_to(ROOT)} differs from the regenerated files'); return 1
+        print(f'{len(fs)} generated files match their digests ({len(ITEMS)} items)')
+        return 0
+    INPUTS.write_text(text)
+    print(f'wrote {INPUTS.relative_to(ROOT)} ({len(fs)} files)')
+    return 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())
