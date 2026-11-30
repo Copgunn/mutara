@@ -6,7 +6,7 @@ The behavioural authority is the original id Software Linux DOOM 1.10 at `a77dfb
 
 Each fact is labelled. **(run)**: seen in the genuine engine, built from the original source by the Episode 2 runner ([§8.1](#81-the-genuine-side-built-in-this-phase)), in a committed synthetic item whose golden is checked in CI. **(run, local)**: seen in the genuine engine or by a local tool on the owner's IWAD, counts only; it cannot be reproduced from the repository alone, except where the sentence names a committed tool. **(run, Rust)**: seen in the Rust load example `episode2_admission` or the load probe of [§1.3](#13-what-todays-wire-29-load-does-with-each-map), on the owner's IWAD. **(census)**: a count taken locally from the owner's IWAD; counts only are committed. **(read)**: read in the C or Rust source and not run. **(inferred)**: reasoned from cited lines.
 
-**Status (2026-11-29, America/Los_Angeles).** Phase 1 is written and the genuine-engine side is built: 55 synthetic items, each run in the strict, overflow and address builds and 9 also rendered, 62 planted-fault variants (66 rows), an observer and two scrub builds for the freed read, and 2 self-tests, all in CI's M6a genuine session job ([§8.1](#81-the-genuine-side-built-in-this-phase)). Decisions K1 to K12 in [§9](#9-decisions-for-the-owner) wait for the owner; the Rulings table is empty. Not built in Phase 1: everything in the Rust crates, and the state digests of the new wires, which wait on K2.
+**Status (2026-11-29, America/Los_Angeles).** Phase 1 is written and the genuine-engine side is built: 55 synthetic items, each run in the strict, overflow and address builds and 9 also rendered, 62 planted-fault variants (66 rows), an observer and two scrub builds for the freed read, and 2 self-tests, all in CI's M6a genuine session job ([§8.1](#81-the-genuine-side-built-in-this-phase)). Decisions K1 to K12 in [§9](#9-decisions-for-the-owner) were ruled by the owner on 2026-11-29; the Rulings table records them. Not built in Phase 1: everything in the Rust crates, and the state digests of the new wires, which wait on K2.
 
 ## Summary
 
@@ -560,14 +560,14 @@ Not nearer in Episode 2 in these runs (Episode 1, Episode 2, limit): visplanes 5
 
 **Left out, and what it waits on.** The Cyberdemon's overlap at its edge (the fault would be in p_local.h, which the variant build does not recompile); a Lost Soul under Nightmare respawn (it leaves no corpse); the locks 27, 28, 32 and 33; running the rifle out of cells; damage of 1000 or more; crusher blood crossing a line; a monster's shot at a 46 line; shooting the -1 line and the line in a monster's `spechit`; the `MAXINT` case of 30 (undefined in C for a floor above 0: it needs a declared adapter or a refusal, which waits on K6); floor 37's search bound (Q-p_floor-411: no item pins it in this phase and `LAC37` does not reach it; it waits on pull request 2, where the item is built before the special is admitted). **State digests** over the new wires' schemas are not built: their shape waits on K2; the dumps they will be projected from are pinned now by digest, so Phase 2 adds encoders and no new genuine run.
 
-**CI.** One step in CI's existing "M6a genuine session" job runs `e2_wad.py --check`, `e2_build.py --check` and `e2_goldens.py --work DIR --check --selftest`. Wall time on this 12-core machine, binaries built and run on ext4: 104 s and 121 s, with other agents' jobs running (load average about 1.5 before each run), and 1 min 43.8 s in the independent reviewer's run (load average about 0.4 to 1.2). None is a performance measurement in the sense of AGENTS, which asks for an idle machine; they are figures for the CI job's budget only. It was not measured on the GitHub runner.
+**CI.** One step in CI's existing "M6a genuine session" job runs `e2_wad.py --check`, `e2_build.py --check` and `e2_goldens.py --work DIR --check --selftest`. Wall time on this 12-core machine, binaries built and run on ext4: 104 s and 121 s, with other agents' jobs running (load average about 1.5 before each run), and 1 min 43.8 s in the independent reviewer's run (load average about 0.4 to 1.2). None is a performance measurement in the sense of AGENTS, which asks for an idle machine; they are figures for the CI job's budget only. On the GitHub runner the step took 39 s (05:33:56 to 05:34:35 UTC on 2026-11-30, step 16 of the "M6a genuine session" job of run 46359288058, read from the job's step timestamps on 2026-11-29).
 
 ### 8.2 Phase 2 evidence
 
 1. **Synthetic items against the genuine engine, in CI.** The items of §8.1 through an independent `DSIM` encoder for each new wire, state for state; the session, sound and frame streams as they are; each planted fault as a Rust test that a port behaving like the variant is caught at the recorded place. The state digests are not built now: their shape depends on K2 (which wire carries what).
 2. **Scripted runs of the nine maps, local only.** Recordings in the manner of the Episode 1 scripts (`tests/reference/e1m*_scripts`): for each of E2M1 to E2M9 an idle run, a walk to the exit and a fight, on skill 3, with our own commands and no IWAD data in the files; then the routes that matter to the episode: the secret exit of E2M5 to E2M9 and back to E2M6, each crusher, perpetual lift and stop line of E2M2 and E2M4, the skull-key doors of E2M6 and E2M9, an invulnerability and a berserk pickup, the Cyberdemon on E2M8 killed (the finale) and E2M8 with the player dead when the boss dies. About 45 recordings. Each is then replayed on skills 0 to 4, with `-fast`, `-respawn` and inserted pauses, as wire 29's 61 were, **in both game modes** (K4). Counts and digests only.
 3. **The IWAD's `DEMO2`** (E2M2, skill 3), with its version byte patched in scratch as decision I5 did for `DEMO1`, in both modes, at the simulation level and as a session.
-4. **The real-map replay tool** is one new local tool for the whole milestone, `tools/local/m7a_real.py`. It reuses the kept genuine digests through `tools/local/wire29_genuine.py` itself, imported first as that module requires and **not copied or edited**: an edit would change its own source, which is in every kept entry's key, and so discard the entries. What Episode 2 needs differently (the projection reads `E1M{map}` at six places in the frozen tools, and the demo writer sets episode byte 1) goes into a new projection module that takes the episode from the session's `L` row; the module is loaded before a run and so enters the key by the audit hook, with no list kept by hand. The new tool passes the episode and the mode as key fields. **One fixed `--work` folder for the milestone**, `~/scratch/m7a/real`, used by every pull request of it, so the genuine side of a recording is run once. By the owner's ruling of 2026-11-29, every figure quoted in an evidence record comes from a `--no-cache` run at that record's final head; warm passes are for the work in between.
+4. **The real-map replay tool** is one new local tool, `tools/local/episode_real.py`, named for no milestone and taking the episode as a parameter (`--episode`), so that Episodes 3 and 4 reuse it (the owner's added ruling of 2026-11-29; the file name is this note's choice). It reuses the kept genuine digests through `tools/local/wire29_genuine.py` itself, imported first as that module requires and **not copied or edited**: an edit would change its own source, which is in every kept entry's key, and so discard the entries. What Episode 2 needs differently (the projection reads `E1M{map}` at six places in the frozen tools, and the demo writer sets episode byte 1) goes into a new projection module that takes the episode from the session's `L` row; the module is loaded before a run and so enters the key by the audit hook, with no list kept by hand. The new tool passes the episode and the mode as key fields. **One fixed `--work` folder for the milestone**, `~/scratch/m7a/real`, used by every pull request of it, so the genuine side of a recording is run once. By the owner's ruling of 2026-11-29, every figure quoted in an evidence record comes from a `--no-cache` run at that record's final head; warm passes are for the work in between.
 5. **The job cap trial.** On the first warm full pass the tool is run once with `--jobs 8`, alone on the machine, with the peak memory of the whole process tree measured and reported next to the same pass at 5. The committed cap stays 5 until the owner rules.
 6. **Restore and continue**: save and restore during a charge, on the tic of a slam, between a Lost Soul's death and its removal, with a crusher parked by its stop line, with a perpetual lift stopped, during invulnerability's blink, and across the load into E2M9 and back.
 7. **Fuzz targets** for every new reader (each new `DSIM` version, `DSES`, `DDSP`, `DSND` and the demo reader), seeded from the goldens, with a coverage-guided campaign and a sanitizer campaign each, and a planted leak that must fail.
@@ -582,22 +582,23 @@ Each has the facts, the options with their cost, and one recommendation. Nothing
 
 ### Rulings
 
-(empty: for the owner's answers)
+The owner's rulings of 2026-11-29 (America/Los_Angeles).
 
 | Decision | Ruling |
 | --- | --- |
-| K1 | |
-| K2 | |
-| K3 | |
-| K4 | |
-| K5 | |
-| K6 | |
-| K7 | |
-| K8 | |
-| K9 | |
-| K10 | |
-| K11 | |
-| K12 | |
+| K1 | M7a. |
+| K2 | Option (a): the five pull requests as written. |
+| K3 | Option (a): follow the source in both modes and keep the existing probe. The launch line must say plainly which mode is running and that retail shows the Episode 1 sky and unchanging switch pictures on Episode 2. |
+| K4 | Option (a): registered is an evidence target beside retail. |
+| K5 | Keep wire 29's rule: stop at the first read after the free. Wire 32 counts the freed reads on the real recordings and reports them. D50 stays open until the owner sees those counts. |
+| K6 | Option (a): the table as written. |
+| K7 | Option (a), follow, on one condition: wire 32 must include a genuine-engine item that shows a thing overlapping the Cyberdemon's edge, with a planted fault. If the variant build cannot recompile a header fault, it is extended so that it can. |
+| K8 | Option (a) for all three load rules. |
+| K9 | `doom-play --episode 2`, and option (i): the session ends at the finale. |
+| K10 | Option (a): one hand test, in pull request 5. |
+| K11 | Option (a): `DEMO2`'s version byte is patched in scratch. |
+| K12 | Ceilings of 13,200, 9,000, 13,800 and 11,400 lines for pull requests 2 to 5. |
+| Added | The real-map replay tool planned for wire 32 gets an episode-neutral name and takes the episode as a parameter, so that Episodes 3 and 4 reuse it. It is not named for M7a ([§8.2](#82-phase-2-evidence) item 4). |
 
 **K1. The milestone's name.** Facts: the roadmap names milestones M*n* with a letter per part; M6a was Episode 1 as one session and M6b Nightmare and the pause. Options: (a) **M7a**, Episode 2, leaving M7b for Episode 3 and M7c for Episode 4; (b) M6c, as a third part of M6. **Recommendation: (a).** M6 was "Episode 1, complete"; a new episode is a new number, and its parts (the wires of K2) are named by wire, as wires 27 to 29 were. This note, the roadmap and the quirk rows say M7a; a different ruling is a rename of one file and a search.
 
