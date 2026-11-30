@@ -230,7 +230,8 @@ pub enum Wire30Stop {
     SwitchTexture,
     /// A bottom texture that names no texture of the table, which
     /// `R_TextureNumForName` refuses at load (r_data.c:716-728); at construction,
-    /// a sidedef or switch-list texture missing from the table ([`admit_mode`]).
+    /// a sidedef texture or a texture of the game mode's switch list missing from
+    /// the table (`P_LoadSideDefs`, `P_InitSwitchList`).
     UnknownTexture,
     /// At construction: a game mode wire 30 does not admit (shareware,
     /// commercial or indetermined; ruling R3).
