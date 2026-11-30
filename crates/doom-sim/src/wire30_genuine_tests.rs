@@ -1,7 +1,8 @@
 //! Wire 30 (`PlayerMonstersEpisode2V1`, DSIM46) against the genuine engine on the
 //! 19 line and sector special items of the M7a investigation §8.1, its SWBLUE and
 //! SWBLUER (§5.8), the seven floor items of `tools/reference/wire30_wad.py` (step
-//! 6) and its four game-mode items (ruling R3). Each item runs in the game mode
+//! 6), its four game-mode items (ruling R3) and its two step-7 items (MINUS1M,
+//! GUN24B). Each item runs in the game mode
 //! of its `I` row, which the constructor is given. The goldens,
 //! `tests/reference/wire30_state.txt`, come from `tools/reference/wire30_goldens.py`:
 //! the genuine Episode 2 runner (strict build; its dump sets are those pinned in
@@ -263,27 +264,18 @@ fn play(item: &Item, check: bool) -> Play {
 
 /// A refusal: the session tic and the error.
 type End = Option<(usize, SimError)>;
-const fn pending(tic: usize, special: i16, trigger: LineTrigger) -> End {
-    Some((
-        tic,
-        SimError::Wire30Pending(Wire30Pending { special, trigger }),
-    ))
-}
 const fn stop(tic: usize, stop: Wire30Stop) -> End {
     Some((tic, SimError::Wire30Stop(stop)))
 }
-/// Each item's end at this step (pull request 2, steps 2 to 6: the crushers,
-/// the crushing floor, the stop lines, the close and switch doors, the plats
-/// 10, 21, 14 and 87 and the floors 19, 102, 37, 30, 58 and 59 built): the
-/// session tic it refuses (capture `N` kept, every capture before it equal to
-/// the genuine engine's): a wire-30 special not built yet, or where the
-/// original reads `newspecial` never written (LACEARLY, at the end of the move,
+/// Each item's end (every wire-30 special built, steps 2 to 7): the session tic
+/// it refuses (capture `N` kept, every capture before it equal to the genuine
+/// engine's) where the original reads `newspecial` never written (LACEARLY, at the end of the move,
 /// Q-p_floor-242b), overflows (RAISE30P: p_floor.c:399, where the sanitizer
 /// builds stop, `U` rows) or depends on a switch (D2NEP, D2NEU: ruling D2, at the
 /// 30's tic, pressed or not; D2BLUE: SW1BLUE is a switch in registered, ruling R3,
 /// while D2BLUER, retail, runs whole); `None` for the whole run.
-const EXPECTED: [(&str, End); 32] = [
-    ("MINUS1", pending(29, -1, LineTrigger::Use)),
+const EXPECTED: [(&str, End); 34] = [
+    ("MINUS1", None),
     ("CLOSE3", None),
     ("CLOSE75", None),
     ("SW29", None),
@@ -298,8 +290,8 @@ const EXPECTED: [(&str, End); 32] = [
     ("CRUSH77", None),
     ("STOP74", None),
     ("CRUSH56", None),
-    ("LIGHT13", pending(24, 13, LineTrigger::Cross)),
-    ("GUN24", pending(24, 24, LineTrigger::Shoot)),
+    ("LIGHT13", None),
+    ("GUN24", None),
     ("SECT45", None),
     ("DRCRUSH", None),
     ("SWBLUE", None),
@@ -318,6 +310,8 @@ const EXPECTED: [(&str, End); 32] = [
     ("SWE2R", None),
     ("D2BLUE", stop(24, Wire30Stop::SwitchTexture)),
     ("D2BLUER", None),
+    ("MINUS1M", None),
+    ("GUN24B", None),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -582,4 +576,40 @@ fn the_swmode_fault_is_caught_at_its_variants_captures() {
             it.mode
         );
     }
+}
+
+/// With each planted fault of `faults` (fault, variant, item), the port first
+/// differs from the genuine engine at the variant's `V` row capture of its item,
+/// with no refusal, and there equals the variant's DSIM46 capture.
+fn faults_caught(faults: &[(lines::Fault, &str, &str)]) {
+    let (items, variants) = golden();
+    for &(fault, name, item) in faults {
+        let (_, _, k, d) = variants
+            .iter()
+            .find(|v| v.0 == name && v.1 == item)
+            .unwrap_or_else(|| panic!("the {name} row of {item}"));
+        let k = k.expect("a differing capture");
+        let it = items.iter().find(|i| i.name == item).expect(item);
+        let p = lines::with_fault(fault, || play(it, false));
+        assert_eq!(p.refusal.map(|r| r.0), None, "{name}: no refusal");
+        assert_eq!(p.difference, Some(k), "{name}: first differing capture");
+        assert_eq!(p.digests[k], *d, "{name}: the variant's capture");
+        eprintln!("planted {name}: {item} caught at capture {k}");
+    }
+}
+
+/// `lights104` (p_lights.c:258), `gun24` (p_spec.c:985, on GUN24 and on the
+/// shotgun blast of GUN24B), `minus1` (p_map.c:1099) and `spechit1` (p_map.c:240,
+/// MINUS1M's monster): the Rust forms of the `e2_goldens.py` and
+/// `wire30_goldens.py` variants of step 7.
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
+fn the_light_gun_and_minus1_faults_are_caught_at_their_variants_captures() {
+    faults_caught(&[
+        (lines::Fault::Lights104, "lights104", "LIGHT13"),
+        (lines::Fault::Gun24, "gun24", "GUN24"),
+        (lines::Fault::Minus1, "minus1", "MINUS1"),
+        (lines::Fault::Spechit1, "spechit1", "MINUS1M"),
+        (lines::Fault::Gun24, "gun24", "GUN24B"),
+    ]);
 }
