@@ -1,0 +1,49 @@
+{
+ "schema": "DOOM-E2-RUNNER-CONTRACT-v1",
+ "purpose": "The M6b runner (tests/reference/m6b_runner_contract.json) with the episode, the sky and the music observed, for the Episode 2 items. Expected streams come from the genuine code, never from Rust output.",
+ "m6b_contract_sha256": "1a9798deea012e5319c80d797fd709b3ee48ec5c81829a5c0daf421c62c8869e",
+ "sanitizer_adapters": [],
+ "wrapped": [
+  "I_RegisterSong"
+ ],
+ "link_flags": [
+  "-Wl,--wrap=I_RegisterSong"
+ ],
+ "declared_configuration": {
+  "--e2-out": "FILE: the E2 stream (DOOM-E2-RUNNER-v1)",
+  "game mode": "the M6a configuration adapter, --game-mode registered|retail (owner's ruling U4)"
+ },
+ "runner_sha256": {
+  "tools/reference/e2_session.c": "4315261462e2bacc9a2c1c29930770653e91ba9b516f2feb6b7095b195aed064",
+  "generated e2_driver.c": "8f68a298d48f43477d63f2225ea84057fa7802cf73a2dbe82c790cebd07e0728"
+ },
+ "compiled_sha256": {
+  "strict": "3f1a35d81de80c7455657a4f895378667c91e61c1835f1ff7fa7d90f54027f81",
+  "overflow": "a111bf6c2e8b0d91e3b575c41a5bbc0feb40de4296ff2ab68362909dc927c0ca",
+  "address": "a111bf6c2e8b0d91e3b575c41a5bbc0feb40de4296ff2ab68362909dc927c0ca"
+ },
+ "driver_patches": 4,
+ "driver_behaviour": [
+  "Episode 2 runner (tools/reference/e2_build.py): the generated M6b driver text with the patches of e2_build.PATCHES and tools/reference/e2_session.c; the genuine files, adapters, stubs and flags of the M6b runner, plus the declared sanitizer adapters of e2_build.SANITIZER_ADAPTERS in the overflow and address builds.",
+  "Episode (Episode 2): the demo header's episode and map bytes (g_game.c:1596-1598) go to the genuine G_InitNew (g_game.c:1615), whose clamp (1386-1403) admits episode 2 in registered and retail; every later load, exit, intermission and finale is the genuine text.",
+  "E2 stream (--e2-out FILE, DOOM-E2-RUNNER-v1): an E row after a tic's display whenever gamestate, gameepisode, gamemap, skytexture or skyflatnum differs from the previous row (the first tic always), with the sky texture's name; an MU row per I_RegisterSong call (observed through -Wl,--wrap; i_sound.c:875-881 is unchanged) naming the lump whose cached data S_ChangeMusic passed (s_sound.c:671-680); a Z row of totals."
+ ],
+ "e2_row_kinds": {
+  "E": [
+   "tic",
+   "gamestate",
+   "gameepisode",
+   "gamemap",
+   "skytexture",
+   "skyname",
+   "skyflatnum"
+  ],
+  "MU": [
+   "tic",
+   "lump"
+  ],
+  "Z": [
+   "totals"
+  ]
+ }
+}

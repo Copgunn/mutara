@@ -711,6 +711,12 @@ jobs:
           python3 tools/reference/m6b_wad.py --check
           python3 tools/reference/m6b_build.py --check
           python3 tools/reference/m6b_goldens.py --work "$RUNNER_TEMP/m6b" --check --selftest
+      - name: Episode 2 phase 1 in the genuine engine (generated synthetic maps checked by digest, the Episode 2 runner contract, monster, weapon, item, special and episode items, planted-fault variants, observer and scrub runs; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0), and self-test
+        if: env.DOCS_ONLY != 'true'
+        run: |
+          python3 tools/reference/e2_wad.py --check
+          python3 tools/reference/e2_build.py --check
+          python3 tools/reference/e2_goldens.py --work "$RUNNER_TEMP/e2" --check --selftest
       - name: Wire 29 against the genuine engine (DSIM45 state goldens, the stale-pointer items, the pause items and session streams, the pause picture below screen size 10, mixer goldens of the M6b sound streams, the block-walk overshoot item WRAP; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0), and self-tests
         if: env.DOCS_ONLY != 'true'
         run: |
