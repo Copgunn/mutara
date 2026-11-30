@@ -389,6 +389,12 @@ def item_record(name, bins, inputs, work):
     return rec
 
 
+def unknown_items():
+    """Item names the tables use that e2_wad.py does not define (a misspelt name would silently drop its rows)."""
+    used = {n for _r, names, _w in VARIANTS.values() for n in names} | set(OBSERVED) | set(RENDER) | set(FACTS)
+    return sorted(used - set(WAD.ITEMS))
+
+
 def variant_rows(bins, recs, inputs, work, jobs):
     todo = [(v, n) for v, (_r, names, _w) in VARIANTS.items() for n in names if n in recs]
     def one(vn):
@@ -533,6 +539,7 @@ def main():
     if inputs.exists(): shutil.rmtree(inputs)
     inputs.mkdir(parents=True)
     for n, b in WAD.files().items(): (inputs / n).write_bytes(b)
+    if unknown_items(): sys.exit(f'items named in the tables and not defined: {unknown_items()}')
     names = [n for n in WAD.ITEMS if not only or n in only]
     bins = {b: B.build(b, work / 'build', a.cc) for b in CLAIM}
     for v, (reps, items, _w) in VARIANTS.items():

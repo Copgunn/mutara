@@ -692,7 +692,7 @@ ITEMS = {
     'CHAIN2': item('epi', 1, WALK + INTER + ['idle 30'], 'E2M1 exit, the episode-2 intermission (no animation draws), E2M2'),
     'SECRET2': item('epi', 5, WALK + ['cmd 1 0 0 0 USE'] + INTER + WALK + INTER + WALK + INTER + ['idle 30'] + WALK + INTER + ['idle 30'],
                     'E2M5 secret exit to E2M9, its exit back to E2M6 (the splats, the pointer), E2M6 to E2M7 (par 360)'),
-    'SWBLUE': item('epi', 3, ['idle 2', 'cmd 1 0 0 0 USE', 'idle 60'], 'an S1 switch textured SW1BLUE in registered: the texture flips and the button starts'),
+    'SWBLUE': item('epi', 3, ['idle 2', 'cmd 1 0 0 0 USE', 'idle 60'], 'an S1 switch textured SW1BLUE in registered: the texture flips with a click; no button timer starts (an S1 switch has none)'),
     'SWBLUER': item('epi', 3, ['idle 2', 'cmd 1 0 0 0 USE', 'idle 60'], 'the same in retail: SW1BLUE is not in the retail switch list', mode='retail'),
 }
 

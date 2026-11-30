@@ -3,7 +3,8 @@
 
     python3 -I tools/local/episode2_census.py --iwad IWAD [--episode 2] [--against 1] [--admission BINARY] [--json OUT]
 
-Prints counts only: no coordinate, no lump byte, no texture or flat name, no digest. What it prints:
+Prints counts only: no coordinate, no texture or flat name of a map, no digest, and no lump byte but the 13 header
+bytes of each DEMO lump (as the M4b note records DEMO1's). What it prints:
 
   T rows  every THING type on the episode's maps: its mobjinfo name (parsed from linuxdoom-1.10/info.c), whether
           wire 29 admits it, whether a map of the --against episode places it, on how many maps it stands, and how
@@ -11,6 +12,12 @@ Prints counts only: no coordinate, no lump byte, no texture or flat name, no dig
           bit 16 is skipped outside a net game; skills 0 and 1 use bit 1, skill 2 bit 2, skills 3 and 4 bit 4)
   M rows  the same counts per map for the monsters, the weapons and the keys
   L rows  every linedef special, S rows every sector special: lines or sectors per map, admitted or not
+  W rows  per map, the lines whose front side carries one of the episode 2 switch textures (the rows of p_switch.c's
+          alphSwitchList with episode 2, parsed from the C; registered loads them, retail does not,
+          p_switch.c:113-119): those with a special whose case calls P_ChangeSwitchTexture (56 specials, parsed
+          from p_switch.c and p_spec.c), those with any special, and all
+  P rows  whether lumps and textures an Episode 2 session looks up are present, and how many WIA<e-1>* and
+          D_E<e>M* lumps there are (names of id's own constants only)
   D rows  the IWAD's DEMO lumps: length, the 13 header bytes (g_game.c:1590-1601) and the tic count
   A rows  with --admission (crates/doom-sim's example `episode2_admission`, built first): what today's wire 29
           load does with each map on each skill, its first refusal or `loads`
@@ -45,6 +52,41 @@ SHOWN_PER_MAP = (3004, 9, 3001, 3002, 58, 3003, 3005, 3006, 16, 2001, 2002, 2003
                  5, 6, 13, 38, 39, 40)
 
 
+def episode2_switches():
+    """Both names of every alphSwitchList row whose episode is 2 (p_switch.c:72-81)."""
+    text = (ROOT / 'linuxdoom-1.10/p_switch.c').read_text(errors='replace')
+    rows = re.findall(r'\{"(SW1\w+)",\s*"(SW2\w+)",\s*2\}', text)
+    if len(rows) != 10: sys.exit(f'expected ten episode 2 switch rows in p_switch.c, found {len(rows)}')
+    return frozenset(n for row in rows for n in row)
+
+
+def switch_specials():
+    """The line specials whose case calls P_ChangeSwitchTexture: the switches and buttons of P_UseSpecialLine
+    (p_switch.c) and the gun lines of P_ShootSpecialLine (p_spec.c). For each `break;`-ended block that makes the
+    call, the last unbroken run of `case N:` lines."""
+    found = set()
+    for name in ('p_switch.c', 'p_spec.c'):
+        text = (ROOT / 'linuxdoom-1.10' / name).read_text(errors='replace')
+        for block in re.split(r'\bbreak;', text):
+            if 'P_ChangeSwitchTexture' not in block.split('case')[-1]: continue
+            run, last = False, []
+            for line in block.splitlines():
+                label = re.match(r'\s*case\s+(\d+):', line)
+                if label:
+                    if not run: last = []
+                    run = True
+                    last.append(int(label.group(1)))
+                elif line.strip() and not line.strip().startswith('//'):
+                    run = False
+            found.update(last)
+    if len(found) != 56: sys.exit(f'expected 56 specials that change a switch texture, found {len(found)}')
+    return frozenset(found)
+
+
+EPISODE2_SWITCHES = episode2_switches()
+SWITCH_SPECIALS = switch_specials()
+
+
 def mobj_names():
     """doomednum -> MT_ name, from the `{ // MT_X` and `N, // doomednum` line pairs of info.c."""
     text = (ROOT / 'linuxdoom-1.10/info.c').read_text(errors='replace')
@@ -63,6 +105,32 @@ class Wad:
         self.lumps = [(self.data[at + 16 * i + 8:at + 16 * i + 16].rstrip(b'\0').decode('ascii'),)
                       + struct.unpack_from('<ii', self.data, at + 16 * i) for i in range(count)]
         self.names = [l[0] for l in self.lumps]
+        self.switch_lines = []                  # per map read, in order: (switch special, any special, in all)
+
+    def switch_count(self, lines, sides):
+        """Lines whose front side has an episode 2 switch texture: (those with a special, all)."""
+        special = switch = total = 0
+        for j in range(0, len(lines), 14):
+            kind, front = struct.unpack_from('<h', lines, j + 6)[0], struct.unpack_from('<H', lines, j + 10)[0]
+            if front * 30 + 30 > len(sides): continue
+            names = {sides[front * 30 + k:front * 30 + k + 8].rstrip(b'\0').decode('ascii', 'replace').upper()
+                     for k in (4, 12, 20)}
+            if names & EPISODE2_SWITCHES:
+                total += 1
+                special += kind != 0
+                switch += kind in SWITCH_SPECIALS
+        return switch, special, total
+
+    def textures(self):
+        """The names in TEXTURE1 and TEXTURE2."""
+        found = set()
+        for lump in ('TEXTURE1', 'TEXTURE2'):
+            if lump not in self.names: continue
+            d = self.lump(self.names.index(lump))
+            for k in range(struct.unpack_from('<i', d, 0)[0]):
+                at = struct.unpack_from('<i', d, 4 + 4 * k)[0]
+                found.add(d[at:at + 8].rstrip(b'\0').decode('ascii', 'replace').upper())
+        return found
 
     def lump(self, index):
         _, at, size = self.lumps[index]
@@ -75,7 +143,8 @@ class Wad:
         i = self.names.index(name)
         if self.names[i + 1:i + 9] != ['THINGS', 'LINEDEFS', 'SIDEDEFS', 'VERTEXES', 'SEGS', 'SSECTORS', 'NODES',
                                        'SECTORS']: sys.exit(f'{name}: unexpected lump order')
-        things, lines, sectors = self.lump(i + 1), self.lump(i + 2), self.lump(i + 8)
+        things, lines, sectors, sides = self.lump(i + 1), self.lump(i + 2), self.lump(i + 8), self.lump(i + 3)
+        self.switch_lines.append(self.switch_count(lines, sides))
         return ([struct.unpack_from('<hH', things, j + 6) for j in range(0, len(things), 10)],
                 [struct.unpack_from('<h', lines, j + 6)[0] for j in range(0, len(lines), 14)],
                 [struct.unpack_from('<h', sectors, j + 22)[0] for j in range(0, len(sectors), 26)])
@@ -113,6 +182,7 @@ def main():
     a = p.parse_args()
     wad, names = Wad(a.iwad), mobj_names()
     things, lines, sectors = census(wad, a.episode)
+    switch_lines = list(wad.switch_lines)
     base_things, base_lines, base_sectors = census(wad, a.against)
     bad = [f'thing {t}' for t, rows in base_things.items() if t not in ADMITTED_THINGS and any(sum(r[1:]) for r in rows)]
     bad += [f'line special {s}' for s in base_lines if s not in ADMITTED_LINES]
@@ -139,6 +209,18 @@ def main():
             out[key][s] = dict(admitted=s in admitted, base=s in base, per_map=table[s])
             print(f'{tag},{s},{mark(s in admitted)},{mark(s in base)},{sum(table[s])},'
                   + ','.join(map(str, table[s])))
+    print('W,lines with an episode 2 switch texture on the front side,total,' + ','.join(f'M{m}' for m in range(1, 10)))
+    for k, label in enumerate(('with a special that changes the switch picture', 'with any special', 'in all')):
+        print(f'W,{label},{sum(r[k] for r in switch_lines)},' + ','.join(str(r[k]) for r in switch_lines))
+    out['switch_lines'] = switch_lines
+    textures = wad.textures()
+    print('P,name,kind,present or count')
+    for name in ('HELP2', 'CREDIT', f'VICTORY{a.episode}', f'WIMAP{a.episode - 1}', 'ENDPIC'):
+        print(f'P,{name},lump,{mark(name in wad.names)}')
+    for prefix in (f'WIA{a.episode - 1}', f'D_E{a.episode}M'):
+        print(f'P,{prefix}*,lumps,{sum(n.startswith(prefix) for n in wad.names)}')
+    for name in ('SKY1', 'SKY2', 'SKY3', 'SKY4'):
+        print(f'P,{name},texture,{mark(name in textures)}')
     print('D,lump,bytes,header,tics,episode,map,skill')
     for i, name in enumerate(wad.names):
         if not re.fullmatch(r'DEMO\d', name): continue
