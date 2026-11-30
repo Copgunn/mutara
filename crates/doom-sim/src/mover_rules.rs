@@ -521,7 +521,8 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
         // Rule 9: every switch line finds its front texture in `switchlist`;
         // under the Episode 1 policy, no front texture is a later-episode switch
         // without being an episode-1 one (decision D3); wire 30 searches the
-        // game mode's list at the press instead (ruling R3), so it refuses none.
+        // game mode's list at the press instead (ruling R3), so it refuses none
+        // (neither branch: an 11 or 63 line too, P_InitSwitchList p_switch.c:113-119).
         if episode1 && !lines && EPISODE1_SWITCH_SPECIALS.contains(&line.special) {
             let front = line.sides[0].ok_or(MapScaleError::SwitchTexture)?;
             let side = map
@@ -531,7 +532,7 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
             if switch_match(&side.textures).is_none() && later_episode_switch(&side.textures) {
                 return Err(MapScaleError::SwitchTexture.into());
             }
-        } else if matches!(line.special, LINE_EXIT | LINE_DOOR_SR) {
+        } else if !lines && matches!(line.special, LINE_EXIT | LINE_DOOR_SR) {
             let front = line.sides[0].ok_or(MapScaleError::SwitchTexture)?;
             let side = map
                 .sidedefs()
