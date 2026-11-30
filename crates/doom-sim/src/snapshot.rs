@@ -885,6 +885,11 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             [u8::from(p.respawn), u8::from(p.fast)],
         );
     }
+    if schema == 46 {
+        // DSIM46 (ruling R3): `GameMode_t`, 255 for none (the reader refuses it).
+        let mode = sim.world.game_mode.map_or(255, |m| m as u8);
+        field(&mut fields, "actors.game_mode", [mode]);
+    }
     if let Some(stats) = sim.statistics {
         for (name, value) in [
             ("level.total_kills", stats.total_kills),

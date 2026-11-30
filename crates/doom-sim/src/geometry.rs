@@ -229,6 +229,9 @@ pub struct StaticWorld {
     /// Wire 30 alone: the texture table `raiseToTexture` reads, DSIM46
     /// `map.texture_heights` (`crate::lines`); `None` under every other policy.
     pub(crate) texture_heights: Option<crate::TextureHeights>,
+    /// Wire 30 alone: the game mode (ruling R3), DSIM46 `actors.game_mode`;
+    /// `None` under every other policy.
+    pub(crate) game_mode: Option<crate::GameMode>,
     floor: Fixed,
     ceiling: Fixed,
 }
@@ -312,6 +315,7 @@ impl StaticWorld {
             parameters: None,
             episode2_lines: false,
             texture_heights: None,
+            game_mode: None,
             floor,
             ceiling,
         })

@@ -449,7 +449,8 @@ impl<'a> Diagnostic<'a> {
     /// `direction`, `tag` (its sector's), `olddirection`, `stasis` (exactly
     /// direction 0) and `active_slot` (0 to 29, distinct, or 255)) may hold a
     /// sector; a sector's special may be any map sector's special or 0; the W1, S1
-    /// and G1 lines of wire 30 may read 0 and an SR 61 line may hold a button; and
+    /// and G1 lines of wire 30 may read 0 and an SR 61 line may hold a button;
+    /// `actors.game_mode` is registered (1) or retail (3); and
     /// `map.texture_heights` holds 10-byte (name, height) records.
     pub fn decode_episode2_v1(
         bytes: &'a [u8],
@@ -2042,6 +2043,10 @@ impl<'a> Diagnostic<'a> {
             if !ok {
                 return Err(DiagnosticError::Identity);
             }
+        }
+        // Ruling R3: registered (1) or retail (3), `GameMode_t`.
+        if !matches!(self.required("actors.game_mode")?, [1 | 3]) {
+            return Err(DiagnosticError::Structure);
         }
         let textures = self.required("map.texture_heights")?;
         if textures.is_empty() || textures.len() % 10 != 0 {

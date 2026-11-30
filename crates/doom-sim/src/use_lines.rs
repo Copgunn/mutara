@@ -6,6 +6,8 @@
 //! (decision N9a, `mover_rules::switch_match`) guarantees that every 11 and 63 line
 //! carries an episode-1 switch texture on its front side, so `P_ChangeSwitchTexture`
 //! always finds its `switchlist` entry, makes its sound and (for 63) starts a button.
+//! Wire 30 finds a front side in the game mode's list (`crate::lines::switch_found`,
+//! ruling R3): whether a switch sounds and starts a button depends on the mode.
 //! The button list is kept as far as the simulation needs it: a switch sound plays at
 //! `buttonlist[0].soundorg` (the first slot's line front sector, or a global sound
 //! when that slot is free) and a finished button's sound names its slot. Each slot's
@@ -135,10 +137,16 @@ fn change_switch(
     let after = if use_again { special } else { 0 };
     // Decision D3 (Episode 1 policy): a front side with no episode-1 switch
     // texture is searched in vain (p_switch.c:224–262): the special is cleared
-    // above for a non-reusable line, and there is no sound and no button.
-    if world.episode1.is_some()
-        && crate::mover_rules::line_switch_match(world.map(), usize::from(line)).is_none()
-    {
+    // above for a non-reusable line, and there is no sound and no button. Wire 30
+    // searches the game mode's list (ruling R3).
+    let found = match world.game_mode {
+        Some(_) => crate::lines::switch_found(world, line)?,
+        None => {
+            world.episode1.is_none()
+                || crate::mover_rules::line_switch_match(world.map(), usize::from(line)).is_some()
+        }
+    };
+    if !found {
         return Ok(after);
     }
     let sound = crate::lifecycle::source_sound_id(if after == LINE_EXIT {

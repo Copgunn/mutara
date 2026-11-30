@@ -6,7 +6,7 @@
 //! `lowerAndChange` floor's end.
 use crate::{
     GeometryError, MapSpawnError, SimError, Wire30Stop,
-    lines::{Fault, planted},
+    lines::{Fault, planted, texture_number},
     movers::{FloorKind, FloorMove, MoverAccess, Starter},
     planes::{MoverFunction, PlaneHost, height_sum},
     player_map_scale::ML_TWOSIDED,
@@ -31,26 +31,6 @@ pub(crate) const fn cross_floor(special: i16) -> Option<FloorKind> {
         59 => FloorKind::RaiseFloor24AndChange,
         _ => return None,
     })
-}
-
-/// `R_CheckTextureNumForName` (r_data.c:695-708): `-` is texture 0, otherwise the
-/// first texture whose name `strncasecmp`s equal over 8 characters.
-fn texture_number(table: &[([u8; 8], i16)], name: &[u8]) -> Option<usize> {
-    if name.first() == Some(&b'-') {
-        return Some(0);
-    }
-    let same = |t: &[u8; 8]| {
-        for (k, &a) in t.iter().enumerate() {
-            if !a.eq_ignore_ascii_case(&name.get(k).copied().unwrap_or(0)) {
-                return false;
-            }
-            if a == 0 {
-                return true;
-            }
-        }
-        true
-    };
-    table.iter().position(|(t, _)| same(t))
 }
 
 impl<M: MoverAccess + ?Sized> Starter<'_, M> {
@@ -202,10 +182,9 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
     /// Ruling D2: a bottom texture of the switch list whose pair has another
     /// height refuses the tic ([`Wire30Stop::SwitchTexture`]): a switch on that
     /// side would have changed it (p_switch.c:224-262), which the simulation does
-    /// not track. The list is the registered one (episodes 1 and 2,
-    /// p_switch.c:48-80, 107-148), which holds retail's: the game mode is not a
-    /// simulation input, so the wider list refuses whenever either mode could
-    /// depend on a switch.
+    /// not track. The list is the game mode's (`crate::lines::switch_pairs`,
+    /// p_switch.c:107-148, ruling R3): a texture that is a switch in registered
+    /// alone never changes in retail, so its height counts as it is.
     fn shortest_lower(&self, sector: u16) -> Result<i32, SimError> {
         let map = self.world.map();
         let table = self
@@ -219,9 +198,8 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
             .as_ref()
             .ok_or(MapSpawnError::Context)?;
         let height = |t: usize| i32::from(table[t].1) * 65536;
-        let pairs = crate::mover_rules::EPISODE1_SWITCHES
-            .iter()
-            .chain(&crate::mover_rules::LATER_EPISODE_SWITCHES[..10])
+        let mode = self.world.game_mode.ok_or(MapSpawnError::Context)?;
+        let pairs = crate::lines::switch_pairs(mode)
             .map(|[a, b]| (texture_number(table, a), texture_number(table, b)));
         let mut minsize = if planted(Fault::Maxint30) {
             64 * 65536

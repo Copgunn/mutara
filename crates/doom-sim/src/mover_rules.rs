@@ -440,7 +440,8 @@ pub(crate) fn validate_episode1_walk_exits(map: &Map) -> Result<MoverAdmission, 
 /// counted by rule 5: a 31st plat is a per-tic witness, ruling K6) and the floors
 /// 19, 102, 37, 30, 58 and 59 (floor; rule 3 does not apply to a sector only they
 /// move). The others, in no family, refuse every tic that would run them
-/// ([`crate::Wire30Pending`]).
+/// ([`crate::Wire30Pending`]). Rule 9 refuses no front texture: the game mode's
+/// switch list decides at the press (ruling R3, `crate::lines::switch_found`).
 pub(crate) fn validate_episode2_lines(map: &Map) -> Result<MoverAdmission, SimError> {
     validate_movers_with(map, Rules::Episode2Lines)
 }
@@ -519,8 +520,9 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
         let back = line.sides[1].map(|s| usize::from(map.sidedefs()[usize::from(s)].sector));
         // Rule 9: every switch line finds its front texture in `switchlist`;
         // under the Episode 1 policy, no front texture is a later-episode switch
-        // without being an episode-1 one (decision D3).
-        if episode1 && EPISODE1_SWITCH_SPECIALS.contains(&line.special) {
+        // without being an episode-1 one (decision D3); wire 30 searches the
+        // game mode's list at the press instead (ruling R3), so it refuses none.
+        if episode1 && !lines && EPISODE1_SWITCH_SPECIALS.contains(&line.special) {
             let front = line.sides[0].ok_or(MapScaleError::SwitchTexture)?;
             let side = map
                 .sidedefs()

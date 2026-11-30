@@ -1,6 +1,8 @@
 //! Wire 30 (`PlayerMonstersEpisode2V1`, DSIM46) against the genuine engine on the
-//! 19 line and sector special items of the M7a investigation §8.1 and the seven
-//! floor items of `tools/reference/wire30_wad.py` (step 6). The goldens,
+//! 19 line and sector special items of the M7a investigation §8.1, its SWBLUE and
+//! SWBLUER (§5.8), the seven floor items of `tools/reference/wire30_wad.py` (step
+//! 6) and its four game-mode items (ruling R3). Each item runs in the game mode
+//! of its `I` row, which the constructor is given. The goldens,
 //! `tests/reference/wire30_state.txt`, come from `tools/reference/wire30_goldens.py`:
 //! the genuine Episode 2 runner (strict build; its dump sets are those pinned in
 //! `tests/reference/e2_genuine.txt`) and the independent DSIM46 encoder; no Rust
@@ -41,6 +43,7 @@ fn repo(path: &str) -> PathBuf {
 /// One item of the golden.
 struct Item {
     name: String,
+    mode: GameMode,
     map: u8,
     skill: Skill,
     wads: Vec<String>,
@@ -65,9 +68,14 @@ fn golden_stops() -> (Vec<Item>, Vec<Variant>, Vec<Stop>) {
         match f[0] {
             "I" => items.push(Item {
                 name: f[1].to_owned(),
-                map: f[2].parse().expect(line),
-                skill: SKILLS[f[3].parse::<usize>().expect(line)],
-                wads: f[8].split(';').map(str::to_owned).collect(),
+                mode: match f[2] {
+                    "registered" => GameMode::Registered,
+                    "retail" => GameMode::Retail,
+                    _ => panic!("game mode in {line}"),
+                },
+                map: f[3].parse().expect(line),
+                skill: SKILLS[f[4].parse::<usize>().expect(line)],
+                wads: f[9].split(';').map(str::to_owned).collect(),
                 captures: Vec::new(),
             }),
             "C" => {
@@ -163,6 +171,7 @@ fn level(item: &Item) -> (Simulation, Vec<TicCommand>) {
         item.skill,
         h.parameters,
         textures(&item.wads),
+        item.mode,
         MapContextOptions::default(),
         LevelStart::NewGame,
         0,
@@ -271,8 +280,9 @@ const fn stop(tic: usize, stop: Wire30Stop) -> End {
 /// original reads `newspecial` never written (LACEARLY, at the end of the move,
 /// Q-p_floor-242b), overflows (RAISE30P: p_floor.c:399, where the sanitizer
 /// builds stop, `U` rows) or depends on a switch (D2NEP, D2NEU: ruling D2, at the
-/// 30's tic, pressed or not); `None` for the whole run.
-const EXPECTED: [(&str, End); 26] = [
+/// 30's tic, pressed or not; D2BLUE: SW1BLUE is a switch in registered, ruling R3,
+/// while D2BLUER, retail, runs whole); `None` for the whole run.
+const EXPECTED: [(&str, End); 32] = [
     ("MINUS1", pending(29, -1, LineTrigger::Use)),
     ("CLOSE3", None),
     ("CLOSE75", None),
@@ -292,6 +302,8 @@ const EXPECTED: [(&str, End); 26] = [
     ("GUN24", pending(24, 24, LineTrigger::Shoot)),
     ("SECT45", None),
     ("DRCRUSH", None),
+    ("SWBLUE", None),
+    ("SWBLUER", None),
     ("LACEARLY", stop(89, Wire30Stop::NoModel)),
     ("LACFAR", None),
     ("RAISE30Z", None),
@@ -302,6 +314,10 @@ const EXPECTED: [(&str, End); 26] = [
     ("D2EQ", None),
     ("D2NEP", stop(24, Wire30Stop::SwitchTexture)),
     ("D2NEU", stop(24, Wire30Stop::SwitchTexture)),
+    ("SWE2", None),
+    ("SWE2R", None),
+    ("D2BLUE", stop(24, Wire30Stop::SwitchTexture)),
+    ("D2BLUER", None),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -354,7 +370,7 @@ fn the_slime5_fault_is_caught_at_the_variants_capture() {
     eprintln!("planted slime5: SECT45 caught at capture {k}");
 }
 
-/// The golden's shape, without the inputs: 26 items in [`EXPECTED`]'s order, a
+/// The golden's shape, without the inputs: 32 items in [`EXPECTED`]'s order, a
 /// digest per projected capture, a `V` row for SECT45's `slime5` and for each
 /// floor fault, and RAISE30P's two `U` rows one capture past its refusal tic.
 #[test]

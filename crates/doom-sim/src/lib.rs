@@ -53,7 +53,7 @@ pub use player_monsters::{
     PLAYER_REAL_MAP_CONTEXT_SCHEMA, PLAYER_SPECIALS_CONTEXT_SCHEMA,
 };
 mod lines;
-pub use lines::{LineTrigger, TextureHeights, Wire30Pending, Wire30Stop};
+pub use lines::{GameMode, LineTrigger, TextureHeights, Wire30Pending, Wire30Stop};
 mod ceilings;
 mod episode2_floors;
 mod episode2_movers;

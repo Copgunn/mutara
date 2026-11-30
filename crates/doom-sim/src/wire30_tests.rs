@@ -13,7 +13,22 @@ fn reference(path: &str) -> Vec<u8> {
     )
     .expect(path)
 }
-const TEXTURES: [([u8; 8], i16); 2] = [(*b"AASTINKY", 72), (*b"STARTAN3", 128)];
+/// The plats room's texture table: its sidedef textures and every texture of the
+/// registered switch list, which the constructor requires (ruling R3), 128 high.
+fn textures() -> TextureHeights {
+    let mut t = vec![
+        (*b"AASTINKY", 72),
+        (*b"STARTAN3", 128),
+        (*b"STARTAN2", 128),
+        (*b"PLAT1\0\0\0", 64),
+    ];
+    for name in lines::switch_pairs(GameMode::Registered).flatten() {
+        let mut n = [0; 8];
+        n[..name.len()].copy_from_slice(name);
+        t.push((n, 128));
+    }
+    t
+}
 
 /// The plats room under wire 29 (`lines` false) or wire 30, and PLATS1's commands.
 pub(crate) fn level(lines: bool) -> (Simulation, Vec<TicCommand>) {
@@ -30,7 +45,8 @@ pub(crate) fn level(lines: bool) -> (Simulation, Vec<TicCommand>) {
             1,
             skill,
             h.parameters,
-            TEXTURES.to_vec(),
+            textures(),
+            GameMode::Registered,
             none,
             new,
             0,
@@ -67,8 +83,9 @@ fn read46(fields: &[(String, Vec<u8>)]) -> Result<u32, DiagnosticError> {
 const EXTRAS: [&str; 3] = [".oldstatus", ".tag", ".active_slot"];
 
 /// DSIM46 on a play with lifts is DSIM45 of the same play with profile 30, the
-/// wire-30 context, `oldstatus`, `tag` and `active_slot` after each plat's `type`
-/// and `map.texture_heights` after the map fields; the DSIM46 reader reads every
+/// wire-30 context, `oldstatus`, `tag` and `active_slot` after each plat's `type`,
+/// `actors.game_mode` (registered, 1) after `actors.parameters` and
+/// `map.texture_heights` after the map fields; the DSIM46 reader reads every
 /// capture and the DSIM45 reader refuses version 46.
 #[test]
 fn dsim46_is_dsim45_with_the_wire_30_fields() {
@@ -104,6 +121,12 @@ fn dsim46_is_dsim45_with_the_wire_30_fields() {
                     rest.push((p.clone(), PLAYER_EPISODE1_V7_CONTEXT_SCHEMA.to_vec()))
                 }
                 "map.texture_heights" => assert_eq!(i, f46.len() - 1),
+                "actors.game_mode" => {
+                    assert_eq!(
+                        (f46[i - 1].0.as_str(), &v[..]),
+                        ("actors.parameters", &[1][..])
+                    )
+                }
                 _ => rest.push((p.clone(), v.clone())),
             }
         }
