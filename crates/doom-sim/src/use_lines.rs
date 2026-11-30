@@ -176,11 +176,12 @@ fn start_button(world: &StaticWorld, buttons: &mut Buttons, line: u16) -> Result
         .and_then(|l| l.sides[0])
         .ok_or(crate::GeometryError::InvalidReference)?;
     let sector = map.sidedefs()[usize::from(front)].sector;
-    let slot = buttons
-        .iter_mut()
-        .skip(usize::from(
-            cfg!(test) && crate::lines::planted(crate::lines::Fault::Slot1),
-        ))
+    let mut free = buttons.iter_mut();
+    #[cfg(test)]
+    if crate::lines::planted(crate::lines::Fault::Slot1) {
+        free.next();
+    }
+    let slot = free
         .find(|b| b.is_none())
         .ok_or(crate::MapScaleError::MoverCount)?;
     *slot = Some(Button {

@@ -439,12 +439,17 @@ pub(crate) fn check_move_from_things(
                     continue;
                 }
                 let line = &world.map().linedefs()[i];
+                #[cfg(test)]
+                if crate::lines::planted(crate::lines::Fault::Flag9)
+                    && !missile
+                    && line.flags & 512 != 0
+                {
+                    result.movement.lines.blocked_by = Some(index);
+                    result.failure = MoveFailure::Line;
+                    return result;
+                }
                 if line.sides[1].is_none()
                     || (!missile && (line.flags & 1 != 0 || (!player && line.flags & 2 != 0)))
-                    || (cfg!(test)
-                        && crate::lines::planted(crate::lines::Fault::Flag9)
-                        && !missile
-                        && line.flags & 512 != 0)
                 {
                     result.movement.lines.blocked_by = Some(index);
                     result.failure = MoveFailure::Line;

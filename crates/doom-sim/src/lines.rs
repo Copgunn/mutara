@@ -285,11 +285,14 @@ pub(crate) enum Fault {
     Undo77,
     /// `flag9`: `PIT_CheckLine` treats linedef flag bit 9 as `ML_BLOCKING`
     /// (p_map.c:216).
+    #[cfg(test)]
     Flag9,
     /// `slot1`: `P_StartButton`'s free-slot search starts at 1 (p_switch.c:176).
+    #[cfg(test)]
     Slot1,
     /// `landfit`: `EV_Teleport` skips a landing taller than its sector
     /// (p_telept.c:96).
+    #[cfg(test)]
     Landfit,
 }
 #[cfg(test)]
