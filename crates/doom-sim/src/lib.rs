@@ -1738,3 +1738,7 @@ mod wire28_genuine_tests;
 mod wire28_mutant_tests;
 #[cfg(test)]
 mod wire28_tests;
+#[cfg(test)]
+mod wire30_genuine_tests;
+#[cfg(test)]
+mod wire30_tests;

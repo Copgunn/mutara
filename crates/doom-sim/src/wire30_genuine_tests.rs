@@ -1,0 +1,341 @@
+//! Wire 30 (`PlayerMonstersEpisode2V1`, DSIM46) against the genuine engine on the
+//! 19 line and sector special items of the M7a investigation §8.1. The goldens,
+//! `tests/reference/wire30_state.txt`, come from `tools/reference/wire30_goldens.py`:
+//! the genuine Episode 2 runner (strict build; its dump sets are those pinned in
+//! `tests/reference/e2_genuine.txt`) and the independent DSIM46 encoder; no Rust
+//! output feeds them.
+//!
+//! **Inputs.** The items' WADs and demos are generated, not committed: the
+//! comparisons read them from the directory `WIRE30_INPUTS` names, written by
+//! `python3 tools/reference/e2_wad.py --out DIR` (digests in
+//! `tests/reference/e2_inputs.txt`), and are `#[ignore]`d without it (CI runs them
+//! with the variable set). WAD paths starting `tests/` are the repository's.
+//!
+//! **The episode.** Each item is a room in an Episode 2 map slot whose demo names
+//! episode 2. The simulation holds a map number only (DSIM46 has no episode): the
+//! harness loads `E2M<map>` from the item's first WAD, gives the constructor the
+//! map number, and reads the commands with the wire-29 demo reader from a copy of
+//! the demo whose episode byte is set to 1, after checking that byte is 2 and the
+//! map is not 8. The episode reaches no simulation rule on these maps:
+//! `A_BossDeath` acts on map 8 alone for episodes 1 and 2 (p_enemy.c:1625-1651),
+//! and the other readers of `gameepisode` are the session's.
+//!
+//! **Tic convention.** Capture `j` is the state after `j` session tics; a refusal
+//! at session tic `N` keeps capture `N`. **Digest**: `wire29_state.txt`'s state
+//! digest over DSIM46; every capture the port takes must be read by
+//! `Diagnostic::decode_episode2_v1`.
+use crate::*;
+use doom_test_evidence::sha256;
+use std::path::{Path, PathBuf};
+
+fn repo(path: &str) -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../..")
+        .join(path)
+}
+
+/// One item of the golden.
+struct Item {
+    name: String,
+    map: u8,
+    skill: Skill,
+    wads: Vec<String>,
+    captures: Vec<String>,
+}
+/// A `V` row: variant, item, first differing DSIM46 capture, the variant's digest.
+type Variant = (String, String, Option<usize>, String);
+
+fn golden() -> (Vec<Item>, Vec<Variant>) {
+    let text = std::fs::read_to_string(repo("tests/reference/wire30_state.txt")).expect("golden");
+    let mut lines = text.lines();
+    assert_eq!(lines.next(), Some("#schema,DOOM-WIRE30-STATE-v1"));
+    let (mut items, mut variants) = (Vec::<Item>::new(), Vec::new());
+    for line in lines.filter(|l| !l.starts_with('#')) {
+        let f: Vec<&str> = line.split(',').collect();
+        match f[0] {
+            "I" => items.push(Item {
+                name: f[1].to_owned(),
+                map: f[2].parse().expect(line),
+                skill: SKILLS[f[3].parse::<usize>().expect(line)],
+                wads: f[8].split(';').map(str::to_owned).collect(),
+                captures: Vec::new(),
+            }),
+            "C" => {
+                let item = items.last_mut().expect("an I row first");
+                assert_eq!(item.name, f[1]);
+                item.captures.push(f[3].to_owned());
+            }
+            "V" => variants.push((
+                f[1].to_owned(),
+                f[2].to_owned(),
+                f[4].parse().ok(),
+                f[5].to_owned(),
+            )),
+            _ => panic!("row {line}"),
+        }
+    }
+    (items, variants)
+}
+const SKILLS: [Skill; 5] = [
+    Skill::Baby,
+    Skill::Easy,
+    Skill::Medium,
+    Skill::Hard,
+    Skill::Nightmare,
+];
+
+/// The generated inputs (module documentation).
+fn inputs() -> PathBuf {
+    PathBuf::from(
+        std::env::var_os("WIRE30_INPUTS").expect("WIRE30_INPUTS: run e2_wad.py --out DIR"),
+    )
+}
+fn input(name: &str) -> Vec<u8> {
+    let path = if name.starts_with("tests/") {
+        repo(name)
+    } else {
+        inputs().join(name)
+    };
+    std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
+}
+
+/// `R_InitTextures`' table from the item's WADs in load order: the last
+/// `TEXTURE1` and `TEXTURE2` (r_data.c), each texture's name and height
+/// (`maptexture_t`: name, masked, width, height).
+fn textures(wads: &[String]) -> TextureHeights {
+    let mut last: [Option<Vec<u8>>; 2] = [None, None];
+    for w in wads {
+        let bytes = input(w);
+        let wad = doom_wad::Wad::parse(&bytes, doom_wad::Limits::default()).expect("wad");
+        for (k, name) in ["TEXTURE1", "TEXTURE2"].into_iter().enumerate() {
+            if let Some(i) = wad.find(name) {
+                last[k] = wad.data(i).map(<[u8]>::to_vec);
+            }
+        }
+    }
+    let word = |b: &[u8], at: usize| i32::from_le_bytes(b[at..at + 4].try_into().unwrap());
+    let mut out = Vec::new();
+    for lump in last.iter().flatten() {
+        for k in 0..word(lump, 0) as usize {
+            let at = word(lump, 4 + 4 * k) as usize;
+            let name: [u8; 8] = lump[at..at + 8].try_into().unwrap();
+            out.push((name, i16::from_le_bytes([lump[at + 14], lump[at + 15]])));
+        }
+    }
+    out
+}
+
+/// The item's map and demo commands (module documentation: the episode byte).
+fn level(item: &Item) -> (Simulation, Vec<TicCommand>) {
+    let mut lmp = input(&format!("{}.lmp", item.name));
+    assert_eq!(
+        (lmp[2], lmp[3]),
+        (2, item.map),
+        "{}: episode 2, the map",
+        item.name
+    );
+    assert_ne!(item.map, 8, "A_BossDeath reads the episode on map 8");
+    lmp[2] = 1;
+    let (h, d) = demo::parse_demo_episode1_v4(&lmp, item.map).expect("a wire-29 demo");
+    assert_eq!(SKILLS.get(usize::from(h.skill)), Some(&item.skill));
+    let bytes = input(&item.wads[0]);
+    let wad = doom_wad::Wad::parse(&bytes, doom_wad::Limits::default()).expect("wad");
+    let map = doom_map::Map::from_wad(
+        &wad,
+        &format!("E2M{}", item.map),
+        doom_map::MapLimits::default(),
+    )
+    .expect("map");
+    let s = Simulation::original_player_episode2_v1_level_at(
+        map,
+        item.map,
+        item.skill,
+        h.parameters,
+        textures(&item.wads),
+        MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
+    )
+    .expect("the map loads");
+    (s, d.commands)
+}
+
+fn framed(out: &mut Vec<u8>, path: &str, value: &[u8]) {
+    out.extend((path.len() as u32).to_le_bytes());
+    out.extend(path.as_bytes());
+    out.extend((value.len() as u64).to_le_bytes());
+    out.extend(value);
+}
+/// The state digest of a DSIM46 capture (module documentation).
+fn digest(s: &Snapshot) -> String {
+    assert_eq!(s.version(), 46, "a wire 30 capture");
+    let kept = |f: &&StateField| !f.path().starts_with("map.") && !f.path().starts_with("events.");
+    let mut body = b"DSIM".to_vec();
+    body.extend(46_u32.to_le_bytes());
+    body.extend((s.fields().filter(kept).count() as u64).to_le_bytes());
+    for f in s.fields().filter(kept) {
+        framed(&mut body, f.path(), f.value());
+    }
+    for f in s
+        .fields()
+        .filter(|f| f.path().starts_with("events.sounds."))
+    {
+        framed(&mut body, f.path(), f.value());
+    }
+    sha256(&body)
+}
+/// The digest of the simulation's capture, which the DSIM46 reader must read.
+fn checked(s: &Simulation) -> String {
+    let snap = s.snapshot();
+    if let Err(e) =
+        Diagnostic::decode_episode2_v1(&snap.canonical_bytes(), DiagnosticLimits::default())
+    {
+        panic!(
+            "the DSIM46 reader refuses the capture of tic {}: {e:?}",
+            s.tic()
+        );
+    }
+    digest(&snap)
+}
+
+/// One play: every digest taken, the first capture differing from `expected`, the
+/// refusal (session tic, error) with the state before it kept.
+struct Play {
+    digests: Vec<String>,
+    difference: Option<usize>,
+    refusal: Option<(usize, SimError)>,
+}
+fn play(item: &Item, check: bool) -> Play {
+    let (mut s, commands) = level(item);
+    let take = |s: &Simulation| {
+        if check {
+            checked(s)
+        } else {
+            digest(&s.snapshot())
+        }
+    };
+    let mut p = Play {
+        digests: vec![take(&s)],
+        difference: None,
+        refusal: None,
+    };
+    let none = TicCommand::default();
+    for (tic, c) in commands.iter().take(item.captures.len() - 1).enumerate() {
+        assert_eq!(
+            c.buttons & BT_SPECIAL,
+            0,
+            "no pause or save byte in these demos"
+        );
+        if let Err(e) = s.advance([*c, none, none, none]) {
+            assert_eq!(take(&s), p.digests[tic], "the state kept after the refusal");
+            p.refusal = Some((tic, e));
+            break;
+        }
+        p.digests.push(take(&s));
+    }
+    p.difference = p
+        .digests
+        .iter()
+        .zip(&item.captures)
+        .position(|(a, b)| a != b);
+    p
+}
+
+/// A refusal: the session tic, the special and its trigger.
+type End = Option<(usize, i16, LineTrigger)>;
+/// Each item's end at this step (pull request 2, step 1): the session tic its
+/// first wire-30 special refuses (capture `N` kept, every capture before it equal
+/// to the genuine engine's), or `None` for the whole run.
+const EXPECTED: [(&str, End); 19] = [
+    ("MINUS1", Some((29, -1, LineTrigger::Use))),
+    ("CLOSE3", Some((25, 3, LineTrigger::Cross))),
+    ("CLOSE75", Some((24, 75, LineTrigger::Cross))),
+    ("SW29", Some((2, 61, LineTrigger::Use))),
+    ("PLAT10", Some((230, 10, LineTrigger::Cross))),
+    ("PLAT14", Some((2, 14, LineTrigger::Use))),
+    ("PERP87", Some((24, 87, LineTrigger::Cross))),
+    ("LOWER19", Some((25, 19, LineTrigger::Cross))),
+    ("RAISE30", Some((25, 30, LineTrigger::Cross))),
+    ("LAC37", Some((25, 37, LineTrigger::Cross))),
+    ("RAISE58", Some((24, 58, LineTrigger::Cross))),
+    ("CRUSH73", Some((25, 73, LineTrigger::Cross))),
+    ("CRUSH77", Some((25, 77, LineTrigger::Cross))),
+    ("STOP74", Some((24, 73, LineTrigger::Cross))),
+    ("CRUSH56", Some((25, 56, LineTrigger::Cross))),
+    ("LIGHT13", Some((24, 13, LineTrigger::Cross))),
+    ("GUN24", Some((24, 24, LineTrigger::Shoot))),
+    ("SECT45", None),
+    ("DRCRUSH", Some((24, 73, LineTrigger::Cross))),
+];
+
+/// Every item equals the genuine engine at every capture up to its end at this
+/// step; the refusals are the specials not built yet, each with the state kept.
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py --out DIR"]
+fn wire_30_equals_the_genuine_engine_up_to_each_items_end() {
+    let (items, _) = golden();
+    assert_eq!(items.len(), EXPECTED.len());
+    let (mut compared, mut wrong) = (0, Vec::new());
+    for (item, (name, end)) in items.iter().zip(EXPECTED) {
+        assert_eq!(item.name, name);
+        let p = play(item, true);
+        eprintln!(
+            "{name}: {} of {} captures taken, refusal {:?}, first difference {:?}",
+            p.digests.len(),
+            item.captures.len(),
+            p.refusal,
+            p.difference
+        );
+        let got = p.refusal.map(|(tic, e)| match e {
+            SimError::Wire30Pending(w) => (tic, w.special, w.trigger),
+            e => panic!("{name}: refused at {tic} with {e:?}"),
+        });
+        let whole = end.is_some() || p.digests.len() == item.captures.len();
+        if p.difference.is_some() || got != end || !whole {
+            wrong.push(name);
+        }
+        compared += p.digests.len();
+    }
+    eprintln!("wire 30: {compared} captures compared");
+    assert!(wrong.is_empty(), "items off their expected end: {wrong:?}");
+}
+
+/// `slime5` (`e2_goldens.py`, p_spec.c:1026 damage 5): with sector special 5's
+/// damage changed so, the port first differs from the genuine engine at the
+/// variant's `V` row capture of SECT45, and there equals the variant's DSIM46
+/// capture.
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py --out DIR"]
+fn the_slime5_fault_is_caught_at_the_variants_capture() {
+    let (items, variants) = golden();
+    let (_, _, k, d) = variants
+        .iter()
+        .find(|v| v.0 == "slime5")
+        .expect("the slime5 row");
+    let k = k.expect("a differing capture");
+    let item = items.iter().find(|i| i.name == "SECT45").expect("SECT45");
+    let p = lines::with_fault(lines::Fault::Slime5, || play(item, false));
+    assert_eq!(p.refusal.map(|r| r.0), None);
+    assert_eq!(p.difference, Some(k), "slime5: first differing capture");
+    assert_eq!(p.digests[k], *d, "slime5: the variant's capture");
+    eprintln!("planted slime5: SECT45 caught at capture {k}");
+}
+
+/// The golden's shape, without the inputs: 19 items in [`EXPECTED`]'s order, a
+/// digest per projected capture, and a `V` row for SECT45's `slime5`.
+#[test]
+fn the_wire_30_golden_lists_the_items_and_the_slime5_row() {
+    let (items, variants) = golden();
+    let names: Vec<&str> = items.iter().map(|i| i.name.as_str()).collect();
+    assert_eq!(names, EXPECTED.map(|e| e.0));
+    assert!(
+        items
+            .iter()
+            .all(|i| !i.captures.is_empty() && i.wads.len() > 1)
+    );
+    assert!(
+        variants
+            .iter()
+            .any(|v| v.0 == "slime5" && v.1 == "SECT45" && v.2.is_some())
+    );
+}
