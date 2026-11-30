@@ -3,7 +3,8 @@
 //! SWBLUER (§5.8), the seven floor items of `tools/reference/wire30_wad.py` (step
 //! 6), its four game-mode items (ruling R3), its two step-7 items (MINUS1M,
 //! GUN24B), ruling D3's crush blood item (CRUSHB) and ruling K8's load-rule items
-//! (FLAGS, BUTTONS, BUTTON17, LANDC, LANDM). Each item runs in the game mode
+//! (FLAGS, BUTTONS, BUTTON17, LANDC, LANDM), and SW63 and SW63R (an SR 63 and an
+//! S1 11 line with an Episode 2 switch texture, step 9). Each item runs in the game mode
 //! of its `I` row, which the constructor is given. The goldens,
 //! `tests/reference/wire30_state.txt`, come from `tools/reference/wire30_goldens.py`:
 //! the genuine Episode 2 runner (strict build; its dump sets are those pinned in
@@ -290,7 +291,7 @@ const fn stop(tic: usize, stop: Wire30Stop) -> End {
 /// builds stop, `U` rows) or depends on a switch (D2NEP, D2NEU: ruling D2, at the
 /// 30's tic, pressed or not; D2BLUE: SW1BLUE is a switch in registered, ruling R3,
 /// while D2BLUER, retail, runs whole); `None` for the whole run.
-const EXPECTED: [(&str, End); 40] = [
+const EXPECTED: [(&str, End); 42] = [
     ("MINUS1", None),
     ("CLOSE3", None),
     ("CLOSE75", None),
@@ -337,6 +338,8 @@ const EXPECTED: [(&str, End); 40] = [
     ),
     ("LANDC", None),
     ("LANDM", None),
+    ("SW63", None),
+    ("SW63R", None),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this

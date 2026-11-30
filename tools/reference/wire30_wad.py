@@ -6,7 +6,7 @@ switch textures on wire 30's switch lines and under a 30's bottom, each run in r
 line in a monster's spechit and under shots, and a shotgun blast on two G1 24 lines; ruling D3: crush blood crossing
 lines, a thing crushed outside the crusher's sector and the crusher's bottom-step double hit; step 8 (ruling K8): linedef
 flag bits 9 to 15, more than 16 reusable switch lines (slots reused, and the 17th button's I_Error) and a teleport
-landing in a closed sector.
+landing in a closed sector; step 9: an SR 63 and an S1 11 switch with an Episode 2 switch texture, in both modes.
 
 Everything is built by this tool with tools/reference/e2_wad.py's room builder, script format and WAD set (imported
 read-only; e2_wad.py is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files
@@ -21,7 +21,7 @@ compares byte for byte with a fresh generation.
   w30m.wad     an IWAD with the rooms of ruling R3 (ROOMS[MODES]).
   w30m_gfx.wad the same for SW2BLUE (SW1BLUE stays 128), loaded by D2BLUE and D2BLUER only.
   w30x.wad     an IWAD with the rooms of step 7 and ruling D3 (ROOMS[XGROUP]).
-  w30k.wad     an IWAD with the rooms of step 8, ruling K8 (ROOMS[KGROUP]).
+  w30k.wad     an IWAD with the rooms of step 8, ruling K8, and step 9's switch room (ROOMS[KGROUP]).
   <ITEM>.lmp   one version-110 demo per item (e2_wad.py's lump writer).
 
 `install()` registers ROOMS, ITEMS and the extra PWAD in e2_wad's tables in memory, for e2_goldens.run and
@@ -250,11 +250,27 @@ def landing_monster():
     return p
 
 
+def switch_63():
+    """SW63, SW63R (step 9, the load probe's finding): an SR 63 door switch and an S1 11 exit switch (never pressed),
+    both textured SW1BLUE, an Episode 2 switch texture that P_InitSwitchList keeps in registered only
+    (p_switch.c:72, 113-119): the original loads such lines in both modes and the press decides."""
+    p = WAD.Room('sw63', wall='M5WALLA')
+    hall(p, 'HALL', -64, 256, -128, 128)
+    hall(p, 'DOOR', 64, 128, 128, 160, ceil=0, tag=1, door=True)
+    a = hall(p, 'ALCA', 256, 288, -96, -32, fpic='M5FLAT3')
+    b = hall(p, 'ALCB', 256, 288, 32, 96, fpic='M5FLAT3')
+    p.switch(a, (288, -64), 63, 1, 'SW1BLUE')
+    p.switch(b, (288, 64), 11, 0, 'SW1BLUE')
+    p.thing(240, -64, E, WAD.PLAYER)
+    return p
+
+
 ROOMS = {GROUP: {'E2M1': lac_early, 'E2M2': lac_far, 'E2M3': lambda: raise30_alone(-16), 'E2M4': lambda: raise30_alone(16),
                  'E2M5': d2_room},
          MODES: {'E2M1': switch_e2, 'E2M2': lambda: d2_room('d2blue', 'SW1BLUE')},
          XGROUP: {'E2M1': minus1_monster, 'E2M2': gun24_both, 'E2M3': crush_blood},
-         KGROUP: {'E2M1': flag_bits, 'E2M2': buttons, 'E2M3': landing_closed, 'E2M4': landing_monster}}
+         KGROUP: {'E2M1': flag_bits, 'E2M2': buttons, 'E2M3': landing_closed, 'E2M4': landing_monster,
+                  'E2M5': switch_63}}
 PRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 30 -25 0 0 0', 'idle 120']
 SHOOT_EAST = ['idle 20', 'cmd 1 0 0 0 ATTACK']
 SWPRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 11 0 -40 0 0', 'idle 10', 'cmd 1 0 0 0 USE', 'idle 80']
@@ -289,6 +305,9 @@ ITEMS = {
     'LANDC': WAD.item(KGROUP, 3, ['cmd 80 25 0 0 0', 'idle 10'],
                       'ruling K8: a WR 97 teleport onto a landing in a closed sector, then walking'),
     'LANDM': WAD.item(KGROUP, 4, ['idle 160'], 'ruling K8: a zombieman\'s WR 97 teleport onto a landing in a closed sector'),
+    'SW63': WAD.item(KGROUP, 5, ['idle 2', 'cmd 1 0 0 0 USE', 'idle 60'],
+                     'an SR 63 switch (SW1BLUE) beside an S1 11 one, both loaded; the 63 pressed, registered'),
+    'SW63R': WAD.item(KGROUP, 5, ['idle 2', 'cmd 1 0 0 0 USE', 'idle 60'], 'the same in retail', mode='retail'),
 }
 EXTRA = {'D2NEP': [GFX], 'D2NEU': [GFX], 'D2BLUE': [GFXM], 'D2BLUER': [GFXM]}
 # The sanitizer builds' expected stop (wire30_goldens.py): the signed overflow of raiseToTexture's floor + MAXINT.
@@ -298,9 +317,10 @@ ERRORS = {'BUTTON17': ('p_switch.c:189', 'P_StartButton: no button slots left!')
 # The sectors whose floor, flat and special each item's facts follow (wire30_goldens.py prints them).
 FACT_SECTORS = {'LACEARLY': 2, 'LACFAR': 3, 'RAISE30Z': 2, 'RAISE30P': 2, 'D2EQ': 2, 'D2NEP': 2, 'D2NEU': 2, 'SWE2': 2,
                 'SWE2R': 2, 'D2BLUE': 2, 'D2BLUER': 2, 'MINUS1M': 1, 'GUN24B': 1, 'CRUSHB': 0, 'FLAGS': 2,
-                'BUTTONS': 23, 'BUTTON17': 23, 'LANDC': 2, 'LANDM': 2}
+                'BUTTONS': 23, 'BUTTON17': 23, 'LANDC': 2, 'LANDM': 2,
+                'SW63': 1, 'SW63R': 1}
 # The items of ruling R3 whose switch lines, sounds and buttons wire30_goldens.py prints as well.
-SWITCH_ITEMS = ('SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER', 'GUN24B', 'BUTTONS', 'BUTTON17')
+SWITCH_ITEMS = ('SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER', 'GUN24B', 'BUTTONS', 'BUTTON17', 'SW63', 'SW63R')
 # The items whose things, lines and movers wire30_goldens.py prints as well (step 7, ruling D3).
 THING_ITEMS = ('MINUS1M', 'GUN24B', 'CRUSHB', 'FLAGS', 'LANDC', 'LANDM')
 

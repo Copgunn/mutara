@@ -15,7 +15,8 @@ Items: the 19 "line and sector specials" items of e2_wad.ITEMS (docs/M7A_REFEREN
 and its SWBLUE and SWBLUER (an S1 103 switch textured SW1BLUE in registered and retail, section 5.8; ruling R3), then
 the NEW items of tools/reference/wire30_wad.py (pull request 2, step 6: the 37 search bound, the 30 with no
 two-sided line, ruling D2; step R3: Episode 2 switch textures in both modes; step 7 and ruling D3: the -1 line, the
-gun line, crush blood), registered in e2_wad's tables in memory (wire30_wad.install). Each run's captures (load
+gun line, crush blood; step 8, ruling K8: the three load rules; step 9: Episode 2 switch textures on SR 63 and S1 11
+lines), registered in e2_wad's tables in memory (wire30_wad.install). Each run's captures (load
 dump and every session tic) are projected by the DSIM46 encoder. A NEW item has no e2_genuine.txt row: it runs in the
 strict, overflow and address builds (each with the observer), whose dumps and streams must be identical, except an
 item of wire30_wad.STOPS, where both sanitizer builds must stop at a runtime error in that file with dumps equal to the
@@ -90,6 +91,8 @@ NEW_VARIANTS = {
     'landfit': G.v('p_telept.c', 96, 'if (sector-sectors != i )',
                    'if (sector-sectors != i || sector->ceilingheight - sector->floorheight < m->height)', ['LANDC', 'LANDM'],
                    'EV_Teleport skips a landing that does not fit its sector'),
+    # step 9: e2_goldens' swmode on the SR 63 items
+    'swmode63': (G.VARIANTS['swmode'][0], ['SW63', 'SW63R'], G.VARIANTS['swmode'][2]),
 }
 BUILDS = ('strict', 'overflow', 'address')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
