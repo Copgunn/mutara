@@ -1411,7 +1411,9 @@ fn sector_thinker_fields(fields: &mut Vec<StateField>, sim: &Simulation, version
                 ),
                 T::Glow(t) => (3, t.sector, None, [t.minlight, t.maxlight], &[t.direction]),
                 T::Flicker(t) => (4, t.sector, Some(t.count), [t.minlight, t.maxlight], &[]),
-                T::Door(_) | T::Plat(_) | T::Floor(_) => unreachable!("movers encoded above"),
+                T::Door(_) | T::Plat(_) | T::Floor(_) | T::Ceiling(_) => {
+                    unreachable!("movers encoded above")
+                }
             };
         field(fields, format!("{prefix}.kind"), [kind]);
         field(fields, format!("{prefix}.sector"), sector.to_le_bytes());

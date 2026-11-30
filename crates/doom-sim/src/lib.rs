@@ -54,6 +54,8 @@ pub use player_monsters::{
 };
 mod lines;
 pub use lines::{LineTrigger, TextureHeights, Wire30Pending};
+mod ceilings;
+pub use ceilings::{Ceiling, CeilingKind};
 mod nightmare;
 pub use nightmare::{BT_SPECIAL, GameParameters, save_command, toggles_pause};
 mod carried_start;
