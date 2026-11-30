@@ -25,6 +25,10 @@ level_snapshot_wire29.py (imported read-only, never edited) with these differenc
     `active_slot` (u8: the index i with activeceilings[i] == the ceiling, p_ceilng.c:251-263, or 255 when the ceiling
     found no free slot; P_AddActiveCeiling drops it silently, Q-p_ceilng-251);
   - a removed mover (kind 8) keeps its sector only, ceilings included (the R row's fn 4);
+- `actors.game_mode` (u8), right after `actors.parameters`: the run's `gamemode` (GameMode_t, doomdef.h:38-47:
+  registered 1, retail 3; the runner's --game-mode, echoed in its session stream's #config line), which picks the
+  switch list P_InitSwitchList builds (p_switch.c:113-119: Episode 2's switch textures in registered only; retail
+  falls through to the shareware list, ruling R3). Wire 30 admits registered and retail alone;
 - `map.texture_heights`, after the last `map.*` field: per texture in R_InitTextures order (TEXTURE1 then TEXTURE2,
   r_data.c:452-530, the last lump of each name in W_AddFile order), its 8-byte name as stored and its height (i16, the
   maptexture_t `height`; textureheight[] is it << FRACBITS), the table raiseToTexture reads (p_floor.c:372-400).
@@ -38,7 +42,7 @@ stays refused by the chain (none of wire 30's ceiling types is ever removed).
 
 The demo of an Episode 2 item names episode 2 (header byte 2); the projection reads the map slot E2M<map> and needs no
 episode, which DSIM46 does not hold (the simulation has a map number only). Library only: `Projector`, `VERSION`,
-`texture_heights`.
+`texture_heights`, `GAME_MODES`.
 """
 import struct, sys
 from pathlib import Path
@@ -67,6 +71,8 @@ RAISE_FLOOR_CRUSH = 9
 CEILING_TYPES = (3, 4)
 CEILING_SPEEDS = (FRAC, 2 * FRAC, FRAC // 8, 1, -1)
 NO_SLOT = 255
+GAME_MODES = {'registered': 1, 'retail': 3}          # GameMode_t (doomdef.h:38-47) of the modes wire 30 admits
+GAME_MODE = 'actors.game_mode'
 
 
 def texture_heights(wads):
@@ -94,10 +100,11 @@ def texture_heights(wads):
 
 class Projector(W29.Projector):
     """The DSIM45 projector with the DSIM46 profile, the wire 30 mover records and the texture table."""
-    def __init__(self, mapdata, skill, map_number, sounds, start, respawn, fast, textures, slots):
+    def __init__(self, mapdata, skill, map_number, sounds, start, respawn, fast, textures, slots, mode):
         super().__init__(mapdata, skill, map_number, sounds, start, respawn, fast)
+        if mode not in GAME_MODES: raise L.ProjectionError('Unadmitted', 0, f'game mode {mode!r}')
         self.profile = EPISODE2V1
-        self.textures, self.slots, self.records = textures, slots, {}
+        self.textures, self.slots, self.records, self.mode = textures, slots, {}, GAME_MODES[mode]
 
     def step(self, dump, following=None):
         saved = L.MOVERS, L.REMOVED_FN
@@ -116,6 +123,8 @@ class Projector(W29.Projector):
             out.append((path, value))
         k = 1 + max(i for i, (p, _) in enumerate(out) if p.startswith('map.'))
         out.insert(k, ('map.texture_heights', self.textures))
+        k = [p for p, _ in out].index(W29.PARAMETERS) + 1
+        out.insert(k, (GAME_MODE, n('B', self.mode)))
         return out, report
 
     def _active(self, tic, kind, e):

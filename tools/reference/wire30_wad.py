@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """Synthetic rooms and demos of the wire 30 genuine-engine items added at pull request 2, step 6 (floors): the search
 bound of floor 37 (Q-p_floor-411), floor 30 with no two-sided line (Q-p_floor-374) and the switch-list bottom textures
-of ruling D2 (docs/M7A_REFERENCE_INVESTIGATION.md sections 4.5 and 9).
+of ruling D2 (docs/M7A_REFERENCE_INVESTIGATION.md sections 4.5 and 9); and, for ruling R3 (the game mode), Episode 2
+switch textures on wire 30's switch lines and under a 30's bottom, each run in registered and in retail.
 
 Everything is built by this tool with tools/reference/e2_wad.py's room builder, script format and WAD set (imported
 read-only; e2_wad.py is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files
@@ -13,6 +14,8 @@ compares byte for byte with a fresh generation.
                makes the lower sector index the front of every two-sided line).
   w30_gfx.wad  a PWAD loaded after e2_gfx.wad by the D2NEP and D2NEU items only: e2_wad.py's TEXTURE1 with SW2COMM 64
                high (SW1COMM stays 128), a switch pair of unequal heights.
+  w30m.wad     an IWAD with the rooms of ruling R3 (ROOMS[MODES]).
+  w30m_gfx.wad the same for SW2BLUE (SW1BLUE stays 128), loaded by D2BLUE and D2BLUER only.
   <ITEM>.lmp   one version-110 demo per item (e2_wad.py's lump writer).
 
 `install()` registers ROOMS, ITEMS and the extra PWAD in e2_wad's tables in memory, for e2_goldens.run and
@@ -35,6 +38,7 @@ import m6a_wad as W              # noqa: E402  the WAD writer (read-only)
 
 INPUTS, INPUTS_SCHEMA = ROOT / 'tests/reference/wire30_inputs.txt', 'DOOM-WIRE30-INPUTS-v1'
 GROUP, GFX = 'w30', 'w30_gfx.wad'
+MODES, GFXM = 'w30m', 'w30m_gfx.wad'
 hall, E = WAD.hall, WAD.E
 
 
@@ -80,24 +84,43 @@ def raise30_alone(floor):
     return p
 
 
-def d2_room():
+def d2_room(name='d2', bottom='SW1COMM'):
     """D2EQ, D2NEP, D2NEU: the raised sector's one two-sided line is an S1 102 switch (tagged to a step at 32 beside
-    the hall) whose front bottom texture is SW1COMM and back bottom M5W72; a W1 30 line behind the player."""
-    p = WAD.Room('d2', wall='M5WALLB')
+    the hall) whose front bottom texture is SW1COMM and back bottom M5W72; a W1 30 line behind the player. D2BLUE,
+    D2BLUER (ruling R3): the same with SW1BLUE, an Episode 2 switch texture (p_switch.c:72), below."""
+    p = WAD.Room(name, wall='M5WALLB')
     h = hall(p, 'HALL', -64, 64, -64, 64)
     w = hall(p, 'WEST', -320, -64, -64, 64)
     r = hall(p, 'RAISE', 64, 192, -64, 64, ceil=256, tag=1, fpic='M5FLAT4')
     hall(p, 'STEP', -64, 64, 64, 128, floor=32, tag=2, fpic='M5FLAT3')
     p.special(h, w, (-64, 0), 30, 1)
     p.special(h, r, (64, 0), 102, 2)
-    p.style(h, r, at=(64, 0), s0=dict(bottom='SW1COMM'), s1=dict(bottom='M5W72'))
+    p.style(h, r, at=(64, 0), s0=dict(bottom=bottom), s1=dict(bottom='M5W72'))
     p.thing(16, 0, E, WAD.PLAYER)
     return p
 
 
+def switch_e2():
+    """SWE2, SWE2R (ruling R3): an SR 61 open switch textured SW1BLUE (alcove A, tag 1: a door north of the hall) and
+    an S1 102 lower-floor switch textured SW1WOOD (alcove B, tag 2: a step at 32 beside the hall), both Episode 2
+    switch textures (p_switch.c:72-81), which P_InitSwitchList keeps in registered only (p_switch.c:113-119)."""
+    p = WAD.Room('swe2', wall='M5WALLA')
+    hall(p, 'HALL', -64, 256, -128, 128)
+    hall(p, 'DOOR', 64, 128, 128, 160, ceil=0, tag=1, door=True)
+    hall(p, 'STEP', -64, 0, -192, -128, floor=32, tag=2, fpic='M5FLAT3')
+    a = hall(p, 'ALCA', 256, 288, -96, -32, fpic='M5FLAT3')
+    b = hall(p, 'ALCB', 256, 288, 32, 96, fpic='M5FLAT3')
+    p.switch(a, (288, -64), 61, 1, 'SW1BLUE')
+    p.switch(b, (288, 64), 102, 2, 'SW1WOOD')
+    p.thing(240, -64, E, WAD.PLAYER)
+    return p
+
+
 ROOMS = {GROUP: {'E2M1': lac_early, 'E2M2': lac_far, 'E2M3': lambda: raise30_alone(-16), 'E2M4': lambda: raise30_alone(16),
-                 'E2M5': d2_room}}
+                 'E2M5': d2_room},
+         MODES: {'E2M1': switch_e2, 'E2M2': lambda: d2_room('d2blue', 'SW1BLUE')}}
 PRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 30 -25 0 0 0', 'idle 120']
+SWPRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 11 0 -40 0 0', 'idle 10', 'cmd 1 0 0 0 USE', 'idle 80']
 ITEMS = {
     'LACEARLY': WAD.item(GROUP, 1, ['cmd 20 25 0 0 0', 'idle 100'],
                          'a W1 37 whose search bound becomes a four-line neighbour\'s and ends before the model (Q-p_floor-411)'),
@@ -110,12 +133,19 @@ ITEMS = {
     'D2EQ': WAD.item(GROUP, 5, PRESS, 'ruling D2: an S1 102 switch with SW1COMM below pressed, then a W1 30 (pair heights equal)'),
     'D2NEP': WAD.item(GROUP, 5, PRESS, 'ruling D2: the same with SW2COMM 64 high, pressed before the 30'),
     'D2NEU': WAD.item(GROUP, 5, ['idle 7', 'cmd 30 -25 0 0 0', 'idle 120'], 'ruling D2: SW2COMM 64 high, the switch not pressed'),
+    'SWE2': WAD.item(MODES, 1, SWPRESS, 'ruling R3: an SR 61 switch (SW1BLUE) then an S1 102 switch (SW1WOOD), registered'),
+    'SWE2R': WAD.item(MODES, 1, SWPRESS, 'ruling R3: the same in retail', mode='retail'),
+    'D2BLUE': WAD.item(MODES, 2, PRESS, 'rulings D2, R3: SW1BLUE below the S1 102, SW2BLUE 64 high, pressed, registered'),
+    'D2BLUER': WAD.item(MODES, 2, PRESS, 'rulings D2, R3: the same in retail', mode='retail'),
 }
-EXTRA = {'D2NEP': [GFX], 'D2NEU': [GFX]}
+EXTRA = {'D2NEP': [GFX], 'D2NEU': [GFX], 'D2BLUE': [GFXM], 'D2BLUER': [GFXM]}
 # The sanitizer builds' expected stop (wire30_goldens.py): the signed overflow of raiseToTexture's floor + MAXINT.
 STOPS = {'RAISE30P': 'p_floor.c'}
 # The sectors whose floor, flat and special each item's facts follow (wire30_goldens.py prints them).
-FACT_SECTORS = {'LACEARLY': 2, 'LACFAR': 3, 'RAISE30Z': 2, 'RAISE30P': 2, 'D2EQ': 2, 'D2NEP': 2, 'D2NEU': 2}
+FACT_SECTORS = {'LACEARLY': 2, 'LACFAR': 3, 'RAISE30Z': 2, 'RAISE30P': 2, 'D2EQ': 2, 'D2NEP': 2, 'D2NEU': 2, 'SWE2': 2,
+                'SWE2R': 2, 'D2BLUE': 2, 'D2BLUER': 2}
+# The items of ruling R3 whose switch lines, sounds and buttons wire30_goldens.py prints as well.
+SWITCH_ITEMS = ('SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER')
 
 
 def wads(name):
@@ -135,10 +165,10 @@ def install():
     return undo
 
 
-def gfx():
-    """e2_wad.py's TEXTURE1 with SW2COMM's maptexture_t height (offset 14) set to 64."""
+def gfx(name=b'SW2COMM'):
+    """e2_wad.py's TEXTURE1 with `name`'s maptexture_t height (offset 14) set to 64."""
     t1 = bytearray(WAD.texture1()[1])
-    hits = [at for at in struct.unpack_from('<%di' % struct.unpack_from('<i', t1)[0], t1, 4) if t1[at:at + 8].rstrip(b'\0') == b'SW2COMM']
+    hits = [at for at in struct.unpack_from('<%di' % struct.unpack_from('<i', t1)[0], t1, 4) if t1[at:at + 8].rstrip(b'\0') == name]
     assert len(hits) == 1
     struct.pack_into('<h', t1, hits[0] + 14, 64)
     return W.wad(b'PWAD', [('TEXTURE1', bytes(t1))])
@@ -186,9 +216,9 @@ def rooms_check():
 
 def files():
     rooms_check()
-    out = {f'{GROUP}.wad': W.wad(b'IWAD', W.R.framing() + [x for slot, build in sorted(ROOMS[GROUP].items())
-                                                           for x in [(slot, b'')] + WAD.map_lumps(build())]),
-           GFX: gfx()}
+    out = {f'{g}.wad': W.wad(b'IWAD', W.R.framing() + [x for slot, build in sorted(ROOMS[g].items())
+                                                       for x in [(slot, b'')] + WAD.map_lumps(build())]) for g in ROOMS}
+    out[GFX], out[GFXM] = gfx(), gfx(b'SW2BLUE')
     undo = install()
     try:
         for name in ITEMS:

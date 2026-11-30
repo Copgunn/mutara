@@ -11,9 +11,10 @@ state, and the dump files are written exactly as before: each run's dump set dig
 item's I row in the frozen tests/reference/e2_genuine.txt (strict build, the claim), with its tics and captures.
 Inputs are tools/reference/e2_wad.py's generated files (read-only), written under --work.
 
-Items: the 19 "line and sector specials" items of e2_wad.ITEMS (docs/M7A_REFERENCE_INVESTIGATION.md section 8.1),
-then the NEW items of tools/reference/wire30_wad.py (pull request 2, step 6: the 37 search bound, the 30 with no
-two-sided line, ruling D2), registered in e2_wad's tables in memory (wire30_wad.install). Each run's captures (load
+Items: the 19 "line and sector specials" items of e2_wad.ITEMS (docs/M7A_REFERENCE_INVESTIGATION.md section 8.1)
+and its SWBLUE and SWBLUER (an S1 103 switch textured SW1BLUE in registered and retail, section 5.8; ruling R3), then
+the NEW items of tools/reference/wire30_wad.py (pull request 2, step 6: the 37 search bound, the 30 with no
+two-sided line, ruling D2; step R3: Episode 2 switch textures in both modes), registered in e2_wad's tables in memory (wire30_wad.install). Each run's captures (load
 dump and every session tic) are projected by the DSIM46 encoder. A NEW item has no e2_genuine.txt row: it runs in the
 strict, overflow and address builds (each with the observer), whose dumps and streams must be identical, except an
 item of wire30_wad.STOPS, where both sanitizer builds must stop at a runtime error in that file with dumps equal to the
@@ -22,7 +23,7 @@ strict run's first ones (a U row). Its own variants are NEW_VARIANTS.
 Tic convention (owner): a session tic is the 0-based index of a G_Ticker; capture j is the state after j session tics.
 
 Output (written without --check; --check regenerates and compares, writing nothing):
-  tests/reference/wire30_state.txt   DOOM-WIRE30-STATE-v1: per item an I row (map, skill, session tics, the run's
+  tests/reference/wire30_state.txt   DOOM-WIRE30-STATE-v1: per item an I row (game mode, map, skill, session tics, the run's
                                      captures and dump set digest as in e2_genuine.txt, the projected captures, the
                                      WAD list, the map digest, the sequence digest), a C row per projected capture
                                      (the state digest of tests/reference/wire29_state.txt over DSIM46), and V rows:
@@ -54,7 +55,7 @@ import wire30_wad as W30             # noqa: E402
 
 STATE, SCHEMA = ROOT / 'tests/reference/wire30_state.txt', 'DOOM-WIRE30-STATE-v1'
 ITEMS = ['MINUS1', 'CLOSE3', 'CLOSE75', 'SW29', 'PLAT10', 'PLAT14', 'PERP87', 'LOWER19', 'RAISE30', 'LAC37', 'RAISE58',
-         'CRUSH73', 'CRUSH77', 'STOP74', 'CRUSH56', 'LIGHT13', 'GUN24', 'SECT45', 'DRCRUSH']
+         'CRUSH73', 'CRUSH77', 'STOP74', 'CRUSH56', 'LIGHT13', 'GUN24', 'SECT45', 'DRCRUSH', 'SWBLUE', 'SWBLUER']
 NEW = list(W30.ITEMS)
 # Variants of the NEW items (e2_goldens.v's exact-once replacements in the genuine text; e2_goldens is not edited).
 NEW_VARIANTS = {
@@ -64,6 +65,8 @@ NEW_VARIANTS = {
     'side1': G.v('p_floor.c', 390, 'getSide(secnum,i,1)', 'getSide(secnum,i,0)', ['D2EQ'], 'raiseToTexture reads side 0 twice'),
     'swbot': G.v('p_switch.c', 253, 'sides[line->sidenum[0]].bottomtexture = switchlist[i^1];', ';', ['D2NEP'],
                  'P_ChangeSwitchTexture leaves a bottom switch texture unchanged'),
+    # e2_goldens' swmode (p_switch.c:115 tests retail): registered gets the shareware list, retail Episode 2's
+    'swmode': (G.VARIANTS['swmode'][0], ['SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER'], G.VARIANTS['swmode'][2]),
 }
 BUILDS = ('strict', 'overflow', 'address')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
@@ -147,6 +150,13 @@ def run(binary, name, inputs, work, tag=''):
     return r
 
 
+def game_mode(r):
+    """The run's game mode, from the #config line of its session stream (tools/reference/m6a_session.c)."""
+    modes = {l.split(',')[2] for l in r['session'].splitlines() if l.startswith('#config,game_mode,')}
+    if len(modes) != 1: sys.exit(f'the session stream names {len(modes)} game modes')
+    return modes.pop()
+
+
 def digest(fields):
     """tests/reference/wire29_state.txt's state digest of one capture, over DSIM46."""
     body, _ = K.stripped(E.VERSION, fields)
@@ -167,7 +177,8 @@ def project(name, r, inputs, perturb=None):
     mapdata = L.MapData(str(it['wads'][0]), f"E{data[2]}M{data[3]}", ST.extra_lumps(it))
     sounds = ST.Shifted(M5S.SoundStream(text=r['sound']), max(loads[0]['tic'], 0))
     textures = E.texture_heights([str(w) for w in it['wads']])
-    proj = E.Projector(mapdata, data[1], data[3], sounds, (kind, dict(p)), data[5], data[6], textures, r['slots'])
+    proj = E.Projector(mapdata, data[1], data[3], sounds, (kind, dict(p)), data[5], data[6], textures, r['slots'],
+                       game_mode(r))
     names = r['names']
     caps, mapg = [], None
     following = L.Dump(str(r['dumps'] / names[0]))
@@ -195,9 +206,27 @@ def item_record(name, binary, inputs, work, pin, selftest=False):
         def bump(d): d.sectors[0]['lightlevel'] += 1
         alt, _ = project(name, r, inputs, (j, bump))
         test = (name, j, [k for k, (a, b) in enumerate(zip(caps, alt)) if a != b])
+    if game_mode(r) != pin['mode']: sys.exit(f'{name}: the run\'s game mode is not e2_genuine.txt\'s')
+    facts = switch_facts(r) if name in ('SWBLUE', 'SWBLUER') else None
     shutil.rmtree(work / 'runs', ignore_errors=True)
-    return dict(name=name, map=data[3], skill=data[1], tics=tics, run_captures=got['captures'], dumps=got['dumps'],
-                captures=caps, mapg=mapg, wads=';'.join(WAD.wads(name))), test
+    return dict(name=name, mode=game_mode(r), map=data[3], skill=data[1], tics=tics, run_captures=got['captures'],
+                dumps=got['dumps'], captures=caps, mapg=mapg, wads=';'.join(WAD.wads(name)), facts=facts), test
+
+
+def switch_facts(r):
+    """What a switch did in a run (printed, not pinned): every change of a line's special or front texture triple, the
+    switch sounds started, and every button slot's timer where it changes."""
+    dumps = [L.Dump(str(r['dumps'] / n)) for n in r['names']]
+    lines, prev, buttons = [], {}, []
+    for d in dumps:
+        for i, l in d.lines.items():
+            now = (l['special'], l['s0top'], l['s0mid'], l['s0bottom'])
+            if i in prev and prev[i] != now: lines.append([d.h['tic'], i, *now])
+            prev[i] = now
+        on = [(b['idx'], b['line'], b['btimer']) for b in d.buttons if b['btimer']]
+        if not buttons or buttons[-1][1] != [x[:2] for x in on]: buttons.append([d.h['tic'], [x[:2] for x in on]])
+    sfx = [(int(x[0]), G.SFX.get(int(x[2]), x[2])) for x in G.rows(r['sound'], 'S') if x[5] == 'started']
+    return dict(line_changes=lines, switch_sounds=[x for x in sfx if x[1] in ('swtchn', 'swtchx')], buttons=buttons)
 
 
 def new_record(name, bins, inputs, work):
@@ -221,8 +250,9 @@ def new_record(name, bins, inputs, work):
     k = W30.FACT_SECTORS[name]
     dumps = [L.Dump(str(s['dumps'] / n)) for n in s['names']]
     facts = {f: G.series(dumps, ('S', k, f), {}, 6) for f in ('floorheight', 'floorpic', 'special')}
+    if name in W30.SWITCH_ITEMS: facts.update(switch_facts(s))
     shutil.rmtree(work / 'runs', ignore_errors=True)
-    return dict(name=name, map=data[3], skill=data[1], tics=tics, run_captures=len(s['digests']),
+    return dict(name=name, mode=game_mode(s), map=data[3], skill=data[1], tics=tics, run_captures=len(s['digests']),
                 dumps=sha(''.join(s['digests'])), captures=caps, mapg=mapg, wads=';'.join(WAD.wads(name)), facts=facts), stops
 
 
@@ -267,7 +297,7 @@ def state_text(recs, variants, stops):
             '#state,SHA-256 of the DSIM46 capture without map.* and events.* (level_compare.stripped framing) followed by '
             'its events.sounds.* fields (per-field framing); map: SHA-256 of the map.* fields of capture 0',
             '#dumps,the dumps_sha256 of the item\'s I row in tests/reference/e2_genuine.txt',
-            '#columns,I,item,map,skill,tics,run_captures,dumps_sha256,captures,wads,map_sha256,sequence_sha256',
+            '#columns,I,item,game_mode,map,skill,tics,run_captures,dumps_sha256,captures,wads,map_sha256,sequence_sha256',
             '#columns,C,item,capture,state_sha256',
             '#columns,V,variant,item,e2_place,first_differing_capture,variant_state_sha256 (e2_place: stream:place of '
             'e2_genuine.txt; - when every capture is equal; refused and the encoder\'s refusal when outside DSIM46)',
@@ -279,7 +309,7 @@ def state_text(recs, variants, stops):
     rows = []
     for r in recs:
         seq = sha(b''.join(bytes.fromhex(c) for c in r['captures']))
-        rows.append(f"I,{r['name']},{r['map']},{r['skill']},{r['tics']},{r['run_captures']},{r['dumps']},"
+        rows.append(f"I,{r['name']},{r['mode']},{r['map']},{r['skill']},{r['tics']},{r['run_captures']},{r['dumps']},"
                     f"{len(r['captures'])},{r['wads']},{r['mapg']},{seq}")
         rows += [f"C,{r['name']},{j},{d}" for j, d in enumerate(r['captures'])]
     rows += [f'V,{v},{n},{p},{k},{d}' for v, n, p, k, d in variants]
@@ -310,15 +340,15 @@ def main():
         r, t = item_record(name, binary, inputs, work, pin[name], a.selftest and not tests)
         recs.append(r)
         if t: tests.append(t)
-        print(f"{name}: E2M{r['map']}, skill {r['skill']}, {r['tics']} tics, {len(r['captures'])} captures (DSIM46), "
-              f"dump set equal to e2_genuine.txt")
+        print(f"{name}: {r['mode']}, E2M{r['map']}, skill {r['skill']}, {r['tics']} tics, {len(r['captures'])} captures "
+              f"(DSIM46), dump set equal to e2_genuine.txt" + (f"; {r['facts']}" if r['facts'] else ''))
     stops, todo = [], [n for n in NEW if not only or n in only]
     if todo:
         bins = {'strict': binary, **{b: build(work, a.cc, b) for b in BUILDS[1:]}}
         for name in todo:
             r, u = new_record(name, bins, inputs, work)
             recs.append(r); stops += u
-            print(f"{name}: E2M{r['map']}, {r['tics']} tics, {len(r['captures'])} captures (DSIM46), three builds; "
+            print(f"{name}: {r['mode']}, E2M{r['map']}, {r['tics']} tics, {len(r['captures'])} captures (DSIM46), three builds; "
                   f"sector {W30.FACT_SECTORS[name]}: {r['facts']}")
         for n, b, at, msg, c in stops: print(f'stop {n}: {b} build at {at} ({msg}) after {c} captures')
     for name, j, changed in tests:
