@@ -2,7 +2,8 @@
 //! 19 line and sector special items of the M7a investigation §8.1, its SWBLUE and
 //! SWBLUER (§5.8), the seven floor items of `tools/reference/wire30_wad.py` (step
 //! 6), its four game-mode items (ruling R3), its two step-7 items (MINUS1M,
-//! GUN24B) and ruling D3's crush blood item (CRUSHB). Each item runs in the game mode
+//! GUN24B), ruling D3's crush blood item (CRUSHB) and ruling K8's load-rule items
+//! (FLAGS, BUTTONS, BUTTON17, LANDC, LANDM). Each item runs in the game mode
 //! of its `I` row, which the constructor is given. The goldens,
 //! `tests/reference/wire30_state.txt`, come from `tools/reference/wire30_goldens.py`:
 //! the genuine Episode 2 runner (strict build; its dump sets are those pinned in
@@ -49,6 +50,9 @@ struct Item {
     skill: Skill,
     wads: Vec<String>,
     captures: Vec<String>,
+    /// The genuine run ended in `I_Error` (a `U` row of that kind): the port
+    /// plays one tic past its last capture, the tic of the stop.
+    error: bool,
 }
 /// A `V` row: variant, item, first differing DSIM46 capture, the variant's digest.
 type Variant = (String, String, Option<usize>, String);
@@ -78,6 +82,7 @@ fn golden_stops() -> (Vec<Item>, Vec<Variant>, Vec<Stop>) {
                 skill: SKILLS[f[4].parse::<usize>().expect(line)],
                 wads: f[9].split(';').map(str::to_owned).collect(),
                 captures: Vec::new(),
+                error: false,
             }),
             "C" => {
                 let item = items.last_mut().expect("an I row first");
@@ -90,7 +95,13 @@ fn golden_stops() -> (Vec<Item>, Vec<Variant>, Vec<Stop>) {
                 f[4].parse().ok(),
                 f[5].to_owned(),
             )),
-            "U" => stops.push((f[1].to_owned(), f[2].to_owned(), f[5].parse().expect(line))),
+            "U" => {
+                if f[4] == "I_Error" {
+                    let item = items.iter_mut().find(|i| i.name == f[1]).expect(line);
+                    item.error = true;
+                }
+                stops.push((f[1].to_owned(), f[2].to_owned(), f[5].parse().expect(line)));
+            }
             _ => panic!("row {line}"),
         }
     }
@@ -158,16 +169,8 @@ fn level(item: &Item) -> (Simulation, Vec<TicCommand>) {
     lmp[2] = 1;
     let (h, d) = demo::parse_demo_episode1_v4(&lmp, item.map).expect("a wire-29 demo");
     assert_eq!(SKILLS.get(usize::from(h.skill)), Some(&item.skill));
-    let bytes = input(&item.wads[0]);
-    let wad = doom_wad::Wad::parse(&bytes, doom_wad::Limits::default()).expect("wad");
-    let map = doom_map::Map::from_wad(
-        &wad,
-        &format!("E2M{}", item.map),
-        doom_map::MapLimits::default(),
-    )
-    .expect("map");
     let s = Simulation::original_player_episode2_v1_level_at(
-        map,
+        map_of(item),
         item.map,
         item.skill,
         h.parameters,
@@ -179,6 +182,18 @@ fn level(item: &Item) -> (Simulation, Vec<TicCommand>) {
     )
     .expect("the map loads");
     (s, d.commands)
+}
+
+/// The item's map, `E2M<map>` of its first WAD.
+fn map_of(item: &Item) -> doom_map::Map {
+    let bytes = input(&item.wads[0]);
+    let wad = doom_wad::Wad::parse(&bytes, doom_wad::Limits::default()).expect("wad");
+    doom_map::Map::from_wad(
+        &wad,
+        &format!("E2M{}", item.map),
+        doom_map::MapLimits::default(),
+    )
+    .expect("map")
 }
 
 fn framed(out: &mut Vec<u8>, path: &str, value: &[u8]) {
@@ -241,7 +256,8 @@ fn play(item: &Item, check: bool) -> Play {
         refusal: None,
     };
     let none = TicCommand::default();
-    for (tic, c) in commands.iter().take(item.captures.len() - 1).enumerate() {
+    let tics = item.captures.len() - 1 + usize::from(item.error);
+    for (tic, c) in commands.iter().take(tics).enumerate() {
         assert_eq!(
             c.buttons & BT_SPECIAL,
             0,
@@ -274,7 +290,7 @@ const fn stop(tic: usize, stop: Wire30Stop) -> End {
 /// builds stop, `U` rows) or depends on a switch (D2NEP, D2NEU: ruling D2, at the
 /// 30's tic, pressed or not; D2BLUE: SW1BLUE is a switch in registered, ruling R3,
 /// while D2BLUER, retail, runs whole); `None` for the whole run.
-const EXPECTED: [(&str, End); 35] = [
+const EXPECTED: [(&str, End); 40] = [
     ("MINUS1", None),
     ("CLOSE3", None),
     ("CLOSE75", None),
@@ -313,6 +329,14 @@ const EXPECTED: [(&str, End); 35] = [
     ("MINUS1M", None),
     ("GUN24B", None),
     ("CRUSHB", None),
+    ("FLAGS", None),
+    ("BUTTONS", None),
+    (
+        "BUTTON17",
+        Some((52, SimError::MapScale(MapScaleError::MoverCount))),
+    ),
+    ("LANDC", None),
+    ("LANDM", None),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -365,10 +389,12 @@ fn the_slime5_fault_is_caught_at_the_variants_capture() {
     eprintln!("planted slime5: SECT45 caught at capture {k}");
 }
 
-/// The golden's shape, without the inputs: 32 items in [`EXPECTED`]'s order, a
+/// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order, a
 /// digest per projected capture, a `V` row for SECT45's `slime5`, for each floor
-/// fault and for `swmode` on each game-mode item, and RAISE30P's two `U` rows one
-/// capture past its refusal tic.
+/// fault, for `swmode` on each game-mode item and for each load-rule fault,
+/// RAISE30P's two `U` rows one capture past its refusal tic, and BUTTON17's
+/// three (its `I_Error` in every build, ruling K8) one capture past its refusal
+/// tic.
 #[test]
 fn the_wire_30_golden_lists_the_items_and_the_slime5_row() {
     let (items, variants) = golden();
@@ -402,10 +428,37 @@ fn the_wire_30_golden_lists_the_items_and_the_slime5_row() {
         .find(|e| e.0 == "RAISE30P")
         .and_then(|e| e.1)
         .map(|e| e.0);
-    assert_eq!(
-        stops,
-        ["overflow", "address"].map(|b| ("RAISE30P".to_owned(), b.to_owned(), tic.unwrap() + 1))
+    let button17 = EXPECTED
+        .iter()
+        .find(|e| e.0 == "BUTTON17")
+        .and_then(|e| e.1)
+        .map(|e| e.0);
+    let mut want: Vec<Stop> = ["overflow", "address"]
+        .map(|b| ("RAISE30P".to_owned(), b.to_owned(), tic.unwrap() + 1))
+        .into();
+    want.extend(
+        ["strict", "overflow", "address"]
+            .map(|b| ("BUTTON17".to_owned(), b.to_owned(), button17.unwrap() + 1)),
     );
+    assert_eq!(stops, want);
+    let error: Vec<&str> = items
+        .iter()
+        .filter(|i| i.error)
+        .map(|i| i.name.as_str())
+        .collect();
+    assert_eq!(error, ["BUTTON17"]);
+    for (v, item) in [
+        ("flag9", "FLAGS"),
+        ("slot1", "BUTTONS"),
+        ("landfit", "LANDC"),
+        ("landfit", "LANDM"),
+    ] {
+        assert!(
+            variants
+                .iter()
+                .any(|r| r.0 == v && r.1 == item && r.2.is_some())
+        );
+    }
 }
 
 /// The planted faults of the items built at steps 2 and 3, each the Rust form of
@@ -628,3 +681,4 @@ fn the_crush_blood_faults_are_caught_at_their_variants_captures() {
         (lines::Fault::Undo77, "undo77", "CRUSHB"),
     ]);
 }
+

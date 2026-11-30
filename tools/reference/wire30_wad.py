@@ -4,7 +4,9 @@ bound of floor 37 (Q-p_floor-411), floor 30 with no two-sided line (Q-p_floor-37
 of ruling D2 (docs/M7A_REFERENCE_INVESTIGATION.md sections 4.5 and 9); and, for ruling R3 (the game mode), Episode 2
 switch textures on wire 30's switch lines and under a 30's bottom, each run in registered and in retail; step 7: a -1
 line in a monster's spechit and under shots, and a shotgun blast on two G1 24 lines; ruling D3: crush blood crossing
-lines, a thing crushed outside the crusher's sector and the crusher's bottom-step double hit.
+lines, a thing crushed outside the crusher's sector and the crusher's bottom-step double hit; step 8 (ruling K8): linedef
+flag bits 9 to 15, more than 16 reusable switch lines (slots reused, and the 17th button's I_Error) and a teleport
+landing in a closed sector.
 
 Everything is built by this tool with tools/reference/e2_wad.py's room builder, script format and WAD set (imported
 read-only; e2_wad.py is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files
@@ -19,6 +21,7 @@ compares byte for byte with a fresh generation.
   w30m.wad     an IWAD with the rooms of ruling R3 (ROOMS[MODES]).
   w30m_gfx.wad the same for SW2BLUE (SW1BLUE stays 128), loaded by D2BLUE and D2BLUER only.
   w30x.wad     an IWAD with the rooms of step 7 and ruling D3 (ROOMS[XGROUP]).
+  w30k.wad     an IWAD with the rooms of step 8, ruling K8 (ROOMS[KGROUP]).
   <ITEM>.lmp   one version-110 demo per item (e2_wad.py's lump writer).
 
 `install()` registers ROOMS, ITEMS and the extra PWAD in e2_wad's tables in memory, for e2_goldens.run and
@@ -43,6 +46,7 @@ INPUTS, INPUTS_SCHEMA = ROOT / 'tests/reference/wire30_inputs.txt', 'DOOM-WIRE30
 GROUP, GFX = 'w30', 'w30_gfx.wad'
 MODES, GFXM = 'w30m', 'w30m_gfx.wad'
 XGROUP = 'w30x'
+KGROUP = 'w30k'
 hall, E = WAD.hall, WAD.E
 
 
@@ -179,11 +183,80 @@ def crush_blood():
     return p
 
 
+HIGH_FLAGS = -512                 # bits 9 to 15 (0xfe00) as the builder's signed LINEDEFS word; OR'd into each line
+
+
+def flag_bits():
+    """FLAGS (ruling K8): every line carries flag bits 9 to 15 (E2M7's 0xfe00); the player walks through a two-sided
+    line and opens a DR door (p_setup.c:375 keeps the word; every read masks a bit of 0 to 8, doomdata.h:101-135)."""
+    p = WAD.Room('flags', wall='M5WALLA')
+    a = hall(p, 'HALL', -64, 192, -64, 64)
+    b = hall(p, 'HALL2', 192, 448, -64, 64)
+    d = hall(p, 'DOOR', 448, 480, -64, 64, ceil=0, door=True)
+    c = hall(p, 'END', 480, 640, -64, 64)
+    p.special(b, d, (448, 0), 1)
+    for front, back in ((a, None), (b, None), (d, None), (c, None), (a, b), (b, d), (d, c)):
+        p.style(front, back, flags=HIGH_FLAGS)
+    p.thing(0, 0, E, WAD.PLAYER)
+    return p
+
+
+def buttons(n=10):
+    """BUTTONS, BUTTON17 (ruling K8): a hub with two corridors of `n` GR 46 lines each (SW1COMM, tag 1: one door),
+    east and north, more than MAXBUTTONS (16) reusable lines in all; one pistol shot along a corridor crosses its
+    two-sided lines and starts a button on each (p_map.c:919-920, p_spec.c:987-991, p_switch.c:155-190)."""
+    p = WAD.Room('buttons', wall='M5WALLA')
+    hub = hall(p, 'HUB', -64, 64, -64, 64)
+    for axis in 'EN':
+        prev = hub
+        for k in range(n + 1):
+            lo, hi = 64 + 16 * k, 80 + 16 * k if k < n else 288
+            s = hall(p, f'{axis}{k}', lo, hi, -32, 32) if axis == 'E' else hall(p, f'{axis}{k}', -32, 32, lo, hi)
+            at = (lo, 0) if axis == 'E' else (0, lo)
+            if k < n:
+                p.special(prev, s, at, 46, 1)
+                p.style(prev, s, at=at, s0=dict(mid='SW1COMM'))
+            prev = s
+    hall(p, 'DOOR', -32, 32, -96, -64, ceil=0, tag=1, door=True)
+    p.thing(0, 0, E, WAD.PLAYER)
+    return p
+
+
+def landing_closed():
+    """LANDC (ruling K8): a teleport landing in a closed sector (floor = ceiling, as E2M1's two), away from the hall;
+    the player crosses a WR 97 line and P_TeleportMove places it there with no height test (p_map.c:115-177), then
+    keeps walking."""
+    p = WAD.Room('landc', wall='M5WALLA')
+    a = hall(p, 'HALL', -64, 192, -64, 64)
+    b = hall(p, 'HALL2', 192, 320, -64, 64)
+    hall(p, 'CLOSED', 64, 128, 64, 128, ceil=0, tag=1, fpic='M5FLAT4')
+    p.special(a, b, (192, 0), W.WR_TELEPORT, 1)
+    p.thing(0, 0, E, WAD.PLAYER)
+    p.thing(96, 96, E, WAD.TELEPORTMAN)
+    return p
+
+
+def landing_monster():
+    """LANDM (ruling K8): the same for a zombieman, which wakes on sight and crosses a WR 97 line (a non-player may,
+    p_spec.c:520-534) onto a landing in a closed sector, then keeps chasing (P_Move fails there)."""
+    p = WAD.Room('landm', wall='M5WALLA')
+    a = hall(p, 'WEST', -320, 0, -64, 64)
+    b = hall(p, 'EAST', 0, 320, -64, 64)
+    hall(p, 'CLOSED', 128, 192, 64, 128, ceil=0, tag=1, fpic='M5FLAT4')
+    p.special(a, b, (0, 0), W.WR_TELEPORT, 1)
+    p.thing(256, 0, WAD.WE, WAD.PLAYER)
+    p.thing(-128, 0, E, WAD.ZOMBIE, WAD.ALL)
+    p.thing(160, 96, E, WAD.TELEPORTMAN)
+    return p
+
+
 ROOMS = {GROUP: {'E2M1': lac_early, 'E2M2': lac_far, 'E2M3': lambda: raise30_alone(-16), 'E2M4': lambda: raise30_alone(16),
                  'E2M5': d2_room},
          MODES: {'E2M1': switch_e2, 'E2M2': lambda: d2_room('d2blue', 'SW1BLUE')},
-         XGROUP: {'E2M1': minus1_monster, 'E2M2': gun24_both, 'E2M3': crush_blood}}
+         XGROUP: {'E2M1': minus1_monster, 'E2M2': gun24_both, 'E2M3': crush_blood},
+         KGROUP: {'E2M1': flag_bits, 'E2M2': buttons, 'E2M3': landing_closed, 'E2M4': landing_monster}}
 PRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 30 -25 0 0 0', 'idle 120']
+SHOOT_EAST = ['idle 20', 'cmd 1 0 0 0 ATTACK']
 SWPRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 11 0 -40 0 0', 'idle 10', 'cmd 1 0 0 0 USE', 'idle 80']
 ITEMS = {
     'LACEARLY': WAD.item(GROUP, 1, ['cmd 20 25 0 0 0', 'idle 100'],
@@ -207,17 +280,29 @@ ITEMS = {
                        'a shotgun blast on two G1 24 lines tagged to one sector: both cleared, one floor'),
     'CRUSHB': WAD.item(XGROUP, 3, ['cmd 31 25 0 0 0', 'idle 160'],
                        'ruling D3: the player crushed to death, the blood crossing a lift line; a Baron outside hit twice'),
+    'FLAGS': WAD.item(KGROUP, 1, ['cmd 62 25 0 0 0', 'cmd 1 0 0 0 USE', 'idle 40', 'cmd 40 25 0 0 0', 'idle 10'],
+                      'ruling K8: lines with flag bits 9 to 15 set, walked through, and a DR door on them used'),
+    'BUTTONS': WAD.item(KGROUP, 2, SHOOT_EAST + ['idle 40', 'cmd 1 0 0 64 0', 'idle 2', 'cmd 1 0 0 0 ATTACK', 'idle 60'],
+                        'ruling K8: 10 GR 46 buttons, then 10 more after the first are released: slots reused'),
+    'BUTTON17': WAD.item(KGROUP, 2, SHOOT_EAST + ['idle 24', 'cmd 1 0 0 64 0', 'idle 2', 'cmd 1 0 0 0 ATTACK', 'idle 20'],
+                         'ruling K8: 10 GR 46 buttons, then 10 more within 35 tics: the 17th stops the game (p_switch.c:189)'),
+    'LANDC': WAD.item(KGROUP, 3, ['cmd 80 25 0 0 0', 'idle 10'],
+                      'ruling K8: a WR 97 teleport onto a landing in a closed sector, then walking'),
+    'LANDM': WAD.item(KGROUP, 4, ['idle 160'], 'ruling K8: a zombieman\'s WR 97 teleport onto a landing in a closed sector'),
 }
 EXTRA = {'D2NEP': [GFX], 'D2NEU': [GFX], 'D2BLUE': [GFXM], 'D2BLUER': [GFXM]}
 # The sanitizer builds' expected stop (wire30_goldens.py): the signed overflow of raiseToTexture's floor + MAXINT.
 STOPS = {'RAISE30P': 'p_floor.c'}
+# The items whose genuine run ends in I_Error in every build (wire30_goldens.py): the call's file:line and message.
+ERRORS = {'BUTTON17': ('p_switch.c:189', 'P_StartButton: no button slots left!')}
 # The sectors whose floor, flat and special each item's facts follow (wire30_goldens.py prints them).
 FACT_SECTORS = {'LACEARLY': 2, 'LACFAR': 3, 'RAISE30Z': 2, 'RAISE30P': 2, 'D2EQ': 2, 'D2NEP': 2, 'D2NEU': 2, 'SWE2': 2,
-                'SWE2R': 2, 'D2BLUE': 2, 'D2BLUER': 2, 'MINUS1M': 1, 'GUN24B': 1, 'CRUSHB': 0}
+                'SWE2R': 2, 'D2BLUE': 2, 'D2BLUER': 2, 'MINUS1M': 1, 'GUN24B': 1, 'CRUSHB': 0, 'FLAGS': 2,
+                'BUTTONS': 23, 'BUTTON17': 23, 'LANDC': 2, 'LANDM': 2}
 # The items of ruling R3 whose switch lines, sounds and buttons wire30_goldens.py prints as well.
-SWITCH_ITEMS = ('SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER', 'GUN24B')
+SWITCH_ITEMS = ('SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER', 'GUN24B', 'BUTTONS', 'BUTTON17')
 # The items whose things, lines and movers wire30_goldens.py prints as well (step 7, ruling D3).
-THING_ITEMS = ('MINUS1M', 'GUN24B', 'CRUSHB')
+THING_ITEMS = ('MINUS1M', 'GUN24B', 'CRUSHB', 'FLAGS', 'LANDC', 'LANDM')
 
 
 def wads(name):

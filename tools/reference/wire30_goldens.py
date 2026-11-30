@@ -19,7 +19,8 @@ gun line, crush blood), registered in e2_wad's tables in memory (wire30_wad.inst
 dump and every session tic) are projected by the DSIM46 encoder. A NEW item has no e2_genuine.txt row: it runs in the
 strict, overflow and address builds (each with the observer), whose dumps and streams must be identical, except an
 item of wire30_wad.STOPS, where both sanitizer builds must stop at a runtime error in that file with dumps equal to the
-strict run's first ones (a U row). Its own variants are NEW_VARIANTS.
+strict run's first ones (a U row), and an item of wire30_wad.ERRORS, which ends in I_Error in all three builds with
+identical dumps and streams (a U row per build). Its own variants are NEW_VARIANTS.
 
 Tic convention (owner): a session tic is the 0-based index of a G_Ticker; capture j is the state after j session tics.
 
@@ -82,6 +83,13 @@ NEW_VARIANTS = {
                ['CRUSHB'], 'p_map.c:1257-1334: P_ChangeSector clips only the things whose centre is in the sector'),
     'undo77': G.v('p_floor.c', 144, 'P_ChangeSector(sector,crush);', 'P_ChangeSector(sector,false);', ['CRUSHB'],
                   'a lowering ceiling\'s last step undone without crushing'),
+    # step 8, ruling K8: flag bit 9 read as ML_BLOCKING; P_StartButton's slot search from 1; an unfit landing skipped
+    'flag9': G.v('p_map.c', 216, 'ld->flags & ML_BLOCKING', 'ld->flags & (ML_BLOCKING|512)', ['FLAGS'],
+                 'PIT_CheckLine treats linedef flag bit 9 as ML_BLOCKING'),
+    'slot1': G.v('p_switch.c', 176, 'for (i = 0;', 'for (i = 1;', ['BUTTONS'], 'P_StartButton\'s free-slot search starts at 1'),
+    'landfit': G.v('p_telept.c', 96, 'if (sector-sectors != i )',
+                   'if (sector-sectors != i || sector->ceilingheight - sector->floorheight < m->height)', ['LANDC', 'LANDM'],
+                   'EV_Teleport skips a landing that does not fit its sector'),
 }
 BUILDS = ('strict', 'overflow', 'address')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
@@ -277,10 +285,16 @@ def new_record(name, bins, inputs, work):
     data, tics = WAD.lump(name)
     runs = {b: run(bins[b], name, inputs, work, f'_{b}') for b in BUILDS}
     s, stops, fails = runs['strict'], [], []
-    if not G.clean(s): fails.append(f'strict exit {s["code"]}: {s["stderr"][-300:]}')
-    for b in BUILDS[1:]:
+    if name not in W30.ERRORS and not G.clean(s): fails.append(f'strict exit {s["code"]}: {s["stderr"][-300:]}')
+    for b in BUILDS if name in W30.ERRORS else BUILDS[1:]:
         r = runs[b]
-        if name in W30.STOPS:
+        if name in W30.ERRORS:
+            at, msg = W30.ERRORS[name]
+            if not r['code'] or r['marker'] or f'Error: {msg}\n' not in r['stderr'] or W27.UB.search(r['stderr']) \
+                    or 'AddressSanitizer' in r['stderr'] or r['digests'] != s['digests'] or any(r[k] != s[k] for k in G.STREAMS):
+                fails.append(f'{b}: not the declared I_Error at {at}: exit {r["code"]}: {r["stderr"][-300:]}')
+            else: stops.append((name, b, at, 'I_Error', len(r['digests'])))
+        elif name in W30.STOPS:
             ub = W27.UB.search(r['stderr'])
             if G.clean(r) or not ub or ub['file'] != W30.STOPS[name] or r['digests'] != s['digests'][:len(r['digests'])]:
                 fails.append(f'{b}: not the declared stop in {W30.STOPS[name]}: exit {r["code"]}: {r["stderr"][-300:]}')
@@ -349,7 +363,9 @@ def state_text(recs, variants, stops):
             'tests/reference/wire30_inputs.txt): dumps_sha256 is their strict run\'s, the overflow and address runs '
             'identical (or a U row); their V rows have e2_place w30 (wire30_goldens.NEW_VARIANTS)',
             '#columns,U,item,build,file:line,runtime_error,captures_written (the sanitizer build stopped there; its '
-            'dumps equal the strict run\'s first ones)']
+            'dumps equal the strict run\'s first ones)',
+            '#ierror,an item of wire30_wad.ERRORS ends in I_Error in all three builds, their dumps and streams identical: a U '
+            'row per build with runtime_error I_Error at the call\'s file:line; the run\'s captures are all projected']
     rows = []
     for r in recs:
         seq = sha(b''.join(bytes.fromhex(c) for c in r['captures']))
