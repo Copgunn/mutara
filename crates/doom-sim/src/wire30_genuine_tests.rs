@@ -17,8 +17,9 @@
 //! map number, and reads the commands with the wire-29 demo reader from a copy of
 //! the demo whose episode byte is set to 1, after checking that byte is 2 and the
 //! map is not 8. The episode reaches no simulation rule on these maps:
-//! `A_BossDeath` acts on map 8 alone for episodes 1 and 2 (p_enemy.c:1625-1651),
-//! and the other readers of `gameepisode` are the session's.
+//! `A_BossDeath` acts on map 8 alone for episodes 1 and 2 (p_enemy.c:1627-1643),
+//! the load's lump name is the harness's `E2M<map>` (p_setup.c:638), and the
+//! other readers of `gameepisode` are the session's.
 //!
 //! **Tic convention.** Capture `j` is the state after `j` session tics; a refusal
 //! at session tic `N` keeps capture `N`. **Digest**: `wire29_state.txt`'s state
