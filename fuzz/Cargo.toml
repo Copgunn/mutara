@@ -556,3 +556,10 @@ path = "fuzz_targets/wire29_demo4.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "wire30_dsim46"
+path = "fuzz_targets/wire30_dsim46.rs"
+test = false
+doc = false
+bench = false
