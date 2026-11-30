@@ -14,8 +14,8 @@ Inputs are tools/reference/e2_wad.py's generated files (read-only), written unde
 Items: the 19 "line and sector specials" items of e2_wad.ITEMS (docs/M7A_REFERENCE_INVESTIGATION.md section 8.1)
 and its SWBLUE and SWBLUER (an S1 103 switch textured SW1BLUE in registered and retail, section 5.8; ruling R3), then
 the NEW items of tools/reference/wire30_wad.py (pull request 2, step 6: the 37 search bound, the 30 with no
-two-sided line, ruling D2; step R3: Episode 2 switch textures in both modes; step 7: the -1 line and the gun line),
-registered in e2_wad's tables in memory (wire30_wad.install). Each run's captures (load
+two-sided line, ruling D2; step R3: Episode 2 switch textures in both modes; step 7 and ruling D3: the -1 line, the
+gun line, crush blood), registered in e2_wad's tables in memory (wire30_wad.install). Each run's captures (load
 dump and every session tic) are projected by the DSIM46 encoder. A NEW item has no e2_genuine.txt row: it runs in the
 strict, overflow and address builds (each with the observer), whose dumps and streams must be identical, except an
 item of wire30_wad.STOPS, where both sanitizer builds must stop at a runtime error in that file with dumps equal to the
@@ -72,6 +72,16 @@ NEW_VARIANTS = {
     'spechit1': G.v('p_map.c', 240, 'if (ld->special)', 'if (ld->special > 0)', ['MINUS1M'],
                     'PIT_CheckLine adds only a positive special to spechit'),
     'gun24': (G.VARIANTS['gun24'][0], ['GUN24B'], G.VARIANTS['gun24'][2]),
+    # ruling D3: the crush blood item
+    'bloodx': G.v('p_spec.c', 508, '\t  case MT_ROCKET:', '\t  case MT_BLOOD:\n\t  case MT_ROCKET:', ['CRUSHB'],
+                  'P_CrossSpecialLine returns for MT_BLOOD as for a missile'),
+    'ownsec': ({'p_map.c': [G.at('p_map.c', 1257, 'boolean PIT_ChangeSector', 'static sector_t* w30sec;\nboolean PIT_ChangeSector'),
+                            G.at('p_map.c', 1261, 'if (P_ThingHeightClip (thing))',
+                                 'if (thing->subsector->sector != w30sec || P_ThingHeightClip (thing))'),
+                            G.at('p_map.c', 1329, 'crushchange = crunch;', 'crushchange = crunch; w30sec = sector;')]},
+               ['CRUSHB'], 'p_map.c:1257-1334: P_ChangeSector clips only the things whose centre is in the sector'),
+    'undo77': G.v('p_floor.c', 144, 'P_ChangeSector(sector,crush);', 'P_ChangeSector(sector,false);', ['CRUSHB'],
+                  'a lowering ceiling\'s last step undone without crushing'),
 }
 BUILDS = ('strict', 'overflow', 'address')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()

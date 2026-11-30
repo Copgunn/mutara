@@ -3,7 +3,8 @@
 bound of floor 37 (Q-p_floor-411), floor 30 with no two-sided line (Q-p_floor-374) and the switch-list bottom textures
 of ruling D2 (docs/M7A_REFERENCE_INVESTIGATION.md sections 4.5 and 9); and, for ruling R3 (the game mode), Episode 2
 switch textures on wire 30's switch lines and under a 30's bottom, each run in registered and in retail; step 7: a -1
-line in a monster's spechit and under shots, and a shotgun blast on two G1 24 lines.
+line in a monster's spechit and under shots, and a shotgun blast on two G1 24 lines; ruling D3: crush blood crossing
+lines, a thing crushed outside the crusher's sector and the crusher's bottom-step double hit.
 
 Everything is built by this tool with tools/reference/e2_wad.py's room builder, script format and WAD set (imported
 read-only; e2_wad.py is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files
@@ -17,7 +18,7 @@ compares byte for byte with a fresh generation.
                high (SW1COMM stays 128), a switch pair of unequal heights.
   w30m.wad     an IWAD with the rooms of ruling R3 (ROOMS[MODES]).
   w30m_gfx.wad the same for SW2BLUE (SW1BLUE stays 128), loaded by D2BLUE and D2BLUER only.
-  w30x.wad     an IWAD with the rooms of step 7 (ROOMS[XGROUP]).
+  w30x.wad     an IWAD with the rooms of step 7 and ruling D3 (ROOMS[XGROUP]).
   <ITEM>.lmp   one version-110 demo per item (e2_wad.py's lump writer).
 
 `install()` registers ROOMS, ITEMS and the extra PWAD in e2_wad's tables in memory, for e2_goldens.run and
@@ -149,10 +150,39 @@ def gun24_both():
     return p
 
 
+def crush_blood():
+    """CRUSHB (ruling D3): a 64 x 64 fast crusher C (77, tag 1, entered from the east hall across its own line). Its
+    west side is a W1 10 line to lift W (tag 4), its north and south sides WR 88 lines to lifts N and S (tags 2, 3),
+    and W's north side a WR 88 line to lift NW (tag 5); each lift is beside a pit at -64, and the open corner keeps
+    one-sided walls away from the blood's path. The player is crushed to death in C: a player's body loses MF_SOLID at
+    once (p_inter.c:705), so the lethal crush's blood can move (p_map.c:1303-1308) and cross lines (p_spec.c:506-534).
+    A Baron asleep in a sealed closet 56 high, outside C but in C's block box, never fits (Q-p_map-1298-2) and takes
+    both crushes of the bottom step (p_floor.c:135-147), as does the player."""
+    p = WAD.Room('crushb', wall='M5WALLB')
+    c = hall(p, 'CRUSH', 0, 64, -32, 32, ceil=90, tag=1, fpic='M5FLAT4')
+    h = hall(p, 'HALL', 64, 320, -32, 32)
+    w = hall(p, 'LIFTW', -64, 0, -32, 32, tag=4, fpic='M5FLAT3')
+    n = hall(p, 'LIFTN', 0, 64, 32, 96, tag=2, fpic='M5FLAT3')
+    s = hall(p, 'LIFTS', 0, 64, -96, -32, tag=3, fpic='M5FLAT3')
+    nw = hall(p, 'LIFTNW', -64, 0, 32, 96, tag=5, fpic='M5FLAT3')
+    hall(p, 'PITW', -128, -64, -32, 32, floor=-64)
+    hall(p, 'PITN', -64, 64, 96, 160, floor=-64)
+    hall(p, 'PITS', 0, 64, -160, -96, floor=-64)
+    hall(p, 'CLOSET', 80, 144, -96, -48, ceil=56)
+    p.special(c, h, (64, 0), 77, 1)
+    p.special(c, w, (0, 0), 10, 4)
+    p.special(c, n, (32, 32), 88, 2)
+    p.special(c, s, (32, -32), 88, 3)
+    p.special(w, nw, (-32, 32), 88, 5)
+    p.thing(288, 0, WAD.WE, WAD.PLAYER)
+    p.thing(112, -72, E, WAD.BARON, WAD.ALL | WAD.AMBUSH)
+    return p
+
+
 ROOMS = {GROUP: {'E2M1': lac_early, 'E2M2': lac_far, 'E2M3': lambda: raise30_alone(-16), 'E2M4': lambda: raise30_alone(16),
                  'E2M5': d2_room},
          MODES: {'E2M1': switch_e2, 'E2M2': lambda: d2_room('d2blue', 'SW1BLUE')},
-         XGROUP: {'E2M1': minus1_monster, 'E2M2': gun24_both}}
+         XGROUP: {'E2M1': minus1_monster, 'E2M2': gun24_both, 'E2M3': crush_blood}}
 PRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 30 -25 0 0 0', 'idle 120']
 SWPRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 11 0 -40 0 0', 'idle 10', 'cmd 1 0 0 0 USE', 'idle 80']
 ITEMS = {
@@ -175,17 +205,19 @@ ITEMS = {
                         'a -1 line in a monster\'s spechit (its failed step onto a ledge) and under the player\'s shot'),
     'GUN24B': WAD.item(XGROUP, 2, ['cmd 6 25 0 0 0', 'idle 40', 'cmd 1 0 0 0 ATTACK', 'idle 100'],
                        'a shotgun blast on two G1 24 lines tagged to one sector: both cleared, one floor'),
+    'CRUSHB': WAD.item(XGROUP, 3, ['cmd 31 25 0 0 0', 'idle 160'],
+                       'ruling D3: the player crushed to death, the blood crossing a lift line; a Baron outside hit twice'),
 }
 EXTRA = {'D2NEP': [GFX], 'D2NEU': [GFX], 'D2BLUE': [GFXM], 'D2BLUER': [GFXM]}
 # The sanitizer builds' expected stop (wire30_goldens.py): the signed overflow of raiseToTexture's floor + MAXINT.
 STOPS = {'RAISE30P': 'p_floor.c'}
 # The sectors whose floor, flat and special each item's facts follow (wire30_goldens.py prints them).
 FACT_SECTORS = {'LACEARLY': 2, 'LACFAR': 3, 'RAISE30Z': 2, 'RAISE30P': 2, 'D2EQ': 2, 'D2NEP': 2, 'D2NEU': 2, 'SWE2': 2,
-                'SWE2R': 2, 'D2BLUE': 2, 'D2BLUER': 2, 'MINUS1M': 1, 'GUN24B': 1}
+                'SWE2R': 2, 'D2BLUE': 2, 'D2BLUER': 2, 'MINUS1M': 1, 'GUN24B': 1, 'CRUSHB': 0}
 # The items of ruling R3 whose switch lines, sounds and buttons wire30_goldens.py prints as well.
 SWITCH_ITEMS = ('SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER', 'GUN24B')
-# The items whose things, lines and movers wire30_goldens.py prints as well (step 7).
-THING_ITEMS = ('MINUS1M', 'GUN24B')
+# The items whose things, lines and movers wire30_goldens.py prints as well (step 7, ruling D3).
+THING_ITEMS = ('MINUS1M', 'GUN24B', 'CRUSHB')
 
 
 def wads(name):
