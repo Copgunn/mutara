@@ -341,6 +341,13 @@ pub(crate) fn use_special_line<M: MoverAccess + ?Sized>(
                             switch(starter, buttons, matches!(special, 62 | 70))?;
                         }
                     }
+                    // Wire 30: S1 14, 21, 29 and SR 61.
+                    14 | 21 | 29 | 61 => {
+                        let done = starter.use_switch_wire30(line, special)?;
+                        if done {
+                            switch(starter, buttons, special == 61)?;
+                        }
+                    }
                     _ => {}
                 }
             }

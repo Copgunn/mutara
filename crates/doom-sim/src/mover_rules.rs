@@ -74,15 +74,25 @@ struct Kinds {
     crusher: bool,
     /// Wire 30: `raiseFloorCrush` (W1 56).
     raise_crush: bool,
+    /// Wire 30: `close` door (W1 3, WR 75).
+    close: bool,
+    /// Wire 30: `downWaitUpStay` by W1 10 or S1 21 (not counted by rule 5:
+    /// the 31st plat is a per-tic witness, ruling K6).
+    lift30: bool,
+    /// Wire 30: `raiseAndChange` 32 (S1 14), not counted by rule 5.
+    raise_change: bool,
+    /// Wire 30: `perpetualRaise` (WR 87), not counted by rule 5.
+    perpetual: bool,
 }
 impl Kinds {
     fn door(self) -> bool {
-        self.dr || self.sr || self.blaze || self.open || self.close30
+        self.dr || self.sr || self.blaze || self.open || self.close30 || self.close
     }
     fn families(self) -> impl Iterator<Item = Family> {
         [
             self.door().then_some(Family::Door),
-            (self.lift || self.change).then_some(Family::Plat),
+            (self.lift || self.change || self.lift30 || self.raise_change || self.perpetual)
+                .then_some(Family::Plat),
             (self.turbo || self.lowest || self.raise || self.nearest || self.raise_crush)
                 .then_some(Family::Floor),
         ]
@@ -396,12 +406,13 @@ pub(crate) fn validate_episode1_teleport(map: &Map) -> Result<MoverAdmission, Si
 pub(crate) fn validate_episode1_walk_exits(map: &Map) -> Result<MoverAdmission, SimError> {
     validate_movers_with(map, Rules::Episode1WalkExits)
 }
-/// Wire 30's load rules (M7a ruling K2, pull request 2 step 1): those of
+/// Wire 30's load rules (M7a ruling K2, pull request 2): those of
 /// [`validate_episode1_walk_exits`] plus the 23 Episode 2 line specials
-/// (`crate::lines::admitted`), each counted in no mover family: until its
-/// behaviour is built every tic that would run it is refused
-/// ([`crate::Wire30Pending`]), so no tagged sector moves through it and the
-/// reachable heights stay those of the other lines.
+/// (`crate::lines::admitted`). The built ones join the mover families and the
+/// reachable heights: the crushers (no family), the crushing floor (floor), the
+/// close and switch doors (door) and the plats 10, 21, 14 and 87 (plat, not
+/// counted by rule 5: a 31st plat is a per-tic witness, ruling K6). The others,
+/// in no family, refuse every tic that would run them ([`crate::Wire30Pending`]).
 pub(crate) fn validate_episode2_lines(map: &Map) -> Result<MoverAdmission, SimError> {
     validate_movers_with(map, Rules::Episode2Lines)
 }
@@ -518,6 +529,23 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
                         kinds[i].raise_crush = true;
                     } else {
                         kinds[i].crusher = true;
+                    }
+                }
+            }
+            // Wire 30: the doors and plats of steps 4 and 5.
+            special @ (3 | 10 | 14 | 21 | 29 | 61 | 75 | 87) if lines => {
+                if special == 61 {
+                    switches += 1;
+                }
+                for i in tagged(map, line.tag) {
+                    let k = &mut kinds[i];
+                    match special {
+                        3 | 75 => k.close = true,
+                        29 => k.sr = true,
+                        61 => k.open = true,
+                        10 | 21 => k.lift30 = true,
+                        14 => k.raise_change = true,
+                        _ => k.perpetual = true,
                     }
                 }
             }
@@ -788,8 +816,9 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
                 let t = top(&c, i);
                 changed |= widen(&mut c[i], t[0], t[1]);
             }
-            if k.close30 {
-                // Closes to its floor and reopens to the ceiling it had.
+            if k.close30 || k.close {
+                // Closes to its floor and reopens to the ceiling it had (a close
+                // door goes up only by a DR use, whose `dr` covers its top).
                 let lo = f[i][0].min(c[i][0]);
                 let hi = c[i][1];
                 changed |= widen(&mut c[i], lo, hi);
@@ -812,7 +841,20 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
                 let lo = f[i][0];
                 changed |= widen(&mut f[i], lo, hi);
             }
-            if k.lift || k.lowest {
+            if k.raise_change {
+                // Wire 30 (saturating): S1 14 adds 32 to the floor it finds, so
+                // no bound below the clamp is derived.
+                let lo = f[i][0];
+                changed |= widen(&mut f[i], lo, SATURATED_UNITS);
+            }
+            if k.perpetual {
+                // Between P_FindLowestFloorSurrounding (from its own floor) and
+                // P_FindHighestFloorSurrounding (from -500, at least its floor).
+                let lo = neighbors(i).fold(f[i][0], |lo, m| lo.min(f[m][0]));
+                let hi = highest_floor(&f, i)[1].max(f[i][1]);
+                changed |= widen(&mut f[i], lo, hi);
+            }
+            if k.lift || k.lift30 || k.lowest {
                 // P_FindLowestFloorSurrounding starts at the sector's own floor.
                 let lo = neighbors(i).fold(f[i][0], |lo, m| lo.min(f[m][0]));
                 let hi = f[i][1];
@@ -861,13 +903,13 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
         if k.dr || k.sr {
             delta = delta.max(2);
         }
-        if k.lift {
+        if k.lift || k.lift30 {
             delta = delta.max(4);
         }
-        if k.open || k.close30 {
+        if k.open || k.close30 || k.close {
             delta = delta.max(2);
         }
-        if k.raise || k.nearest || k.change || k.raise_crush {
+        if k.raise || k.nearest || k.change || k.raise_crush || k.raise_change || k.perpetual {
             delta = delta.max(1);
         }
         if k.crusher {

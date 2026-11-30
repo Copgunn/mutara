@@ -515,7 +515,8 @@ impl crate::movement::MotionAccess for Motion<'_, '_, '_> {
                     body,
                     held: (body == id).then(|| (actor.position(), actor.angle())),
                 });
-            crate::line_triggers::cross(
+            // Wire 30: the crossing of 87 draws from the tic's RNG.
+            crate::episode2_movers::cross(
                 &mut crate::movers::Starter {
                     world: self.world,
                     sectors,
@@ -525,6 +526,7 @@ impl crate::movement::MotionAccess for Motion<'_, '_, '_> {
                     player: None,
                     listener,
                 },
+                &mut *self.rng,
                 id,
                 crosser,
                 crossing,

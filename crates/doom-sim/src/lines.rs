@@ -1,12 +1,13 @@
 //! Wire 30 (`PlayerMonstersEpisode2V1`, DSIM46): the Episode 2 line specials and
 //! movers on top of wire 29 (M7a investigation §4, §6.3; rulings K2, K6 and K8).
 //!
-//! At this step the profile, the DSIM46 schema and the load admission of the 23
-//! line specials exist; each special refuses the tic that would run it with a
-//! temporary [`Wire30Pending`] (no state is advanced), and later steps replace the
-//! refusals family by family. `map.texture_heights` (the `TEXTURE1`/`TEXTURE2`
-//! table that `raiseToTexture` reads, p_floor.c:372-400) is given to the
-//! constructor and written in every DSIM46 capture.
+//! The profile, the DSIM46 schema and the load admission of the 23 line
+//! specials exist; a special whose behaviour is not built yet refuses the tic
+//! that would run it with a temporary [`Wire30Pending`] (no state is advanced),
+//! and the steps replace the refusals family by family. `map.texture_heights`
+//! (the `TEXTURE1`/`TEXTURE2` table that `raiseToTexture` reads,
+//! p_floor.c:372-400) is given to the constructor and written in every DSIM46
+//! capture.
 
 /// One texture of `R_InitTextures`' table (r_data.c:452-530): the 8-byte name as
 /// stored in the lump and `maptexture_t`'s `height` (`textureheight[i]` is it
@@ -44,9 +45,10 @@ pub struct Wire30Pending {
 const WALK: [i16; 17] = [
     -1, 3, 10, 13, 19, 30, 37, 56, 58, 59, 73, 74, 75, 77, 87, 89, 104,
 ];
-/// The walk-over specials built so far (steps 2 and 3): the crushers 73 and 77,
-/// the crushing floor 56 and the stop lines 74 and 89.
-const BUILT: [i16; 5] = [56, 73, 74, 77, 89];
+/// The specials built so far, whatever their trigger: the crushers 73 and 77,
+/// the crushing floor 56 and the stop lines 74 and 89 (steps 2 and 3), the doors
+/// 3, 75, 29 and 61 (step 4), the plats 10, 21, 14 and 87 (step 5).
+const BUILT: [i16; 13] = [3, 10, 14, 21, 29, 56, 61, 73, 74, 75, 77, 87, 89];
 /// The switch specials wire 30 adds (p_switch.c:323-652), and the -1 line, whose
 /// front-side use finds no case and returns true.
 const SWITCH: [i16; 6] = [-1, 14, 21, 29, 61, 102];
@@ -70,7 +72,7 @@ pub(crate) fn pending(special: i16, trigger: LineTrigger) -> Result<(), Wire30Pe
         LineTrigger::Use => &SWITCH,
         LineTrigger::Shoot => &GUN,
     };
-    if list.contains(&special) && !(trigger == LineTrigger::Cross && BUILT.contains(&special)) {
+    if list.contains(&special) && !BUILT.contains(&special) {
         Err(Wire30Pending { special, trigger })
     } else {
         Ok(())
@@ -107,6 +109,22 @@ pub(crate) enum Fault {
     Crush56,
     /// `drpun`: a player's DR use does not write `direction` (p_doors.c:433).
     Drpun,
+    /// `close3`: a crushed close door goes back up (p_doors.c:156).
+    Close3,
+    /// `close75`: a close door at its top is removed (p_doors.c:187).
+    Close75,
+    /// `sw29`: S1 29 changes its switch whatever `EV_DoDoor` returned
+    /// (p_switch.c:403).
+    Sw29,
+    /// `plat10`: special 10 is not in the non-player list (p_spec.c:528).
+    Plat10,
+    /// `plat14`: `raiseAndChange` keeps the sector's own flat (p_plats.c:199).
+    Plat14,
+    /// `perpdraw`: the perpetual plat's first status is inverted
+    /// (p_plats.c:246).
+    Perpdraw,
+    /// `stopany`: `EV_StopPlat` stops perpetual plats only (p_plats.c:280).
+    Stopany,
 }
 #[cfg(test)]
 thread_local! {

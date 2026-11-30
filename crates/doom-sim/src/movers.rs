@@ -54,6 +54,10 @@ pub enum DoorKind {
     /// `close30ThenOpen` (1): W1 16 and WR 76 (Episode 1 policy); speed 2, closes,
     /// waits `35*30` tics at the bottom, reopens to its old ceiling and is removed.
     Close30ThenOpen = 1,
+    /// `close` (2): W1 3 and WR 75 (wire 30); speed 2, down to the floor and
+    /// removed there; blocked, it retries (p_doors.c:155-157); sent up by a DR
+    /// use it stays a thinker at its top (p_doors.c:175-194, Q-p_doors-177).
+    Close = 2,
     /// `open` (3): W1 2, WR 86, S1 103, GR 46 and D1 31–34 (Episode 1 policy);
     /// speed 2, removed at the top.
     Open = 3,
@@ -77,7 +81,9 @@ pub struct Door {
 impl Door {
     fn speed(self) -> Fixed {
         Fixed::from_map_units(match self.kind {
-            DoorKind::Normal | DoorKind::Close30ThenOpen | DoorKind::Open => VDOORSPEED as i16,
+            DoorKind::Normal | DoorKind::Close30ThenOpen | DoorKind::Close | DoorKind::Open => {
+                VDOORSPEED as i16
+            }
             DoorKind::BlazeOpen => (VDOORSPEED * 4) as i16,
         })
     }
@@ -98,8 +104,15 @@ pub enum PlatStatus {
 /// `plattype_e` (p_spec.h:274–281) of the admitted plats.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlatType {
-    /// `downWaitUpStay` (1): WR 88 and SR 62; speed 4, waits 105 tics.
+    /// `perpetualRaise` (0): WR 87 (wire 30); speed 1, waits 105 tics, never
+    /// removed (p_plats.c:89-103).
+    PerpetualRaise = 0,
+    /// `downWaitUpStay` (1): WR 88, SR 62 and (wire 30) W1 10, S1 21; speed 4,
+    /// waits 105 tics.
     DownWaitUpStay = 1,
+    /// `raiseAndChange` (2): S1 14 with `amount` 32 (wire 30); speed 1/2, no
+    /// wait, `low` never written (0, decision N6).
+    RaiseAndChange = 2,
     /// `raiseToNearestAndChange` (3): S1 20 and W1 22 (Episode 1 policy); speed
     /// 1/2, no wait, `low` never written (0, decision N6).
     RaiseToNearestAndChange = 3,
@@ -180,14 +193,17 @@ impl Plat {
     }
     fn speed(self) -> Fixed {
         match self.kind {
+            PlatType::PerpetualRaise => Fixed::ONE,
             PlatType::DownWaitUpStay => Fixed::from_map_units(PLAT_SPEED as i16),
-            PlatType::RaiseToNearestAndChange => Fixed::from_bits(RTNAC_SPEED),
+            PlatType::RaiseToNearestAndChange | PlatType::RaiseAndChange => {
+                Fixed::from_bits(RTNAC_SPEED)
+            }
         }
     }
     const fn wait(self) -> i32 {
         match self.kind {
-            PlatType::DownWaitUpStay => PLAT_WAIT,
-            PlatType::RaiseToNearestAndChange => 0,
+            PlatType::PerpetualRaise | PlatType::DownWaitUpStay => PLAT_WAIT,
+            PlatType::RaiseToNearestAndChange | PlatType::RaiseAndChange => 0,
         }
     }
 }
@@ -266,7 +282,7 @@ pub(crate) fn special_data(store: &ThinkerStore<Actor>, sector: u16) -> Option<S
     })
 }
 /// The first `activeplats` index no live plat holds (`MAX_PLATS` when all are).
-fn free_plat_slot(store: &ThinkerStore<Actor>) -> u8 {
+pub(crate) fn free_plat_slot(store: &ThinkerStore<Actor>) -> u8 {
     let mut used = [false; mover_rules::MAX_PLATS + 1];
     for e in store.sector_slots.iter().filter_map(|s| s.entry.as_ref()) {
         if let (false, SectorThinker::Plat(p)) = (e.pending, &e.value) {
@@ -277,7 +293,7 @@ fn free_plat_slot(store: &ThinkerStore<Actor>) -> u8 {
         .position(|u| !u)
         .unwrap_or(mover_rules::MAX_PLATS) as u8
 }
-/// The live `downWaitUpStay` plats, the occupied `activeplats` slots.
+/// The live plats, the occupied `activeplats` slots.
 pub(crate) fn active_plats(store: &ThinkerStore<Actor>) -> usize {
     store
         .sector_slots
@@ -314,7 +330,7 @@ impl Surrounding<'_> {
     }
     /// `P_FindLowestCeilingSurrounding` (starts at `MAXINT`; rule 3 guarantees a
     /// neighbour).
-    fn lowest_ceiling(&self, sector: u16) -> Result<Fixed, SimError> {
+    pub(crate) fn lowest_ceiling(&self, sector: u16) -> Result<Fixed, SimError> {
         self.neighbors(sector)?
             .map(|s| s.ceiling)
             .min()
@@ -329,7 +345,7 @@ impl Surrounding<'_> {
             .fold(Fixed::from_bits(i32::MAX), Fixed::min))
     }
     /// `P_FindLowestFloorSurrounding` (starts at the sector's own floor).
-    fn lowest_floor(&self, sector: u16) -> Result<Fixed, SimError> {
+    pub(crate) fn lowest_floor(&self, sector: u16) -> Result<Fixed, SimError> {
         let own = self.own(sector)?.floor;
         Ok(self
             .neighbors(sector)?
@@ -339,7 +355,7 @@ impl Surrounding<'_> {
     /// `P_FindHighestFloorSurrounding` (p_spec.c:297–316): the largest neighbour
     /// floor, folded from −500, so a sector whose neighbours all lie below −500 gets
     /// −500 (rule 3 guarantees a neighbour, not that one lies above −500).
-    fn highest_floor(&self, sector: u16) -> Result<Fixed, SimError> {
+    pub(crate) fn highest_floor(&self, sector: u16) -> Result<Fixed, SimError> {
         Ok(self
             .neighbors(sector)?
             .map(|s| s.floor)
@@ -438,13 +454,13 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
         }
         Ok(())
     }
-    fn specials(&mut self) -> Result<&mut [SectorSpecial], SimError> {
+    pub(crate) fn specials(&mut self) -> Result<&mut [SectorSpecial], SimError> {
         self.specials
             .as_deref_mut()
             .ok_or_else(|| crate::MapSpawnError::Context.into())
     }
     /// `sector->floorpic` at this point of the tic.
-    fn floorpic(&mut self, sector: usize) -> Result<[u8; 8], SimError> {
+    pub(crate) fn floorpic(&mut self, sector: usize) -> Result<[u8; 8], SimError> {
         self.specials()?
             .get(sector)
             .map(|s| s.floorpic)
@@ -676,7 +692,11 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
     /// the line's front sector and special 0, `sfx_stnmov`), for every tagged
     /// sector without a live mover; each takes an `activeplats` slot (rule 5 keeps
     /// one free).
+    /// The wire-30 types are `do_plat_wire30`'s.
     pub(crate) fn do_plat(&mut self, line: u16, kind: PlatType) -> Result<bool, SimError> {
+        if matches!(kind, PlatType::PerpetualRaise | PlatType::RaiseAndChange) {
+            return Err(crate::PursuitError::Specials.into());
+        }
         let front = if kind == PlatType::RaiseToNearestAndChange {
             self.episode1()?;
             let world = self.world;
@@ -748,11 +768,12 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
             self.sector_sound(
                 sector,
                 match kind {
-                    PlatType::DownWaitUpStay => "sfx_pstart",
-                    PlatType::RaiseToNearestAndChange => "sfx_stnmov",
+                    PlatType::DownWaitUpStay | PlatType::PerpetualRaise => "sfx_pstart",
+                    PlatType::RaiseToNearestAndChange | PlatType::RaiseAndChange => "sfx_stnmov",
                 },
             );
-            // P_AddActivePlat: I_Error without a free slot, unreachable under rule 5.
+            // P_AddActivePlat: I_Error without a free slot, unreachable under rule 5
+            // before wire 30 (Q-p_plats-298: the tic is refused).
             if active_plats(self.store.mover_store()) > mover_rules::MAX_PLATS {
                 return Err(crate::MapScaleError::MoverCount.into());
             }
@@ -1144,7 +1165,7 @@ fn vertical_door(
                         door.direction = 1;
                         sector_sound(host, door.sector, "sfx_doropn");
                     }
-                    DoorKind::Open | DoorKind::BlazeOpen => {}
+                    DoorKind::Close | DoorKind::Open | DoorKind::BlazeOpen => {}
                 }
             }
         }
@@ -1155,14 +1176,19 @@ fn vertical_door(
                 // waits there; a reversed open or blazeOpen door has no case
                 // (default) and stays at the floor as a live thinker.
                 MoveResult::PastDest => match door.kind {
-                    DoorKind::Normal => removed = true,
+                    DoorKind::Normal | DoorKind::Close => removed = true,
                     DoorKind::Close30ThenOpen => {
                         door.direction = 0;
                         door.topcountdown = CLOSE30_WAIT;
                     }
                     DoorKind::Open | DoorKind::BlazeOpen => {}
                 },
-                // Every admitted door type reopens on an obstruction.
+                // A close door does not go back up (p_doors.c:155-157); the
+                // planted `close3` fault drops that case.
+                MoveResult::Crushed
+                    if door.kind == DoorKind::Close
+                        && !crate::lines::planted(crate::lines::Fault::Close3) => {}
+                // Every other admitted door type reopens on an obstruction.
                 MoveResult::Crushed => {
                     door.direction = 1;
                     sector_sound(host, door.sector, "sfx_doropn");
@@ -1181,6 +1207,12 @@ fn vertical_door(
                     }
                     DoorKind::Close30ThenOpen | DoorKind::Open | DoorKind::BlazeOpen => {
                         removed = true;
+                    }
+                    // No case (p_doors.c:175-194): a close door sent up by a DR use
+                    // stays a thinker at its top (Q-p_doors-177); the planted
+                    // `close75` fault removes it.
+                    DoorKind::Close => {
+                        removed = crate::lines::planted(crate::lines::Fault::Close75);
                     }
                 }
             }
@@ -1206,7 +1238,10 @@ fn plat_raise(
     match plat.status {
         PlatStatus::Up => {
             let result = host.move_plane(plat.sector, speed, plat.high, Plane::Floor, 1)?;
-            let change = plat.kind == PlatType::RaiseToNearestAndChange;
+            let change = matches!(
+                plat.kind,
+                PlatType::RaiseToNearestAndChange | PlatType::RaiseAndChange
+            );
             if change && leveltime & 7 == 0 {
                 sector_sound(host, plat.sector, "sfx_stnmov");
             }
@@ -1223,7 +1258,8 @@ fn plat_raise(
                     plat.count = plat.wait();
                     plat.status = PlatStatus::Waiting;
                     sector_sound(host, plat.sector, "sfx_pstop");
-                    removed = true;
+                    // `perpetualRaise` has no case (p_plats.c:89-103).
+                    removed = plat.kind != PlatType::PerpetualRaise;
                 }
                 MoveResult::Ok => {}
             }

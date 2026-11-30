@@ -134,13 +134,27 @@ pub(crate) enum Crosser {
 /// Whether `P_CrossSpecialLine` clears `special` for `crosser` (the admitted W1
 /// lines crossed by a player; cleared even when their `EV_*` started nothing):
 /// 36, 38 and 109, under the Episode 1 policy 2, 5, 8, 16, 22 and 35, and under
-/// wire 30 56 (p_spec.c:694-698).
+/// wire 30 3 and 56 (p_spec.c:549-553, 694-698), and 10 for any crosser
+/// (579-583: it is in the non-player list, 528, unless the planted `plat10`
+/// fault drops it).
 pub(crate) fn clears(crosser: Crosser, special: i16) -> bool {
-    crosser == Crosser::Player
+    (crosser == Crosser::Player
         && matches!(
             special,
-            LINE_FLOOR_TURBO | LINE_FLOOR_LOWEST | LINE_DOOR_BLAZE | 2 | 5 | 8 | 16 | 22 | 35 | 56
-        )
+            LINE_FLOOR_TURBO
+                | LINE_FLOOR_LOWEST
+                | LINE_DOOR_BLAZE
+                | 2
+                | 3
+                | 5
+                | 8
+                | 10
+                | 16
+                | 22
+                | 35
+                | 56
+        ))
+        || (special == 10 && !crate::lines::planted(crate::lines::Fault::Plat10))
 }
 
 /// p_spec.c `P_CrossSpecialLine` (492–950) for the admitted line specials and a
@@ -167,7 +181,11 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
     } = crossing;
     // Special 97 is `crate::teleport::cross`'s alone (wire 24): it needs the actor
     // store, the damage service and the RNG, which a starter does not hold.
-    if special == crate::teleport::LINE_TELEPORT {
+    // Special 87 is `crate::episode2_movers::cross`'s alone (wire 30): its plats
+    // draw `P_Random`.
+    if special == crate::teleport::LINE_TELEPORT
+        || (special == crate::episode2_movers::LINE_PERPETUAL && crosser == Crosser::Player)
+    {
         return Err(crate::PursuitError::Specials.into());
     }
     // Wire 30: a player's crossing, or a monster's of 10 (p_spec.c:520-534), of a
@@ -186,6 +204,14 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
     match (crosser, special) {
         (_, LINE_LIFT) => {
             starter.do_plat(line, PlatType::DownWaitUpStay)?;
+        }
+        // Wire 30: W1 10 for any non-missile crosser (p_spec.c:528, 579-583); the
+        // planted `plat10` fault leaves a monster's crossing without a case.
+        (_, 10) => {
+            starter.wire30_tag(line)?;
+            if crosser == Crosser::Player || !crate::lines::planted(crate::lines::Fault::Plat10) {
+                starter.do_plat(line, PlatType::DownWaitUpStay)?;
+            }
         }
         (Crosser::Monster, _) => {}
         (Crosser::Player, LINE_FLOOR_TURBO | 98) => {
@@ -234,6 +260,10 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
         }
         (Crosser::Player, 89) => {
             starter.stop_plat(line)?;
+        }
+        // Wire 30: the close doors W1 3 and WR 75 (p_spec.c:549-553, 802-805).
+        (Crosser::Player, 3 | 75) => {
+            starter.do_close_door(line)?;
         }
         // Wire 26 (only its load rules admit these lines): the walk exits, for any
         // thing whose `player` is set, alive or dead (p_spec.c:502-503 tests

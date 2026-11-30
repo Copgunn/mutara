@@ -89,7 +89,7 @@ fn table(store: &ThinkerStore<Actor>, ceiling: bool) -> [Option<SectorThinkerId>
 impl<M: MoverAccess + ?Sized> Starter<'_, M> {
     /// The line's tag, refusing outside wire 30 (defence in depth: only its load
     /// rules admit these lines).
-    fn wire30_tag(&self, line: u16) -> Result<i16, SimError> {
+    pub(crate) fn wire30_tag(&self, line: u16) -> Result<i16, SimError> {
         if !self.world.episode2_lines {
             return Err(crate::PursuitError::Specials.into());
         }
@@ -194,12 +194,17 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
     /// p_plats.c `EV_StopPlat` (273-286), WR 89: every plat in `activeplats`
     /// with the line's tag that is not in stasis, whatever its type
     /// (Q-p_plats-284), keeps its status in `oldstatus` and goes into stasis
-    /// (thinker kept, sector busy).
+    /// (thinker kept, sector busy). The planted `stopany` fault stops perpetual
+    /// plats only.
     pub(crate) fn stop_plat(&mut self, line: u16) -> Result<(), SimError> {
         let tag = self.wire30_tag(line)?;
+        let any = !planted(Fault::Stopany);
         self.each_active(false, |t| {
             if let SectorThinker::Plat(p) = t {
-                if p.status != PlatStatus::InStasis && p.tag == tag {
+                if p.status != PlatStatus::InStasis
+                    && p.tag == tag
+                    && (any || p.kind == crate::PlatType::PerpetualRaise)
+                {
                     p.oldstatus = p.status;
                     p.status = PlatStatus::InStasis;
                 }
@@ -209,9 +214,8 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
     }
 
     /// p_plats.c `P_ActivateInStasis(tag)` (258-271), which only `EV_DoPlat
-    /// (perpetualRaise)` (87, step 5) calls: every plat in `activeplats` with
-    /// `tag` in stasis takes its `oldstatus` again.
-    #[cfg_attr(not(test), expect(dead_code, reason = "the 87 line (step 5) calls it"))]
+    /// (perpetualRaise)` (87) calls: every plat in `activeplats` with `tag` in
+    /// stasis takes its `oldstatus` again.
     pub(crate) fn activate_in_stasis_plats(&mut self, tag: i16) {
         self.each_active(false, |t| {
             if let SectorThinker::Plat(p) = t {
