@@ -682,7 +682,10 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
         return Err(MapScaleError::MoverBlockBox.into());
     }
     let plats = kinds.iter().filter(|k| k.lift || k.change).count();
-    if plats > MAX_PLATS || switches > MAX_BUTTONS {
+    // Wire 30 (ruling K8): no load count of reusable switch lines; the tic a
+    // 17th button is needed (`P_StartButton`'s `I_Error`, p_switch.c:189) is
+    // refused by `use_lines::start_button`.
+    if plats > MAX_PLATS || (switches > MAX_BUTTONS && !lines) {
         return Err(MapScaleError::MoverCount.into());
     }
     let stairs = if episode1 {

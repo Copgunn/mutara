@@ -162,7 +162,9 @@ fn change_switch(
 }
 /// p_switch.c `P_StartButton` (155–190): nothing if a running button holds `line`;
 /// otherwise the first free slot, timer `BUTTONTIME`, sound origin the line's front
-/// sector; `I_Error` without a free slot (unreachable under rule 5).
+/// sector; `I_Error` without a free slot (p_switch.c:189): unreachable under rule
+/// 5, and under wire 30 (no such load rule, ruling K8) the tic is refused with
+/// `MapScaleError::MoverCount`, the state before it kept (K6: stop at that tic).
 fn start_button(world: &StaticWorld, buttons: &mut Buttons, line: u16) -> Result<(), SimError> {
     if buttons.iter().flatten().any(|b| b.line == line) {
         return Ok(());

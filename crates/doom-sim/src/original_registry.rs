@@ -1821,7 +1821,12 @@ impl Simulation {
         {
             return Err(PlayerBodyError::Unsupported.into());
         }
-        if policy.has_diagonals() {
+        if policy.has_lines() {
+            player_map_scale::validate_diagonal_geometry_with(
+                &map,
+                player_map_scale::INERT_LINE_FLAGS,
+            )?;
+        } else if policy.has_diagonals() {
             player_map_scale::validate_diagonal_geometry(&map)?;
         } else if heights {
             player_map_scale::validate_heights_geometry(&map)?;

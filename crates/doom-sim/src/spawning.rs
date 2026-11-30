@@ -663,8 +663,12 @@ impl Simulation {
                 // spawned on its floor as the C spawns it (p_mobj.c:515-521, no
                 // test), the shootable case of the movers policy's V′ witness;
                 // GIB4's zombieman stands in a closed door.
+                // Wire 30 (ruling K8): a teleport landing likewise, which no mover
+                // clips (MF_NOSECTOR|MF_NOBLOCKMAP, p_maputl.c:365, 425) and
+                // `EV_Teleport` reads for its x, y and sector only (p_telept.c:94-102).
                 let unfit_monster = self.player_policy().has_nightmare()
-                    && info.flags() & world_pickups::MF_COUNTKILL != 0
+                    && (info.flags() & world_pickups::MF_COUNTKILL != 0
+                        || (landing && self.player_policy().has_lines()))
                     && {
                         let sectors = self.sector_view();
                         let s = sectors[usize::from(self.world.locate_validated(position).sector)];
