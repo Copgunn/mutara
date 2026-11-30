@@ -101,8 +101,9 @@ pub enum PlatType {
     /// 1/2, no wait, `low` never written (0, decision N6).
     RaiseToNearestAndChange = 3,
 }
-/// `plat_t` (p_spec.h:285); `speed`, `wait` (implied by the type), `crush`
-/// (false), `tag` and `oldstatus` (never written) are not kept.
+/// `plat_t` (p_spec.h:285); `speed`, `wait` (implied by the type) and `crush`
+/// (false) are not kept. `oldstatus`, `tag` and the `activeplats` slot are DSIM46
+/// state (wire 30) and kept, unencoded, under every policy.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Plat {
     /// Sector index.
@@ -117,6 +118,14 @@ pub struct Plat {
     pub low: Fixed,
     /// `high` (16.16).
     pub high: Fixed,
+    /// `oldstatus`: written by `EV_StopPlat` only (p_plats.c:280-282); `Up` (0,
+    /// the zero fill, decision N6) until then.
+    pub oldstatus: PlatStatus,
+    /// `tag`: the line's tag (p_plats.c:167), which is the sector's.
+    pub tag: i16,
+    /// The `activeplats` index holding the plat (`P_AddActivePlat`, the first
+    /// free slot, p_plats.c:288-299).
+    pub active_slot: u8,
 }
 /// `floor_e` of the admitted floors.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -177,6 +186,11 @@ impl Plat {
     }
 }
 impl FloorMove {
+    /// `crush`: false for every admitted type (`EV_DoFloor` sets it for
+    /// `raiseFloorCrush` alone, p_floor.c:287, 317-318; donuts and stairs never).
+    pub(crate) const fn crush(self) -> bool {
+        false
+    }
     /// A `EV_DoFloor` floor of `kind` (`newspecial`, `texture` zero).
     fn new(sector: u16, kind: FloorKind, floordestheight: Fixed) -> Self {
         let (direction, speed) = match kind {
@@ -242,6 +256,18 @@ pub(crate) fn special_data(store: &ThinkerStore<Actor>, sector: u16) -> Option<S
         (!entry.pending && entry.value.mover_sector() == Some(sector))
             .then(|| SectorThinkerId::from_parts(slot as u32, s.generation))
     })
+}
+/// The first `activeplats` index no live plat holds (`MAX_PLATS` when all are).
+fn free_plat_slot(store: &ThinkerStore<Actor>) -> u8 {
+    let mut used = [false; mover_rules::MAX_PLATS + 1];
+    for e in store.sector_slots.iter().filter_map(|s| s.entry.as_ref()) {
+        if let (false, SectorThinker::Plat(p)) = (e.pending, &e.value) {
+            used[usize::from(p.active_slot).min(mover_rules::MAX_PLATS)] = true;
+        }
+    }
+    used.iter()
+        .position(|u| !u)
+        .unwrap_or(mover_rules::MAX_PLATS) as u8
 }
 /// The live `downWaitUpStay` plats, the occupied `activeplats` slots.
 pub(crate) fn active_plats(store: &ThinkerStore<Actor>) -> usize {
@@ -633,12 +659,20 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
             None
         };
         let targets: Vec<u16> = self.tagged(line)?.collect();
+        let tag = self
+            .world
+            .map()
+            .linedefs()
+            .get(usize::from(line))
+            .ok_or(crate::GeometryError::InvalidReference)?
+            .tag;
         let mut created = Vec::new();
         for sector in targets {
             if self.busy(sector) {
                 continue;
             }
             let floor = self.surrounding().own(sector)?.floor;
+            let active_slot = free_plat_slot(self.store.mover_store());
             let plat = match front {
                 None => {
                     let low = self.surrounding().lowest_floor(sector)?.min(floor);
@@ -649,6 +683,9 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
                         count: 0,
                         low,
                         high: floor,
+                        oldstatus: PlatStatus::Up,
+                        tag,
+                        active_slot,
                     }
                 }
                 Some(front) => {
@@ -668,6 +705,9 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
                         count: 0,
                         low: Fixed::ZERO,
                         high,
+                        oldstatus: PlatStatus::Up,
+                        tag,
+                        active_slot,
                     }
                 }
             };

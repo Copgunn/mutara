@@ -222,6 +222,13 @@ pub struct StaticWorld {
     /// `actors.parameters` and constant for the level (`crate::nightmare`);
     /// `None` under every other policy.
     pub(crate) parameters: Option<crate::GameParameters>,
+    /// Wire 30 alone: the Episode 2 line specials are admitted
+    /// (`OriginalExecutionProfile::has_lines`). Derived from the policy at load;
+    /// never canonical state.
+    pub(crate) episode2_lines: bool,
+    /// Wire 30 alone: the texture table `raiseToTexture` reads, DSIM46
+    /// `map.texture_heights` (`crate::lines`); `None` under every other policy.
+    pub(crate) texture_heights: Option<crate::TextureHeights>,
     floor: Fixed,
     ceiling: Fixed,
 }
@@ -303,6 +310,8 @@ impl StaticWorld {
             wrapping_intercept: false,
             escape_witness: None,
             parameters: None,
+            episode2_lines: false,
+            texture_heights: None,
             floor,
             ceiling,
         })

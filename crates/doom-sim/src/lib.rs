@@ -52,13 +52,16 @@ pub use player_monsters::{
     PLAYER_MAP_SCALE_CONTEXT_SCHEMA, PLAYER_MONSTERS_CONTEXT_SCHEMA, PLAYER_MOVERS_CONTEXT_SCHEMA,
     PLAYER_REAL_MAP_CONTEXT_SCHEMA, PLAYER_SPECIALS_CONTEXT_SCHEMA,
 };
+mod lines;
+pub use lines::{LineTrigger, TextureHeights, Wire30Pending};
 mod nightmare;
 pub use nightmare::{BT_SPECIAL, GameParameters, save_command, toggles_pause};
 mod carried_start;
 pub use carried_start::{
     CarriedField, CarriedStart, LevelExit, LevelFinish, LevelStart, LevelStartError,
     PLAYER_EPISODE1_V4_CONTEXT_SCHEMA, PLAYER_EPISODE1_V5_CONTEXT_SCHEMA,
-    PLAYER_EPISODE1_V6_CONTEXT_SCHEMA, PLAYER_EPISODE1_V7_CONTEXT_SCHEMA, StartKind,
+    PLAYER_EPISODE1_V6_CONTEXT_SCHEMA, PLAYER_EPISODE1_V7_CONTEXT_SCHEMA,
+    PLAYER_EPISODE2_V1_CONTEXT_SCHEMA, StartKind,
 };
 mod player_commands;
 mod player_pistol;
@@ -339,6 +342,14 @@ pub enum SimError {
     /// freed (p_tick.c:107-112): zone memory whose contents the C leaves to the
     /// allocator (M6b step 4). No state is advanced.
     FreedRead,
+    /// Wire 30: a line special whose behaviour is not built yet would run this tic
+    /// (temporary, M7a phase 2 pull request 2); no state is advanced.
+    Wire30Pending(Wire30Pending),
+}
+impl From<Wire30Pending> for SimError {
+    fn from(e: Wire30Pending) -> Self {
+        Self::Wire30Pending(e)
+    }
 }
 impl fmt::Display for SimError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {

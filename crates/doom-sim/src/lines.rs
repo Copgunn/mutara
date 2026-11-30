@@ -1,0 +1,118 @@
+//! Wire 30 (`PlayerMonstersEpisode2V1`, DSIM46): the Episode 2 line specials and
+//! movers on top of wire 29 (M7a investigation §4, §6.3; rulings K2, K6 and K8).
+//!
+//! At this step the profile, the DSIM46 schema and the load admission of the 23
+//! line specials exist; each special refuses the tic that would run it with a
+//! temporary [`Wire30Pending`] (no state is advanced), and later steps replace the
+//! refusals family by family. `map.texture_heights` (the `TEXTURE1`/`TEXTURE2`
+//! table that `raiseToTexture` reads, p_floor.c:372-400) is given to the
+//! constructor and written in every DSIM46 capture.
+
+/// One texture of `R_InitTextures`' table (r_data.c:452-530): the 8-byte name as
+/// stored in the lump and `maptexture_t`'s `height` (`textureheight[i]` is it
+/// shifted by `FRACBITS`), in texture-number order (`TEXTURE1`, then `TEXTURE2`).
+pub type TextureHeights = Vec<([u8; 8], i16)>;
+
+/// How the original would have run a wire-30 special.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum LineTrigger {
+    /// `P_CrossSpecialLine` (p_spec.c:492-950).
+    Cross,
+    /// `P_UseSpecialLine` from the front side (p_switch.c:276-653).
+    Use,
+    /// `P_ShootSpecialLine` (p_spec.c:959-1000).
+    Shoot,
+}
+
+/// Wire 30, temporary (M7a phase 2, pull request 2, step 1): a line special whose
+/// behaviour is not built yet would run this tic, which is refused with the state
+/// of the tic before kept. Families leave one at a time: the crushers 73 and 77
+/// and the crushing floor 56 (step 2), the stop lines 74 and 89 (step 3), the
+/// doors 3, 75, 29 and 61 (step 4), the plats 10, 21, 14 and 87 (step 5), the
+/// floors 19, 102, 37, 30, 58 and 59 (step 6), the lights 13 and 104, the gun
+/// line 24 and the -1 line (step 7).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct Wire30Pending {
+    /// The line's runtime special.
+    pub special: i16,
+    /// The call that would have run it.
+    pub trigger: LineTrigger,
+}
+
+/// The walk-over specials wire 30 adds (p_spec.c:539-949), the -1 line included
+/// (`maplinedef_t.special` is `short`, doomdata.h:89).
+const WALK: [i16; 17] = [
+    -1, 3, 10, 13, 19, 30, 37, 56, 58, 59, 73, 74, 75, 77, 87, 89, 104,
+];
+/// The switch specials wire 30 adds (p_switch.c:323-652), and the -1 line, whose
+/// front-side use finds no case and returns true.
+const SWITCH: [i16; 6] = [-1, 14, 21, 29, 61, 102];
+/// The gun line 24 (p_spec.c:982-986) and the -1 line, which has no case there.
+const GUN: [i16; 2] = [-1, 24];
+
+/// Whether wire 30's load rules admit `special` beside wire 29's (the 23 specials
+/// of the M7a investigation §4).
+pub(crate) fn admitted(special: i16) -> bool {
+    WALK.contains(&special) || SWITCH.contains(&special) || GUN.contains(&special)
+}
+
+/// The temporary refusal of a wire-30 special run by `trigger`; `Ok` for every
+/// special the original's call has no new case for. A monster crossing reaches the
+/// switch only for 10 among these (p_spec.c:520-534); a monster's use and shot
+/// stop before it (p_switch.c:301-319, p_spec.c:966-978), so callers pass only
+/// the crossings, uses and shots of a player and a monster's crossing of 10.
+pub(crate) fn pending(special: i16, trigger: LineTrigger) -> Result<(), Wire30Pending> {
+    let list: &[i16] = match trigger {
+        LineTrigger::Cross => &WALK,
+        LineTrigger::Use => &SWITCH,
+        LineTrigger::Shoot => &GUN,
+    };
+    if list.contains(&special) {
+        Err(Wire30Pending { special, trigger })
+    } else {
+        Ok(())
+    }
+}
+
+/// The DSIM46 `map.texture_heights` bytes: per texture its name and its height
+/// (i16, little-endian).
+pub(crate) fn texture_bytes(table: &[([u8; 8], i16)]) -> Vec<u8> {
+    table
+        .iter()
+        .flat_map(|(name, height)| name.iter().copied().chain(height.to_le_bytes()))
+        .collect()
+}
+
+/// A rule of wire 30 changed as the altered genuine engine of the same name
+/// changes the C (`tools/reference/e2_goldens.py` `VARIANTS`), for the
+/// planted-fault tests of `wire30_genuine_tests`. Only a test can plant one
+/// ([`with_fault`]); outside `cfg(test)` [`planted`] is always false.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub(crate) enum Fault {
+    /// `slime5`: sector special 5 damages 5 (p_spec.c:1026).
+    Slime5,
+}
+#[cfg(test)]
+thread_local! {
+    static FAULT: std::cell::Cell<Option<Fault>> = const { std::cell::Cell::new(None) };
+}
+/// Whether a test planted `fault` on this thread (never outside `cfg(test)`).
+pub(crate) fn planted(fault: Fault) -> bool {
+    #[cfg(test)]
+    {
+        FAULT.with(|f| f.get() == Some(fault))
+    }
+    #[cfg(not(test))]
+    {
+        let _ = fault;
+        false
+    }
+}
+/// Runs `f` with `fault` planted on this thread.
+#[cfg(test)]
+pub(crate) fn with_fault<R>(fault: Fault, f: impl FnOnce() -> R) -> R {
+    FAULT.with(|c| c.set(Some(fault)));
+    let result = f();
+    FAULT.with(|c| c.set(None));
+    result
+}

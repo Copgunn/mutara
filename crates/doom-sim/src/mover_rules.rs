@@ -390,6 +390,15 @@ pub(crate) fn validate_episode1_teleport(map: &Map) -> Result<MoverAdmission, Si
 pub(crate) fn validate_episode1_walk_exits(map: &Map) -> Result<MoverAdmission, SimError> {
     validate_movers_with(map, Rules::Episode1WalkExits)
 }
+/// Wire 30's load rules (M7a ruling K2, pull request 2 step 1): those of
+/// [`validate_episode1_walk_exits`] plus the 23 Episode 2 line specials
+/// (`crate::lines::admitted`), each counted in no mover family: until its
+/// behaviour is built every tic that would run it is refused
+/// ([`crate::Wire30Pending`]), so no tagged sector moves through it and the
+/// reachable heights stay those of the other lines.
+pub(crate) fn validate_episode2_lines(map: &Map) -> Result<MoverAdmission, SimError> {
+    validate_movers_with(map, Rules::Episode2Lines)
+}
 /// Which policy's load rules [`validate_movers_with`] runs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Rules {
@@ -403,6 +412,8 @@ enum Rules {
     Episode1Teleport,
     /// Wire 26: wire 24's rules plus line specials 52 and 124.
     Episode1WalkExits,
+    /// Wire 30: wire 26's rules plus the 23 Episode 2 line specials.
+    Episode2Lines,
 }
 /// The donut load rule of decision H8 for every sector `s1` tagged by a line with
 /// special 9: `EV_DoDonut` (p_spec.c:1163–1221) reads `s1->lines[0]` through
@@ -447,10 +458,14 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
     let two_sided_scrollers = rules != Rules::Movers;
     let episode1 = matches!(
         rules,
-        Rules::Episode1 | Rules::Episode1Teleport | Rules::Episode1WalkExits
+        Rules::Episode1 | Rules::Episode1Teleport | Rules::Episode1WalkExits | Rules::Episode2Lines
     );
-    let teleport = matches!(rules, Rules::Episode1Teleport | Rules::Episode1WalkExits);
-    let walk_exits = rules == Rules::Episode1WalkExits;
+    let teleport = matches!(
+        rules,
+        Rules::Episode1Teleport | Rules::Episode1WalkExits | Rules::Episode2Lines
+    );
+    let walk_exits = matches!(rules, Rules::Episode1WalkExits | Rules::Episode2Lines);
+    let lines = rules == Rules::Episode2Lines;
     crate::demon_expanded_map::validate_sector_specials_for(map, episode1)?;
     let sectors = map.sectors().len();
     let mut kinds = vec![Kinds::default(); sectors];
@@ -489,6 +504,8 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
             crate::teleport::LINE_TELEPORT if teleport => {}
             // Wire 26: the walk exits move no sector (p_spec.c:677-680, 760-763).
             LINE_WALK_EXIT | LINE_WALK_SECRET_EXIT if walk_exits => {}
+            // Wire 30: no family until each special's behaviour is built.
+            special if lines && crate::lines::admitted(special) => {}
             SCROLLING_WALL if back.is_none() || two_sided_scrollers => scrollers += 1,
             LINE_DOOR_DR => kinds[back.ok_or(MapScaleError::DoorLine)?].dr = true,
             26..=28 if episode1 => kinds[back.ok_or(MapScaleError::DoorLine)?].dr = true,

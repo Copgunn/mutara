@@ -88,6 +88,9 @@ pub struct Diagnostic<'a> {
     /// DSIM45 (wire 29): the DSIM44 layout under policy 29 (`easy` is set too)
     /// plus `actors.parameters` and `level.gametic_lead`; skill 4 admitted.
     nightmare: bool,
+    /// DSIM46 (wire 30): the DSIM45 layout under policy 30 (`nightmare` is set
+    /// too) with the wire-30 mover records and `map.texture_heights`.
+    lines: bool,
     fields: Vec<Field<'a>>,
     sorted: Vec<usize>,
 }
@@ -433,6 +436,27 @@ impl<'a> Diagnostic<'a> {
     ) -> Result<Self, DiagnosticError> {
         Self::decode_selected(bytes, limits, Some(45))
     }
+    /// Explicit DSIM46 Episode 2 part 1 reader (wire 30, M7a rulings K2, K6 and
+    /// K8); every earlier reader rejects 46 and this reader rejects every earlier
+    /// version. DSIM46 is DSIM45 with every DSIM45 rule, under policy 30 and the
+    /// `PLAYER-MONSTERS-EPISODE2-1-v1` context, except where wire 30's movers widen
+    /// them: a door may be `close` (2); a plat may be in stasis (status 3) and of
+    /// type 0 to 3 (`low` 0 for types 2 and 3) and carries `oldstatus` (0 to 2),
+    /// `tag` (its sector's) and `active_slot` (0 to 29, distinct); a floor may be
+    /// of types 0 to 9 or 11 and carries `crush` (exactly `raiseFloorCrush`), with
+    /// `texture` and `newspecial` exactly for types 6 and 11; a ceiling record
+    /// (kind 9: `type` 3 or 4, `bottomheight`, `topheight`, `speed`, `crush` 1,
+    /// `direction`, `tag` (its sector's), `olddirection`, `stasis` (exactly
+    /// direction 0) and `active_slot` (0 to 29, distinct, or 255)) may hold a
+    /// sector; a sector's special may be any map sector's special or 0; the W1, S1
+    /// and G1 lines of wire 30 may read 0 and an SR 61 line may hold a button; and
+    /// `map.texture_heights` holds 10-byte (name, height) records.
+    pub fn decode_episode2_v1(
+        bytes: &'a [u8],
+        limits: DiagnosticLimits,
+    ) -> Result<Self, DiagnosticError> {
+        Self::decode_selected(bytes, limits, Some(46))
+    }
     /// Explicit DSIM30 real-map-scale reader; every earlier reader rejects 30 and
     /// this reader rejects every earlier version.
     pub fn decode_map_scale(
@@ -511,11 +535,12 @@ impl<'a> Diagnostic<'a> {
         {
             return Err(DiagnosticError::Structure);
         }
-        let sounds = matches!(version, 41..=45);
-        let start = matches!(version, 42..=45);
-        let wrap = matches!(version, 43..=45);
-        let easy = matches!(version, 44 | 45);
-        let nightmare = version == 45;
+        let sounds = matches!(version, 41..=46);
+        let start = matches!(version, 42..=46);
+        let wrap = matches!(version, 43..=46);
+        let easy = matches!(version, 44..=46);
+        let nightmare = matches!(version, 45 | 46);
+        let lines = version == 46;
         let result = Self {
             bytes,
             version: if sounds { 40 } else { version },
@@ -524,6 +549,7 @@ impl<'a> Diagnostic<'a> {
             wrap,
             easy,
             nightmare,
+            lines,
             fields,
             sorted,
         };
@@ -540,7 +566,9 @@ impl<'a> Diagnostic<'a> {
     }
     /// Explicit format version, separate from the execution profile field.
     pub const fn version(&self) -> u32 {
-        if self.nightmare {
+        if self.lines {
+            46
+        } else if self.nightmare {
             45
         } else if self.easy {
             44
@@ -692,6 +720,9 @@ impl<'a> Diagnostic<'a> {
                 || crate::barrels::is_barrel(self.policy(), actor))
     }
     fn policy(&self) -> OriginalExecutionProfile {
+        if self.lines {
+            return OriginalExecutionProfile::PlayerMonstersEpisode2V1;
+        }
         if self.nightmare {
             return OriginalExecutionProfile::PlayerMonstersEpisode1V7;
         }
@@ -1083,6 +1114,9 @@ impl<'a> Diagnostic<'a> {
         }
         if self.nightmare {
             self.validate_wire29()?;
+        }
+        if self.lines {
+            self.validate_wire30()?;
         }
         if self.sounds {
             self.validate_sound_records()?;
@@ -1639,25 +1673,29 @@ impl<'a> Diagnostic<'a> {
                         5 => {
                             (matches!(byte("type")?, 0 | 6)
                                 || (matches!(self.version, 39 | 40)
-                                    && matches!(byte("type")?, 1 | 3)))
+                                    && matches!(byte("type")?, 1 | 3))
+                                || (self.lines && byte("type")? == 2))
                                 && (-1..=1).contains(&i32field(&format!("{prefix}.direction"))?)
                                 && i32field(&format!("{prefix}.topcountdown"))? >= 0
                                 && i32field(&format!("{prefix}.topheight")).is_ok()
                         }
                         6 => {
-                            byte("status")? <= 2
+                            byte("status")? <= 2 + u8::from(self.lines)
                                 && i32field(&format!("{prefix}.count"))? >= 0
                                 // A raiseToNearestAndChange plat (DSIM39 type 3)
                                 // never writes `low` (0); `validate_episode1`.
                                 && (i32field(&format!("{prefix}.low"))?
                                     <= i32field(&format!("{prefix}.high"))?
                                     || (matches!(self.version, 39 | 40)
-                                        && self.field(&format!("{prefix}.type")) == Some(&[3][..])))
+                                        && self.field(&format!("{prefix}.type")) == Some(&[3][..]))
+                                    || (self.lines
+                                        && self.field(&format!("{prefix}.type")) == Some(&[2][..])))
                         }
                         _ => {
                             (matches!(byte("type")?, 1 | 2)
                                 || (matches!(self.version, 39 | 40)
-                                    && matches!(byte("type")?, 0 | 3 | 4 | 11)))
+                                    && matches!(byte("type")?, 0 | 3 | 4 | 11))
+                                || (self.lines && matches!(byte("type")?, 5..=9)))
                                 && i32field(&format!("{prefix}.floordestheight")).is_ok()
                         }
                     };
@@ -1666,6 +1704,12 @@ impl<'a> Diagnostic<'a> {
                     }
                 }
                 8 => {}
+                // DSIM46: a ceiling mover (fields: `validate_wire30`).
+                9 if self.lines => {
+                    if std::mem::replace(&mut mover_claimed[sector], true) {
+                        return Err(DiagnosticError::Identity);
+                    }
+                }
                 _ => return Err(DiagnosticError::Identity),
             }
         }
@@ -1726,6 +1770,9 @@ impl<'a> Diagnostic<'a> {
                     // DSIM39: a raiseToNearestAndChange plat and a finished
                     // donut ring set the special to 0.
                     || (matches!(self.version, 39 | 40) && special == 0)
+                    // DSIM46: 14, 37 and 59 copy another sector's special
+                    // (p_plats.c:197-205, p_floor.c:241-243, 368-369).
+                    || (self.lines && (0..count).any(|j| map_special(j) == special))
             };
             if !expected {
                 return Err(DiagnosticError::Identity);
@@ -1763,6 +1810,12 @@ impl<'a> Diagnostic<'a> {
                     && matches!(
                         original,
                         2 | 5 | 7 | 8 | 9 | 16 | 18 | 20 | 22 | 23 | 31..=35 | 51 | 103
+                    ))
+                // DSIM46: wire 30's W1, S1 and G1 lines (p_spec.c, p_switch.c).
+                || (self.lines
+                    && matches!(
+                        original,
+                        3 | 10 | 13 | 14 | 19 | 21 | 24 | 29 | 30 | 37 | 56 | 58 | 59 | 102
                     ));
             if special != original && !(special == 0 && clearable) {
                 return Err(DiagnosticError::Identity);
@@ -1797,7 +1850,8 @@ impl<'a> Diagnostic<'a> {
                 || line >= line_count
                 || !(line_word(line, 6) == 63
                     || (matches!(self.version, 39 | 40)
-                        && matches!(line_word(line, 6), 46 | 62 | 70)))
+                        && matches!(line_word(line, 6), 46 | 62 | 70))
+                    || (self.lines && line_word(line, 6) == 61))
                 || pressed.contains(&line)
             {
                 return Err(DiagnosticError::Identity);
@@ -1914,6 +1968,84 @@ impl<'a> Diagnostic<'a> {
             if !(1..=crate::nightmare::state_tics(state, fast)).contains(&tics) {
                 return Err(DiagnosticError::Identity);
             }
+        }
+        Ok(())
+    }
+    /// The DSIM46 rules of [`Self::decode_episode2_v1`] beyond DSIM45's and the
+    /// widened domains of `validate_movers` and `validate_episode1`: the plat,
+    /// floor and ceiling fields wire 30 adds and `map.texture_heights`.
+    fn validate_wire30(&self) -> Result<(), DiagnosticError> {
+        let map = self.required("map.sectors")?;
+        let tag = |sector: usize| -> Result<i16, DiagnosticError> {
+            let at = 26 * sector + 24;
+            Ok(i16::from_le_bytes(number(
+                map.get(at..at + 2).ok_or(DiagnosticError::Identity)?,
+            )?))
+        };
+        let (mut plats, mut ceilings) = ([false; 30], [false; 30]);
+        let slots = u64::from_le_bytes(number(self.required("sector_thinkers.slot_count")?)?);
+        for slot in 0..slots {
+            let prefix = format!("sector_thinker.{slot}");
+            if self.required(&format!("{prefix}.occupied"))? != [1] {
+                continue;
+            }
+            let byte = |name: &str| -> Result<u8, DiagnosticError> {
+                Ok(number::<1>(self.required(&format!("{prefix}.{name}"))?)?[0])
+            };
+            let int = |name: &str| -> Result<i32, DiagnosticError> {
+                Ok(i32::from_le_bytes(number(
+                    self.required(&format!("{prefix}.{name}"))?,
+                )?))
+            };
+            let sector = || -> Result<usize, DiagnosticError> {
+                Ok(usize::from(u16::from_le_bytes(number(
+                    self.required(&format!("{prefix}.sector"))?,
+                )?)))
+            };
+            let own_tag = |name: &str| -> Result<bool, DiagnosticError> {
+                Ok(
+                    i16::from_le_bytes(number(self.required(&format!("{prefix}.{name}"))?)?)
+                        == tag(sector()?)?,
+                )
+            };
+            let take = |table: &mut [bool; 30], slot: u8, none: bool| match table
+                .get_mut(usize::from(slot))
+            {
+                Some(used) if !*used => {
+                    *used = true;
+                    true
+                }
+                _ => none && slot == 255,
+            };
+            let ok = match byte("kind")? {
+                6 => {
+                    byte("oldstatus")? <= 2
+                        && own_tag("tag")?
+                        && take(&mut plats, byte("active_slot")?, false)
+                }
+                7 => byte("crush")? == u8::from(byte("type")? == 9),
+                9 => {
+                    let direction = int("direction")?;
+                    matches!(byte("type")?, 3 | 4)
+                        && int("bottomheight").is_ok()
+                        && int("topheight").is_ok()
+                        && [65536, 131072, 8192, 1, -1].contains(&int("speed")?)
+                        && byte("crush")? == 1
+                        && (-1..=1).contains(&direction)
+                        && own_tag("tag")?
+                        && (-1..=1).contains(&int("olddirection")?)
+                        && byte("stasis")? == u8::from(direction == 0)
+                        && take(&mut ceilings, byte("active_slot")?, true)
+                }
+                _ => true,
+            };
+            if !ok {
+                return Err(DiagnosticError::Identity);
+            }
+        }
+        let textures = self.required("map.texture_heights")?;
+        if textures.is_empty() || textures.len() % 10 != 0 {
+            return Err(DiagnosticError::Structure);
         }
         Ok(())
     }
@@ -2248,13 +2380,17 @@ impl<'a> Diagnostic<'a> {
             match byte(&format!("{prefix}.kind"))? {
                 6 => {
                     let ty = byte(&format!("{prefix}.type"))?;
-                    if !matches!(ty, 1 | 3) || (ty == 3 && i32field(&format!("{prefix}.low"))? != 0)
+                    let types = if self.lines { 0..=3 } else { 1..=3 };
+                    if !types.contains(&ty)
+                        || (ty == 2 && !self.lines)
+                        || (ty >= 2 && i32field(&format!("{prefix}.low"))? != 0)
                     {
                         return Err(DiagnosticError::Identity);
                     }
                 }
                 7 => {
-                    let donut = byte(&format!("{prefix}.type"))? == 11;
+                    let ty = byte(&format!("{prefix}.type"))?;
+                    let donut = ty == 11 || (self.lines && ty == 6);
                     let texture = self.field(&format!("{prefix}.texture"));
                     let newspecial = self.field(&format!("{prefix}.newspecial"));
                     if !matches!(i32field(&format!("{prefix}.direction"))?, -1 | 1)

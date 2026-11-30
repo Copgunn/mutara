@@ -40,6 +40,9 @@ pub const PLAYER_EPISODE1_V6_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-
 /// Explicit Episode 1 part 7 context (wire 29, DSIM45): wire 28's world with
 /// skill 4 and the `-respawn` and `-fast` parameters.
 pub const PLAYER_EPISODE1_V7_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-7-v1";
+/// Explicit Episode 2 part 1 context (wire 30, DSIM46): wire 29's world with the
+/// Episode 2 line specials and movers.
+pub const PLAYER_EPISODE2_V1_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-1-v1";
 
 /// The largest tic count a flash psprite can hold with a null state at a carried
 /// start: `P_SetupPsprites` nulls the state and keeps the count (p_pspr.c:836-837),
@@ -529,6 +532,42 @@ impl Simulation {
             start,
             gametic,
         )
+    }
+    /// Wire 30 (`PlayerMonstersEpisode2V1`, M7a ruling K2):
+    /// [`Self::original_player_episode1_v7_level_at`] under wire 30, which is wire
+    /// 29 plus the Episode 2 line specials, with the map's texture table
+    /// (`textures`, `R_InitTextures` order). `map_number` is the slot's `gamemap`
+    /// (1-9); the episode is not simulation state. Captures are DSIM46, read by
+    /// [`crate::Diagnostic::decode_episode2_v1`]: DSIM45 under policy 30 and
+    /// [`PLAYER_EPISODE2_V1_CONTEXT_SCHEMA`], with the wire-30 mover records and
+    /// `map.texture_heights`. Specials not built yet refuse the tic
+    /// ([`crate::Wire30Pending`]).
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "wire 29's arguments plus the texture table"
+    )]
+    pub fn original_player_episode2_v1_level_at(
+        map: Map,
+        map_number: u8,
+        skill: Skill,
+        parameters: GameParameters,
+        textures: crate::TextureHeights,
+        context: MapContextOptions,
+        start: LevelStart,
+        gametic: u64,
+    ) -> Result<Self, LevelStartError> {
+        let mut sim = Self::episode1_level_with(
+            OriginalExecutionProfile::PlayerMonstersEpisode2V1,
+            (map, map_number, skill),
+            Some(parameters),
+            context,
+            start,
+            gametic,
+        )?;
+        std::sync::Arc::make_mut(&mut sim.map_fields)
+            .push(crate::snapshot::texture_field(&textures));
+        sim.world.texture_heights = Some(textures);
+        Ok(sim)
     }
     /// The level load of wires 26 to 28 (`policy`).
     fn episode1_level_at(

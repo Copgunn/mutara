@@ -292,6 +292,11 @@ pub(crate) fn use_special_line<M: MoverAccess + ?Sized>(
                 }
                 Ok(())
             };
+            // Wire 30: a player's front-side use of a special not built yet
+            // refuses the tic (a monster's returned false above).
+            if starter.world.episode2_lines {
+                crate::lines::pending(special, crate::LineTrigger::Use)?;
+            }
             if starter.world.episode1.is_none()
                 && !matches!(special, LINE_DOOR_DR | LINE_EXIT | LINE_DOOR_SR)
             {
@@ -396,6 +401,10 @@ pub(crate) fn shoot_lines<A: crate::lifecycle::ActorAccess>(
         let special = host.sectors.line_special(line);
         if special == 0 || (!player && special != 46) {
             continue;
+        }
+        // Wire 30: a player's shot at the gun line 24 or the -1 line refuses the tic.
+        if host.world.episode2_lines {
+            crate::lines::pending(special, crate::LineTrigger::Shoot)?;
         }
         let listener = host.listener();
         let store = host.access.movers().ok_or(StoreError::UnsupportedThinker)?;

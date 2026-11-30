@@ -525,7 +525,13 @@ pub(crate) fn player_in_special_sector<A: crate::lifecycle::ActorAccess>(
     let episode1 = player.policy.has_episode1();
     let gate = leveltime & 0x1f == 0;
     let damage = match special {
-        5 => (!ironfeet(player) && gate).then_some(10),
+        5 => (!ironfeet(player) && gate).then_some(
+            if crate::lines::planted(crate::lines::Fault::Slime5) {
+                5
+            } else {
+                10
+            },
+        ),
         7 => (!ironfeet(player) && gate).then_some(5),
         4 | 16 => {
             // Without the suit the draw is short-circuited away; with it the

@@ -169,6 +169,11 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
     if special == crate::teleport::LINE_TELEPORT {
         return Err(crate::PursuitError::Specials.into());
     }
+    // Wire 30: a player's crossing, or a monster's of 10 (p_spec.c:520-534), of a
+    // special not built yet refuses the tic.
+    if starter.world.episode2_lines && (crosser == Crosser::Player || special == 10) {
+        crate::lines::pending(special, crate::LineTrigger::Cross)?;
+    }
     if matches!(
         special,
         2 | 5 | 8 | 16 | 22 | 35 | 76 | 82 | 86 | 90 | 91 | 98
