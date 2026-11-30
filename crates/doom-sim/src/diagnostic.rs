@@ -1815,7 +1815,7 @@ impl<'a> Diagnostic<'a> {
                 || (self.lines
                     && matches!(
                         original,
-                        3 | 10 | 13 | 14 | 19 | 21 | 24 | 29 | 30 | 37 | 56 | 58 | 59 | 102
+                        3 | 10 | 13 | 14 | 19 | 21 | 24 | 29 | 30 | 37 | 56 | 58 | 59 | 102 | 104
                     ));
             if special != original && !(special == 0 && clearable) {
                 return Err(DiagnosticError::Identity);
