@@ -1726,6 +1726,8 @@ mod wire24_rejection_tests;
 mod wire25_tests;
 
 #[cfg(test)]
+mod ceilings_mutant_tests;
+#[cfg(test)]
 mod m4p_elision_tests;
 #[cfg(test)]
 mod mover_rules_wire30_tests;
