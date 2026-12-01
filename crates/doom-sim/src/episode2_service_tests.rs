@@ -240,3 +240,90 @@ fn the_flag_9_fault_changes_nothing_without_a_flag_9_line() {
     };
     assert_eq!(lines::with_fault(lines::Fault::Flag9, play), play());
 }
+
+/// The M4b `tele` room under wire 30 with its landing sector (the first sector the 97
+/// line's tag names) given `heights`; returns the simulation and that line.
+fn landing_level(wad: &str, heights: [i16; 2]) -> (Simulation, u16) {
+    let mut bytes = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join(format!("../../tests/reference/m4b_wads/{wad}.wad")),
+    )
+    .unwrap();
+    bytes[0] = b'P';
+    let mut lumps = crate::diagonal_room::Lumps::parse(&bytes);
+    let load = |l: &crate::diagonal_room::Lumps| {
+        let bytes = l.wad();
+        let wad = doom_wad::Wad::parse(&bytes, doom_wad::Limits::default()).unwrap();
+        doom_map::Map::from_wad(&wad, "E1M1", doom_map::MapLimits::default()).unwrap()
+    };
+    let map = load(&lumps);
+    let line = map.linedefs().iter().position(|l| l.special == 97).unwrap();
+    let tag = map.linedefs()[line].tag;
+    let sector = map.sectors().iter().position(|s| s.tag == tag).unwrap();
+    let sectors = &mut lumps
+        .lumps
+        .iter_mut()
+        .find(|(n, _)| n == "SECTORS")
+        .unwrap()
+        .1;
+    sectors[26 * sector..26 * sector + 2].copy_from_slice(&heights[0].to_le_bytes());
+    sectors[26 * sector + 2..26 * sector + 4].copy_from_slice(&heights[1].to_le_bytes());
+    let map = load(&lumps);
+    let mut table: TextureHeights = Vec::new();
+    for name in map.sidedefs().iter().flat_map(|s| s.textures) {
+        if name.as_bytes()[0] != b'-' {
+            table.push((*name.as_bytes(), 128));
+        }
+    }
+    for name in lines::switch_pairs(GameMode::Registered).flatten() {
+        let mut n = [0; 8];
+        n[..name.len()].copy_from_slice(name);
+        table.push((n, 128));
+    }
+    let (none, new) = (MapContextOptions::default(), LevelStart::NewGame);
+    let s = Simulation::original_player_episode2_v1_level_at(
+        map,
+        1,
+        Skill::Medium,
+        GameParameters::default(),
+        table,
+        GameMode::Registered,
+        none,
+        new,
+        0,
+    );
+    (s.unwrap(), line as u16)
+}
+fn teleport(wad: &str, heights: [i16; 2], fault: bool) -> crate::teleport::Outcome {
+    let (mut s, line) = landing_level(wad, heights);
+    let body = s.original_player.unwrap().mo.unwrap();
+    let go = |s: &mut Simulation| {
+        s.checked_demon_operation(|h| crate::teleport::ev_teleport(h, body, line, 0))
+            .unwrap()
+            .unwrap()
+    };
+    if fault {
+        lines::with_fault(lines::Fault::Landfit, || go(&mut s))
+    } else {
+        go(&mut s)
+    }
+}
+/// Ruling K8: a teleport landing is exempt from the spawn fit (`EV_Teleport` reads it
+/// for its x, y and sector only, p_telept.c:94-102), so the `telez` room's landing
+/// is used whatever its sector's height. The planted `landfit` fault (a test-only
+/// model of a port that skips a landing whose sector is lower than the thing's 16,
+/// `ceiling - floor < 16`) must keep a landing in a sector of height exactly 16
+/// (`[8, 24]`) and skip one of height 12 (`[8, 20]`, where `ceiling + floor` would
+/// read 28).
+#[test]
+fn the_landfit_fault_skips_a_landing_only_below_height_16() {
+    use crate::teleport::Outcome::{NoLanding, Teleported};
+    for (heights, with_fault) in [
+        ([0, 128], Teleported),
+        ([8, 24], Teleported),
+        ([8, 20], NoLanding),
+    ] {
+        assert_eq!(teleport("telez", heights, false), Teleported, "{heights:?}");
+        assert_eq!(teleport("telez", heights, true), with_fault, "{heights:?}");
+    }
+}
