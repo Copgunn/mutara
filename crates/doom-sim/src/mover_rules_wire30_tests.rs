@@ -206,3 +206,73 @@ fn wire_30_kinds_widen_the_reachable_heights_beside_other_movers() {
         assert_eq!((a.reach, a.delta), (row.3, row.4), "row {i}");
     }
 }
+
+/// Rule 5 on wire 30 (p_spec.h `MAXPLATS` 30): sectors moved by WR 88 (a lift) count
+/// and the 31st is `MoverCount`; and the load count of reusable switch lines (16,
+/// `MAXBUTTONS`, p_switch.c:189) is wire 29's alone, since wire 30 refuses the tic of
+/// a 17th button instead (ruling K8): 16 SR 70 lines load under both rules, 17
+/// only under wire 30.
+#[test]
+fn the_plat_count_is_30_and_the_switch_line_count_is_wire_29s() {
+    let strip = |n: usize| {
+        HeightsRoom::new(
+            &(-512..).step_by(64).take(n + 1).collect::<Vec<_>>(),
+            &vec![[0, 128]; n],
+        )
+    };
+    let plats = |n: i16| {
+        let mut faults = vec![Fault::TaggedSpecial(1, 88, 1)];
+        faults.extend((0..n).map(|k| Fault::SectorTag(k as usize, 1)));
+        strip(32).clone_with(&faults)
+    };
+    assert!(load(&plats(30), wire30).is_ok());
+    assert_eq!(
+        load(&plats(31), wire30).err(),
+        Some(SimError::MapScale(MapScaleError::MoverCount))
+    );
+    let switches = |n: usize| {
+        let mut faults: Vec<_> = (1..=n).map(|l| Fault::TaggedSpecial(l, 70, 1)).collect();
+        faults.push(Fault::SectorTag(0, 1));
+        strip(9).clone_with(&faults)
+    };
+    for rules in [wire29, wire30] {
+        assert!(load(&switches(16), rules).is_ok());
+    }
+    assert_eq!(
+        load(&switches(17), wire29).err(),
+        Some(SimError::MapScale(MapScaleError::MoverCount))
+    );
+    assert!(load(&switches(17), wire30).is_ok());
+}
+
+/// `validate_diagonal_geometry_with(map, inert)` admits the flag bits `inert` as
+/// well as the known ones (`HEIGHTS_LINE_FLAGS | ML_TWOSIDED`), a union: a line with
+/// ML_BLOCKING (1) loads with `inert` 1 as without, and a two-sided line (flags 4)
+/// loads with `inert` 4, which must not take the known bit away; bit 9 (0x200) is
+/// refused without `inert` and admitted with it (`Geometry` for the refusal). Only
+/// an overlapping `inert` tells a union from an exclusive-or apart; no wire passes
+/// one (wire 30 passes 0xfe00), so these rows are accepting rows.
+#[test]
+fn the_inert_flag_bits_are_admitted_beside_the_known_ones() {
+    use crate::player_map_scale::validate_diagonal_geometry_with as geometry;
+    let one =
+        |flags| HeightsRoom::new(&[-512, 512], &[[0, 128]]).clone_with(&[Fault::Flags(1, flags)]);
+    let two = HeightsRoom::new(&[-512, 0, 512], &[[0, 128]; 2]);
+    let rows = [
+        (one(1), 0, true),
+        (one(1), 1, true),
+        (one(0x200), 0, false),
+        (one(0x200), 0x200, true),
+        (two, 4, true),
+    ];
+    for (i, (room, inert, ok)) in rows.into_iter().enumerate() {
+        let result = geometry(&room.map(), inert);
+        assert_eq!(result.is_ok(), ok, "row {i}");
+        if !ok {
+            assert_eq!(
+                result.err(),
+                Some(SimError::MapScale(MapScaleError::Geometry))
+            );
+        }
+    }
+}

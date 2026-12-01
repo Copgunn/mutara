@@ -327,3 +327,39 @@ fn the_landfit_fault_skips_a_landing_only_below_height_16() {
         assert_eq!(teleport("telez", heights, true), with_fault, "{heights:?}");
     }
 }
+
+/// A crush (`PlaneHost::crush`, p_map.c:1298-1309) spawns `MT_BLOOD` and the
+/// damage plan's spawns, all reserved before the damage so a full store
+/// refuses the tic with its state kept (the contract of recoverable errors,
+/// AGENTS.md). A crusher (WR 73's `do_ceiling`) on the plats room's sector 1 crushes at
+/// some tic `T`; with room for the blood the tic succeeds and the blood exists,
+/// with the actor store exactly full that same tic is `CombatError::WorkLimit`
+/// and the state of tic `T - 1` is kept: the reservation must cover the blood
+/// beyond the damage plan's own spawns (none for this 10-damage crush), or the
+/// blood spawn would run on a full store.
+#[test]
+fn a_crush_with_no_free_actor_slot_refuses_the_tic() {
+    let play = |spare: u32| {
+        let (mut s, _) = crate::wire30_tests::level(true);
+        s.start_movers(|m| m.do_ceiling(46, CeilingKind::CrushAndRaise))
+            .unwrap();
+        let live = s.actors.order().count();
+        s.actors.max_slots = live as u32 + spare;
+        let idle = [TicCommand::default(); 4];
+        for tic in 1..=60 {
+            let before = s.snapshot().canonical_bytes();
+            match s.advance(idle) {
+                Err(e) => return (tic, Err(e), before == s.snapshot().canonical_bytes()),
+                Ok(()) if s.actors.order().count() > live => return (tic, Ok(()), true),
+                Ok(()) => {}
+            }
+        }
+        panic!("no crush in 60 tics");
+    };
+    let (crush, result, _) = play(8);
+    assert_eq!(result, Ok(()));
+    assert_eq!(
+        play(0),
+        (crush, Err(SimError::Combat(CombatError::WorkLimit)), true)
+    );
+}
