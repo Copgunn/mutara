@@ -765,3 +765,17 @@ fn the_swmode_fault_is_caught_on_the_sr_63_items() {
         (lines::Fault::Swmode, "swmode63", "SW63R"),
     ]);
 }
+
+/// Review finding 1: `plat14up` (p_plats.c:73, a blocked `raiseAndChange` plat
+/// kept going up, the `wire30_goldens.py` variant): with it planted the port
+/// never turns P14B's, P14S's or P14R's plat down, plays on without the read of
+/// `low`, and first differs from the genuine engine at the variant's capture.
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
+fn the_plat14up_fault_is_caught_on_the_blocked_plat_items() {
+    faults_caught(&[
+        (lines::Fault::Plat14up, "plat14up", "P14B"),
+        (lines::Fault::Plat14up, "plat14up", "P14S"),
+        (lines::Fault::Plat14up, "plat14up", "P14R"),
+    ]);
+}
