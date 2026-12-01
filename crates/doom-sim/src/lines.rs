@@ -102,16 +102,25 @@ pub(crate) fn admit_mode(
     if !matches!(mode, GameMode::Registered | GameMode::Retail) {
         return Err(Wire30Stop::GameMode);
     }
-    let missing = |name: &[u8]| texture_number(table, name).is_none();
-    if switch_pairs(mode).flatten().any(|name| missing(name))
-        || map
-            .sidedefs()
-            .iter()
-            .any(|s| s.textures.iter().any(|t| missing(t.as_bytes())))
-    {
+    let sides = map.sidedefs().iter().flat_map(|s| &s.textures);
+    if texture_missing(mode, table, sides.map(|t| &t.as_bytes()[..])) {
         return Err(Wire30Stop::UnknownTexture);
     }
     Ok(())
+}
+
+/// Whether a name `R_TextureNumForName` would stop the game for is missing from
+/// the table (r_data.c:718-728): a texture of the mode's switch list
+/// (`P_InitSwitchList`, p_switch.c:144-145) or one of `sides`, the sidedef
+/// textures (`P_LoadSideDefs`, p_setup.c:456-458). [`admit_mode`] and the DSIM46
+/// reader apply it.
+pub(crate) fn texture_missing<'a>(
+    mode: GameMode,
+    table: &[([u8; 8], i16)],
+    mut sides: impl Iterator<Item = &'a [u8]>,
+) -> bool {
+    let missing = |name: &[u8]| texture_number(table, name).is_none();
+    switch_pairs(mode).flatten().any(|name| missing(name)) || sides.any(missing)
 }
 
 /// Whether `P_ChangeSwitchTexture` (p_switch.c:224-262) finds `line`'s front

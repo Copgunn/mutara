@@ -1974,7 +1974,14 @@ impl<'a> Diagnostic<'a> {
     }
     /// The DSIM46 rules of [`Self::decode_episode2_v1`] beyond DSIM45's and the
     /// widened domains of `validate_movers` and `validate_episode1`: the plat,
-    /// floor and ceiling fields wire 30 adds and `map.texture_heights`.
+    /// floor and ceiling fields wire 30 adds and `map.texture_heights`. A ceiling
+    /// holds its type's speeds (3: `CEILSPEED`, 1/8 of it, p_ceilng.c:131, 154,
+    /// 230; 4: twice it, 217; either: the ±1 of a DR use, p_doors.c:426-433), is
+    /// stopped only with a nonzero `olddirection` (p_ceilng.c:320-331), and has no
+    /// slot only when all 30 are held (p_ceilng.c:251-263; ceilings are never
+    /// removed, 82-143), with `olddirection` never written (no stop line finds it,
+    /// 295-305, 320-331). The texture table names every sidedef texture and the
+    /// mode's switch list (`lines::texture_missing`).
     fn validate_wire30(&self) -> Result<(), DiagnosticError> {
         let map = self.required("map.sectors")?;
         let tag = |sector: usize| -> Result<i16, DiagnosticError> {
@@ -1983,7 +1990,7 @@ impl<'a> Diagnostic<'a> {
                 map.get(at..at + 2).ok_or(DiagnosticError::Identity)?,
             )?))
         };
-        let (mut plats, mut ceilings) = ([false; 30], [false; 30]);
+        let (mut plats, mut ceilings, mut dropped) = ([false; 30], [false; 30], false);
         let slots = u64::from_le_bytes(number(self.required("sector_thinkers.slot_count")?)?);
         for slot in 0..slots {
             let prefix = format!("sector_thinker.{slot}");
@@ -2026,17 +2033,26 @@ impl<'a> Diagnostic<'a> {
                 }
                 7 => byte("crush")? == u8::from(byte("type")? == 9),
                 9 => {
-                    let direction = int("direction")?;
+                    let (direction, old) = (int("direction")?, int("olddirection")?);
+                    let slot = byte("active_slot")?;
+                    dropped |= slot == crate::ceilings::NO_SLOT;
+                    let speeds: &[i32] = if byte("type")? == 3 {
+                        &[65536, 8192, 1, -1]
+                    } else {
+                        &[131072, 1, -1]
+                    };
                     matches!(byte("type")?, 3 | 4)
                         && int("bottomheight").is_ok()
                         && int("topheight").is_ok()
-                        && [65536, 131072, 8192, 1, -1].contains(&int("speed")?)
+                        && speeds.contains(&int("speed")?)
                         && byte("crush")? == 1
                         && (-1..=1).contains(&direction)
                         && own_tag("tag")?
-                        && (-1..=1).contains(&int("olddirection")?)
+                        && (-1..=1).contains(&old)
                         && byte("stasis")? == u8::from(direction == 0)
-                        && take(&mut ceilings, byte("active_slot")?, true)
+                        && (direction != 0 || old != 0)
+                        && (slot != crate::ceilings::NO_SLOT || old == 0)
+                        && take(&mut ceilings, slot, true)
                 }
                 _ => true,
             };
@@ -2044,13 +2060,30 @@ impl<'a> Diagnostic<'a> {
                 return Err(DiagnosticError::Identity);
             }
         }
+        if dropped && ceilings.contains(&false) {
+            return Err(DiagnosticError::Identity);
+        }
         // Ruling R3: registered (1) or retail (3), `GameMode_t`.
-        if !matches!(self.required("actors.game_mode")?, [1 | 3]) {
+        let mode = match self.required("actors.game_mode")? {
+            [1] => crate::GameMode::Registered,
+            [3] => crate::GameMode::Retail,
+            _ => return Err(DiagnosticError::Structure),
+        };
+        let textures = self.required("map.texture_heights")?;
+        let sides = self.required("map.sidedefs")?;
+        if textures.is_empty() || textures.len() % 10 != 0 || sides.len() % 30 != 0 {
             return Err(DiagnosticError::Structure);
         }
-        let textures = self.required("map.texture_heights")?;
-        if textures.is_empty() || textures.len() % 10 != 0 {
-            return Err(DiagnosticError::Structure);
+        let mut table = reserve(textures.len() / 10)?;
+        table.extend(textures.chunks_exact(10).map(|t| {
+            let name: [u8; 8] = t[..8].try_into().unwrap_or_default();
+            (name, i16::from_le_bytes([t[8], t[9]]))
+        }));
+        let names = sides
+            .chunks_exact(30)
+            .flat_map(|s| s[4..28].chunks_exact(8));
+        if crate::lines::texture_missing(mode, &table, names) {
+            return Err(DiagnosticError::Identity);
         }
         Ok(())
     }
