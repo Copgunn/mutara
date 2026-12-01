@@ -1248,7 +1248,9 @@ fn vertical_door(
 /// calls `P_RemoveActivePlat`. A `raiseToNearestAndChange` plat plays `sfx_stnmov`
 /// every eighth tic while rising, and a blocked rise of one refuses the tic
 /// ([`crate::MapScaleError::PlatBlocked`], decision H7: the source would turn it
-/// down to its never-written `low`).
+/// down to its never-written `low`). A blocked wire-30 `raiseAndChange` plat turns
+/// down as the source does (p_plats.c:73-79), and its first down step, the first
+/// read of that `low` (p_plats.c:109, Q-p_plats-197), refuses the tic instead.
 fn plat_raise(
     host: &mut PlaneHost<'_, '_>,
     mut plat: Plat,
@@ -1267,9 +1269,14 @@ fn plat_raise(
                 sector_sound(host, plat.sector, "sfx_stnmov");
             }
             match result {
-                MoveResult::Crushed if change => {
+                MoveResult::Crushed if plat.kind == PlatType::RaiseToNearestAndChange => {
                     return Err(crate::MapScaleError::PlatBlocked.into());
                 }
+                // The planted `plat14up` fault keeps a blocked 14 going up.
+                #[cfg(test)]
+                MoveResult::Crushed
+                    if plat.kind == PlatType::RaiseAndChange
+                        && crate::lines::planted(crate::lines::Fault::Plat14up) => {}
                 MoveResult::Crushed => {
                     plat.count = plat.wait();
                     plat.status = PlatStatus::Down;
@@ -1286,6 +1293,9 @@ fn plat_raise(
             }
         }
         PlatStatus::Down => {
+            if plat.kind == PlatType::RaiseAndChange {
+                return Err(crate::MapScaleError::PlatBlocked.into());
+            }
             if host.move_plane(plat.sector, speed, plat.low, Plane::Floor, -1)?
                 == MoveResult::PastDest
             {

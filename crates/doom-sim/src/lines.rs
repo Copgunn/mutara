@@ -294,6 +294,10 @@ pub(crate) enum Fault {
     /// (p_telept.c:96).
     #[cfg(test)]
     Landfit,
+    /// `plat14up`: a blocked `raiseAndChange` plat keeps going up
+    /// (p_plats.c:73).
+    #[cfg(test)]
+    Plat14up,
 }
 #[cfg(test)]
 thread_local! {

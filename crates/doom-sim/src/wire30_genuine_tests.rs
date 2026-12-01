@@ -295,8 +295,11 @@ const fn blocked(tic: usize) -> End {
 /// Q-p_floor-242b), overflows (RAISE30P: p_floor.c:399, where the sanitizer
 /// builds stop, `U` rows) or depends on a switch (D2NEP, D2NEU: ruling D2, at the
 /// 30's tic, pressed or not; D2BLUE: SW1BLUE is a switch in registered, ruling R3,
-/// while D2BLUER, retail, runs whole) or blocks an S1 14 plat (P14B, P14S,
-/// P14R: the blocked step itself, decision H7's witness); `None` for the whole run.
+/// while D2BLUER, retail, runs whole) or turns a blocked S1 14 plat down to the
+/// `low` it never wrote (P14B the tic after the blocked step, P14R the tic its 87
+/// restarts it, the [`MapScaleError::PlatBlocked`] witness at the read,
+/// p_plats.c:109; P14S, parked by an 89 first, never reads it); `None` for the
+/// whole run.
 const EXPECTED: [(&str, End); 45] = [
     ("MINUS1", None),
     ("CLOSE3", None),
@@ -346,9 +349,9 @@ const EXPECTED: [(&str, End); 45] = [
     ("LANDM", None),
     ("SW63", None),
     ("SW63R", None),
-    ("P14B", blocked(46)),
-    ("P14S", blocked(46)),
-    ("P14R", blocked(46)),
+    ("P14B", blocked(47)),
+    ("P14S", None),
+    ("P14R", blocked(76)),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this

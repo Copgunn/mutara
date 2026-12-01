@@ -67,9 +67,10 @@ fn line20(s: &Simulation) -> usize {
 /// in place of the room's 20 gives sector 2 the switch sector's flat at once and
 /// keeps its special 7 (20 clears it), rises 32 at 1/2 unit a tic and is removed
 /// at the top, its line cleared; in place of the 62 on sector 1, its rise meets
-/// the zombieman, where the source would turn down toward the `low` it never
-/// wrote (p_plats.c:73-79): the tic is refused with the `PlatBlocked` witness and
-/// the state before it kept.
+/// the zombieman and the blocked step turns it down with count 0
+/// (p_plats.c:73-79); the next tic's down step reads the `low` it never wrote
+/// (p_plats.c:109) and is refused with the `PlatBlocked` witness, the state
+/// before it kept (genuine: P14B, `wire30_genuine_tests`).
 #[test]
 fn plat_14_changes_the_flat_at_once_and_a_blocked_rise_refuses_the_tic() {
     let (mut s, commands) = crate::wire30_tests::level(true);
@@ -102,14 +103,21 @@ fn plat_14_changes_the_flat_at_once_and_a_blocked_rise_refuses_the_tic() {
 
     let (mut s, _) = crate::wire30_tests::level(true);
     s.line_specials[46] = 14;
-    let (_, error) = until(&mut s, &commands, |_| false).expect_err("the zombieman blocks it");
-    assert_eq!(error, SimError::MapScale(MapScaleError::PlatBlocked));
+    let down = |s: &Simulation| plats(s).iter().any(|p| p.status == PlatStatus::Down);
+    let blocked = until(&mut s, &commands, down).expect("the zombieman blocks it");
     let p = plats(&s)[0];
     assert_eq!(
-        (p.sector, p.kind, p.status),
-        (1, PlatType::RaiseAndChange, PlatStatus::Up)
+        (p.sector, p.kind, p.status, p.count),
+        (1, PlatType::RaiseAndChange, PlatStatus::Down, 0)
     );
     assert!(s.sectors[1].floor > Fixed::from_map_units(48 + 16));
+    let (next, error) =
+        until(&mut s, &commands[blocked + 1..], |_| false).expect_err("the read of low");
+    assert_eq!(
+        (next, error),
+        (0, SimError::MapScale(MapScaleError::PlatBlocked))
+    );
+    assert_eq!(plats(&s)[0], p);
 }
 
 /// Q-p_plats-298 (ruling K6: stop): with the 30 `activeplats` slots held,
