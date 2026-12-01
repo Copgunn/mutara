@@ -16,7 +16,7 @@ and its SWBLUE and SWBLUER (an S1 103 switch textured SW1BLUE in registered and 
 the NEW items of tools/reference/wire30_wad.py (pull request 2, step 6: the 37 search bound, the 30 with no
 two-sided line, ruling D2; step R3: Episode 2 switch textures in both modes; step 7 and ruling D3: the -1 line, the
 gun line, crush blood; step 8, ruling K8: the three load rules; step 9: Episode 2 switch textures on SR 63 and S1 11
-lines; review finding 1: a blocked S1 14 plat), registered in e2_wad's tables in memory (wire30_wad.install). Each run's captures (load
+lines; review finding 1: a blocked S1 14 plat; review question Q1: a DR use on a rising crusher), registered in e2_wad's tables in memory (wire30_wad.install). Each run's captures (load
 dump and every session tic) are projected by the DSIM46 encoder. A NEW item has no e2_genuine.txt row: it runs in the
 strict, overflow and address builds (each with the observer), whose dumps and streams must be identical, except an
 item of wire30_wad.STOPS, where both sanitizer builds must stop at a runtime error in that file with dumps equal to the
@@ -97,6 +97,9 @@ NEW_VARIANTS = {
     'plat14up': G.v('p_plats.c', 73, 'if (res == crushed && (!plat->crush))',
                     'if (res == crushed && (!plat->crush) && plat->type != raiseAndChange)', ['P14B', 'P14S', 'P14R'],
                     'T_PlatRaise keeps a blocked raiseAndChange plat going up'),
+    # review question Q1: the up path given the speed's magnitude (a DR use's -1 would then raise the ceiling)
+    'upabs': G.v('p_ceilng.c', 64, 'ceiling->speed,', '(ceiling->speed < 0 ? -ceiling->speed : ceiling->speed),',
+                 ['DRCRUSHU'], 'T_MoveCeiling\'s up path moves at the absolute value of the speed'),
 }
 BUILDS = ('strict', 'overflow', 'address')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()

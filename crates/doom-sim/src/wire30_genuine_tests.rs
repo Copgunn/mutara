@@ -6,7 +6,8 @@
 //! (FLAGS, BUTTONS, BUTTON17, LANDC, LANDM), SW63 and SW63R (an SR 63 and an
 //! S1 11 line with an Episode 2 switch texture, step 9) and P14B, P14S and P14R
 //! (an S1 14 plat blocked by a barrel, then parked by a WR 89 and restarted by a
-//! WR 87; review finding 1). Each item runs in the game mode
+//! WR 87; review finding 1) and DRCRUSHU (two DR uses on a rising fast
+//! crusher's sector; review question Q1). Each item runs in the game mode
 //! of its `I` row, which the constructor is given. The goldens,
 //! `tests/reference/wire30_state.txt`, come from `tools/reference/wire30_goldens.py`:
 //! the genuine Episode 2 runner (strict build; its dump sets are those pinned in
@@ -300,7 +301,7 @@ const fn blocked(tic: usize) -> End {
 /// restarts it, the [`MapScaleError::PlatBlocked`] witness at the read,
 /// p_plats.c:109; P14S, parked by an 89 first, never reads it); `None` for the
 /// whole run.
-const EXPECTED: [(&str, End); 45] = [
+const EXPECTED: [(&str, End); 46] = [
     ("MINUS1", None),
     ("CLOSE3", None),
     ("CLOSE75", None),
@@ -352,6 +353,7 @@ const EXPECTED: [(&str, End); 45] = [
     ("P14B", blocked(47)),
     ("P14S", None),
     ("P14R", blocked(76)),
+    ("DRCRUSHU", None),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this

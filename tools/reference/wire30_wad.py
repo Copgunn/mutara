@@ -7,7 +7,8 @@ line in a monster's spechit and under shots, and a shotgun blast on two G1 24 li
 lines, a thing crushed outside the crusher's sector and the crusher's bottom-step double hit; step 8 (ruling K8): linedef
 flag bits 9 to 15, more than 16 reusable switch lines (slots reused, and the 17th button's I_Error) and a teleport
 landing in a closed sector; step 9: an SR 63 and an S1 11 switch with an Episode 2 switch texture, in both modes;
-review finding 1: an S1 14 plat blocked on its way up, then parked by a WR 89 and restarted by a WR 87.
+review finding 1: an S1 14 plat blocked on its way up, then parked by a WR 89 and restarted by a WR 87; review
+question Q1: two DR uses on a rising fast crusher's sector.
 
 Everything is built by this tool with tools/reference/e2_wad.py's room builder, script format and WAD set (imported
 read-only; e2_wad.py is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files
@@ -23,7 +24,7 @@ compares byte for byte with a fresh generation.
   w30m_gfx.wad the same for SW2BLUE (SW1BLUE stays 128), loaded by D2BLUE and D2BLUER only.
   w30x.wad     an IWAD with the rooms of step 7 and ruling D3 (ROOMS[XGROUP]).
   w30k.wad     an IWAD with the rooms of step 8, ruling K8, and step 9's switch room (ROOMS[KGROUP]).
-  w30p.wad     an IWAD with review finding 1's blocked plat room (ROOMS[PGROUP]).
+  w30p.wad     an IWAD with review finding 1's blocked plat room and question Q1's crusher room (ROOMS[PGROUP]).
   <ITEM>.lmp   one version-110 demo per item (e2_wad.py's lump writer).
 
 `install()` registers ROOMS, ITEMS and the extra PWAD in e2_wad's tables in memory, for e2_goldens.run and
@@ -205,6 +206,20 @@ def plat14_blocked():
     return p
 
 
+def drcrush_up():
+    """DRCRUSHU (review question Q1): DRCRUSH's room with a fast crusher (WR 77): a DR use on its sector while it rises
+    writes -1 into its speed through vldoor_t's `direction` (p_doors.c:426-433, Q-p_doors-416), so T_MovePlane's up
+    path lowers the ceiling 1/65536 unit a tic with no pastdest (p_floor.c:167-197); a second use writes 1 (426-427)."""
+    p = WAD.Room('drcrushu', wall='M5WALLF')
+    a = hall(p, 'HALL', -64, 128, -64, 64)
+    b = hall(p, 'HALL2', 128, 256, -64, 64)
+    hall(p, 'CRUSH', 256, 384, -64, 64, tag=1, fpic='M5FLAT4')
+    p.special(a, b, (128, 0), 77, 1)
+    p.special(b, 2, (256, 0), 1)
+    p.thing(0, 0, E, WAD.PLAYER)
+    return p
+
+
 HIGH_FLAGS = -512                 # bits 9 to 15 (0xfe00) as the builder's signed LINEDEFS word; OR'd into each line
 
 
@@ -293,7 +308,7 @@ ROOMS = {GROUP: {'E2M1': lac_early, 'E2M2': lac_far, 'E2M3': lambda: raise30_alo
          XGROUP: {'E2M1': minus1_monster, 'E2M2': gun24_both, 'E2M3': crush_blood},
          KGROUP: {'E2M1': flag_bits, 'E2M2': buttons, 'E2M3': landing_closed, 'E2M4': landing_monster,
                   'E2M5': switch_63},
-         PGROUP: {'E2M1': plat14_blocked}}
+         PGROUP: {'E2M1': plat14_blocked, 'E2M2': drcrush_up}}
 PRESS = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 4', 'cmd 30 -25 0 0 0', 'idle 120']
 SHOOT_EAST = ['idle 20', 'cmd 1 0 0 0 ATTACK']
 P14WALK = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 16', 'cmd 30 -25 0 0 0', 'idle 40']
@@ -337,6 +352,8 @@ ITEMS = {
     'P14S': WAD.item(PGROUP, 1, P14WALK, 'the same, parked by a WR 89 crossed in the tic after the blocked step'),
     'P14R': WAD.item(PGROUP, 1, P14WALK[:-1] + ['cmd 30 -25 0 0 0', 'idle 20'],
                      'the same, parked by the 89 and restarted by a WR 87: its down step reads low'),
+    'DRCRUSHU': WAD.item(PGROUP, 2, ['cmd 26 25 0 0 0', 'idle 70', 'cmd 1 0 0 0 USE', 'idle 10', 'cmd 1 0 0 0 USE', 'idle 30'],
+                         'a DR use on a rising fast crusher writes -1 into its speed, a second use 1 (Q-p_doors-416)'),
 }
 EXTRA = {'D2NEP': [GFX], 'D2NEU': [GFX], 'D2BLUE': [GFXM], 'D2BLUER': [GFXM]}
 # The sanitizer builds' expected stop (wire30_goldens.py): the signed overflow of raiseToTexture's floor + MAXINT.
@@ -347,7 +364,7 @@ ERRORS = {'BUTTON17': ('p_switch.c:189', 'P_StartButton: no button slots left!')
 FACT_SECTORS = {'LACEARLY': 2, 'LACFAR': 3, 'RAISE30Z': 2, 'RAISE30P': 2, 'D2EQ': 2, 'D2NEP': 2, 'D2NEU': 2, 'SWE2': 2,
                 'SWE2R': 2, 'D2BLUE': 2, 'D2BLUER': 2, 'MINUS1M': 1, 'GUN24B': 1, 'CRUSHB': 0, 'FLAGS': 2,
                 'BUTTONS': 23, 'BUTTON17': 23, 'LANDC': 2, 'LANDM': 2,
-                'SW63': 1, 'SW63R': 1, 'P14B': 3, 'P14S': 3, 'P14R': 3}
+                'SW63': 1, 'SW63R': 1, 'P14B': 3, 'P14S': 3, 'P14R': 3, 'DRCRUSHU': 2}
 # The items of ruling R3 whose switch lines, sounds and buttons wire30_goldens.py prints as well.
 SWITCH_ITEMS = ('SWE2', 'SWE2R', 'D2BLUE', 'D2BLUER', 'GUN24B', 'BUTTONS', 'BUTTON17', 'SW63', 'SW63R')
 # The items whose things, lines and movers wire30_goldens.py prints as well (step 7, ruling D3).
