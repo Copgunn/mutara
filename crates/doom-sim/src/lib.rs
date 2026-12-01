@@ -1748,4 +1748,6 @@ mod wire28_tests;
 #[cfg(test)]
 mod wire30_genuine_tests;
 #[cfg(test)]
+mod wire30_reader_rejections_tests;
+#[cfg(test)]
 mod wire30_tests;
