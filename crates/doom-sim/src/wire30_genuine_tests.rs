@@ -53,6 +53,8 @@ struct Item {
     map: u8,
     skill: Skill,
     wads: Vec<String>,
+    /// The `I` row's map digest: the encoder's `map.*` fields of capture 0.
+    map_sha256: String,
     captures: Vec<String>,
     /// The genuine run ended in `I_Error` (a `U` row of that kind): the port
     /// plays one tic past its last capture, the tic of the stop.
@@ -85,6 +87,7 @@ fn golden_stops() -> (Vec<Item>, Vec<Variant>, Vec<Stop>) {
                 map: f[3].parse().expect(line),
                 skill: SKILLS[f[4].parse::<usize>().expect(line)],
                 wads: f[9].split(';').map(str::to_owned).collect(),
+                map_sha256: f[10].to_owned(),
                 captures: Vec::new(),
                 error: false,
             }),
@@ -164,6 +167,9 @@ fn textures(wads: &[String]) -> TextureHeights {
 
 /// The item's map and demo commands (module documentation: the episode byte).
 fn level(item: &Item) -> (Simulation, Vec<TicCommand>) {
+    level_with(item, textures(&item.wads))
+}
+fn level_with(item: &Item, table: TextureHeights) -> (Simulation, Vec<TicCommand>) {
     let mut lmp = input(&format!("{}.lmp", item.name));
     assert_eq!(
         (lmp[2], lmp[3]),
@@ -180,7 +186,7 @@ fn level(item: &Item) -> (Simulation, Vec<TicCommand>) {
         item.map,
         item.skill,
         h.parameters,
-        textures(&item.wads),
+        table,
         item.mode,
         MapContextOptions::default(),
         LevelStart::NewGame,
@@ -837,4 +843,39 @@ fn every_expected_refusal_tic_is_pinned_by_the_genuine_dumps() {
         );
     }
     assert_eq!(pins.len(), 6);
+}
+
+/// Review finding 5: the port's `map.*` fields of capture 0 (the map and the
+/// texture table this harness parses from the item's WADs, `textures`) equal
+/// the independent encoder's, the `I` row's `map_sha256` (the per-field framing
+/// of `level_snapshot_m6a.framed`, in capture order). One texture height changed
+/// changes the digest: the comparison can fail.
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
+fn the_map_fields_equal_the_encoders_at_capture_0() {
+    let map_digest = |s: &Simulation| {
+        let mut body = Vec::new();
+        for f in s
+            .snapshot()
+            .fields()
+            .filter(|f| f.path().starts_with("map."))
+        {
+            framed(&mut body, f.path(), f.value());
+        }
+        sha256(&body)
+    };
+    let (items, _) = golden();
+    for item in &items {
+        assert_eq!(map_digest(&level(item).0), item.map_sha256, "{}", item.name);
+    }
+    let mut table = textures(&items[0].wads);
+    table[0].1 += 1;
+    assert_ne!(
+        map_digest(&level_with(&items[0], table).0),
+        items[0].map_sha256
+    );
+    eprintln!(
+        "wire 30: {} items' map fields equal the encoder's",
+        items.len()
+    );
 }
