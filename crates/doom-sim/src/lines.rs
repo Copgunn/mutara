@@ -298,6 +298,10 @@ pub(crate) enum Fault {
     /// (p_plats.c:73).
     #[cfg(test)]
     Plat14up,
+    /// `upabs`: `T_MoveCeiling`'s up path moves at the speed's magnitude
+    /// (p_ceilng.c:64).
+    #[cfg(test)]
+    Upabs,
 }
 #[cfg(test)]
 thread_local! {

@@ -781,3 +781,13 @@ fn the_plat14up_fault_is_caught_on_the_blocked_plat_items() {
         (lines::Fault::Plat14up, "plat14up", "P14R"),
     ]);
 }
+
+/// Review question Q1: `upabs` (p_ceilng.c:64, the `wire30_goldens.py`
+/// variant): with it planted, the -1 that DRCRUSHU's DR use writes into the
+/// rising crusher's speed raises the ceiling, and the port first differs from
+/// the genuine engine at the variant's capture.
+#[test]
+#[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
+fn the_upabs_fault_is_caught_on_drcrushu() {
+    faults_caught(&[(lines::Fault::Upabs, "upabs", "DRCRUSHU")]);
+}

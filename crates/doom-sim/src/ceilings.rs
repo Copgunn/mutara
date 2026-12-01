@@ -238,8 +238,17 @@ pub(crate) fn think(
     mut c: Ceiling,
     leveltime: u64,
 ) -> Result<Ceiling, SimError> {
+    // The planted `upabs` fault moves up at the speed's magnitude.
+    #[cfg(test)]
+    let up = if planted(Fault::Upabs) {
+        Fixed::from_bits(c.speed.bits().wrapping_abs())
+    } else {
+        c.speed
+    };
+    #[cfg(not(test))]
+    let up = c.speed;
     let result = match c.direction {
-        1 => host.move_plane(c.sector, c.speed, c.topheight, Plane::Ceiling, 1)?,
+        1 => host.move_plane(c.sector, up, c.topheight, Plane::Ceiling, 1)?,
         // `crush` is true for both types.
         -1 => host.move_plane_crushing(
             c.sector,

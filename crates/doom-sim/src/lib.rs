@@ -1726,6 +1726,8 @@ mod wire24_rejection_tests;
 mod wire25_tests;
 
 #[cfg(test)]
+mod ceilings_alias_tests;
+#[cfg(test)]
 mod ceilings_mutant_tests;
 #[cfg(test)]
 mod episode2_service_tests;
