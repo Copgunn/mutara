@@ -1728,6 +1728,8 @@ mod wire25_tests;
 #[cfg(test)]
 mod m4p_elision_tests;
 #[cfg(test)]
+mod mover_rules_wire30_tests;
+#[cfg(test)]
 mod nightmare_genuine_tests;
 #[cfg(test)]
 mod nightmare_tests;
