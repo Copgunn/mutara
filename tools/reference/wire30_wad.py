@@ -347,7 +347,8 @@ ITEMS = {
     'SW63': WAD.item(KGROUP, 5, ['idle 2', 'cmd 1 0 0 0 USE', 'idle 60'],
                      'an SR 63 switch (SW1BLUE) beside an S1 11 one, both loaded; the 63 pressed, registered'),
     'SW63R': WAD.item(KGROUP, 5, ['idle 2', 'cmd 1 0 0 0 USE', 'idle 60'], 'the same in retail', mode='retail'),
-    'P14B': WAD.item(PGROUP, 1, ['idle 2', 'cmd 1 0 0 0 USE', 'idle 100'],
+    # 80 idle tics: the run ends while the plat still goes down (the waiting plat's count then goes below 0)
+    'P14B': WAD.item(PGROUP, 1, ['idle 2', 'cmd 1 0 0 0 USE', 'idle 80'],
                      'an S1 14 plat blocked by a barrel turns down toward its never-written low (Q-p_plats-197)'),
     'P14S': WAD.item(PGROUP, 1, P14WALK, 'the same, parked by a WR 89 crossed in the tic after the blocked step'),
     'P14R': WAD.item(PGROUP, 1, P14WALK[:-1] + ['cmd 30 -25 0 0 0', 'idle 20'],
