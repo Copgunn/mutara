@@ -128,7 +128,7 @@ def minus1_monster():
     """MINUS1M (step 7): a zombieman walks along the north wall of a low floor toward the player on a ledge 32 higher;
     the ledge's edge is a -1 line, so the monster's failed step onto it finds the line in spechit (p_map.c:240-244)
     and P_Move sets DI_NODIR (p_enemy.c:310-324), which P_NewChaseDir then reads as its old direction; the player's
-    shot down at the monster crosses the line (p_map.c:907-908, P_ShootSpecialLine with no case)."""
+    shot down at the monster crosses the line (p_map.c:919-920, P_ShootSpecialLine with no case)."""
     p = WAD.Room('minus1m', wall='M5WALLA')
     low = hall(p, 'LOW', -128, 256, -128, 48)
     ledge = hall(p, 'LEDGE', 256, 448, -128, 128, floor=32, ceil=160, fpic='M5FLAT3')

@@ -137,7 +137,7 @@ pub struct Plat {
     /// `oldstatus`: written by `EV_StopPlat` only (p_plats.c:280-282); `Up` (0,
     /// the zero fill, decision N6) until then.
     pub oldstatus: PlatStatus,
-    /// `tag`: the line's tag (p_plats.c:167), which is the sector's.
+    /// `tag`: the line's tag (p_plats.c:181), which is the sector's.
     pub tag: i16,
     /// The `activeplats` index holding the plat (`P_AddActivePlat`, the first
     /// free slot, p_plats.c:288-299).

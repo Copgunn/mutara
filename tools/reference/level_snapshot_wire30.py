@@ -12,7 +12,7 @@ level_snapshot_wire29.py (imported read-only, never edited) with these differenc
     `active_slot` (u8: the index i with activeplats[i] == the plat, p_plats.c:288-299). `status` may be 3
     (`in_stasis`, p_spec.h:262-268), which is exactly a NULL thinker function (EV_StopPlat, P_ActivateInStasis,
     p_plats.c:258-286: the dump's `running` must be its negation); `type` 0..3 (perpetualRaise, downWaitUpStay,
-    raiseAndChange, raiseToNearestAndChange, p_spec.h:272-279). `speed`, `wait` and `crush` (false, p_plats.c:180)
+    raiseAndChange, raiseToNearestAndChange, p_spec.h:273-281). `speed`, `wait` and `crush` (false, p_plats.c:180)
     follow from the type and are checked, not written. `low` is never written for types 2 and 3 (p_plats.c:185-205)
     and `count`/`oldstatus` before their first write (T_PlatRaise, P_StopPlat): the driver's ZeroFill gives 0;
   - floor (kind 7): DSIM39's `type`, `floordestheight`, `direction`, `speed`, then `crush` (u8; true for
@@ -65,7 +65,7 @@ PLAT_TYPES = {0: (FRAC, 105), 1: (4 * FRAC, 105), 2: (FRAC // 2, 0), 3: (FRAC //
 FLOOR_TYPES = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11}       # floor_e p_spec.h:537-570 met by wire 30's starters
 CHANGE_FLOORS = (6, 11)                               # lowerAndChange, donutRaise
 RAISE_FLOOR_CRUSH = 9
-# ceiling_e (p_spec.h:480-488) of 73 and 77 (p_spec.c:740-745, 773-776); their speeds: CEILSPEED, CEILSPEED*2,
+# ceiling_e (p_spec.h:480-488) of 73 and 77 (p_spec.c:792-795, 812-815); their speeds: CEILSPEED, CEILSPEED*2,
 # CEILSPEED/8 after a crushed step (p_ceilng.c:150-156), and the 1 and -1 a DR use writes through vldoor_t
 # `direction` (p_doors.c:416-436, Q-p_doors-416)
 CEILING_TYPES = (3, 4)

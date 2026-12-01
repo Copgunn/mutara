@@ -476,8 +476,8 @@ const CRUSHER_FAULTS: [(lines::Fault, &str, &str); 5] = [
     (lines::Fault::Drpun, "drpun", "DRCRUSH"),
 ];
 
-/// `slow73` (p_ceilng.c:154), `fast77` (151), `stop74` (186), `crush56`
-/// (p_floor.c:104) and `drpun` (p_doors.c:433): with each planted, the port
+/// `slow73` (p_ceilng.c:154), `fast77` (152), `stop74` (187), `crush56`
+/// (p_floor.c:105) and `drpun` (p_doors.c:433): with each planted, the port
 /// first differs from the genuine engine at the variant's `V` row capture of its
 /// item, and there equals the variant's DSIM46 capture.
 #[test]

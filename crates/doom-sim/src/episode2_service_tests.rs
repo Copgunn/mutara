@@ -308,13 +308,13 @@ fn teleport(wad: &str, heights: [i16; 2], fault: bool) -> crate::teleport::Outco
         go(&mut s)
     }
 }
-/// Ruling K8: a teleport landing is exempt from the spawn fit (`EV_Teleport` reads it
-/// for its x, y and sector only, p_telept.c:94-102), so the `telez` room's landing
-/// is used whatever its sector's height. The planted `landfit` fault (a test-only
-/// model of a port that skips a landing whose sector is lower than the thing's 16,
-/// `ceiling - floor < 16`) must keep a landing in a sector of height exactly 16
-/// (`[8, 24]`) and skip one of height 12 (`[8, 20]`, where `ceiling + floor` would
-/// read 28).
+/// Ruling K8: a teleport landing is exempt from the spawn fit (`EV_Teleport` reads
+/// it for its x, y, sector and angle only, p_telept.c:94-103, 113, 124), so the
+/// `telez` room's landing is used whatever its sector's height. The planted
+/// `landfit` fault (a test-only model of a port that skips a landing whose sector
+/// is lower than the thing's 16, `ceiling - floor < 16`) must keep a landing in a
+/// sector of height exactly 16 (`[8, 24]`) and skip one of height 12 (`[8, 20]`,
+/// where `ceiling + floor` would read 28).
 #[test]
 fn the_landfit_fault_skips_a_landing_only_below_height_16() {
     use crate::teleport::Outcome::{NoLanding, Teleported};

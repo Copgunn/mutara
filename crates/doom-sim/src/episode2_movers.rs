@@ -339,7 +339,8 @@ pub(crate) fn stage_gun_clears(
 /// crossing of 10 inside its `P_TryMove`, p_spec.c:528, 579-583: the pursuit's
 /// crossing loop reads a view it cannot write), staged after the thing's turn so
 /// that every later thinker of the pass reads special 0 (Q-p_spec-503b,
-/// Q-p_spec-543). Crossings staged where they ran keep their special here.
+/// Q-p_spec-543). Crossings already staged where they ran are staged again with the
+/// same value.
 pub(crate) fn stage_clears(
     events: &[Event],
     writes: &mut crate::staging::StagedWrites,

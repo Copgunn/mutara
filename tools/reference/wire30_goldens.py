@@ -6,7 +6,7 @@ from Rust output.
 The runner is the Episode 2 runner (tools/reference/e2_build.py, read-only) with one declared observer added: the
 generated e2 driver text plus the exact-once patches of PATCHES, which write a side stream (--w30-out FILE,
 DOOM-WIRE30-SLOTS-v1) with one row per non-null `activeceilings[i]` (p_ceilng.c:45) and `activeplats[i]`
-(p_plats.c:47) slot at every dump, naming the thinker-list index of the pointer. The observer reads and writes no game
+(p_plats.c:45) slot at every dump, naming the thinker-list index of the pointer. The observer reads and writes no game
 state, and the dump files are written exactly as before: each run's dump set digest must equal the D column of the
 item's I row in the frozen tests/reference/e2_genuine.txt (strict build, the claim), with its tics and captures.
 Inputs are tools/reference/e2_wad.py's generated files (read-only), written under --work.

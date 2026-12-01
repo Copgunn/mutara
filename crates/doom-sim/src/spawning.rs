@@ -665,7 +665,8 @@ impl Simulation {
                 // GIB4's zombieman stands in a closed door.
                 // Wire 30 (ruling K8): a teleport landing likewise, which no mover
                 // clips (MF_NOSECTOR|MF_NOBLOCKMAP, p_maputl.c:365, 425) and
-                // `EV_Teleport` reads for its x, y and sector only (p_telept.c:94-102).
+                // `EV_Teleport` reads for its x, y, sector and angle only
+                // (p_telept.c:94-103, 113, 124).
                 let unfit_monster = self.player_policy().has_nightmare()
                     && (info.flags() & world_pickups::MF_COUNTKILL != 0
                         || (landing && self.player_policy().has_lines()))

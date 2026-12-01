@@ -215,13 +215,13 @@ pub(crate) enum Fault {
     /// `slow73`: the slow crusher does not slow on a crushed step
     /// (p_ceilng.c:154).
     Slow73,
-    /// `fast77`: the fast crusher slows to 1/8 too (p_ceilng.c:151).
+    /// `fast77`: the fast crusher slows to 1/8 too (p_ceilng.c:152).
     Fast77,
     /// `stop74`: a fast-crusher line does not restart stopped ceilings
-    /// (p_ceilng.c:186).
+    /// (p_ceilng.c:187).
     Stop74,
     /// `crush56`: the undo of a rising floor's last step does not crush
-    /// (p_floor.c:104).
+    /// (p_floor.c:105).
     Crush56,
     /// `drpun`: a player's DR use does not write `direction` (p_doors.c:433).
     Drpun,

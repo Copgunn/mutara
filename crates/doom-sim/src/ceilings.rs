@@ -28,7 +28,7 @@ pub enum CeilingKind {
     FastCrushAndRaise = 4,
 }
 
-/// `ceiling_t` (p_spec.h:491-511).
+/// `ceiling_t` (p_spec.h:493-510).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Ceiling {
     /// Sector index.
