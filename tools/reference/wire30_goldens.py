@@ -31,7 +31,8 @@ Output (written without --check; --check regenerates and compares, writing nothi
                                      WAD list, the map digest, the sequence digest), a C row per projected capture
                                      (the state digest of tests/reference/wire29_state.txt over DSIM46), and V rows:
                                      where each e2_goldens.VARIANTS variant of an item here first differs over DSIM46
-                                     (then NEW_VARIANTS, place `w30`); U rows: a sanitizer build's stop.
+                                     (then NEW_VARIANTS, place `w30`); U rows: a sanitizer build's stop; T rows: the
+                                     session tic at which a port must refuse an item of PINS, from the genuine dumps.
 
 --selftest perturbs one dump field of a capture in memory (a sector's light level, read by the encoder) and requires
 that capture's digest, and only it, to change: the harness can fail.
@@ -101,6 +102,10 @@ NEW_VARIANTS = {
     'upabs': G.v('p_ceilng.c', 64, 'ceiling->speed,', '(ceiling->speed < 0 ? -ceiling->speed : ceiling->speed),',
                  ['DRCRUSHU'], 'T_MoveCeiling\'s up path moves at the absolute value of the speed'),
 }
+# The genuine session tic at which a NEW item's port must refuse (T rows, review finding 3): (fact, argument), read from
+# the strict run's dumps (dump tic t is the state after session tic t).
+PINS = {'LACEARLY': ('mover_gone', 2), 'D2NEP': ('cleared', 30), 'D2NEU': ('cleared', 30), 'D2BLUE': ('cleared', 30),
+        'P14B': ('plat_lowered', 3), 'P14R': ('plat_lowered', 3)}
 BUILDS = ('strict', 'overflow', 'address')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
 
@@ -290,6 +295,27 @@ def thing_facts(dumps):
     return out
 
 
+def pin(dumps, fact, arg):
+    """The first dump tic at which `fact` holds: mover_gone, sector arg has no live FL thinker after having one (37's
+    pastdest read of newspecial, p_floor.c:241-248); cleared, a line of special arg reads 0 (a W1 30 clears its line in
+    the call that runs D2's check, p_spec.c:627-632); plat_lowered, sector arg's floor is below the previous dump's under
+    a plat (T_PlatRaise's down step toward low, p_plats.c:108-109)."""
+    seen, prev = False, None
+    for d in dumps:
+        t, live = d.h['tic'], [m for k, m in d.thinkers if k in ('FL', 'PL') and m['sector'] == arg]
+        if fact == 'mover_gone':
+            if seen and not live: return t
+            seen = seen or bool(live)
+        elif fact == 'cleared':
+            if prev and any(prev.get(i) == arg and l['special'] == 0 for i, l in d.lines.items()): return t
+            prev = {i: l['special'] for i, l in d.lines.items()}
+        elif fact == 'plat_lowered':
+            floor = d.sectors[arg]['floorheight']
+            if prev is not None and floor < prev and live: return t
+            prev = floor
+    sys.exit(f'pin {fact}:{arg}: not found in the dumps')
+
+
 def new_record(name, bins, inputs, work):
     """A NEW item: its runs in the three builds (module documentation) and its DSIM46 projection; (record, U rows)."""
     data, tics = WAD.lump(name)
@@ -319,9 +345,11 @@ def new_record(name, bins, inputs, work):
     facts = {f: G.series(dumps, ('S', k, f), {}, 6) for f in ('floorheight', 'floorpic', 'special')}
     if name in W30.SWITCH_ITEMS: facts.update(switch_facts(s))
     if name in W30.THING_ITEMS: facts.update(thing_facts(dumps))
+    pinned_tic = (pin(dumps, *PINS[name]), '%s:%s' % PINS[name]) if name in PINS else None
     shutil.rmtree(work / 'runs', ignore_errors=True)
     return dict(name=name, mode=game_mode(s), map=data[3], skill=data[1], tics=tics, run_captures=len(s['digests']),
-                dumps=sha(''.join(s['digests'])), captures=caps, mapg=mapg, wads=';'.join(WAD.wads(name)), facts=facts), stops
+                dumps=sha(''.join(s['digests'])), captures=caps, mapg=mapg, wads=';'.join(WAD.wads(name)), facts=facts,
+                pin=pinned_tic), stops
 
 
 def variant_rows(work, cc, inputs, recs):
@@ -375,7 +403,10 @@ def state_text(recs, variants, stops):
             '#columns,U,item,build,file:line,runtime_error,captures_written (the sanitizer build stopped there; its '
             'dumps equal the strict run\'s first ones)',
             '#ierror,an item of wire30_wad.ERRORS ends in I_Error in all three builds, their dumps and streams identical: a U '
-            'row per build with runtime_error I_Error at the call\'s file:line; the run\'s captures are all projected']
+            'row per build with runtime_error I_Error at the call\'s file:line; the run\'s captures are all projected',
+            '#columns,T,item,refusal_tic,fact (the session tic at which a wire 30 port must refuse, read from the strict run\'s '
+            'dumps, wire30_goldens.PINS: mover_gone:S the first without a live floor mover on sector S, cleared:N the first '
+            'with a line of special N cleared, plat_lowered:S the first whose plat lowers sector S\'s floor)']
     rows = []
     for r in recs:
         seq = sha(b''.join(bytes.fromhex(c) for c in r['captures']))
@@ -384,6 +415,7 @@ def state_text(recs, variants, stops):
         rows += [f"C,{r['name']},{j},{d}" for j, d in enumerate(r['captures'])]
     rows += [f'V,{v},{n},{p},{k},{d}' for v, n, p, k, d in variants]
     rows += [f'U,{n},{b},{at},{msg},{c}' for n, b, at, msg, c in stops]
+    rows += [f"T,{r['name']},{r['pin'][0]},{r['pin'][1]}" for r in recs if r.get('pin')]
     return '\n'.join(head + rows) + '\n'
 
 
@@ -421,6 +453,8 @@ def main():
             print(f"{name}: {r['mode']}, E2M{r['map']}, {r['tics']} tics, {len(r['captures'])} captures (DSIM46), three builds; "
                   f"sector {W30.FACT_SECTORS[name]}: {r['facts']}")
         for n, b, at, msg, c in stops: print(f'stop {n}: {b} build at {at} ({msg}) after {c} captures')
+        for r in recs:
+            if r.get('pin'): print(f"pin {r['name']}: refusal tic {r['pin'][0]} ({r['pin'][1]})")
     for name, j, changed in tests:
         ok = changed == [j]
         print(f'selftest {"pass" if ok else "FAIL"}: a light level of capture {j} of {name} perturbed: digests changed at {changed}')

@@ -10,6 +10,7 @@
 #new,the items after DSIM46's first 19 are tools/reference/wire30_wad.py's (digests in tests/reference/wire30_inputs.txt): dumps_sha256 is their strict run's, the overflow and address runs identical (or a U row); their V rows have e2_place w30 (wire30_goldens.NEW_VARIANTS)
 #columns,U,item,build,file:line,runtime_error,captures_written (the sanitizer build stopped there; its dumps equal the strict run's first ones)
 #ierror,an item of wire30_wad.ERRORS ends in I_Error in all three builds, their dumps and streams identical: a U row per build with runtime_error I_Error at the call's file:line; the run's captures are all projected
+#columns,T,item,refusal_tic,fact (the session tic at which a wire 30 port must refuse, read from the strict run's dumps, wire30_goldens.PINS: mover_gone:S the first without a live floor mover on sector S, cleared:N the first with a line of special N cleared, plat_lowered:S the first whose plat lowers sector S's floor)
 I,MINUS1,registered,1,3,121,122,02203b7256446b304fe3ac4ebc2df78d15c7fbe6fadb58976d08a46b0d75c09b,122,spc.wad;tests/reference/m5b_gfx.wad;tests/reference/m5c_sfx.wad;tests/reference/m6a_wads/m6a_gfx.wad;tests/reference/m6a_wads/m6a_music.wad;e2_gfx.wad,dc271cc48a26d88f93ba3f110253ce0b02561d13f02e7cf731337d2b705e44dd,e7bbb01c325d7cf522df4a8126413ae4c8006359efb2faa795771667c544ac36
 C,MINUS1,0,1c89c8bd50a00d7b00206cd979b6eb9567b82f3c1f5865b7c5f7bc532fb4cea6
 C,MINUS1,1,dcf4c69cc59c5ed86d715b0c509e7dc87cb4e7cfea873c69d074a7e5112c178c
@@ -7104,3 +7105,9 @@ U,RAISE30P,address,p_floor.c:399,signed integer overflow,26
 U,BUTTON17,strict,p_switch.c:189,I_Error,53
 U,BUTTON17,overflow,p_switch.c:189,I_Error,53
 U,BUTTON17,address,p_switch.c:189,I_Error,53
+T,LACEARLY,89,mover_gone:2
+T,D2NEP,24,cleared:30
+T,D2NEU,24,cleared:30
+T,D2BLUE,24,cleared:30
+T,P14B,47,plat_lowered:3
+T,P14R,76,plat_lowered:3

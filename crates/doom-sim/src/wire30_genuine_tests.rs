@@ -106,6 +106,8 @@ fn golden_stops() -> (Vec<Item>, Vec<Variant>, Vec<Stop>) {
                 }
                 stops.push((f[1].to_owned(), f[2].to_owned(), f[5].parse().expect(line)));
             }
+            // A `T` row (read by [`pins`]).
+            "T" => {}
             _ => panic!("row {line}"),
         }
     }
@@ -790,4 +792,49 @@ fn the_plat14up_fault_is_caught_on_the_blocked_plat_items() {
 #[ignore = "needs WIRE30_INPUTS from tools/reference/e2_wad.py and wire30_wad.py --out DIR"]
 fn the_upabs_fault_is_caught_on_drcrushu() {
     faults_caught(&[(lines::Fault::Upabs, "upabs", "DRCRUSHU")]);
+}
+
+/// The golden's `T` rows: item, the session tic at which the genuine dumps say
+/// a port must refuse (`wire30_goldens.PINS`).
+fn pins() -> Vec<(String, usize)> {
+    let text = std::fs::read_to_string(repo("tests/reference/wire30_state.txt")).expect("golden");
+    text.lines()
+        .filter(|l| l.starts_with("T,"))
+        .map(|l| {
+            let f: Vec<&str> = l.split(',').collect();
+            (f[1].to_owned(), f[2].parse().expect(l))
+        })
+        .collect()
+}
+
+/// Review finding 3: every refusal tic in [`EXPECTED`] is the genuine engine's,
+/// a `T` row of the same item and tic (LACEARLY, D2NEP, D2NEU, D2BLUE, P14B,
+/// P14R) or, for an item whose sanitizer or `I_Error` stop ends the genuine run,
+/// one capture before every `U` row's (RAISE30P, BUTTON17); and every `T` row
+/// names such a refusal. A port that refused earlier, with [`EXPECTED`] copied
+/// from it, fails here.
+#[test]
+fn every_expected_refusal_tic_is_pinned_by_the_genuine_dumps() {
+    let (_, _, stops) = golden_stops();
+    let pins = pins();
+    for (name, end) in EXPECTED {
+        let Some((tic, _)) = end else { continue };
+        let from_stops: Vec<usize> = stops
+            .iter()
+            .filter(|s| s.0 == name)
+            .map(|s| s.2 - 1)
+            .collect();
+        let pinned = pins.contains(&(name.to_owned(), tic))
+            || (!from_stops.is_empty() && from_stops.iter().all(|&t| t == tic));
+        assert!(pinned, "{name}: refusal tic {tic} not pinned");
+    }
+    for (name, tic) in &pins {
+        assert!(
+            EXPECTED
+                .iter()
+                .any(|e| e.0 == name && e.1.as_ref().is_some_and(|r| r.0 == *tic)),
+            "T row {name} {tic} names no expected refusal"
+        );
+    }
+    assert_eq!(pins.len(), 6);
 }
