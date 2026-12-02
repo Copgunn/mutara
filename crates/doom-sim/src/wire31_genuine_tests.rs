@@ -1,7 +1,8 @@
 //! Wire 31 (`PlayerMonstersEpisode2V2`, DSIM47) against the genuine engine on the
 //! 13 items of `tools/reference/wire31_goldens.py`: PLASFIRE, PLASOUT, PLASKEY,
 //! CELLS2, CELLS4, CELLS0, KEYSKULL, KEYBOTH, INVUL, BERSERK, HANGING, HANGDOOR
-//! and DEADSOUL (M7a investigation §8.2, the e2 runner's items). The goldens,
+//! and DEADSOUL (M7a investigation §8.2, the e2 runner's items), then step 2's
+//! PLASDRY and PLASDRYR (`tools/reference/wire31_wad.py`). The goldens,
 //! `tests/reference/wire31_state.txt`, come from the genuine Episode 2 runner
 //! (strict build; its dump sets are those pinned in
 //! `tests/reference/e2_genuine.txt`) and the independent DSIM47 encoder
@@ -9,8 +10,9 @@
 //!
 //! **Inputs.** The items' WADs and demos are generated, not committed: the
 //! comparisons read them from the directory `WIRE31_INPUTS` names, written by
-//! `python3 tools/reference/e2_wad.py --out DIR` (digests in
-//! `tests/reference/e2_inputs.txt`), and are `#[ignore]`d without it. WAD paths
+//! `python3 tools/reference/e2_wad.py --out DIR` and `wire31_wad.py --out DIR`
+//! (digests in `tests/reference/e2_inputs.txt` and `wire31_inputs.txt`), and
+//! are `#[ignore]`d without it. WAD paths
 //! starting `tests/` are the repository's.
 //!
 //! **The episode, the tic convention and the digest** are `wire30_genuine_tests`'
@@ -103,7 +105,8 @@ fn input(name: &str) -> Vec<u8> {
         repo(name)
     } else {
         PathBuf::from(
-            std::env::var_os("WIRE31_INPUTS").expect("WIRE31_INPUTS: run e2_wad.py --out DIR"),
+            std::env::var_os("WIRE31_INPUTS")
+                .expect("WIRE31_INPUTS: run e2_wad.py and wire31_wad.py --out DIR"),
         )
         .join(name)
     };
@@ -252,7 +255,7 @@ const fn pending(kind: i16) -> End {
 /// map places on the skill, in lump order (the plasma rifle 2004, a cell 2047 or
 /// cell pack 17, a skull key 38 to 40, invulnerability 2022, berserk 2023, a
 /// decoration).
-const EXPECTED: [(&str, End); 13] = [
+const EXPECTED: [(&str, End); 15] = [
     ("PLASFIRE", pending(2004)),
     ("PLASOUT", pending(2004)),
     ("PLASKEY", pending(2004)),
@@ -266,12 +269,14 @@ const EXPECTED: [(&str, End); 13] = [
     ("HANGING", pending(50)),
     ("HANGDOOR", pending(60)),
     ("DEADSOUL", pending(23)),
+    ("PLASDRY", pending(2004)),
+    ("PLASDRYR", pending(2004)),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
 /// step; each refusal keeps the state before it.
 #[test]
-#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py --out DIR"]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
 fn wire_31_equals_the_genuine_engine_up_to_each_items_end() {
     let (items, _) = golden();
     assert_eq!(items.len(), EXPECTED.len());
@@ -293,9 +298,10 @@ fn wire_31_equals_the_genuine_engine_up_to_each_items_end() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order, a
-/// digest per run capture, and the 15 `V` rows, each capture variant first
-/// differing at its e2 capture with a digest unlike the golden's there, and
-/// `keybox` (a status-bar frame, st_stuff.c) equal at every capture.
+/// digest per run capture, and the 18 `V` rows, each capture variant first
+/// differing at its e2 capture (a `w31` variant of step 2 at some capture) with
+/// a digest unlike the golden's there, and `keybox` (a status-bar frame,
+/// st_stuff.c) equal at every capture.
 #[test]
 fn the_wire_31_golden_lists_the_items_and_the_variants() {
     let (items, variants) = golden();
@@ -306,7 +312,7 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 2648);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 3680);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -318,6 +324,10 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
                 assert!(hex(digest) && *digest != item.captures[k], "{variant}");
             }
             Some(("frames", _)) => assert_eq!((first, digest.as_str()), (&None, "-"), "{variant}"),
+            None if place == "w31" => {
+                let k = first.expect(variant);
+                assert!(hex(digest) && *digest != item.captures[k], "{variant}");
+            }
             _ => panic!("{variant}: {place}"),
         }
     }
@@ -329,11 +339,14 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
             "berserkx",
             "cellclip",
             "celldbl",
+            "cellsw",
+            "gaveammo",
             "hangfloor",
             "inv1000",
             "invblink",
             "key6",
             "keybox",
+            "nodown",
             "plasdmg",
             "plasfirst",
             "plasflash",

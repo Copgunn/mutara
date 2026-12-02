@@ -9,7 +9,11 @@ e2 dumps lack (the fixed colour map is the P row's `fixedcolormap`), so no side 
 tools/reference/e2_wad.py's generated files (read-only), written under --work.
 
 Items: the 13 Phase 1 items of wire 31's scope (docs/M7A_REFERENCE_INVESTIGATION.md section 8.1, "Plasma rifle and
-cells" and "Keys, powers and decorations"). Each run's captures (the load dump and every session tic) are projected
+cells" and "Keys, powers and decorations"), then the NEW items of tools/reference/wire31_wad.py (step 2: the rifle fired
+dry, a cell and a second rifle from 0 cells, keys 2 and 6, in registered and retail), registered in e2_wad's tables in
+memory (wire31_wad.install). A NEW item has no e2_genuine.txt row: it runs in the strict, overflow and address builds
+(each with wire 30's observer), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS
+(place `w31`), each of which must differ over DSIM47. Each run's captures (the load dump and every session tic) are projected
 by the DSIM47 encoder. V rows: every e2_genuine.txt V row of these items, its variant rebuilt (e2_build.variant over
 the observer's strict build) and projected; a variant e2 caught at a capture must first differ over DSIM47 at that
 same capture, and one e2 caught in the frames only (`keybox`: st_stuff.c, presentation) must equal the genuine run
@@ -45,10 +49,24 @@ import e2_build as B                 # noqa: E402  (read-only)
 import e2_goldens as G               # noqa: E402  (read-only: clean, VARIANTS)
 import e2_wad as WAD                 # noqa: E402  (read-only)
 import wire30_goldens as W30G        # noqa: E402  (read-only: build, run, pinned, game_mode)
+import wire31_wad as W31             # noqa: E402
 
 STATE, SCHEMA = ROOT / 'tests/reference/wire31_state.txt', 'DOOM-WIRE31-STATE-v1'
 ITEMS = ['PLASFIRE', 'PLASOUT', 'PLASKEY', 'CELLS2', 'CELLS4', 'CELLS0', 'KEYSKULL', 'KEYBOTH', 'INVUL', 'BERSERK',
          'HANGING', 'HANGDOOR', 'DEADSOUL']
+NEW = list(W31.ITEMS)
+# Variants of the NEW items (e2_goldens.v's exact-once replacements in the genuine text; e2_goldens is not edited).
+NEW_VARIANTS = {
+    'nodown': G.v('p_pspr.c', 235, 'P_SetPsprite (player,', 'if (0) P_SetPsprite (player,', ['PLASDRY'],
+                  'P_CheckAmmo does not set the down state'),
+    'cellsw': G.v('p_inter.c', 142, '|| player->readyweapon == wp_pistol)', '|| 0)', ['PLASDRY'],
+                  'P_GiveAmmo\'s cell switch from the fist only'),
+    'gaveammo': G.v('p_inter.c', 219, 'return (gaveweapon || gaveammo);', 'return gaveweapon;', ['PLASDRY'],
+                    'P_GiveWeapon refuses a weapon already owned whatever ammunition it gave'),
+}
+# The player fields whose changes a NEW item's facts list (printed, not pinned).
+FACTS = ('ammo0', 'ammo2', 'readyweapon', 'pendingweapon', 'ps0state', 'extralight', 'message')
+BUILDS = ('strict', 'overflow', 'address')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
 
 
@@ -101,6 +119,22 @@ def item_record(name, binary, inputs, work, pin, selftest=False):
                 dumps=got['dumps'], captures=caps, mapg=mapg, wads=';'.join(WAD.wads(name))), test
 
 
+def new_record(name, bins, inputs, work):
+    """A NEW item: its runs in the three builds, identical and clean (module documentation), and its projection."""
+    data, tics = WAD.lump(name)
+    runs = {b: W30G.run(bins[b], name, inputs, work, f'_{b}') for b in BUILDS}
+    s = runs['strict']
+    bad = [b for b, r in runs.items() if not G.clean(r) or r['digests'] != s['digests'] or any(r[k] != s[k] for k in G.STREAMS)]
+    if bad: sys.exit(f'{name}: not clean or not identical to the strict run in {bad}: {runs[bad[0]]["stderr"][-300:]}')
+    try: caps, mapg = project(name, s, inputs)
+    except L.ProjectionError as e: sys.exit(f'{name}: the DSIM47 encoder refused: {e.kind} at level tic {e.tic}: {e.text}')
+    dumps = [L.Dump(str(s['dumps'] / n)) for n in s['names']]
+    facts = {f: G.series(dumps, ('P', f), {}, 12) for f in FACTS}
+    shutil.rmtree(work / 'runs', ignore_errors=True)
+    return dict(name=name, mode=W30G.game_mode(s), map=data[3], skill=data[1], tics=tics, run_captures=len(s['digests']),
+                dumps=sha(''.join(s['digests'])), captures=caps, mapg=mapg, wads=';'.join(WAD.wads(name)), facts=facts)
+
+
 def variant_rows(work, cc, inputs, recs):
     """DSIM47 V rows (module documentation): (variant, item, e2 place, first differing capture or '-', digest or '-')."""
     out = []
@@ -116,6 +150,16 @@ def variant_rows(work, cc, inputs, recs):
             sys.exit(f'variant {v}: {name} first differs over DSIM47 at {k}, e2 at {f[3]}:{f[4]}')
         out.append((v, name, f'{f[3]}:{f[4]}', '-' if k is None else k, '-' if k is None else caps[k]))
         shutil.rmtree(work / 'runs', ignore_errors=True)
+    for v, (reps, items, _what) in NEW_VARIANTS.items():
+        if not set(items) & set(recs): continue
+        binary = B.variant(v, reps, work / 'build', cc)
+        for name in [n for n in items if n in recs]:
+            r = W30G.run(binary, name, inputs, work, f'_{v}')
+            caps, _m = project(name, r, inputs)
+            k = next((j for j, (a, b) in enumerate(zip(recs[name]['captures'], caps)) if a != b), None)
+            if k is None: sys.exit(f'variant {v}: {name} equals the genuine run over DSIM47')
+            out.append((v, name, 'w31', k, caps[k]))
+            shutil.rmtree(work / 'runs', ignore_errors=True)
     return out
 
 
@@ -131,7 +175,10 @@ def state_text(recs, variants):
             '#columns,I,item,game_mode,map,skill,tics,run_captures,dumps_sha256,captures,wads,map_sha256,sequence_sha256',
             '#columns,C,item,capture,state_sha256',
             '#columns,V,variant,item,e2_place,first_differing_capture,variant_state_sha256 (e2_place: stream:place of '
-            'e2_genuine.txt; a capture variant differs over DSIM47 at that capture; a frames variant is - , every capture equal)']
+            'e2_genuine.txt; a capture variant differs over DSIM47 at that capture; a frames variant is - , every capture equal)',
+            '#new,the items after the first 13 are tools/reference/wire31_wad.py\'s (digests in tests/reference/wire31_inputs.txt): '
+            'dumps_sha256 is their strict run\'s, the overflow and address runs identical; their V rows have e2_place w31 '
+            '(wire31_goldens.NEW_VARIANTS)']
     rows = []
     for r in recs:
         seq = sha(b''.join(bytes.fromhex(c) for c in r['captures']))
@@ -152,11 +199,12 @@ def main():
     work = a.work.resolve()
     if work == ROOT or ROOT in work.parents: sys.exit('--work must lie outside the repository')
     only = a.only.split(',') if a.only else None
-    if only and set(only) - set(ITEMS): sys.exit(f'not wire 31 items: {sorted(set(only) - set(ITEMS))}')
+    if only and set(only) - set(ITEMS) - set(NEW): sys.exit(f'not wire 31 items: {sorted(set(only) - set(ITEMS) - set(NEW))}')
     inputs = work / 'inputs'
     if inputs.exists(): shutil.rmtree(inputs)
     inputs.mkdir(parents=True)
-    for n, b in WAD.files().items(): (inputs / n).write_bytes(b)
+    for n, b in {**WAD.files(), **W31.files()}.items(): (inputs / n).write_bytes(b)
+    W31.install()
     binary = W30G.build(work, a.cc)
     pin, recs, tests = W30G.pinned(), [], []
     for name in [n for n in ITEMS if not only or n in only]:
@@ -165,6 +213,14 @@ def main():
         if t: tests.append(t)
         print(f"{name}: {r['mode']}, E2M{r['map']}, skill {r['skill']}, {r['tics']} tics, {len(r['captures'])} captures "
               '(DSIM47), dump set equal to e2_genuine.txt')
+    todo = [n for n in NEW if not only or n in only]
+    if todo:
+        bins = {'strict': binary, **{b: W30G.build(work, a.cc, b) for b in BUILDS[1:]}}
+        for name in todo:
+            r = new_record(name, bins, inputs, work)
+            recs.append(r)
+            print(f"{name}: {r['mode']}, E2M{r['map']}, {r['tics']} tics, {len(r['captures'])} captures (DSIM47), three builds; "
+                  f"{r['facts']}")
     for name, j, changed in tests:
         ok = changed == [j]
         print(f'selftest {"pass" if ok else "FAIL"}: the fixed colour map of capture {j} of {name} swapped: digests changed at {changed}')
