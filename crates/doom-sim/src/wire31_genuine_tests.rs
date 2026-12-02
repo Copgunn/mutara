@@ -409,6 +409,48 @@ fn faults_caught(faults: &[(crate::lines::Fault, &str, &str)]) {
     }
 }
 
+/// The Phase 1 variants of the decorations (`e2_goldens.py`): `spawnceil`
+/// (p_mobj.c:777, `MF_SPAWNCEILING` ignored at spawn), `hangfloor` (p_map.c:542,
+/// every thing put on its floor by `P_ThingHeightClip`) and `soulnull`
+/// (info.c:736, the dead Lost Soul never removed). `soulnull`'s loop from
+/// `S_SKULL_DIE6` to itself is no change the original makes: the DSIM47 reader
+/// refuses the capture of its tic, and the bare digests equal the variant's.
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn the_decoration_faults_are_caught_at_their_variants_captures() {
+    use crate::lines::Fault;
+    faults_caught(&[
+        (Fault::Spawnceil, "spawnceil", "HANGING"),
+        (Fault::Hangfloor, "hangfloor", "HANGDOOR"),
+    ]);
+    let (items, variants) = golden();
+    let it = items
+        .iter()
+        .find(|i| i.name == "DEADSOUL")
+        .expect("DEADSOUL");
+    let (_, _, _, k, d) = variants
+        .iter()
+        .find(|v| v.0 == "soulnull")
+        .expect("the soulnull row");
+    let k = k.expect("a differing capture");
+    let bare = |s: &Simulation| digest(&s.snapshot());
+    let (end, digests, difference) =
+        crate::lines::with_fault(Fault::Soulnull, || play_with(it, bare));
+    assert_eq!(end, End::Whole, "soulnull: no refusal");
+    assert_eq!(difference, Some(k), "soulnull: first differing capture");
+    assert_eq!(digests[k], *d, "soulnull: the variant's capture");
+    let refused = crate::lines::with_fault(Fault::Soulnull, || {
+        std::panic::catch_unwind(|| play_with(it, checked))
+    });
+    let message = refused.expect_err("soulnull: the DSIM47 reader refuses a capture");
+    let message = message.downcast_ref::<String>().expect("a panic message");
+    assert!(
+        message.contains(&format!("the capture of tic {k}: Identity")),
+        "soulnull: {message}"
+    );
+    eprintln!("planted soulnull: DEADSOUL caught at capture {k}");
+}
+
 /// The Phase 1 variants of the plasma rifle and the cells (`e2_goldens.py`):
 /// `plasflash` (p_pspr.c:586, no flash draw), `plasdmg` (info.c:2012, damage 4),
 /// `plasfirst` (p_pspr.c:187, `P_CheckAmmo` never chooses the rifle), `key6`

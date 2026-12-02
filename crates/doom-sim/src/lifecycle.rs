@@ -1838,6 +1838,17 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                 .state(life.state.expect("nonremoved state"))
                 .unwrap()
                 .next;
+            // `soulnull`: `S_SKULL_DIE6` loops instead of ending (info.c:736).
+            #[cfg(test)]
+            let next = match life.state {
+                Some(s)
+                    if crate::lines::planted(crate::lines::Fault::Soulnull)
+                        && s.0 == crate::identity::OriginalState::S_SKULL_DIE6.ordinal() =>
+                {
+                    s
+                }
+                _ => next,
+            };
             self.enter(id, next);
         }
     }

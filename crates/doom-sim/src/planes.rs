@@ -440,6 +440,9 @@ impl<'b> PlaneHost<'_, 'b> {
     pub(crate) fn height_clip(&mut self, id: ActorId) -> Result<bool, SimError> {
         let mut actor = *self.access.get(id).ok_or(StoreError::InvalidHandle)?;
         let onfloor = actor.z == actor.floor;
+        // `hangfloor`: every thing put on its floor (p_map.c:542).
+        #[cfg(test)]
+        let onfloor = onfloor || crate::lines::planted(crate::lines::Fault::Hangfloor);
         let position = actor.position();
         let things = {
             let access = &*self.access;

@@ -870,6 +870,12 @@ impl<A: lifecycle::ActorAccess> LifeHost<'_, A> {
         } else {
             SpawnHeight::Floor
         };
+        // `spawnceil`: `MF_SPAWNCEILING` ignored (p_mobj.c:777).
+        #[cfg(test)]
+        let height = match crate::lines::planted(crate::lines::Fault::Spawnceil) {
+            true => SpawnHeight::Floor,
+            false => height,
+        };
         let id = self.spawn(
             ty,
             [
