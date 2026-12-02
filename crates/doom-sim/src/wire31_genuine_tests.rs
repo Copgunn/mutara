@@ -264,7 +264,7 @@ fn play_with(item: &Item, take: fn(&Simulation) -> String) -> (End, Vec<String>,
 }
 
 /// Each item's end at step 5: every item runs whole.
-const EXPECTED: [(&str, End); 23] = [
+const EXPECTED: [(&str, End); 29] = [
     ("PLASFIRE", End::Whole),
     ("PLASOUT", End::Whole),
     ("PLASKEY", End::Whole),
@@ -288,6 +288,12 @@ const EXPECTED: [(&str, End); 23] = [
     ("BERMIDR", End::Whole),
     ("INVHIT", End::Whole),
     ("BERDIE", End::Whole),
+    ("HANGFALL", End::Whole),
+    ("HANGLOW", End::Whole),
+    ("HANGCRSH", End::Whole),
+    ("HANGSHOT", End::Whole),
+    ("TELEHANG", End::Whole),
+    ("ALL27", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -330,7 +336,7 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 6321);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 7895);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -373,7 +379,11 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
             "invthrust",
             "key6",
             "keybox",
+            "meat2h",
+            "misspass",
             "nodown",
+            "nopush",
+            "nopush",
             "packcell",
             "plasdmg",
             "plasfirst",
@@ -382,9 +392,15 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
             "skull28",
             "skull28",
             "skulldoor",
+            "solidpass",
+            "solidpass",
             "soulnull",
             "spawnceil",
+            "spawnfit",
             "strtoggle",
+            "twitch",
+            "zbelow",
+            "zbelow",
         ]
     );
 }
@@ -449,6 +465,53 @@ fn the_decoration_faults_are_caught_at_their_variants_captures() {
         "soulnull: {message}"
     );
     eprintln!("planted soulnull: DEADSOUL caught at capture {k}");
+}
+
+/// Step 5's variants of the decorations (`wire31_goldens.NEW_VARIANTS`):
+/// `zbelow` (p_mobj.c:428, `P_ZMovement` never run below the floor), `nopush`
+/// (p_map.c:550, no push under a lowered ceiling), `spawnfit` (p_mobj.c:525, a
+/// ceiling spawn kept above the floor), `misspass` (p_map.c:319, missiles pass
+/// unshootable things), `solidpass` (p_map.c:342, movers pass solid things) and
+/// `twitch` (info.c:1025, `S_BLOODYTWITCH2` 14 tics). `nopush` leaves a body's
+/// top above its ceiling off the floor, a state the original never shows: the
+/// port equals the variant at its capture, then V′ refuses that tic.
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn the_hanging_faults_are_caught_at_their_variants_captures() {
+    use crate::lines::Fault;
+    let (items, variants) = golden();
+    for item in ["HANGFALL", "HANGCRSH"] {
+        let it = items.iter().find(|i| i.name == item).expect(item);
+        let (_, _, _, k, d) = variants
+            .iter()
+            .find(|v| v.0 == "nopush" && v.1 == item)
+            .expect("the nopush row");
+        let k = k.expect("a differing capture");
+        let bare = |s: &Simulation| digest(&s.snapshot());
+        let (end, digests, difference) =
+            crate::lines::with_fault(Fault::Nopush, || play_with(it, bare));
+        assert_eq!(
+            end,
+            End::Tic(k, MapScaleError::Vertical.into()),
+            "nopush: {item}"
+        );
+        assert_eq!(
+            difference,
+            Some(k),
+            "nopush: {item}: first differing capture"
+        );
+        assert_eq!(digests[k], *d, "nopush: {item}: the variant's capture");
+        eprintln!("planted nopush: {item} caught at capture {k}, then refused");
+    }
+    faults_caught(&[
+        (Fault::Zbelow, "zbelow", "HANGFALL"),
+        (Fault::Zbelow, "zbelow", "HANGCRSH"),
+        (Fault::Spawnfit, "spawnfit", "HANGLOW"),
+        (Fault::Misspass, "misspass", "HANGSHOT"),
+        (Fault::Solidpass, "solidpass", "HANGSHOT"),
+        (Fault::Solidpass, "solidpass", "TELEHANG"),
+        (Fault::Twitch, "twitch", "ALL27"),
+    ]);
 }
 
 /// The Phase 1 variants of the plasma rifle and the cells (`e2_goldens.py`):

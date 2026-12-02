@@ -227,6 +227,11 @@ pub(crate) fn check_things(
             if other.solidity == Solidity::NonSolid || candidate == id {
                 return true;
             }
+            // `solidpass`: every solid thing passed (p_map.c:342).
+            #[cfg(test)]
+            if crate::lines::planted(crate::lines::Fault::Solidpass) {
+                return true;
+            }
             let distance =
                 i64::from(actor.spec.radius.bits()) + i64::from(other.spec.radius.bits());
             if (i64::from(other.spec.position[0].bits()) - i64::from(target[0].bits())).abs()

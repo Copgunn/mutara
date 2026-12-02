@@ -467,6 +467,11 @@ fn missile_contact(
                 if life.flags & MF_SOLID == 0 {
                     return true;
                 }
+                // `misspass`: every unshootable thing passed (p_map.c:319).
+                #[cfg(test)]
+                if crate::lines::planted(crate::lines::Fault::Misspass) {
+                    return true;
+                }
             } else {
                 damage = Some(candidate)
             }

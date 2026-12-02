@@ -711,3 +711,133 @@ fn powers_and_the_colour_map_do_not_carry_into_the_next_level() {
     }
     assert_eq!(value(&f, FIXED), [0]);
 }
+
+/// Step 5's DSIM47 rules (decision L1, investigation §3.7): a decoration of the
+/// 27 is read by its type's flags, height, health and spawn loop; a hanging one
+/// (`MF_SPAWNCEILING|MF_NOGRAVITY`, thing 50 solid, 61 not) anywhere with its top
+/// at or under its ceiling (p_mobj.c:524-525, 283-311; p_map.c:548-552), a floor
+/// one (thing 23) on its floor; thing 23 also removed after its own `S_NULL`
+/// (p_mobj.c:62-66: state sentinel, `tics` 0); thing 49 in every state of its
+/// loop (info.c:1024-1027). Another value of any of them is refused, and the
+/// DSIM46 reader refuses the 27.
+#[test]
+fn the_dsim47_reader_holds_the_decorations() {
+    let at = |kind: i16, x: i16| [x, 0, 0, kind, 7];
+    let (s, _) = level(true, &[at(50, 64), at(61, 128), at(23, 192), at(49, 256)]);
+    let mut s = s.expect("the decorations load");
+    let f = fields(&s);
+    assert_eq!(read47(&f), Ok(47));
+    assert!(Diagnostic::decode_episode2_v1(&as46(&f), DiagnosticLimits::default()).is_err());
+    let i32v = |v: i32| v.to_le_bytes().to_vec();
+    for (ty, height) in [
+        (OriginalActorType::MT_MISC52, 84),
+        (OriginalActorType::MT_MISC58, 52),
+    ] {
+        let prefix = actor_of(&f, ty).expect("placed");
+        let (z, ceiling) = (
+            int(&f, &format!("{prefix}.z")),
+            int(&f, &format!("{prefix}.ceiling")),
+        );
+        assert_eq!(z, ceiling - (height << 16), "{ty:?} hangs from its ceiling");
+        let path = format!("{prefix}.z");
+        assert_eq!(
+            read47(&with(&f, &path, i32v(z - 1))),
+            Ok(47),
+            "{ty:?} lower"
+        );
+        assert!(
+            read47(&with(&f, &path, i32v(z + 1))).is_err(),
+            "{ty:?} through its ceiling"
+        );
+        let flags = int(&f, &format!("{prefix}.flags"));
+        let flags_path = format!("{prefix}.flags");
+        assert!(
+            read47(&with(&f, &flags_path, i32v(flags & !256))).is_err(),
+            "{ty:?}"
+        );
+        let height_path = format!("{prefix}.height");
+        assert!(read47(&with(&f, &height_path, i32v((height - 1) << 16))).is_err());
+    }
+    let soul = actor_of(&f, OriginalActorType::MT_MISC65).expect("thing 23");
+    let floor = int(&f, &format!("{soul}.floor"));
+    assert!(read47(&with(&f, &format!("{soul}.z"), i32v(floor + 1))).is_err());
+    let mut removed = false;
+    let mut seen = Vec::new();
+    for _ in 0..45 {
+        s.advance([TicCommand::default(); 4]).expect("a tic");
+        let f = fields(&s);
+        assert_eq!(read47(&f), Ok(47), "tic {}", s.tic());
+        if let Some(prefix) = actor_of(&f, OriginalActorType::MT_MISC65) {
+            if value(&f, &format!("{prefix}.pending_removal")) == [1] {
+                removed = true;
+                assert_eq!(
+                    value(&f, &format!("{prefix}.state")),
+                    u16::MAX.to_le_bytes()
+                );
+                let tics = format!("{prefix}.tics");
+                assert!(
+                    read47(&with(&f, &tics, i32v(1))).is_err(),
+                    "removed with tics"
+                );
+                let pending = format!("{prefix}.pending_removal");
+                let live = with(&f, &pending, vec![0]);
+                assert!(read47(&live).is_err(), "a live thing in no state");
+            }
+        }
+        let twitch = actor_of(&f, OriginalActorType::MT_MISC51).expect("thing 49");
+        seen.push(value(&f, &format!("{twitch}.state")).to_vec());
+    }
+    assert!(removed, "thing 23 removed within 6 tics");
+    assert!(actor_of(&fields(&s), OriginalActorType::MT_MISC65).is_none());
+    for state in [
+        OriginalState::S_BLOODYTWITCH,
+        OriginalState::S_BLOODYTWITCH2,
+        OriginalState::S_BLOODYTWITCH3,
+        OriginalState::S_BLOODYTWITCH4,
+    ] {
+        assert!(
+            seen.contains(&state.ordinal().to_le_bytes().to_vec()),
+            "{state:?}"
+        );
+    }
+}
+
+/// V′ case (f) (investigation §3.7): a hanging decoration below its floor with
+/// its top at or under its ceiling, as `P_ZMovement` leaves it every tic
+/// (p_mobj.c:283-311) after a spawn in a low sector (p_mobj.c:524-525) or a push
+/// by a lowered ceiling (p_map.c:548-552). Not with its top through the ceiling,
+/// not without `MF_SPAWNCEILING|MF_NOGRAVITY`, not when shootable. Rust-only: the
+/// facts are the source reading; HANGLOW, HANGFALL and HANGCRSH reach the case
+/// against the genuine engine.
+#[test]
+fn a_hanging_body_below_its_floor_is_v_prime_case_f() {
+    let (s, _) = level(true, &[[64, 0, 0, 50, 7], [128, 0, 0, 3004, 7]]);
+    let s = s.expect("the bodies load");
+    let admission = s.movers.as_ref().expect("the movers admission");
+    let find = |ty: OriginalActorType| {
+        s.actor_order()
+            .map(|id| *s.actor(id).unwrap())
+            .find(|a| a.life().is_some_and(|l| l.actor_type.0 == ty.ordinal()))
+            .expect("placed")
+    };
+    let case = |a: &Actor| player_map_scale::v_prime_case(a, admission.reach, admission.delta);
+    let body = find(OriginalActorType::MT_MISC52);
+    let units = Fixed::from_map_units;
+    let mut below = body;
+    below.z = below.floor - units(36);
+    below.ceiling = below.z + below.spec.height;
+    assert_eq!(case(&below), Some('f'));
+    let mut through = below;
+    through.ceiling = through.ceiling - units(1);
+    assert_eq!(case(&through), None, "its top through the ceiling");
+    let mut plain = below;
+    plain.life.as_mut().unwrap().flags &= !crate::things::HANGING;
+    assert_eq!(case(&plain), None, "not hanging");
+    let mut shot = below;
+    shot.life.as_mut().unwrap().flags |= original_player::MF_SHOOTABLE;
+    assert_eq!(case(&shot), None, "shootable");
+    let mut zombie = find(OriginalActorType::MT_POSSESSED);
+    zombie.z = zombie.floor - units(36);
+    zombie.ceiling = zombie.z + zombie.spec.height;
+    assert_eq!(case(&zombie), None, "a monster below its floor");
+}

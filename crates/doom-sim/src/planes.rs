@@ -505,10 +505,17 @@ impl<'b> PlaneHost<'_, 'b> {
         actor.floor = attempt.floor;
         actor.ceiling = attempt.ceiling;
         let height = actor.spec.height;
+        #[cfg(test)]
+        let before = actor.z;
         if onfloor {
             actor.z = actor.floor;
         } else if actor.z + height > actor.ceiling {
             actor.z = actor.ceiling - height;
+        }
+        // `nopush`: never pushed down under the ceiling (p_map.c:550).
+        #[cfg(test)]
+        if !onfloor && crate::lines::planted(crate::lines::Fault::Nopush) {
+            actor.z = before;
         }
         *self.access.get_mut(id).ok_or(StoreError::InvalidHandle)? = actor;
         Ok(actor.ceiling - actor.floor >= height)

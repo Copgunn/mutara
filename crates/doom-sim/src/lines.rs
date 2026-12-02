@@ -399,6 +399,28 @@ pub(crate) enum Fault {
     /// (info.c:736).
     #[cfg(test)]
     Soulnull,
+    /// `zbelow`: `P_ZMovement` never runs for a thing below its floor
+    /// (p_mobj.c:428).
+    #[cfg(test)]
+    Zbelow,
+    /// `nopush`: `P_ThingHeightClip` never pushes a thing off the floor down
+    /// (p_map.c:550).
+    #[cfg(test)]
+    Nopush,
+    /// `spawnfit`: a ceiling spawn is kept above the floor (p_mobj.c:525).
+    #[cfg(test)]
+    Spawnfit,
+    /// `misspass`: a missile passes every thing that is not shootable
+    /// (p_map.c:319).
+    #[cfg(test)]
+    Misspass,
+    /// `solidpass`: `PIT_CheckThing` lets a mover pass every solid thing
+    /// (p_map.c:342).
+    #[cfg(test)]
+    Solidpass,
+    /// `twitch`: `S_BLOODYTWITCH2` lasts 14 tics (info.c:1025).
+    #[cfg(test)]
+    Twitch,
 }
 #[cfg(test)]
 thread_local! {

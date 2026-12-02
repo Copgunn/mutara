@@ -1383,6 +1383,14 @@ pub(crate) fn make_actor(
         SpawnHeight::Ceiling => sector.ceiling - info.height(),
         SpawnHeight::Absolute(z) => z,
     };
+    // `spawnfit`: a ceiling spawn kept above the floor (p_mobj.c:525).
+    #[cfg(test)]
+    let z = match height {
+        SpawnHeight::Ceiling if crate::lines::planted(crate::lines::Fault::Spawnfit) => {
+            z.max(sector.floor)
+        }
+        _ => z,
+    };
     Actor {
         spec: ActorSpec {
             position,
@@ -1609,6 +1617,14 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                 definition.action,
                 definition.next,
             );
+            // `twitch`: `S_BLOODYTWITCH2` lasts 14 tics (info.c:1025).
+            #[cfg(test)]
+            let tics = match crate::lines::planted(crate::lines::Fault::Twitch)
+                && state.0 == crate::identity::OriginalState::S_BLOODYTWITCH2.ordinal()
+            {
+                true => 14,
+                false => tics,
+            };
             {
                 let life = self
                     .access
