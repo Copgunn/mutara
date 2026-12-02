@@ -143,6 +143,17 @@ fn textures(wads: &[String]) -> TextureHeights {
 }
 /// The item's level load and demo commands (module documentation).
 fn level(item: &Item) -> (Result<Simulation, LevelStartError>, Vec<TicCommand>) {
+    load(item, 31, item.map, LevelStart::NewGame, 0)
+}
+/// [`level`] under `wire` (29, 30 or 31), loading `E2M<map>` of the item's first
+/// WAD with `start` at `gametic`.
+fn load(
+    item: &Item,
+    wire: u8,
+    map: u8,
+    start: LevelStart,
+    gametic: u64,
+) -> (Result<Simulation, LevelStartError>, Vec<TicCommand>) {
     let mut lmp = input(&format!("{}.lmp", item.name));
     assert_eq!(
         (lmp[2], lmp[3]),
@@ -150,29 +161,27 @@ fn level(item: &Item) -> (Result<Simulation, LevelStartError>, Vec<TicCommand>) 
         "{}: episode 2, the map",
         item.name
     );
-    assert_ne!(item.map, 8, "A_BossDeath reads the episode on map 8");
+    assert_ne!(map, 8, "A_BossDeath reads the episode on map 8");
     lmp[2] = 1;
     let (h, d) = demo::parse_demo_episode1_v4(&lmp, item.map).expect("a wire-29 demo");
     assert_eq!(SKILLS.get(usize::from(h.skill)), Some(&item.skill));
     let bytes = input(&item.wads[0]);
     let wad = doom_wad::Wad::parse(&bytes, doom_wad::Limits::default()).expect("wad");
-    let map = doom_map::Map::from_wad(
-        &wad,
-        &format!("E2M{}", item.map),
-        doom_map::MapLimits::default(),
-    )
-    .expect("map");
-    let s = Simulation::original_player_episode2_v2_level_at(
-        map,
-        item.map,
-        item.skill,
-        h.parameters,
-        textures(&item.wads),
-        item.mode,
-        MapContextOptions::default(),
-        LevelStart::NewGame,
-        0,
-    );
+    let m = doom_map::Map::from_wad(&wad, &format!("E2M{map}"), doom_map::MapLimits::default())
+        .expect("map");
+    let (ctx, t) = (MapContextOptions::default(), textures(&item.wads));
+    let (skill, params) = (item.skill, h.parameters);
+    let s = match wire {
+        29 => Simulation::original_player_episode1_v7_level_at(
+            m, map, skill, params, ctx, start, gametic,
+        ),
+        30 => Simulation::original_player_episode2_v1_level_at(
+            m, map, skill, params, t, item.mode, ctx, start, gametic,
+        ),
+        _ => Simulation::original_player_episode2_v2_level_at(
+            m, map, skill, params, t, item.mode, ctx, start, gametic,
+        ),
+    };
     (s, d.commands)
 }
 
@@ -638,4 +647,75 @@ fn the_power_faults_are_caught_at_their_variants_captures() {
         "berserkx: the DSIM47 reader refuses a capture"
     );
     eprintln!("planted berserkx: BERSERK caught at capture {k}");
+}
+
+/// The golden's `T` rows: (item, the session tic at which the port must refuse).
+fn pins() -> Vec<(String, usize)> {
+    let text = std::fs::read_to_string(repo("tests/reference/wire31_state.txt")).expect("golden");
+    text.lines()
+        .filter_map(|l| l.strip_prefix("T,"))
+        .map(|l| {
+            let f: Vec<&str> = l.split(',').collect();
+            (f[0].to_owned(), f[1].parse().expect(l))
+        })
+        .collect()
+}
+
+/// Every refusal of [`EXPECTED`] is at the tic a `T` row reads from the genuine
+/// dumps (the first down step of the blocked plat, p_plats.c:108-109), and every
+/// `T` row names one.
+#[test]
+fn every_expected_refusal_tic_is_pinned_by_the_genuine_dumps() {
+    let expected: Vec<(String, usize)> = EXPECTED
+        .iter()
+        .filter_map(|(name, end)| match end {
+            End::Tic(tic, _) => Some(((*name).to_owned(), *tic)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(expected, pins());
+    assert_eq!(expected.len(), 3);
+}
+
+/// `plat20up` (`wire31_goldens.NEW_VARIANTS`, p_plats.c:73, a blocked
+/// `raiseToNearestAndChange` plat kept going up) is caught at its variant's
+/// capture of P20B, P20R and P22B, the capture of the read: the port then runs
+/// whole.
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn the_plat20up_fault_is_caught_at_its_variants_captures() {
+    use crate::lines::Fault;
+    faults_caught(&[
+        (Fault::Plat20up, "plat20up", "P20B"),
+        (Fault::Plat20up, "plat20up", "P20R"),
+        (Fault::Plat20up, "plat20up", "P22B"),
+    ]);
+}
+
+/// Decision H7 holds before wire 31 (J14): P22B's map and demo under wires 29
+/// and 30 refuse at the blocked step, the tic before the `T` row's read, with
+/// the state of the tic before kept.
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn wires_29_and_30_refuse_the_blocked_plat_at_the_blocked_step() {
+    let (items, _) = golden();
+    let item = items.iter().find(|i| i.name == "P22B").expect("P22B");
+    let (_, read) = pins().into_iter().find(|p| p.0 == "P22B").expect("pin");
+    let none = TicCommand::default();
+    for wire in [29, 30] {
+        let (s, commands) = load(item, wire, item.map, LevelStart::NewGame, 0);
+        let mut s = s.expect("the map loads");
+        let mut first = None;
+        for (tic, c) in commands.iter().enumerate() {
+            let before = s.snapshot().canonical_bytes();
+            if let Err(e) = s.advance([*c, none, none, none]) {
+                assert_eq!(s.snapshot().canonical_bytes(), before, "wire {wire}");
+                first = Some((tic, e));
+                break;
+            }
+        }
+        let want = (read - 1, SimError::MapScale(MapScaleError::PlatBlocked));
+        assert_eq!(first, Some(want), "wire {wire}");
+        eprintln!("wire {wire}: P22B refused at the blocked step {}", read - 1);
+    }
 }
