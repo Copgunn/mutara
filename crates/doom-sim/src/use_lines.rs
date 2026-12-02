@@ -376,7 +376,7 @@ pub(crate) fn use_special_line<M: MoverAccess + ?Sized>(
 }
 
 /// p_spec.c `P_ShootSpecialLine` (959–1000) under the Episode 1 policy, from
-/// `PTR_ShootTraverse` for a line with a nonzero special (p_map.c:907–908): a
+/// `PTR_ShootTraverse` for a line with a nonzero special (p_map.c:919–920): a
 /// non-player acts only on 46; 46 (GR) runs `EV_DoDoor(open)` and then
 /// `P_ChangeSwitchTexture(line, 1)` whatever the call returned, so every hit
 /// restarts the button when none holds the line (decision D3: nothing without an

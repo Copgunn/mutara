@@ -191,9 +191,11 @@ pub enum Wire30Stop {
     GameMode,
 }
 
-/// Wire 30: `PIT_ChangeSector`'s crush blood keeps its momentum, two draws an
-/// axis of at most 255 << 12 (p_map.c:1303-1308), wherever its first move
-/// succeeds: only the blood of a crush that kills a player (whose body loses
+/// Wire 30: the player-body preflight admits every moving `MT_BLOOD`, whatever
+/// spawned it. Two sites spawn blood: `P_SpawnBlood` gives it `momz` only
+/// (p_mobj.c:848-849); `PIT_ChangeSector`'s crush blood gets two draws an axis
+/// of at most 255 << 12 (p_map.c:1303-1308) and keeps them wherever its first
+/// move succeeds: after a crush that kills a player (whose body loses
 /// `MF_SOLID` at once, p_inter.c:705), since every other shootable thing is
 /// solid and blocks it (p_map.c:258-342). `P_XYMovement` then flies it like any
 /// thing, crossings included (p_spec.c:506-534, no missile).
