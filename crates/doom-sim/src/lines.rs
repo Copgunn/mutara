@@ -340,6 +340,9 @@ pub(crate) enum Fault {
     /// `cellsw`: `P_GiveAmmo`'s cell switch from the fist only (p_inter.c:142).
     #[cfg(test)]
     Cellsw,
+    /// `packcell`: the backpack gives no cells (p_inter.c:597).
+    #[cfg(test)]
+    Packcell,
     /// `gaveammo`: `P_GiveWeapon` refuses a weapon already owned whatever
     /// ammunition it gave (p_inter.c:219).
     #[cfg(test)]

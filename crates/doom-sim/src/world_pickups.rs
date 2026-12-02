@@ -1150,6 +1150,10 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         w.backpack = true;
                         observe(events, PickupEvent::Backpack(first));
                         for ty in 0..4 {
+                            #[cfg(test)]
+                            if ty == 2 && crate::lines::planted(crate::lines::Fault::Packcell) {
+                                continue;
+                            }
                             ammo(w, ty, 1, double, events)?;
                         }
                         true

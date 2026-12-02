@@ -412,7 +412,8 @@ fn the_plasma_and_cell_faults_are_caught_at_their_variants_captures() {
 /// `cellsw` (p_inter.c:142, the cell switch from the fist only: no switch to the
 /// rifle on the cell picked up with the pistol ready) and `gaveammo`
 /// (p_inter.c:219, a rifle already owned refused although it gave cells: the
-/// second rifle stays on the floor and gives no switch).
+/// second rifle stays on the floor and gives no switch); and `packcell` on
+/// PLASPACK (p_inter.c:597, the backpack gives no cells: no switch to the rifle).
 #[test]
 #[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
 fn the_dry_rifle_faults_are_caught_at_their_variants_captures() {
@@ -421,5 +422,6 @@ fn the_dry_rifle_faults_are_caught_at_their_variants_captures() {
         (Fault::Nodown, "nodown", "PLASDRY"),
         (Fault::Cellsw, "cellsw", "PLASDRY"),
         (Fault::Gaveammo, "gaveammo", "PLASDRY"),
+        (Fault::Packcell, "packcell", "PLASPACK"),
     ]);
 }
