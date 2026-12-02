@@ -1156,8 +1156,6 @@ impl<'a> Diagnostic<'a> {
         }
         if self.things {
             self.validate_wire31()?;
-        } else if self.field(FIXED_COLORMAP).is_some() {
-            return Err(DiagnosticError::Schema);
         }
         if self.sounds {
             self.validate_sound_records()?;

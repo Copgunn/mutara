@@ -183,7 +183,8 @@ fn dsim47_is_dsim46_with_the_fixed_colormap() {
 /// 32, 32 only with invulnerability and 1 only with the light visor; the
 /// invulnerability counter is at most INVULNTICS and strength any nonnegative
 /// count; a skull key may be owned; the messages 31 to 38 exist and 39 does not;
-/// and the plasma rifle needs its ownership bit when ready.
+/// and the plasma rifle needs its ownership bit when ready. A DSIM46 frame
+/// holding the field is read by the DSIM46 reader as before.
 #[test]
 fn the_dsim47_reader_holds_the_wire_31_domains() {
     let (s, _) = level(true, &[]);
@@ -253,7 +254,9 @@ fn the_dsim47_reader_holds_the_wire_31_domains() {
     ] {
         assert_eq!(read47(&set(&changes)), want, "{changes:?}");
     }
-    // The same field in a DSIM46 frame is refused.
+    // The same field in a DSIM46 frame, any value, is read as at master 27cfea84
+    // (seen there): the older readers were not changed to refuse it (wires 1 to
+    // 30 are frozen; STATE_FORMAT's wire 26 precedent).
     let mut f46 = set(&[(FIXED, None)]);
     for (p, v) in &mut f46 {
         match p.as_str() {
@@ -267,11 +270,13 @@ fn the_dsim47_reader_holds_the_wire_31_domains() {
         .iter()
         .position(|(p, _)| p == "original_player.0.backpack")
         .expect("backpack");
-    f46.insert(k + 1, (FIXED.to_owned(), vec![0]));
-    assert_eq!(
-        Diagnostic::decode_episode2_v1(&encode(46, &f46), DiagnosticLimits::default()).err(),
-        Some(DiagnosticError::Schema)
-    );
+    for v in [0, 1, 32, 7] {
+        let mut g = f46.clone();
+        g.insert(k + 1, (FIXED.to_owned(), vec![v]));
+        let bytes = encode(46, &g);
+        let read = Diagnostic::decode_episode2_v1(&bytes, DiagnosticLimits::default());
+        assert_eq!(read.map(|d| d.version()), Ok(46), "{v}");
+    }
 }
 
 /// `P_PlayerThink`'s colormap (p_user.c:362-383) after the countdown of the same
