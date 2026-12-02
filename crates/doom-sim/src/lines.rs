@@ -388,7 +388,7 @@ pub(crate) enum Fault {
     /// `deadmap`: a dead player's colour map is cleared (p_user.c:187).
     #[cfg(test)]
     Deadmap,
-    /// `spawnceil`: `P_SpawnMapThing` ignores `MF_SPAWNCEILING` (p_mobj.c:777).
+    /// `spawnceil`: `P_SpawnMapThing` ignores `MF_SPAWNCEILING` (p_mobj.c:779-780).
     #[cfg(test)]
     Spawnceil,
     /// `hangfloor`: `P_ThingHeightClip` puts every thing on its floor

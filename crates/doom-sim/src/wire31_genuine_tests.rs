@@ -452,7 +452,7 @@ fn faults_caught(faults: &[(crate::lines::Fault, &str, &str)]) {
 }
 
 /// The Phase 1 variants of the decorations (`e2_goldens.py`): `spawnceil`
-/// (p_mobj.c:777, `MF_SPAWNCEILING` ignored at spawn), `hangfloor` (p_map.c:542,
+/// (p_mobj.c:779-780, `MF_SPAWNCEILING` ignored at spawn), `hangfloor` (p_map.c:542,
 /// every thing put on its floor by `P_ThingHeightClip`) and `soulnull`
 /// (info.c:736, the dead Lost Soul never removed). `soulnull`'s loop from
 /// `S_SKULL_DIE6` to itself is no change the original makes: the DSIM47 reader

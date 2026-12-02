@@ -19,7 +19,7 @@ floor (P_ThingHeightClip, p_map.c:542-545); hanging bodies in a sector lower tha
 ceilingz - height with no fit test, p_mobj.c:779-780, 524-525) over a lowering floor, which carries each down once it
 reaches it; hanging bodies under a fast crusher (pushed below their floor, never lifted, p_map.c:550-552, then on it); a solid hanging body that blocks the player at any height (p_map.c:342),
 that a bullet and a blast pass (not MF_SHOOTABLE) and that a fireball explodes on (p_map.c:299-320), with an imp walking
-round another; a player teleported onto a solid hanging body (no telefrag, p_map.c:110-112; stuck in it); one map placing
+round another; a player teleported onto a solid hanging body (no telefrag, PIT_StompThing p_map.c:85-86; stuck in it); one map placing
 all 27 types. Step 6 (presentation, rendered by tools/reference/wire31_frames.py): the god face beaten by the rampage face
 and the evil grin under the inverse colour map, with a hanging and an animated full-bright decoration and the sky in
 view (st_stuff.c:772-910, r_things.c:578-592, 716-736, r_plane.c:398-404); the berserk tint over its palette steps
