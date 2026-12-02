@@ -63,6 +63,8 @@ NEW_VARIANTS = {
                   'P_GiveAmmo\'s cell switch from the fist only'),
     'gaveammo': G.v('p_inter.c', 219, 'return (gaveweapon || gaveammo);', 'return gaveweapon;', ['PLASDRY'],
                     'P_GiveWeapon refuses a weapon already owned whatever ammunition it gave'),
+    'packcell': G.v('p_inter.c', 597, 'P_GiveAmmo (player, i, 1);', 'if (i != am_cell) P_GiveAmmo (player, i, 1);',
+                    ['PLASPACK'], 'the backpack gives no cells'),
 }
 # The player fields whose changes a NEW item's facts list (printed, not pinned).
 FACTS = ('ammo0', 'ammo2', 'readyweapon', 'pendingweapon', 'ps0state', 'extralight', 'message')

@@ -2,7 +2,7 @@
 //! 13 items of `tools/reference/wire31_goldens.py`: PLASFIRE, PLASOUT, PLASKEY,
 //! CELLS2, CELLS4, CELLS0, KEYSKULL, KEYBOTH, INVUL, BERSERK, HANGING, HANGDOOR
 //! and DEADSOUL (M7a investigation §8.2, the e2 runner's items), then step 2's
-//! PLASDRY and PLASDRYR (`tools/reference/wire31_wad.py`). The goldens,
+//! PLASDRY, PLASDRYR and PLASPACK (`tools/reference/wire31_wad.py`). The goldens,
 //! `tests/reference/wire31_state.txt`, come from the genuine Episode 2 runner
 //! (strict build; its dump sets are those pinned in
 //! `tests/reference/e2_genuine.txt`) and the independent DSIM47 encoder
@@ -23,7 +23,7 @@
 //! `Diagnostic::decode_episode2_v2`.
 //!
 //! **This step.** Step 2 built the cells and the plasma rifle: PLASFIRE,
-//! PLASOUT, PLASKEY, CELLS2, CELLS4, CELLS0, PLASDRY and PLASDRYR run whole and
+//! PLASOUT, PLASKEY, CELLS2, CELLS4, CELLS0, PLASDRY, PLASDRYR and PLASPACK run whole and
 //! equal the genuine engine at every capture, and each of their variants'
 //! faults, planted in the port (`lines::Fault`, test builds only), is caught at
 //! the variant's capture. Every other item's map places a thing a later step
@@ -261,7 +261,7 @@ const fn pending(kind: i16) -> End {
 /// the first wire-31 thing its map places on the skill that a later step
 /// builds, in lump order (a skull key 38 to 40, invulnerability 2022, berserk
 /// 2023, a decoration).
-const EXPECTED: [(&str, End); 15] = [
+const EXPECTED: [(&str, End); 16] = [
     ("PLASFIRE", End::Whole),
     ("PLASOUT", End::Whole),
     ("PLASKEY", End::Whole),
@@ -277,6 +277,7 @@ const EXPECTED: [(&str, End); 15] = [
     ("DEADSOUL", pending(23)),
     ("PLASDRY", End::Whole),
     ("PLASDRYR", End::Whole),
+    ("PLASPACK", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -305,7 +306,7 @@ fn wire_31_equals_the_genuine_engine_up_to_each_items_end() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order, a
-/// digest per run capture, and the 18 `V` rows, each capture variant first
+/// digest per run capture, and the 19 `V` rows, each capture variant first
 /// differing at its e2 capture (a `w31` variant of step 2 at some capture) with
 /// a digest unlike the golden's there, and `keybox` (a status-bar frame,
 /// st_stuff.c) equal at every capture.
@@ -319,7 +320,7 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 3680);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 4105);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -354,6 +355,7 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
             "key6",
             "keybox",
             "nodown",
+            "packcell",
             "plasdmg",
             "plasfirst",
             "plasflash",

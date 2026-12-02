@@ -4,7 +4,9 @@ rifle), for what Phase 1 left out (docs/M7A_REFERENCE_INVESTIGATION.md sections 
 with fire held (A_ReFire's P_CheckAmmo lowers it at once, p_pspr.c:343-356, 161-240), cells picked up from 0 with the
 pistol ready (the switch of P_GiveAmmo, p_inter.c:113-114, 140-147), a second rifle picked up with 0 cells (the same
 switch, reached through P_GiveWeapon's ammunition, p_inter.c:198-221), and keys 2 and 6 (p_user.c:307-318); in
-registered and in retail (ruling R3).
+registered and in retail (ruling R3); then the backpack's cells from 0 with the pistol ready (p_inter.c:589-598: one clip
+of each type in order, the cell clip switching to the rifle) and a second rifle picked up with cells in hand and the
+rifle ready (no switch; taken for its cells).
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
@@ -40,16 +42,28 @@ def plas_dry():
     return WAD.corridor('plasdry', [(32, 0, WAD.E, WAD.PLASMA), (192, 0, WAD.E, WAD.CELL), (448, 0, WAD.E, WAD.PLASMA)])
 
 
-ROOMS = {GROUP: {'E2M1': plas_dry}}
+def plas_pack():
+    """PLASPACK: the same corridor with a backpack in place of the cell."""
+    return WAD.corridor('plaspack', [(32, 0, WAD.E, WAD.PLASMA), (192, 0, WAD.E, WAD.BACKPACK),
+                                     (448, 0, WAD.E, WAD.PLASMA)])
+
+
+ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}}
 # The rifle picked up and raised; fire held past the 40th shot (40 x 3 tics); the pistol up; the cell; fire held past
 # the 20th; the pistol up; the second rifle; key 2, key 6.
 DRY = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
        'cmd 65 0 0 0 ATTACK', 'idle 40', 'cmd 30 25 0 0 0', 'idle 40', 'cmd 1 0 0 0 CHANGE|W1', 'idle 35',
        'cmd 1 0 0 0 CHANGE|W5', 'idle 35']
+# The rifle picked up and fired dry; the backpack (the pistol ready, 0 cells); ten tics of fire; the second rifle with
+# cells in hand and the rifle ready; key 2.
+PACK = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
+        'cmd 10 0 0 0 ATTACK', 'idle 40', 'cmd 30 25 0 0 0', 'idle 40', 'cmd 1 0 0 0 CHANGE|W1', 'idle 35']
 ITEMS = {
     'PLASDRY': WAD.item(GROUP, 1, DRY, 'the plasma rifle fired dry with fire held, a cell from 0 with the pistol ready, '
                         'fired dry again, a second rifle with 0 cells, keys 2 and 6, registered'),
     'PLASDRYR': WAD.item(GROUP, 1, DRY, 'the same in retail', mode='retail'),
+    'PLASPACK': WAD.item(GROUP, 2, PACK, 'the rifle fired dry, the backpack\'s cells from 0 with the pistol ready, a '
+                         'second rifle with cells in hand and the rifle ready, key 2, registered'),
 }
 
 
