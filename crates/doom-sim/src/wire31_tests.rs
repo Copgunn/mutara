@@ -1,8 +1,10 @@
 //! Wire 31 (`PlayerMonstersEpisode2V2`, DSIM47): Rust-only tests of the DSIM47
 //! writer and reader against DSIM46 on the same play, of the player's
-//! `fixedcolormap` (p_user.c:362-383) and of the temporary load refusal
-//! ([`Wire31Pending`]). No genuine engine runs here (`wire31_genuine_tests`
+//! `fixedcolormap` (p_user.c:362-383), of the temporary load refusal
+//! ([`Wire31Pending`]) and of step 2's reader rules for the cells, the rifle
+//! and the plasma ball. No genuine engine runs here (`wire31_genuine_tests`
 //! compares with it); the map is the M4a plats room of `wire30_tests`.
+use crate::identity::{OriginalActorType, OriginalState};
 use crate::*;
 
 fn reference(path: &str) -> Vec<u8> {
@@ -384,4 +386,114 @@ fn a_carried_plasma_rifle_is_refused_until_step_2_and_read_by_dsim47() {
         Diagnostic::decode_episode2_v1(&encode(46, &f), DiagnosticLimits::default()).err(),
         Some(DiagnosticError::Schema)
     );
+}
+
+/// The slot and field prefix of the first occupied actor of type `ty`.
+fn actor_of(f: &Fields, ty: OriginalActorType) -> Option<String> {
+    let want = ty.ordinal().to_le_bytes();
+    f.iter()
+        .filter(|(p, v)| p.starts_with("actor.") && p.ends_with(".type") && v[..] == want)
+        .map(|(p, _)| p.trim_end_matches(".type").to_owned())
+        .find(|prefix| {
+            f.iter()
+                .any(|(p, v)| *p == format!("{prefix}.occupied") && v[..] == [1])
+        })
+}
+/// `f` with the field `path` set to `value`.
+fn with(f: &Fields, path: &str, value: Vec<u8>) -> Fields {
+    let mut g = f.clone();
+    g.iter_mut().find(|(p, _)| p == path).expect(path).1 = value;
+    g
+}
+/// `f` as a DSIM46 frame (profile 30, the wire-30 context, no fixed colour map).
+fn as46(f: &Fields) -> Vec<u8> {
+    let mut g: Fields = f.iter().filter(|(p, _)| p != FIXED).cloned().collect();
+    for (p, v) in &mut g {
+        match p.as_str() {
+            "profile" => *v = 30_u32.to_le_bytes().to_vec(),
+            "context.schema" => *v = PLAYER_EPISODE2_V1_CONTEXT_SCHEMA.to_vec(),
+            _ => {}
+        }
+    }
+    encode(46, &g)
+}
+
+/// Step 2's DSIM47 rules (decision L1): the cell (2047), the cell pack (17) and
+/// the plasma rifle (2004) are read under the pickup rules of their roles
+/// (spawn state and sprite, p_mobj.c:708-797, info.c), and the plasma ball
+/// (`MT_PLASMA`, fired by `A_FirePlasma`, p_pspr.c:577-589) in the states of
+/// its own chain; another type's state is refused, and the DSIM46 reader
+/// refuses all four.
+#[test]
+fn the_dsim47_reader_holds_the_cells_the_rifle_and_the_ball() {
+    let at = |kind: i16, x: i16| [x, 0, 0, kind, 7];
+    let (s, _) = level(true, &[at(2047, 64), at(17, 96), at(2004, 128)]);
+    let f = fields(&s.expect("step 2's things load"));
+    assert_eq!(read47(&f), Ok(47));
+    let state = |s: OriginalState| s.ordinal().to_le_bytes().to_vec();
+    for (ty, own, other) in [
+        (
+            OriginalActorType::MT_MISC20,
+            OriginalState::S_CELL,
+            OriginalState::S_CELP,
+        ),
+        (
+            OriginalActorType::MT_MISC21,
+            OriginalState::S_CELP,
+            OriginalState::S_PMAP,
+        ),
+        (
+            OriginalActorType::MT_MISC28,
+            OriginalState::S_PLAS,
+            OriginalState::S_CELL,
+        ),
+    ] {
+        let prefix = actor_of(&f, ty).expect("placed");
+        let path = format!("{prefix}.state");
+        assert_eq!(f.iter().find(|(p, _)| *p == path).unwrap().1, state(own));
+        assert!(read47(&with(&f, &path, state(other))).is_err(), "{ty:?}");
+        let flags = format!("{prefix}.flags");
+        assert!(
+            read47(&with(&f, &flags, 0_u32.to_le_bytes().to_vec())).is_err(),
+            "{ty:?} without MF_SPECIAL"
+        );
+    }
+    assert!(Diagnostic::decode_episode2_v1(&as46(&f), DiagnosticLimits::default()).is_err());
+
+    // The rifle carried ready with 40 cells and fired: every capture is read,
+    // and one carries a live ball.
+    let start = LevelStart::Carried(CarriedStart {
+        weapons_owned: 3 | 32,
+        ready_weapon: Weapon::Plasma,
+        ammo: [50, 0, 40, 0],
+        ..crate::carried_start::reborn_player(0)
+    });
+    let mut s = level_from(true, &[], start)
+        .0
+        .expect("a carried rifle loads");
+    let fire = TicCommand {
+        buttons: BT_ATTACK,
+        ..TicCommand::default()
+    };
+    let none = TicCommand::default();
+    let mut ball = None;
+    for _ in 0..60 {
+        s.advance([fire, none, none, none])
+            .expect("the rifle fires");
+        let f = fields(&s);
+        assert_eq!(read47(&f), Ok(47), "tic {}", s.tic());
+        if let Some(prefix) = actor_of(&f, OriginalActorType::MT_PLASMA) {
+            ball = Some((f, prefix));
+            break;
+        }
+    }
+    let (f, prefix) = ball.expect("a ball within 60 tics");
+    let path = format!("{prefix}.state");
+    assert!(read47(&with(&f, &path, state(OriginalState::S_ROCKET))).is_err());
+    assert_eq!(
+        read47(&with(&f, &path, state(OriginalState::S_PLASEXP))),
+        Ok(47),
+        "the death chain"
+    );
+    assert!(Diagnostic::decode_episode2_v1(&as46(&f), DiagnosticLimits::default()).is_err());
 }
