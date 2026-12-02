@@ -1013,6 +1013,10 @@ impl Simulation {
             plan.secret_exit |= used.secret;
             crate::episode1::powers_tick(plan.player.as_mut(), &mut plan.actors, think_live)?;
             world_pickups::bonus_tick(plan.player.as_mut(), think_live)?;
+            // Wire 31: `P_PlayerThink`'s colormap, after the counters.
+            if self.world.episode2_lines && think_live {
+                crate::things::colormap_tick(plan.player.as_mut());
+            }
             plan.events.push(Event::Phase(Phase::Thinkers));
         } else {
             plan.events

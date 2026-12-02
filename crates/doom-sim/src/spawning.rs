@@ -594,6 +594,13 @@ impl Simulation {
                             .resolve(registry)
                             .map_err(|_| MonsterError::Definition)?
                 {
+                    // Wire 31: a thing of a later step refuses the load in lump
+                    // order (`crate::Wire31Pending`, temporary); tested only on
+                    // the refusal branch, so older policies run nothing new.
+                    if self.player_policy().has_things() && crate::things::pending_thing(thing.kind)
+                    {
+                        return Err(crate::Wire31Pending::Thing(thing.kind).into());
+                    }
                     return Err(MapSpawnError::UnsupportedType(thing.kind).into());
                 }
                 // Every older policy refuses octants outside −4..=3; the barrels policy

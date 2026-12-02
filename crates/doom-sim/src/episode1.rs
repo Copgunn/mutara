@@ -124,6 +124,31 @@ impl Episode1Bounds {
             skill_bit(skill),
         ))
     }
+    /// [`Self::from_thing_records_v2`] with wire 31's things (DSIM47 reader): its
+    /// eight pickups in `P` (the skull keys also as keycards, as `P_GiveCard`
+    /// sets `bonuscount` before the pickup's own `BONUSADD`, p_inter.c:281, 658;
+    /// invulnerability and berserk carry `MF_COUNTITEM`, info.c MT_INV and
+    /// MT_MISC13) and its 27 decorations in `D`, with the same
+    /// single-player filter and skill bit.
+    pub(crate) fn from_thing_records_wire31(records: &[u8], skill: Skill) -> Option<Self> {
+        let mut b = Self::from_thing_records_v2(records, skill)?;
+        let bit = skill_bit(skill);
+        for r in records.chunks_exact(10) {
+            let kind = i16::from_le_bytes([r[6], r[7]]);
+            let options = u16::from_le_bytes([r[8], r[9]]);
+            if options & 16 != 0 || options & bit == 0 || !crate::things::pending_thing(kind) {
+                continue;
+            }
+            if crate::things::WIRE31_PICKUPS.contains(&kind) {
+                b.pickups += 1;
+                b.keycards += usize::from(crate::things::WIRE31_SKULLS.contains(&kind));
+                b.countitems += usize::from(counts_item(kind));
+            } else {
+                b.statics += 1;
+            }
+        }
+        Some(b)
+    }
     fn from_things_v2(things: impl IntoIterator<Item = (i16, u16)>, bit: u16) -> Self {
         let things: Vec<(i16, u16)> = things.into_iter().collect();
         let mut b = Self::from_things_with(things.iter().copied(), bit);

@@ -128,7 +128,7 @@ impl PlayerWeaponState {
     /// The state's domain; `episode1` admits the backpack and the cell and
     /// rocket counts the Episode 1 policy's pickups give (p_inter.c:553–599).
     pub(crate) fn validate_for(self, episode1: bool) -> Result<(), SimError> {
-        self.validate_domain(episode1, false)
+        self.validate_domain(episode1, false, false)
     }
     /// [`Self::validate_for`] for `policy`: wire 26 alone (M6a) also admits a flash
     /// psprite with a null state and a tic count up to
@@ -139,9 +139,20 @@ impl PlayerWeaponState {
         self,
         policy: OriginalExecutionProfile,
     ) -> Result<(), SimError> {
-        self.validate_domain(policy.has_episode1(), policy.has_carried_start())
+        self.validate_domain(
+            policy.has_episode1(),
+            policy.has_carried_start(),
+            policy.has_things(),
+        )
     }
-    fn validate_domain(self, episode1: bool, carried_flash: bool) -> Result<(), SimError> {
+    /// The domain; `plasma` (wire 31) also admits `wp_plasma`, its states and its
+    /// flash states (`plasma_flash_light`).
+    fn validate_domain(
+        self,
+        episode1: bool,
+        carried_flash: bool,
+        plasma: bool,
+    ) -> Result<(), SimError> {
         // No policy before the Episode 1 policy gives a backpack.
         if self.backpack && !episode1 {
             return Err(WeaponError::Inventory.into());
@@ -151,9 +162,9 @@ impl PlayerWeaponState {
             owned: self.owned,
             ammo: self.ammo(),
         }
-        .validate_with(self.max_ammo(), episode1)?;
+        .validate_weapons(self.max_ammo(), episode1, plasma)?;
         if let Some(pending) = self.pending {
-            Weapon::from_number_for(pending as u8, episode1)?;
+            Weapon::from_number_with(pending as u8, episode1, plasma)?;
             if self.owned & (1 << pending as u8) == 0 {
                 return Err(WeaponError::Inventory.into());
             }
@@ -183,7 +194,8 @@ impl PlayerWeaponState {
             let valid = if channel == 0 {
                 weapon_state(self.ready, state)
             } else {
-                flash_light(state) == Some(self.extra_light)
+                flash_light(state).or_else(|| plasma.then(|| plasma_flash_light(state)).flatten())
+                    == Some(self.extra_light)
             };
             if !valid || !(1..=state.descriptor().tics).contains(&ps.tics) {
                 return Err(WeaponError::Definition.into());
@@ -201,6 +213,8 @@ pub(crate) fn weapon_state(weapon: Weapon, state: OriginalState) -> bool {
         // info.c:193–209: contiguous ordinals, the up and down states included.
         Weapon::Rocket => (OriginalState::S_MISSILE, OriginalState::S_MISSILE3),
         Weapon::Chainsaw => (OriginalState::S_SAW, OriginalState::S_SAW3),
+        // info.c:210-214 (wire 31): contiguous ordinals, up and down included.
+        Weapon::Plasma => (OriginalState::S_PLASMA, OriginalState::S_PLASMA2),
         _ => return false,
     };
     (first.ordinal()..=last.ordinal()).contains(&state.ordinal())
@@ -216,6 +230,16 @@ pub(crate) fn flash_light(state: OriginalState) -> Option<i32> {
         OriginalState::S_MISSILEFLASH3 | OriginalState::S_MISSILEFLASH4 => Some(2),
         _ => None,
     }
+}
+/// The plasma rifle's flash states (info.c:215-216: `A_Light1`, so extra light
+/// 1), set by `A_FirePlasma` as `flashstate + (P_Random() & 1)`
+/// (p_pspr.c:584-586); wire 31 alone.
+pub(crate) fn plasma_flash_light(state: OriginalState) -> Option<i32> {
+    matches!(
+        state,
+        OriginalState::S_PLASMAFLASH1 | OriginalState::S_PLASMAFLASH2
+    )
+    .then_some(1)
 }
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum PlayerWeaponRuntime {

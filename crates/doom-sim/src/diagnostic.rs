@@ -91,6 +91,9 @@ pub struct Diagnostic<'a> {
     /// DSIM46 (wire 30): the DSIM45 layout under policy 30 (`nightmare` is set
     /// too) with the wire-30 mover records and `map.texture_heights`.
     lines: bool,
+    /// DSIM47 (wire 31): the DSIM46 layout under policy 31 (`lines` is set too)
+    /// plus `original_player.0.fixed_colormap`, with the wire-31 domains.
+    things: bool,
     fields: Vec<Field<'a>>,
     sorted: Vec<usize>,
 }
@@ -458,6 +461,19 @@ impl<'a> Diagnostic<'a> {
     ) -> Result<Self, DiagnosticError> {
         Self::decode_selected(bytes, limits, Some(46))
     }
+    /// Explicit DSIM47 Episode 2 part 2 reader (wire 31, M7a pull request 3);
+    /// every earlier reader rejects 47 and this reader rejects every earlier
+    /// version. DSIM47 is DSIM46 with every DSIM46 rule, under policy 31 and the
+    /// `PLAYER-MONSTERS-EPISODE2-2-v1` context, plus
+    /// `original_player.0.fixed_colormap` (u8, after `original_player.0.backpack`:
+    /// 0, 1 or 32, p_user.c:362-383), except where the wire-31 things widen them
+    /// ([`Self::validate_wire31`]).
+    pub fn decode_episode2_v2(
+        bytes: &'a [u8],
+        limits: DiagnosticLimits,
+    ) -> Result<Self, DiagnosticError> {
+        Self::decode_selected(bytes, limits, Some(47))
+    }
     /// Explicit DSIM30 real-map-scale reader; every earlier reader rejects 30 and
     /// this reader rejects every earlier version.
     pub fn decode_map_scale(
@@ -536,12 +552,13 @@ impl<'a> Diagnostic<'a> {
         {
             return Err(DiagnosticError::Structure);
         }
-        let sounds = matches!(version, 41..=46);
-        let start = matches!(version, 42..=46);
-        let wrap = matches!(version, 43..=46);
-        let easy = matches!(version, 44..=46);
-        let nightmare = matches!(version, 45 | 46);
-        let lines = version == 46;
+        let sounds = matches!(version, 41..=47);
+        let start = matches!(version, 42..=47);
+        let wrap = matches!(version, 43..=47);
+        let easy = matches!(version, 44..=47);
+        let nightmare = matches!(version, 45..=47);
+        let lines = matches!(version, 46 | 47);
+        let things = version == 47;
         let result = Self {
             bytes,
             version: if sounds { 40 } else { version },
@@ -551,6 +568,7 @@ impl<'a> Diagnostic<'a> {
             easy,
             nightmare,
             lines,
+            things,
             fields,
             sorted,
         };
@@ -567,7 +585,9 @@ impl<'a> Diagnostic<'a> {
     }
     /// Explicit format version, separate from the execution profile field.
     pub const fn version(&self) -> u32 {
-        if self.lines {
+        if self.things {
+            47
+        } else if self.lines {
             46
         } else if self.nightmare {
             45
@@ -613,6 +633,13 @@ impl<'a> Diagnostic<'a> {
     fn e1(&self) -> Option<Episode1Bounds> {
         if !matches!(self.version, 39 | 40) {
             return None;
+        }
+        if self.things {
+            // DSIM47: wire 31's things too.
+            return Episode1Bounds::from_thing_records_wire31(
+                self.loaded_things().ok()?,
+                self.v40_skill(),
+            );
         }
         if self.version == 40 {
             // Wire 24 counts the Baron (doomednum 3003) in `K` (M4b step 5), and
@@ -662,6 +689,16 @@ impl<'a> Diagnostic<'a> {
     fn identity(&self, ty: u16, state: u16) -> Result<DiagnosticIdentity, DiagnosticError> {
         let actor = ActorTypeId(ty);
         let state = (state != u16::MAX).then_some(StateId(state));
+        if self.things && crate::things::reader_admits(ty, state.map(|s| s.0)) {
+            // DSIM47: a wire-31 thing or plasma ball (`crate::things::reader_admits`).
+            return Ok(DiagnosticIdentity::Original {
+                definition: original_registry::identity(actor)
+                    .map_err(|_| DiagnosticError::Identity)?,
+                state: state
+                    .map(|s| OriginalState::try_from(s.0).map_err(|_| DiagnosticError::Identity))
+                    .transpose()?,
+            });
+        }
         if matches!(self.version, 21..=40) {
             let policy = self.policy();
             original_registry::require_role_for(policy, actor)
@@ -721,6 +758,9 @@ impl<'a> Diagnostic<'a> {
                 || crate::barrels::is_barrel(self.policy(), actor))
     }
     fn policy(&self) -> OriginalExecutionProfile {
+        if self.things {
+            return OriginalExecutionProfile::PlayerMonstersEpisode2V2;
+        }
         if self.lines {
             return OriginalExecutionProfile::PlayerMonstersEpisode2V1;
         }
@@ -1110,6 +1150,7 @@ impl<'a> Diagnostic<'a> {
                     .iter()
                     .filter(|f| f.path.starts_with("level.start."))
                     .count(),
+                self.things,
             )?;
             self.validate_start_against_level()?;
         }
@@ -1118,6 +1159,11 @@ impl<'a> Diagnostic<'a> {
         }
         if self.lines {
             self.validate_wire30()?;
+        }
+        if self.things {
+            self.validate_wire31()?;
+        } else if self.field(FIXED_COLORMAP).is_some() {
+            return Err(DiagnosticError::Schema);
         }
         if self.sounds {
             self.validate_sound_records()?;
@@ -1391,7 +1437,9 @@ impl<'a> Diagnostic<'a> {
                 || !(matches!(message, [0..=6] | [8..=9])
                     || (matches!(self.version, 26..=40) && matches!(message, [10..=11]))
                     || (matches!(self.version, 27..=40) && matches!(message, [12..=13]))
-                    || (matches!(self.version, 39 | 40) && matches!(message, [10..=30])))
+                    || (matches!(self.version, 39 | 40) && matches!(message, [10..=30]))
+                    // DSIM47: the eight messages of wire 31's pickups.
+                    || (self.things && matches!(message, [31..=38])))
             {
                 return Err(DiagnosticError::Structure);
             }
@@ -1982,6 +2030,26 @@ impl<'a> Diagnostic<'a> {
     /// removed, 82-143), with `olddirection` never written (no stop line finds it,
     /// 295-305, 320-331). The texture table names every sidedef texture and the
     /// mode's switch list (`lines::texture_missing`).
+    /// The DSIM47 rules of [`Self::decode_episode2_v2`] beyond DSIM46's.
+    /// `original_player.0.fixed_colormap` is what the last live `P_PlayerThink`
+    /// wrote (p_user.c:362-383), 0 at the spawn (p_mobj.c:682): 0, 1 or 32. A
+    /// think ends every tic of a live player and nothing lowers a power between
+    /// thinks (the pickups only raise them, p_inter.c:294-338), so 32 needs
+    /// invulnerability and 1 the light visor at the capture.
+    fn validate_wire31(&self) -> Result<(), DiagnosticError> {
+        let power = |i: usize| -> Result<i32, DiagnosticError> {
+            Ok(i32::from_le_bytes(number(
+                self.required(&format!("original_player.0.powers.{i}"))?,
+            )?))
+        };
+        match number::<1>(self.required(FIXED_COLORMAP)?)?[0] {
+            0 => {}
+            1 if power(5)? > 0 => {}
+            32 if power(0)? > 0 => {}
+            _ => return Err(DiagnosticError::Identity),
+        }
+        Ok(())
+    }
     fn validate_wire30(&self) -> Result<(), DiagnosticError> {
         let map = self.required("map.sectors")?;
         let tag = |sector: usize| -> Result<i16, DiagnosticError> {
@@ -2471,7 +2539,13 @@ impl<'a> Diagnostic<'a> {
         } else if byte("original_player.0.backpack")? != 0 {
             return Err(DiagnosticError::Structure);
         }
-        let limits = [0..=0, 0..=0, 0..=2100, 0..=2100, 0..=1, 0..=4200];
+        let mut limits = [0..=0, 0..=0, 0..=2100, 0..=2100, 0..=1, 0..=4200];
+        if self.things {
+            // DSIM47: invulnerability up to INVULNTICS (doomdef.h:235, p_inter.c:
+            // 294-298); strength counts up without a bound (p_user.c:339-340).
+            limits[0] = 0..=crate::things::INVULNTICS;
+            limits[1] = 0..=i32::MAX;
+        }
         let mut powers = [0; 6];
         for (i, range) in limits.into_iter().enumerate() {
             powers[i] = i32field(&format!("original_player.0.powers.{i}"))?;
@@ -2481,7 +2555,8 @@ impl<'a> Diagnostic<'a> {
         }
         for i in 0..6 {
             let card = byte(&format!("original_player.0.cards.{i}"))?;
-            if card > 1 || (i >= 3 && card != 0) {
+            // DSIM47: the skull keys too (p_inter.c:444-466).
+            if card > 1 || (i >= 3 && card != 0 && !self.things) {
                 return Err(DiagnosticError::Identity);
             }
         }
@@ -2776,7 +2851,9 @@ impl<'a> Diagnostic<'a> {
         };
         let expected = world_pickups::counted_things_with_bit(
             raw(),
-            if matches!(self.version, 39 | 40) {
+            if self.things {
+                &crate::things::COUNTED_ITEM_DOOMED_WIRE31
+            } else if matches!(self.version, 39 | 40) {
                 &world_pickups::COUNTED_ITEM_DOOMED_EPISODE1
             } else {
                 &world_pickups::COUNTED_ITEM_DOOMED
@@ -2990,12 +3067,13 @@ impl<'a> Diagnostic<'a> {
                 self.required(&format!("{prefix}.{key}"))?,
             )?))
         };
-        let ready = crate::Weapon::from_number_for(byte("ready")?, matches!(self.version, 39 | 40))
+        let episode1 = matches!(self.version, 39 | 40);
+        let ready = crate::Weapon::from_number_with(byte("ready")?, episode1, self.things)
             .map_err(|_| DiagnosticError::Identity)?;
         let pending = match byte("pending")? {
             crate::player_weapons::NO_CHANGE => None,
             w => Some(
-                crate::Weapon::from_number_for(w, matches!(self.version, 39 | 40))
+                crate::Weapon::from_number_with(w, episode1, self.things)
                     .map_err(|_| DiagnosticError::Identity)?,
             ),
         };
@@ -3238,6 +3316,8 @@ fn validate_handle(bytes: &[u8], slots: u32) -> Result<(), DiagnosticError> {
 }
 /// `MF_SHADOW` (p_mobj.h): partial invisibility.
 const MF_SHADOW: u32 = 0x40000;
+/// DSIM47's `player->fixedcolormap` (`Diagnostic::validate_wire31`).
+const FIXED_COLORMAP: &str = "original_player.0.fixed_colormap";
 /// A DSIM39 normalized flat name (decision D2): at least one byte, upper-case
 /// ASCII graphic bytes up to the first NUL, NUL padding after it.
 fn normalized_flat_name(name: &[u8; 8]) -> bool {

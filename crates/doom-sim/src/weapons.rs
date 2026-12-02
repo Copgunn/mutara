@@ -55,6 +55,18 @@ impl Weapon {
             _ => Self::from_number(v),
         }
     }
+    /// [`Self::from_number_for`] with `episode1` and, under wire 31 (`plasma`),
+    /// `wp_plasma` (5, doomdef.h:175-189); the DSIM47 reader's weapon domain.
+    pub(crate) fn from_number_with(
+        v: u8,
+        episode1: bool,
+        plasma: bool,
+    ) -> Result<Self, WeaponError> {
+        match v {
+            5 if plasma => Ok(Self::Plasma),
+            _ => Self::from_number_for(v, episode1),
+        }
+    }
     /// The `weapontype_t` of a three-bit `BT_WEAPONMASK` selection (0–7), total.
     pub(crate) const fn from_selection(v: u8) -> Self {
         match v & 7 {
@@ -119,6 +131,14 @@ impl Weapon {
                 S::S_MISSILEFLASH1,
             ],
             Self::Chainsaw => [S::S_SAWUP, S::S_SAWDOWN, S::S_SAW, S::S_SAW1, S::S_NULL],
+            // d_items.c:95-101, admitted by wire 31 alone.
+            Self::Plasma => [
+                S::S_PLASMAUP,
+                S::S_PLASMADOWN,
+                S::S_PLASMA,
+                S::S_PLASMA1,
+                S::S_PLASMAFLASH1,
+            ],
             _ => unreachable!("weapon admission"),
         };
         states.map(source_state)
@@ -187,10 +207,26 @@ impl WeaponInventory {
     /// The inventory check against the maxima `max`; `pickups` admits the cell
     /// and rocket counts the Episode 1 policy's pickups give (M4a step 5).
     pub(crate) fn validate_with(self, max: [i32; 4], pickups: bool) -> Result<(), WeaponError> {
-        Weapon::from_number_for(self.ready as u8, pickups)?;
+        self.validate_weapons(max, pickups, false)
+    }
+    /// [`Self::validate_with`], widened under wire 31 (`plasma`) by `wp_plasma`
+    /// (bit 5).
+    pub(crate) fn validate_weapons(
+        self,
+        max: [i32; 4],
+        pickups: bool,
+        plasma: bool,
+    ) -> Result<(), WeaponError> {
+        Weapon::from_number_with(self.ready as u8, pickups, plasma)?;
         // The Episode 1 policy also gives the rocket launcher (bit 4) and the
-        // chainsaw (bit 7).
-        let weapons: u16 = if pickups { 0x9f } else { 15 };
+        // chainsaw (bit 7); wire 31 the plasma rifle (bit 5).
+        let weapons: u16 = if plasma {
+            0xbf
+        } else if pickups {
+            0x9f
+        } else {
+            15
+        };
         if self.owned & !weapons != 0
             || self.owned & 3 != 3
             || self.owned & (1 << (self.ready as u8)) == 0

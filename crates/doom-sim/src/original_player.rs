@@ -155,6 +155,11 @@ pub(crate) struct PlayerRuntime {
     /// with reaction time 0 (p_mobj.c:503-504), which the spawn witnesses of
     /// items and decorations expect. False under every other policy and skill.
     pub nightmare: bool,
+    /// Source `player->fixedcolormap` (0, 1 or `INVERSECOLORMAP` 32), canonical in
+    /// DSIM47 only: 0 at the spawn (`P_SpawnPlayer`, p_mobj.c:682), then written
+    /// by a live `P_PlayerThink` under wire 31 alone
+    /// (`crate::things::colormap_tick`). Every older policy leaves it 0.
+    pub fixed_colormap: u8,
 }
 impl PlayerRuntime {
     /// `P_DamageMobj`'s `if (player && gameskill == sk_baby) damage >>= 1;`
