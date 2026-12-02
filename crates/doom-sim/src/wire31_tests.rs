@@ -432,6 +432,26 @@ fn the_colour_map_is_the_function_of_the_powers_the_think_saw() {
     assert!(dead > 100, "{dead} dead captures");
 }
 
+/// The reader's colour map rule is its own (review 2, finding 8): with
+/// `invblink` planted (the blink from `4*16`, p_user.c:365) the simulation
+/// lights invulnerability 100 (32) where p_user.c:363-370 leaves it unlit (0),
+/// and the DSIM47 reader still refuses that frame; unplanted, it reads it.
+#[test]
+fn the_reader_colour_map_rule_ignores_a_planted_simulation() {
+    let think = || {
+        let mut s = level(true, &[]).0.expect("loads");
+        let p = s.original_player.as_mut().expect("player");
+        p.powers.as_mut().expect("powers").powers[0] = 101;
+        s.advance([TicCommand::default(); 4]).expect("a tic");
+        let f = fields(&s);
+        assert_eq!(int(&f, "original_player.0.powers.0"), 100);
+        (value(&f, FIXED)[0], read47(&f))
+    };
+    assert_eq!(think(), (0, Ok(47)));
+    let planted = crate::lines::with_fault(crate::lines::Fault::Invblink, think);
+    assert_eq!(planted, (32, Err(DiagnosticError::Identity)));
+}
+
 /// Every wire 31 thing loads under wire 31 since step 5 (the 27 decorations
 /// last); wire 30 refuses every one as before (`MapSpawnError::UnsupportedType`).
 #[test]
