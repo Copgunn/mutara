@@ -303,7 +303,10 @@ pub(crate) fn validate_decoration(
     validate_decoration_at(room, a, false)
 }
 /// [`validate_decoration`]; `nightmare` (wire 29 at skill 4) expects the
-/// reaction time 0 `P_SpawnMobj` leaves on Nightmare (p_mobj.c:503-504).
+/// reaction time 0 `P_SpawnMobj` leaves on Nightmare (p_mobj.c:503-504). One of
+/// wire 31's 27 is held to its own type's values, and a hanging one
+/// (`MF_SPAWNCEILING|MF_NOGRAVITY`) may be off its floor with its top at or under
+/// its ceiling (`things::z_admitted`; p_mobj.c:524-525, 283-311).
 pub(crate) fn validate_decoration_at(
     room: Option<crate::player_map_scale::RoomBounds>,
     a: Actor,
@@ -367,7 +370,8 @@ pub(crate) fn validate_decoration_at(
 }
 /// Whether `state` is a state the listed decoration `ty` may hold: its spawn state
 /// (`tics` −1, no successor entered, never killed), or a state of the Episode 1
-/// firestick's spawn loop.
+/// firestick's spawn loop; under wire 31 also a state of the spawn chain of one
+/// of its 27 (the callers hold the policy gate).
 pub(crate) fn spawn_state(ty: ActorTypeId, state: OriginalState) -> bool {
     listed_decoration(ty)
         .or_else(|| crate::things::decoration(ty))

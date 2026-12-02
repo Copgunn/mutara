@@ -11,8 +11,9 @@
 //! `player_pistol`, the invulnerability test of `P_DamageMobj` in `combat`);
 //! step 5 the 27 decorations ([`decoration`]): decorations of the E1M1 role
 //! (`e1m1_rules`), spawned at the ceiling when hanging (`spawning`), moved by
-//! the shared `P_ZMovement` and `P_ThingHeightClip` (`multisector`, `planes`)
-//! and, for thing 23, removed at its `S_NULL` by the shared state entry.
+//! the shared `P_ZMovement` and `P_ThingHeightClip` (`multisector`, `planes`;
+//! below its floor V′ case (f), `player_map_scale`) and, for thing 23, removed
+//! at its `S_NULL` by the shared state entry.
 use crate::identity::{OriginalActorType, OriginalState};
 
 /// The 35 thing types Episode 2 places that wire 30 does not admit, by
