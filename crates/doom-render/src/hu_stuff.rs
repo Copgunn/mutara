@@ -67,6 +67,8 @@ pub fn message_text(m: PickupMessage) -> Option<Message> {
         P::BlueSkull => (12, "Picked up a blue skull key."),
         P::YellowSkull => (13, "Picked up a yellow skull key."),
         P::RedSkull => (14, "Picked up a red skull key."),
+        P::Invulnerability => (15, "Invulnerability!"),
+        P::Berserk => (16, "Berserk!"),
     };
     Some(Message { code, text })
 }

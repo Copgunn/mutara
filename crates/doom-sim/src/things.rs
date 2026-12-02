@@ -6,7 +6,10 @@
 //! Step 2 built the cell, the cell pack and the plasma rifle (pickups in
 //! `world_pickups`, `A_FirePlasma` and `P_CheckAmmo` in `weapons`, `MT_PLASMA`
 //! as a missile); step 3 the skull keys (pickups in `world_pickups`, cards 3
-//! to 5; the locks already test the card or the skull, `movers`).
+//! to 5; the locks already test the card or the skull, `movers`); step 4
+//! invulnerability and berserk (pickups in `world_pickups`, the powers'
+//! domains and counters in `episode1::powers_tick`, `A_Punch` in
+//! `player_pistol`, the invulnerability test of `P_DamageMobj` in `combat`).
 use crate::identity::{OriginalActorType, OriginalState};
 
 /// The 35 thing types Episode 2 places that wire 30 does not admit, by
@@ -32,9 +35,9 @@ pub(crate) const COUNTED_ITEM_DOOMED_WIRE31: [i16; 8] =
 
 /// Wire 31: something a later step of the wire builds would happen; refused with
 /// the state of the tic before kept (here, at the level load, nothing is built).
-/// Temporary, removed step by step: 2022 and 2023 by step 4 (invulnerability and
-/// berserk), the 27 decorations by step 5 (step 2 removed 2004, 2047, 17 and the
-/// carried plasma rifle, step 3 the skull keys 38, 39 and 40).
+/// Temporary, removed step by step: the 27 decorations by step 5 (step 2 removed
+/// 2004, 2047, 17 and the carried plasma rifle, step 3 the skull keys 38, 39 and
+/// 40, step 4 invulnerability 2022 and berserk 2023).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Wire31Pending {
     /// `P_SpawnMapThing` would spawn a thing of this doomednum (p_mobj.c:708-797)
@@ -42,10 +45,21 @@ pub enum Wire31Pending {
     Thing(i16),
 }
 
-/// Whether `kind` is one of [`WIRE31_THINGS`] that no step has built yet: all
-/// but the three of step 2 (2004, 2047, 17) and the three of step 3 (40, 39, 38).
+/// Wire 31: a tic whose original result C leaves undefined (ruling K6); refused
+/// with the state of the tic before kept.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Wire31Stop {
+    /// A live `P_PlayerThink` would count strength up from `INT_MAX`
+    /// (`powers[pw_strength]++`, p_user.c:339-340): a signed overflow. Strength
+    /// counts one a live tic from 1 (p_inter.c:322), so this needs more than
+    /// 2,147,483,646 live tics on one level (about 708 days).
+    StrengthOverflow,
+}
+
+/// Whether `kind` is one of [`WIRE31_THINGS`] that no step has built yet: the
+/// 27 decorations (steps 2 to 4 built the eight pickups).
 pub(crate) fn pending_thing(kind: i16) -> bool {
-    WIRE31_THINGS[6..].contains(&kind)
+    WIRE31_THINGS[8..].contains(&kind)
 }
 
 /// `player->fixedcolormap` as `P_PlayerThink` of a live player writes it from the
@@ -53,11 +67,21 @@ pub(crate) fn pending_thing(kind: i16) -> bool {
 /// p_user.c:41) while invulnerability is above `4*32` or has bit 3 set, else 0;
 /// without invulnerability, 1 for the light visor on the same rule, else 0.
 pub(crate) fn fixed_colormap(powers: &[i32; 6]) -> u8 {
-    let lit = |p: i32| p > 4 * 32 || p & 8 != 0;
+    let lit = |p: i32, over: i32| p > over || p & 8 != 0;
+    let over = 4 * 32;
+    // `invblink`: the invulnerability blink from `4*16` (p_user.c:365).
+    #[cfg(test)]
+    let invul_over = if crate::lines::planted(crate::lines::Fault::Invblink) {
+        4 * 16
+    } else {
+        over
+    };
+    #[cfg(not(test))]
+    let invul_over = over;
     match (powers[0], powers[5]) {
         (0, 0) => 0,
-        (0, infrared) => u8::from(lit(infrared)),
-        (invulnerability, _) => 32 * u8::from(lit(invulnerability)),
+        (0, infrared) => u8::from(lit(infrared, over)),
+        (invulnerability, _) => 32 * u8::from(lit(invulnerability, invul_over)),
     }
 }
 
@@ -69,6 +93,20 @@ pub(crate) fn colormap_tick(player: Option<&mut crate::original_player::PlayerRu
     if let Some(p) = player.filter(|p| p.policy.has_things()) {
         p.fixed_colormap = p.powers.map_or(0, |pw| fixed_colormap(&pw.powers));
     }
+}
+
+/// `P_DamageMobj`'s player test `damage < 1000 && invulnerability` (p_inter.c:
+/// 847-852; the god cheat is not modelled) under wire 31: `amount` is the damage
+/// after the `sk_baby` halving and the sector-11 cap (799-800, 837-842). Wire 31
+/// admits no damage above 1,000 (`CombatError::Damage`), and 1,000 itself
+/// reaches the player only from a telefrag, which a monster makes on map 30
+/// alone (p_map.c:102-105): the test is the C's either way.
+pub(crate) fn invulnerable(p: &crate::original_player::PlayerRuntime, amount: i32) -> bool {
+    let below = amount < 1000;
+    // `inv1000`: invulnerability ignores damage below 1 only (p_inter.c:847).
+    #[cfg(test)]
+    let below = below && !(crate::lines::planted(crate::lines::Fault::Inv1000) && amount >= 1);
+    p.policy.has_things() && below && p.powers.is_some_and(|pw| pw.powers[0] != 0)
 }
 
 /// `INVULNTICS` (doomdef.h:235): the invulnerability `P_GivePower` sets

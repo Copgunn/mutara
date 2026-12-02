@@ -1128,7 +1128,16 @@ impl<A: ActorAccess> LifeHost<'_, A> {
         let old = *self.access.get(id).unwrap();
         let life = old.life.unwrap();
         let info = self.registry.actor_type(life.actor_type).unwrap().clone();
-        if let Some(inflictor) = request.inflictor.filter(|_| plan.thrust) {
+        // Wire 31: `damage < 1000 && invulnerability` (p_inter.c:847-852), read
+        // after the thrust and its fall-forward draw (806-832).
+        let invulnerable = self
+            .player
+            .as_deref()
+            .is_some_and(|p| p.mo == Some(id) && crate::things::invulnerable(p, plan.amount));
+        let thrust = plan.thrust;
+        #[cfg(test)]
+        let thrust = thrust && !(invulnerable && crate::lines::planted(crate::lines::Fault::Invthrust));
+        if let Some(inflictor) = request.inflictor.filter(|_| thrust) {
             let origin = *self.access.get(inflictor).unwrap();
             let delta = [
                 old.position()[0] - origin.position()[0],
@@ -1161,6 +1170,13 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                 thrust,
                 momentum,
             });
+        }
+        if invulnerable {
+            // No armour, health, `attacker`, `damagecount` or pain draw follows.
+            result.health = [health[0]; 2];
+            result.killed = false;
+            result.extreme = false;
+            return result;
         }
         let effective = plan.armor.map_or(plan.amount, |a| a.effective);
         if let Some(armor) = plan.armor {

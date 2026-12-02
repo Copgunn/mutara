@@ -1017,6 +1017,13 @@ impl Simulation {
             if self.world.episode2_lines && think_live {
                 crate::things::colormap_tick(plan.player.as_mut());
             }
+            // `deadmap`: a dead player's colour map cleared (p_user.c:187).
+            #[cfg(test)]
+            if !think_live && crate::lines::planted(crate::lines::Fault::Deadmap) {
+                if let Some(p) = plan.player.as_mut() {
+                    p.fixed_colormap = 0;
+                }
+            }
             plan.events.push(Event::Phase(Phase::Thinkers));
         } else {
             plan.events

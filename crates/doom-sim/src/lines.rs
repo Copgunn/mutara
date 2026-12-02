@@ -361,6 +361,33 @@ pub(crate) enum Fault {
     /// (p_inter.c:446, 462).
     #[cfg(test)]
     Heldskull,
+    /// `berserkx`: the berserk punch multiplies by 2 (p_pspr.c:479).
+    #[cfg(test)]
+    Berserkx,
+    /// `inv1000`: invulnerability ignores damage below 1 only (p_inter.c:847).
+    #[cfg(test)]
+    Inv1000,
+    /// `invblink`: the invulnerability colour map blinks from `4*16` (p_user.c:365).
+    #[cfg(test)]
+    Invblink,
+    /// `strtoggle`: key 1 ignores strength (p_user.c:293).
+    #[cfg(test)]
+    Strtoggle,
+    /// `berfist`: berserk makes the fist pending when it is ready (p_inter.c:499).
+    #[cfg(test)]
+    Berfist,
+    /// `bermid`: berserk leaves a weapon change under way alone (p_inter.c:499).
+    #[cfg(test)]
+    Bermid,
+    /// `invthrust`: an invulnerable player is not pushed (p_inter.c:806).
+    #[cfg(test)]
+    Invthrust,
+    /// `deadstr`: strength counts up while dead (p_user.c:187).
+    #[cfg(test)]
+    Deadstr,
+    /// `deadmap`: a dead player's colour map is cleared (p_user.c:187).
+    #[cfg(test)]
+    Deadmap,
 }
 #[cfg(test)]
 thread_local! {

@@ -1363,7 +1363,8 @@ impl<'a> Diagnostic<'a> {
                             OriginalActorType::MT_BRUISERSHOT,
                         ]
                         .into_iter()
-                        // DSIM47: wire 31's cells, rifle, plasma ball and skull keys.
+                        // DSIM47: wire 31's cells, rifle, plasma ball, skull keys,
+                        // invulnerability and berserk.
                         .chain(
                             self.things
                                 .then_some([
@@ -1374,6 +1375,8 @@ impl<'a> Diagnostic<'a> {
                                     OriginalActorType::MT_MISC9,
                                     OriginalActorType::MT_MISC7,
                                     OriginalActorType::MT_MISC8,
+                                    OriginalActorType::MT_INV,
+                                    OriginalActorType::MT_MISC13,
                                 ])
                                 .into_iter()
                                 .flatten(),
@@ -3578,7 +3581,9 @@ fn validate_weapon_event(
             let damage = i32::from_le_bytes(number(&event[22..26])?);
             if (-40960..=40960).contains(&slope)
                 && ([5, 10, 15].contains(&damage)
-                    || (pack && (2..=20).contains(&damage) && damage % 2 == 0))
+                    || (pack && (2..=20).contains(&damage) && damage % 2 == 0)
+                    // DSIM47: the berserk punch, x10 (p_pspr.c:476-479).
+                    || (plasma && (20..=200).contains(&damage) && damage % 20 == 0))
             {
                 Ok(())
             } else {
@@ -3912,7 +3917,8 @@ fn validate_pickup_event(
                     ]
                     .map(OriginalSprite::ordinal)
                     .contains(&sprite))
-                // DSIM47: the cell, the cell pack, the plasma rifle, the skull keys.
+                // DSIM47: the cell, the cell pack, the plasma rifle, the skull keys,
+                // invulnerability and berserk.
                 || (things
                     && [
                         OriginalSprite::SPR_CELL,
@@ -3921,6 +3927,8 @@ fn validate_pickup_event(
                         OriginalSprite::SPR_BSKU,
                         OriginalSprite::SPR_YSKU,
                         OriginalSprite::SPR_RSKU,
+                        OriginalSprite::SPR_PINV,
+                        OriginalSprite::SPR_PSTR,
                     ]
                     .map(OriginalSprite::ordinal)
                     .contains(&sprite))
@@ -3978,9 +3986,10 @@ fn validate_pickup_event(
                     || (armor && matches!(event[2], 10..=11))
                     || (bonuses && matches!(event[2], 12..=13))
                     || (matches!(version, 39 | 40) && matches!(event[2], 14..=29))
-                    // DSIM47: GOTPLASMA, GOTCELL, GOTCELLBOX (wire 31 step 2) and
-                    // the skull keys' GOTBLUESKUL to GOTREDSKULL (step 3).
-                    || (things && matches!(event[2], 31..=36)))
+                    // DSIM47: GOTPLASMA, GOTCELL, GOTCELLBOX (wire 31 step 2), the
+                    // skull keys' GOTBLUESKUL to GOTREDSKULL (step 3), GOTINVUL and
+                    // GOTBERSERK (step 4).
+                    || (things && matches!(event[2], 31..=38)))
         }
         Some(5) => {
             event.len() == 10
@@ -4004,6 +4013,19 @@ fn validate_pickup_event(
         Some(11) if matches!(version, 39 | 40) => {
             // DSIM47: the skull keys are cards 3 to 5 (p_inter.c:444-466).
             event.len() == 4 && (event[2] <= 2 || (things && event[2] <= 5)) && event[3] <= 1
+        }
+        // DSIM47: P_GivePower always gives invulnerability (INVULNTICS) and
+        // strength (1) (p_inter.c:294-298, 319-323).
+        Some(12) if things && event.len() == 12 && event[2] <= 1 => {
+            let before = i32::from_le_bytes(number(get(4, 8)?)?);
+            let after = i32::from_le_bytes(number(get(8, 12)?)?);
+            event[3] == 1
+                && before >= 0
+                && if event[2] == 0 {
+                    before <= crate::things::INVULNTICS && after == crate::things::INVULNTICS
+                } else {
+                    after == 1
+                }
         }
         Some(12) if matches!(version, 39 | 40) => {
             event.len() == 12 && matches!(event[2], 2..=5) && event[3] <= 1 && {

@@ -344,7 +344,7 @@ pub(crate) trait Host {
     fn episode1(&self) -> bool {
         false
     }
-    /// `player->powers[pw_strength] != 0` (never under any admitted policy).
+    /// `player->powers[pw_strength] != 0` (only wire 31 gives strength).
     fn strength(&self) -> bool {
         false
     }
@@ -715,9 +715,16 @@ impl<H: Host> Machine<'_, H> {
             // is never owned.
             let owned = |w: Weapon| self.player.owned & (1 << (w as u8)) != 0;
             let mut w = Weapon::from_selection((command.buttons & BT_WEAPONMASK) >> 3);
+            let strength = || {
+                let strength = self.host.strength();
+                // `strtoggle`: key 1 ignores strength (p_user.c:293).
+                #[cfg(test)]
+                let strength = strength && !crate::lines::planted(crate::lines::Fault::Strtoggle);
+                strength
+            };
             if w == Weapon::Fist
                 && owned(Weapon::Chainsaw)
-                && !(self.player.ready == Weapon::Chainsaw && self.host.strength())
+                && !(self.player.ready == Weapon::Chainsaw && strength())
             {
                 w = Weapon::Chainsaw;
             }

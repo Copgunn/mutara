@@ -25,9 +25,11 @@
 //! `Diagnostic::decode_episode2_v2`.
 //!
 //! **This step.** Step 2 built the cells and the plasma rifle, step 3 the skull
-//! keys: PLASFIRE, PLASOUT, PLASKEY, CELLS2, CELLS4, CELLS0, KEYSKULL, KEYBOTH,
-//! PLASDRY, PLASDRYR, PLASPACK, KEYLOCK and KEYRED run whole and equal the
-//! genuine engine at every capture, and each of their variants' faults that
+//! keys, step 4 invulnerability and berserk: PLASFIRE, PLASOUT, PLASKEY, CELLS2,
+//! CELLS4, CELLS0, KEYSKULL, KEYBOTH, INVUL, BERSERK, PLASDRY, PLASDRYR,
+//! PLASPACK, KEYLOCK, KEYRED, BERTOGL, BERMID, BERMIDR, INVHIT and BERDIE run
+//! whole and equal the genuine engine at every capture, and each of their
+//! variants' faults that
 //! shows in the state, planted in the port (`lines::Fault`, test builds only),
 //! is caught at the variant's capture (`keybox` differs in the frames only:
 //! presentation, step 6). Every other item's map places a thing a later step
@@ -260,11 +262,11 @@ fn play(item: &Item) -> (End, Vec<String>, Option<usize>) {
 const fn pending(kind: i16) -> End {
     End::Load(SimError::Wire31Pending(Wire31Pending::Thing(kind)))
 }
-/// Each item's end at step 3: run whole once its things are built (the plasma
-/// rifle 2004, the cell 2047, the cell pack 17, the skull keys 40, 39, 38),
-/// otherwise the load's refusal at the first wire-31 thing its map places on
-/// the skill that a later step builds, in lump order (invulnerability 2022,
-/// berserk 2023, a decoration).
+/// Each item's end at step 4: run whole once its things are built (the plasma
+/// rifle 2004, the cell 2047, the cell pack 17, the skull keys 40, 39, 38,
+/// invulnerability 2022, berserk 2023), otherwise the load's refusal at the
+/// first wire-31 thing its map places on the skill that a later step builds, in
+/// lump order (a decoration).
 const EXPECTED: [(&str, End); 23] = [
     ("PLASFIRE", End::Whole),
     ("PLASOUT", End::Whole),
@@ -274,8 +276,8 @@ const EXPECTED: [(&str, End); 23] = [
     ("CELLS0", End::Whole),
     ("KEYSKULL", End::Whole),
     ("KEYBOTH", End::Whole),
-    ("INVUL", pending(2022)),
-    ("BERSERK", pending(2023)),
+    ("INVUL", End::Whole),
+    ("BERSERK", End::Whole),
     ("HANGING", pending(50)),
     ("HANGDOOR", pending(60)),
     ("DEADSOUL", pending(23)),
@@ -284,11 +286,11 @@ const EXPECTED: [(&str, End); 23] = [
     ("PLASPACK", End::Whole),
     ("KEYLOCK", End::Whole),
     ("KEYRED", End::Whole),
-    ("BERTOGL", pending(2023)),
-    ("BERMID", pending(2023)),
-    ("BERMIDR", pending(2023)),
-    ("INVHIT", pending(2022)),
-    ("BERDIE", pending(2023)),
+    ("BERTOGL", End::Whole),
+    ("BERMID", End::Whole),
+    ("BERMIDR", End::Whole),
+    ("INVHIT", End::Whole),
+    ("BERDIE", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this

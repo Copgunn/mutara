@@ -309,7 +309,7 @@ fn the_colormap_follows_the_powers_after_the_countdown() {
 
 /// Until later steps build them, a wire 31 thing placed on the frame's skill
 /// refuses the load in lump order ([`Wire31Pending::Thing`]); one filtered out
-/// by its options loads, and so do steps 2 and 3's (2004, 2047, 17, 40, 39, 38); wire 30 refuses
+/// by its options loads, and so do steps 2 to 4's (2004, 2047, 17, 40, 39, 38, 2022, 2023); wire 30 refuses
 /// every one as before (`MapSpawnError::UnsupportedType`).
 #[test]
 fn a_wire_31_thing_refuses_the_load_until_its_step() {
@@ -320,7 +320,7 @@ fn a_wire_31_thing_refuses_the_load_until_its_step() {
     };
     let at = |kind: i16, options: i16| [64, 0, 0, kind, options];
     for kind in crate::things::WIRE31_THINGS {
-        let built = [2004, 2047, 17, 40, 39, 38].contains(&kind);
+        let built = [2004, 2047, 17, 40, 39, 38, 2022, 2023].contains(&kind);
         assert_eq!(
             refusal(true, &[at(kind, 7)]),
             (!built).then_some(SimError::Wire31Pending(Wire31Pending::Thing(kind))),

@@ -55,7 +55,7 @@ pub use player_monsters::{
 mod lines;
 pub use lines::{GameMode, TextureHeights, Wire30Stop};
 mod things;
-pub use things::Wire31Pending;
+pub use things::{Wire31Pending, Wire31Stop};
 mod ceilings;
 mod episode2_floors;
 mod episode2_movers;
@@ -355,10 +355,18 @@ pub enum SimError {
     /// Wire 31: something a later step of the wire builds would happen
     /// (temporary, M7a pull request 3); no state is advanced.
     Wire31Pending(Wire31Pending),
+    /// Wire 31: the original's result is undefined in C (ruling K6); no state is
+    /// advanced.
+    Wire31Stop(Wire31Stop),
 }
 impl From<Wire30Stop> for SimError {
     fn from(e: Wire30Stop) -> Self {
         Self::Wire30Stop(e)
+    }
+}
+impl From<Wire31Stop> for SimError {
+    fn from(e: Wire31Stop) -> Self {
+        Self::Wire31Stop(e)
     }
 }
 impl From<Wire31Pending> for SimError {

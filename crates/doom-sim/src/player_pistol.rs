@@ -525,7 +525,22 @@ fn fire_current(
                 .push(Event::Weapon(WeaponEvent::Random { kind, value }));
             value
         };
-        let (angle, damage) = weapons::punch_shot(angle, &mut random);
+        let (angle, mut damage) = weapons::punch_shot(angle, &mut random);
+        // p_pspr.c:478-479: berserk multiplies the punch by 10 (wire 31 alone
+        // gives strength).
+        if host
+            .player
+            .as_deref()
+            .and_then(|p| p.powers)
+            .is_some_and(|p| p.powers[crate::world_pickups::POWER_STRENGTH] != 0)
+        {
+            damage *= 10;
+            // `berserkx`: x2 (p_pspr.c:479).
+            #[cfg(test)]
+            if crate::lines::planted(crate::lines::Fault::Berserkx) {
+                damage = damage / 10 * 2;
+            }
+        }
         let slope = aim_current(host, id, angle, MELEE_UNITS)?;
         return line_current(
             host,
