@@ -61,6 +61,9 @@ pub fn message_text(m: PickupMessage) -> Option<Message> {
         P::YellowKeyNeeded => (39, "You need a yellow key to open this door"),
         P::RedKeyNeeded => (40, "You need a red key to open this door"),
         P::Turbo => (41, "Green:  is turbo!"),
+        P::Plasma => (35, "You got the plasma gun!"),
+        P::Cell => (26, "Picked up an energy cell."),
+        P::CellBox => (27, "Picked up an energy cell pack."),
     };
     Some(Message { code, text })
 }

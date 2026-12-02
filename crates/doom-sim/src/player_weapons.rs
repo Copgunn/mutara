@@ -77,11 +77,22 @@ impl PlayerWeaponState {
     /// is not a weapon field, so it is kept, and the maxima must be `self`'s.
     /// `episode1` (the selected policy, never inferred from the values) admits
     /// the cells, rockets and the two Episode 1 weapons.
+    #[cfg(test)]
     pub(crate) fn after_adapter(
         self,
         value: WeaponPlayer,
         id: ActorId,
         episode1: bool,
+    ) -> Result<Self, SimError> {
+        self.after_adapter_for(value, id, episode1, false)
+    }
+    /// [`Self::after_adapter`]; `plasma` (wire 31) also admits the plasma rifle.
+    pub(crate) fn after_adapter_for(
+        self,
+        value: WeaponPlayer,
+        id: ActorId,
+        episode1: bool,
+        plasma: bool,
     ) -> Result<Self, SimError> {
         if value.actor != id
             || value.slot != PlayerSlot::One.ordinal()
@@ -94,7 +105,7 @@ impl PlayerWeaponState {
             owned: value.owned,
             ammo: value.ammo,
         }
-        .validate_with(value.max_ammo, episode1)?;
+        .validate_weapons(value.max_ammo, episode1, plasma)?;
         Ok(Self {
             ready: value.ready,
             pending: value.pending,
@@ -291,11 +302,13 @@ impl PlayerWeaponRuntime {
         self,
         p: WeaponPlayer,
         id: ActorId,
-        episode1: bool,
+        policy: OriginalExecutionProfile,
     ) -> Result<Self, SimError> {
         match self {
             Self::Pistol(_) => PistolState::from_adapter(p, id).map(Self::Pistol),
-            Self::Pack(s) => s.after_adapter(p, id, episode1).map(Self::Pack),
+            Self::Pack(s) => s
+                .after_adapter_for(p, id, policy.has_episode1(), policy.has_things())
+                .map(Self::Pack),
         }
     }
 }

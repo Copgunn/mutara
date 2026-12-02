@@ -1310,6 +1310,24 @@ fn rocket_policy() -> Result<&'static ActorPolicy, OriginalRegistryError> {
         .as_ref()
         .map_err(|e| *e)
 }
+/// The plasma ball's spawn/explosion closure (`MT_PLASMA`, info.c:243-249,
+/// 1992-2016): `S_PLASBALL`/`2` and `S_PLASEXP1`-`5`, no action (wire 31).
+fn plasma_policy() -> Result<&'static ActorPolicy, OriginalRegistryError> {
+    static POLICY: OnceLock<Result<ActorPolicy, OriginalRegistryError>> = OnceLock::new();
+    POLICY
+        .get_or_init(|| {
+            let p = ActorPolicy::source(OriginalActorType::MT_PLASMA)?;
+            if OriginalState::all()
+                .filter(|s| p.normal.contains(*s))
+                .any(|s| s.descriptor().action.is_some())
+            {
+                return Err(OriginalRegistryError::Graph);
+            }
+            Ok(p)
+        })
+        .as_ref()
+        .map_err(|e| *e)
+}
 /// The Spectre (`MT_SHADOWS`, info.c:1446–1470): field for field the Demon
 /// (`MT_SERGEANT`, info.c:1420–1444) except its DoomEd number (58) and the
 /// `MF_SHADOW` flag; the same `S_SARG_*` states, sounds and actions. Its closure
@@ -1340,6 +1358,10 @@ pub(crate) const fn is_spectre(ty: ActorTypeId) -> bool {
 pub(crate) const fn is_rocket(ty: ActorTypeId) -> bool {
     ty.0 == OriginalActorType::MT_ROCKET.ordinal()
 }
+/// `MT_PLASMA`, policy-free (the wire-31 role gates it).
+pub(crate) const fn is_plasma(ty: ActorTypeId) -> bool {
+    ty.0 == OriginalActorType::MT_PLASMA.ordinal()
+}
 /// `MT_BRUISER`, policy-free (the wire-24 role gates it).
 pub(crate) const fn is_bruiser(ty: ActorTypeId) -> bool {
     ty.0 == OriginalActorType::MT_BRUISER.ordinal()
@@ -1350,10 +1372,11 @@ pub(crate) const fn is_bruiser_shot(ty: ActorTypeId) -> bool {
 }
 /// A missile whose flight the checked thinker pass owns: the Imp fireball
 /// (`PlayerMonstersImpV1` and its supersets), the rocket (Episode 1 policy) and
-/// the Baron's fireball (wire 24). Policy-free: each type exists only where its
-/// role admits it, and no reader of an older version consults this predicate.
+/// the Baron's fireball (wire 24) and the plasma ball (wire 31). Policy-free:
+/// each type exists only where its role admits it, and no reader of an older
+/// version consults this predicate.
 pub(crate) const fn is_missile_type(ty: ActorTypeId) -> bool {
-    is_fireball(ty) || is_rocket(ty) || is_bruiser_shot(ty)
+    is_fireball(ty) || is_rocket(ty) || is_bruiser_shot(ty) || is_plasma(ty)
 }
 pub(crate) fn is_former_human(ty: ActorTypeId) -> bool {
     FORMER_HUMANS.iter().any(|t| t.ordinal() == ty.0)
@@ -1667,6 +1690,10 @@ pub(crate) fn require_role_for(
             DefinitionIdentity::Original(
                 OriginalActorType::MT_BRUISER | OriginalActorType::MT_BRUISERSHOT,
             ) if profile.has_baron() => Ok(()),
+            // The plasma ball (info.c:1992-2016), wire 31 only, after every older arm.
+            DefinitionIdentity::Original(OriginalActorType::MT_PLASMA) if profile.has_things() => {
+                Ok(())
+            }
             other => Err(OriginalRegistryError::Unsupported(other)),
         };
     }
@@ -1747,6 +1774,8 @@ fn state_role_uncached(
         rocket_policy()?.normal.contains(s)
     } else if is_bruiser_shot(ty) {
         bruisershot_policy()?.normal.contains(s)
+    } else if is_plasma(ty) {
+        plasma_policy()?.normal.contains(s)
     } else if ty == owner_slot() {
         demon_policy()?.normal.contains(s)
             && !(profile == OriginalExecutionProfile::PlayerDemonAcquisitionV1
@@ -1948,7 +1977,9 @@ impl Simulation {
             map.things()
         };
         let episode1 = policy.has_episode1().then(|| {
-            if policy.has_baron() {
+            if policy.has_things() {
+                crate::episode1::Episode1Bounds::from_loaded_wire31(loaded, options.skill)
+            } else if policy.has_baron() {
                 crate::episode1::Episode1Bounds::from_loaded_v2(loaded, options.skill)
             } else {
                 crate::episode1::Episode1Bounds::from_map(&map)

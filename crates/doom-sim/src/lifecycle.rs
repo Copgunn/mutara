@@ -942,10 +942,11 @@ impl ActorRegistry {
     ) -> Result<(), ActorError> {
         if crate::original_registry::is_fireball(ty)
             || crate::original_registry::is_bruiser_shot(ty)
+            || crate::original_registry::is_plasma(ty)
         {
             // Caller already required the PlayerMonstersImpV1 role (the Imp's
-            // fireball) or wire 24's (the Baron's, the same flags and an action-free
-            // closure). MF_MISSILE is admitted only here, for the types whose
+            // fireball), wire 24's (the Baron's, the same flags and an action-free
+            // closure) or wire 31's (the plasma ball, likewise). MF_MISSILE is admitted only here, for the types whose
             // lifecycle the checked pass owns.
             self.admit_type(
                 ty,

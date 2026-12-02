@@ -131,12 +131,29 @@ impl Episode1Bounds {
     /// MT_MISC13) and its 27 decorations in `D`, with the same
     /// single-player filter and skill bit.
     pub(crate) fn from_thing_records_wire31(records: &[u8], skill: Skill) -> Option<Self> {
-        let mut b = Self::from_thing_records_v2(records, skill)?;
-        let bit = skill_bit(skill);
-        for r in records.chunks_exact(10) {
-            let kind = i16::from_le_bytes([r[6], r[7]]);
-            let options = u16::from_le_bytes([r[8], r[9]]);
-            if options & 16 != 0 || options & bit == 0 || !crate::things::pending_thing(kind) {
+        Some(Self::from_thing_records_v2(records, skill)?.with_wire31(
+            records.chunks_exact(10).map(|r| {
+                (
+                    i16::from_le_bytes([r[6], r[7]]),
+                    u16::from_le_bytes([r[8], r[9]]),
+                )
+            }),
+            skill,
+        ))
+    }
+    /// [`Self::from_loaded_v2`] with wire 31's things, as
+    /// [`Self::from_thing_records_wire31`] counts them (the simulation's bounds).
+    pub(crate) fn from_loaded_wire31(things: &[Thing], skill: Skill) -> Self {
+        Self::from_loaded_v2(things, skill)
+            .with_wire31(things.iter().map(|t| (t.kind, t.options)), skill)
+    }
+    fn with_wire31(mut self, things: impl Iterator<Item = (i16, u16)>, skill: Skill) -> Self {
+        let (b, bit) = (&mut self, skill_bit(skill));
+        for (kind, options) in things {
+            if options & 16 != 0
+                || options & bit == 0
+                || !crate::things::WIRE31_THINGS.contains(&kind)
+            {
                 continue;
             }
             if crate::things::WIRE31_PICKUPS.contains(&kind) {
@@ -147,7 +164,7 @@ impl Episode1Bounds {
                 b.statics += 1;
             }
         }
-        Some(b)
+        self
     }
     fn from_things_v2(things: impl IntoIterator<Item = (i16, u16)>, bit: u16) -> Self {
         let things: Vec<(i16, u16)> = things.into_iter().collect();

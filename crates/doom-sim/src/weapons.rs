@@ -354,6 +354,11 @@ pub(crate) trait Host {
     fn take_drop(&mut self) -> bool {
         false
     }
+    /// `A_FirePlasma`'s `P_Random()` for the flash frame (p_pspr.c:584-586); only
+    /// wire 31's player owns the rifle.
+    fn flash_draw(&mut self) -> Result<u8, SimError> {
+        Err(WeaponError::UnsupportedWeapon.into())
+    }
     fn motion(&mut self, command: TicCommand) -> Result<(), SimError>;
     fn body_state(&mut self, state: StateId) -> Result<(), SimError>;
     fn event(&mut self, event: WeaponEvent);
@@ -439,7 +444,17 @@ impl<H: Host> Machine<'_, H> {
         {
             return Ok(true);
         }
-        let fallback = if self.player.owned & 8 != 0 && self.player.ammo[0] != 0 {
+        // p_pspr.c:183-229 in order. The plasma rifle first (wire 31 alone owns it;
+        // `gamemode != shareware` holds in both admitted modes, registered and
+        // retail, p_pspr.c:187); the super shotgun (193, commercial) and the BFG
+        // (220-225) are never owned (`WeaponInventory::validate_weapons`).
+        let plasma =
+            self.player.owned & (1 << Weapon::Plasma as u8) != 0 && self.player.ammo[2] != 0;
+        #[cfg(test)]
+        let plasma = plasma && !crate::lines::planted(crate::lines::Fault::Plasfirst);
+        let fallback = if plasma {
+            Weapon::Plasma
+        } else if self.player.owned & 8 != 0 && self.player.ammo[0] != 0 {
             Weapon::Chaingun
         } else if self.player.owned & 4 != 0 && self.player.ammo[1] != 0 {
             Weapon::Shotgun
@@ -447,8 +462,7 @@ impl<H: Host> Machine<'_, H> {
             Weapon::Pistol
         } else if self.player.owned & (1 << Weapon::Chainsaw as u8) != 0 {
             // p_pspr.c:213–221: the chainsaw, then the launcher with rockets; only
-            // the Episode 1 policy gives either (plasma, BFG and the super shotgun
-            // are never owned).
+            // the Episode 1 policy gives either.
             Weapon::Chainsaw
         } else if self.player.owned & (1 << Weapon::Rocket as u8) != 0 && self.player.ammo[3] != 0 {
             Weapon::Rocket
@@ -457,6 +471,10 @@ impl<H: Host> Machine<'_, H> {
         };
         self.host.admit_weapon(fallback)?;
         self.player.pending = Some(fallback);
+        #[cfg(test)]
+        if crate::lines::planted(crate::lines::Fault::Nodown) {
+            return Ok(false);
+        }
         self.enter(0, self.player.ready.states()[1])?;
         Ok(false)
     }
@@ -483,6 +501,15 @@ impl<H: Host> Machine<'_, H> {
             self.enter(0, self.player.ready.states()[1])?;
         }
         Ok(())
+    }
+    /// [`Host::flash_draw`]; the planted fault `plasflash` (p_pspr.c:586) draws
+    /// nothing.
+    fn flash_draw(&mut self) -> Result<u8, SimError> {
+        #[cfg(test)]
+        if crate::lines::planted(crate::lines::Fault::Plasflash) {
+            return Ok(0);
+        }
+        self.host.flash_draw()
     }
     fn act(&mut self, position: usize, action: ActionId) -> Result<(), SimError> {
         use crate::actions::OriginalAction as A;
@@ -617,6 +644,26 @@ impl<H: Host> Machine<'_, H> {
                 self.host.fire(Weapon::Rocket, false)?;
                 self.after_fire()?;
             }
+            // p_pspr.c:577-589 `A_FirePlasma` (wire 31): a cell taken with no test
+            // (`P_FireWeapon`'s `P_CheckAmmo` let it start), the flash set to
+            // `flashstate + (P_Random() & 1)`, then `P_SpawnPlayerMissile`.
+            Some(A::FirePlasma) => {
+                let ammo = self.player.ready.ammo().ok_or(WeaponError::Definition)?;
+                let before = self.player.ammo[ammo];
+                self.player.ammo[ammo] -= 1;
+                self.emit(WeaponEvent::Ammo {
+                    slot: self.player.slot,
+                    ammo: ammo as u8,
+                    before,
+                    after: before - 1,
+                });
+                let draw = self.flash_draw()?;
+                let mut flash = self.player.ready.states()[4];
+                flash.0 += u16::from(draw & 1);
+                self.enter(1, flash)?;
+                self.host.fire(Weapon::Plasma, false)?;
+                self.after_fire()?;
+            }
             // p_pspr.c:502–543 `A_Saw`; the host runs the whole action.
             Some(A::Saw) => self.host.fire(Weapon::Chainsaw, false)?,
             Some(A::Light0 | A::Light1 | A::Light2) => {
@@ -660,10 +707,12 @@ impl<H: Host> Machine<'_, H> {
     /// The weapon change of `P_PlayerThink` (`BT_CHANGE`).
     fn weapon_change(&mut self, command: TicCommand) -> Result<(), SimError> {
         if command.buttons & BT_CHANGE != 0 && self.host.episode1() {
-            // p_user.c:283–312: any three-bit selection; key 1 selects the chainsaw
+            // p_user.c:283–318: any three-bit selection; key 1 selects the chainsaw
             // once owned, unless the chainsaw is ready with the berserk power;
-            // an unowned or ready selection is ignored (plasma and BFG are never
-            // owned; the super shotgun substitution is commercial only).
+            // an unowned or ready selection is ignored. The super shotgun
+            // substitution is commercial only (298); plasma and BFG are refused in
+            // shareware only (314): neither admitted mode is either, and the BFG
+            // is never owned.
             let owned = |w: Weapon| self.player.owned & (1 << (w as u8)) != 0;
             let mut w = Weapon::from_selection((command.buttons & BT_WEAPONMASK) >> 3);
             if w == Weapon::Fist
@@ -671,6 +720,10 @@ impl<H: Host> Machine<'_, H> {
                 && !(self.player.ready == Weapon::Chainsaw && self.host.strength())
             {
                 w = Weapon::Chainsaw;
+            }
+            #[cfg(test)]
+            if w == Weapon::Plasma && crate::lines::planted(crate::lines::Fault::Key6) {
+                return Ok(());
             }
             if owned(w) && w != self.player.ready {
                 self.player.pending = Some(w);

@@ -307,8 +307,8 @@ fn the_colormap_follows_the_powers_after_the_countdown() {
 
 /// Until later steps build them, a wire 31 thing placed on the frame's skill
 /// refuses the load in lump order ([`Wire31Pending::Thing`]); one filtered out
-/// by its options loads; wire 30 refuses the same map as before
-/// (`MapSpawnError::UnsupportedType`).
+/// by its options loads, and so do step 2's (2004, 2047, 17); wire 30 refuses
+/// every one as before (`MapSpawnError::UnsupportedType`).
 #[test]
 fn a_wire_31_thing_refuses_the_load_until_its_step() {
     let refusal = |things: bool, extra: &[[i16; 5]]| match level(things, extra).0 {
@@ -318,9 +318,10 @@ fn a_wire_31_thing_refuses_the_load_until_its_step() {
     };
     let at = |kind: i16, options: i16| [64, 0, 0, kind, options];
     for kind in crate::things::WIRE31_THINGS {
+        let built = [2004, 2047, 17].contains(&kind);
         assert_eq!(
             refusal(true, &[at(kind, 7)]),
-            Some(SimError::Wire31Pending(Wire31Pending::Thing(kind))),
+            (!built).then_some(SimError::Wire31Pending(Wire31Pending::Thing(kind))),
             "{kind}"
         );
         assert_eq!(
@@ -337,10 +338,10 @@ fn a_wire_31_thing_refuses_the_load_until_its_step() {
 }
 
 /// A carried plasma rifle (`G_PlayerFinishLevel` keeps the weapons,
-/// g_game.c:779-794): wire 31 refuses the load until step 2
-/// ([`Wire31Pending::CarriedPlasma`]), wire 30 refuses it as a weapon set it
-/// cannot hold; the DSIM47 reader admits it in the start group and the player
-/// block, and the DSIM46 reader does not.
+/// g_game.c:779-794): wire 31 loads it since step 2 and its first capture is
+/// read by DSIM47, wire 30 refuses it as a weapon set it cannot hold; the DSIM47
+/// reader admits it in the start group and the player block, and the DSIM46
+/// reader does not.
 #[test]
 fn a_carried_plasma_rifle_is_refused_until_step_2_and_read_by_dsim47() {
     let base = crate::carried_start::reborn_player(0);
@@ -352,11 +353,10 @@ fn a_carried_plasma_rifle_is_refused_until_step_2_and_read_by_dsim47() {
         })
     };
     for (owned, ready) in [(3 | 32, Weapon::Pistol), (3 | 32, Weapon::Plasma)] {
+        let s = level_from(true, &[], carried(owned, ready)).0;
         assert_eq!(
-            level_from(true, &[], carried(owned, ready)).0.err(),
-            Some(LevelStartError::Setup(SimError::Wire31Pending(
-                Wire31Pending::CarriedPlasma
-            )))
+            read47(&fields(&s.expect("a carried plasma rifle loads"))),
+            Ok(47)
         );
         assert_eq!(
             level_from(false, &[], carried(owned, ready)).0.err(),

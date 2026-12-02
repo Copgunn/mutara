@@ -3,6 +3,9 @@
 //!
 //! The profile, the DSIM47 schema, the player's `fixedcolormap` and the
 //! temporary refusals of what later steps of the wire build ([`Wire31Pending`]).
+//! Step 2 built the cell, the cell pack and the plasma rifle (pickups in
+//! `world_pickups`, `A_FirePlasma` and `P_CheckAmmo` in `weapons`, `MT_PLASMA`
+//! as a missile).
 use crate::identity::{OriginalActorType, OriginalState};
 
 /// The 35 thing types Episode 2 places that wire 30 does not admit, by
@@ -28,33 +31,20 @@ pub(crate) const COUNTED_ITEM_DOOMED_WIRE31: [i16; 8] =
 
 /// Wire 31: something a later step of the wire builds would happen; refused with
 /// the state of the tic before kept (here, at the level load, nothing is built).
-/// Temporary, removed step by step: 2004, 2047 and 17 by step 2 (cells and the
-/// plasma rifle), 38, 39 and 40 by step 3 (skull keys), 2022 and 2023 by step 4
-/// (invulnerability and berserk), the 27 decorations by step 5; a carried plasma
-/// rifle by step 2.
+/// Temporary, removed step by step: 38, 39 and 40 by step 3 (skull keys), 2022
+/// and 2023 by step 4 (invulnerability and berserk), the 27 decorations by step 5
+/// (step 2 removed 2004, 2047, 17 and the carried plasma rifle).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Wire31Pending {
     /// `P_SpawnMapThing` would spawn a thing of this doomednum (p_mobj.c:708-797)
     /// whose behaviour wire 31 has not built yet.
     Thing(i16),
-    /// A carried start with the plasma rifle owned or ready (`G_PlayerFinishLevel`
-    /// keeps the weapons, g_game.c:779-794); removed by step 2.
-    CarriedPlasma,
 }
 
-/// Wire 31's carried start: refused while the plasma rifle is not built
-/// ([`Wire31Pending::CarriedPlasma`]); every other check is
-/// [`crate::CarriedStart::validate`]'s, made after this.
-pub(crate) fn admit_carried(c: &crate::CarriedStart) -> Result<(), Wire31Pending> {
-    if c.ready_weapon == crate::Weapon::Plasma || c.weapons_owned & (1 << 5) != 0 {
-        return Err(Wire31Pending::CarriedPlasma);
-    }
-    Ok(())
-}
-
-/// Whether `kind` is one of [`WIRE31_THINGS`].
+/// Whether `kind` is one of [`WIRE31_THINGS`] that no step has built yet: all
+/// but the three of step 2 (2004, 2047, 17).
 pub(crate) fn pending_thing(kind: i16) -> bool {
-    WIRE31_THINGS.contains(&kind)
+    WIRE31_THINGS[3..].contains(&kind)
 }
 
 /// `player->fixedcolormap` as `P_PlayerThink` of a live player writes it from the
@@ -85,17 +75,17 @@ pub(crate) fn colormap_tick(player: Option<&mut crate::original_player::PlayerRu
 pub(crate) const INVULNTICS: i32 = 30 * 35;
 
 /// The DSIM47 reader's admission of the actors wire 31 brings, before later steps
-/// give them their roles: a type of [`WIRE31_THINGS`] or `MT_PLASMA` (the plasma
-/// rifle's ball, info.c:1992-2016) in a state reached from its spawn or death
-/// state through `next` (`S_NULL` for a state removed by `P_SetMobjState`,
-/// p_mobj.c:62-66, is the reader's "no state").
+/// give them their roles: a type of [`WIRE31_THINGS`] not yet built
+/// ([`pending_thing`]; step 2's pickups and `MT_PLASMA` have their roles and
+/// the field rules that come with them) in a state reached from its spawn or
+/// death state through `next` (`S_NULL` for a state removed by
+/// `P_SetMobjState`, p_mobj.c:62-66, is the reader's "no state").
 pub(crate) fn reader_admits(ty: u16, state: Option<u16>) -> bool {
     let Ok(t) = OriginalActorType::try_from(ty) else {
         return false;
     };
     let d = t.descriptor();
-    let known = t == OriginalActorType::MT_PLASMA
-        || i16::try_from(d.doomed_number).is_ok_and(pending_thing);
+    let known = i16::try_from(d.doomed_number).is_ok_and(pending_thing);
     known
         && state.is_none_or(|s| {
             [d.states.spawn, d.states.death].into_iter().any(|root| {

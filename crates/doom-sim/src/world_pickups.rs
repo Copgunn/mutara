@@ -122,6 +122,12 @@ pub enum PickupKind {
     Chainsaw,
     /// MT_MISC27, DoomEd 2003, SPR_LAUN: rocket launcher (Episode 1 policy).
     RocketLauncher,
+    /// MT_MISC20, DoomEd 2047, SPR_CELL: energy cell (wire 31).
+    Cell,
+    /// MT_MISC21, DoomEd 17, SPR_CELP: energy cell pack (wire 31).
+    CellPack,
+    /// MT_MISC28, DoomEd 2004, SPR_PLAS: plasma rifle (wire 31).
+    PlasmaRifle,
 }
 impl PickupKind {
     /// Original definition, never a synthetic pickup alias.
@@ -152,6 +158,9 @@ impl PickupKind {
             Self::RocketBox => OriginalActorType::MT_MISC19,
             Self::Chainsaw => OriginalActorType::MT_MISC26,
             Self::RocketLauncher => OriginalActorType::MT_MISC27,
+            Self::Cell => OriginalActorType::MT_MISC20,
+            Self::CellPack => OriginalActorType::MT_MISC21,
+            Self::PlasmaRifle => OriginalActorType::MT_MISC28,
         }
     }
     fn message(self) -> PickupMessage {
@@ -181,6 +190,9 @@ impl PickupKind {
             Self::RocketBox => PickupMessage::RocketBox,
             Self::Chainsaw => PickupMessage::Chainsaw,
             Self::RocketLauncher => PickupMessage::Launcher,
+            Self::Cell => PickupMessage::Cell,
+            Self::CellPack => PickupMessage::CellBox,
+            Self::PlasmaRifle => PickupMessage::Plasma,
         }
     }
     /// One of the pickups admitted by the Episode 1 policy alone.
@@ -201,6 +213,10 @@ impl PickupKind {
                 | Self::Chainsaw
                 | Self::RocketLauncher
         )
+    }
+    /// One of the pickups admitted by wire 31 alone.
+    pub(crate) fn is_wire31(self) -> bool {
+        matches!(self, Self::Cell | Self::CellPack | Self::PlasmaRifle)
     }
     /// The keycard index (`card_t`: blue, yellow, red) of a keycard pickup.
     pub(crate) fn card(self) -> Option<usize> {
@@ -279,6 +295,9 @@ pub(crate) fn kind(ty: ActorTypeId) -> Option<PickupKind> {
         OriginalActorType::MT_MISC19 => PickupKind::RocketBox,
         OriginalActorType::MT_MISC26 => PickupKind::Chainsaw,
         OriginalActorType::MT_MISC27 => PickupKind::RocketLauncher,
+        OriginalActorType::MT_MISC20 => PickupKind::Cell,
+        OriginalActorType::MT_MISC21 => PickupKind::CellPack,
+        OriginalActorType::MT_MISC28 => PickupKind::PlasmaRifle,
         _ => return None,
     })
 }
@@ -292,6 +311,7 @@ pub(crate) fn kind_for(profile: OriginalExecutionProfile, ty: ActorTypeId) -> Op
         .then_some(k)
         .filter(|k| !k.is_bonus() || profile.has_player_bonuses())
         .filter(|k| !k.is_episode1() || profile.has_episode1())
+        .filter(|k| !k.is_wire31() || profile.has_things())
 }
 /// The spawn loop of a cycling Episode 1 pickup: its spawn state and each `next`
 /// until the loop closes (at most eight states, the longest is six).
@@ -393,6 +413,12 @@ pub enum PickupMessage {
     /// and `((gametic >> 5) & 3) == 0` (g_game.c:671–679), before `P_Ticker`;
     /// Episode 1 policy only (wire 23, M4a step 8).
     Turbo = 30,
+    /// GOTPLASMA (p_inter.c:633; wire 31, DSIM47).
+    Plasma = 31,
+    /// GOTCELL (p_inter.c:568).
+    Cell = 32,
+    /// GOTCELLBOX (p_inter.c:574).
+    CellBox = 33,
 }
 /// Source pickup-only fields; health, body and inventory retain their owners.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -733,6 +759,12 @@ pub(crate) fn ammo(
     let mut after = before;
     if accepted {
         let clip = CLIP_AMMO[ammo];
+        #[cfg(test)]
+        let clip = if ammo == 2 && crate::lines::planted(crate::lines::Fault::Cellclip) {
+            10
+        } else {
+            clip
+        };
         let count = if loads == 0 {
             clip / 2
         } else {
@@ -769,7 +801,10 @@ pub(crate) fn ammo(
                 1 if matches!(p.ready, Weapon::Fist | Weapon::Pistol) && owns(Weapon::Shotgun) => {
                     p.pending = Some(Weapon::Shotgun);
                 }
-                2 if matches!(p.ready, Weapon::Fist | Weapon::Pistol) && owns(Weapon::Plasma) => {
+                2 if (p.ready == Weapon::Fist
+                    || p.ready == Weapon::Pistol && !cell_fist_only())
+                    && owns(Weapon::Plasma) =>
+                {
                     p.pending = Some(Weapon::Plasma);
                 }
                 3 if p.ready == Weapon::Fist && owns(Weapon::Rocket) => {
@@ -791,6 +826,13 @@ pub(crate) fn ammo(
         ),
     );
     Ok(accepted)
+}
+/// The planted fault `cellsw` (p_inter.c:142): the cell switch from the fist only.
+fn cell_fist_only() -> bool {
+    #[cfg(test)]
+    return crate::lines::planted(crate::lines::Fault::Cellsw);
+    #[cfg(not(test))]
+    false
 }
 /// Same actor access and player state used by the shared thinker transaction.
 pub(crate) struct Contacts<'a, A> {
@@ -885,9 +927,14 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
             };
             if outcome == PickupOutcome::NotNeeded {
                 // p_inter.c:95-101: `sk_baby` (wire 28) and `sk_nightmare` (wire 29).
-                let double = self.player.baby
-                    || (self.player.nightmare
-                        && !crate::nightmare::planted(crate::nightmare::Fault::NoDouble));
+                let baby = self.player.baby;
+                #[cfg(test)]
+                let baby = baby && !crate::lines::planted(crate::lines::Fault::Babydbl);
+                let nightmare = self.player.nightmare;
+                #[cfg(test)]
+                let nightmare = nightmare && !crate::lines::planted(crate::lines::Fault::Celldbl);
+                let double = baby
+                    || (nightmare && !crate::nightmare::planted(crate::nightmare::Fault::NoDouble));
                 let weapon = self.player.weapon.as_mut().ok_or(WeaponError::Player)?;
                 let PlayerWeaponRuntime::Pack(w) = weapon else {
                     return Err(WeaponError::Inventory.into());
@@ -901,6 +948,7 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         | PickupKind::Chaingun
                         | PickupKind::Chainsaw
                         | PickupKind::RocketLauncher
+                        | PickupKind::PlasmaRifle
                 ) {
                     "sfx_wpnup"
                 } else {
@@ -1091,6 +1139,9 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                     }
                     PickupKind::Rocket => ammo(w, 3, 1, double, events)?,
                     PickupKind::RocketBox => ammo(w, 3, 5, double, events)?,
+                    // p_inter.c:565-575 (wire 31): one cell clip, five for the pack.
+                    PickupKind::Cell => ammo(w, 2, 1, double, events)?,
+                    PickupKind::CellPack => ammo(w, 2, 5, double, events)?,
                     PickupKind::Backpack => {
                         // p_inter.c:589–599: the first backpack doubles every
                         // maximum; then one clip load of each type, in order,
@@ -1106,7 +1157,8 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                     PickupKind::Shotgun
                     | PickupKind::Chaingun
                     | PickupKind::Chainsaw
-                    | PickupKind::RocketLauncher => {
+                    | PickupKind::RocketLauncher
+                    | PickupKind::PlasmaRifle => {
                         // P_GiveWeapon (p_inter.c:168–222), single player: two
                         // clip loads of a found weapon (one if MF_DROPPED; the
                         // chainsaw and launcher pass `dropped` false, 617, 624),
@@ -1116,6 +1168,7 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                             PickupKind::Shotgun => Weapon::Shotgun,
                             PickupKind::Chaingun => Weapon::Chaingun,
                             PickupKind::Chainsaw => Weapon::Chainsaw,
+                            PickupKind::PlasmaRifle => Weapon::Plasma,
                             _ => Weapon::Rocket,
                         };
                         let before = w.owned;
@@ -1133,6 +1186,8 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                             w.owned |= 1 << weapon as u8;
                             w.pending = Some(weapon);
                         }
+                        #[cfg(test)]
+                        let gave = gave && !crate::lines::planted(crate::lines::Fault::Gaveammo);
                         observe(
                             events,
                             PickupEvent::Weapon(

@@ -313,6 +313,37 @@ pub(crate) enum Fault {
     /// (p_ceilng.c:64).
     #[cfg(test)]
     Upabs,
+    /// Wire 31, `plasflash`: `A_FirePlasma` without the flash draw (p_pspr.c:586).
+    #[cfg(test)]
+    Plasflash,
+    /// `plasdmg`: `MT_PLASMA` damage 4 (info.c:2012).
+    #[cfg(test)]
+    Plasdmg,
+    /// `plasfirst`: `P_CheckAmmo` never chooses the plasma rifle (p_pspr.c:187).
+    #[cfg(test)]
+    Plasfirst,
+    /// `key6`: key 6 ignored (p_user.c:314).
+    #[cfg(test)]
+    Key6,
+    /// `cellclip`: a cell clip of 10 (p_inter.c:59).
+    #[cfg(test)]
+    Cellclip,
+    /// `celldbl`: Nightmare does not double `P_GiveAmmo` (p_inter.c:96).
+    #[cfg(test)]
+    Celldbl,
+    /// `babydbl`: skill 0 does not double `P_GiveAmmo` (p_inter.c:95).
+    #[cfg(test)]
+    Babydbl,
+    /// `nodown`: `P_CheckAmmo` does not set the down state (p_pspr.c:235).
+    #[cfg(test)]
+    Nodown,
+    /// `cellsw`: `P_GiveAmmo`'s cell switch from the fist only (p_inter.c:142).
+    #[cfg(test)]
+    Cellsw,
+    /// `gaveammo`: `P_GiveWeapon` refuses a weapon already owned whatever
+    /// ammunition it gave (p_inter.c:219).
+    #[cfg(test)]
+    Gaveammo,
 }
 #[cfg(test)]
 thread_local! {

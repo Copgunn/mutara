@@ -615,9 +615,6 @@ impl Simulation {
     ) -> Result<Self, LevelStartError> {
         crate::lines::admit_mode(game_mode, &textures, &map)
             .map_err(|e| LevelStartError::Setup(e.into()))?;
-        if let (true, LevelStart::Carried(c)) = (policy.has_things(), &start) {
-            crate::things::admit_carried(c).map_err(|e| LevelStartError::Setup(e.into()))?;
-        }
         let mut sim = Self::episode1_level_with(
             policy,
             (map, map_number, skill),
@@ -671,7 +668,7 @@ impl Simulation {
             LevelStart::NewGame => reborn_player(0),
             LevelStart::Reborn { p_random } => reborn_player(p_random),
             LevelStart::Carried(carried) => {
-                carried.validate()?;
+                carried.validate_for(policy.has_things())?;
                 carried
             }
         };

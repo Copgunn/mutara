@@ -22,10 +22,12 @@
 //! `wire29_state.txt`'s, and every capture the port takes must be read by
 //! `Diagnostic::decode_episode2_v2`.
 //!
-//! **This step.** Every item's map places a wire-31 thing on its skill, so each
-//! load is refused ([`Wire31Pending::Thing`], lump order) and no capture is
-//! compared yet; [`EXPECTED`] pins each item's refusal, and the later steps of
-//! the wire move each end forward.
+//! **This step.** Step 2 built the cells and the plasma rifle: PLASFIRE,
+//! PLASOUT, PLASKEY, CELLS2, CELLS4, CELLS0, PLASDRY and PLASDRYR run whole and
+//! equal the genuine engine at every capture. Every other item's map places a thing a later step
+//! builds, so its load is refused ([`Wire31Pending::Thing`], lump order);
+//! [`EXPECTED`] pins each item's end, and the later steps of the wire move each
+//! end forward.
 use crate::*;
 use doom_test_evidence::sha256;
 use std::path::{Path, PathBuf};
@@ -213,12 +215,13 @@ enum End {
     Tic(usize, SimError),
     Whole,
 }
-/// One play: the captures taken and the first differing from the golden.
-fn play(item: &Item) -> (End, usize, Option<usize>) {
+/// One play: its end, the digests of the captures taken and the first differing
+/// from the golden.
+fn play(item: &Item) -> (End, Vec<String>, Option<usize>) {
     let (s, commands) = level(item);
     let mut s = match s {
         Ok(s) => s,
-        Err(LevelStartError::Setup(e)) => return (End::Load(e), 0, None),
+        Err(LevelStartError::Setup(e)) => return (End::Load(e), Vec::new(), None),
         Err(e) => panic!("{}: {e:?}", item.name),
     };
     let mut digests = vec![checked(&s)];
@@ -245,23 +248,24 @@ fn play(item: &Item) -> (End, usize, Option<usize>) {
     if end == End::Whole && digests.len() != item.captures.len() {
         end = End::Tic(digests.len(), SimError::TicOverflow);
     }
-    (end, digests.len(), difference)
+    (end, digests, difference)
 }
 
 const fn pending(kind: i16) -> End {
     End::Load(SimError::Wire31Pending(Wire31Pending::Thing(kind)))
 }
-/// Each item's end at step 1: the load's refusal at the first wire-31 thing its
-/// map places on the skill, in lump order (the plasma rifle 2004, a cell 2047 or
-/// cell pack 17, a skull key 38 to 40, invulnerability 2022, berserk 2023, a
-/// decoration).
+/// Each item's end at step 2: run whole once its things are built (the plasma
+/// rifle 2004, the cell 2047, the cell pack 17), otherwise the load's refusal at
+/// the first wire-31 thing its map places on the skill that a later step
+/// builds, in lump order (a skull key 38 to 40, invulnerability 2022, berserk
+/// 2023, a decoration).
 const EXPECTED: [(&str, End); 15] = [
-    ("PLASFIRE", pending(2004)),
-    ("PLASOUT", pending(2004)),
-    ("PLASKEY", pending(2004)),
-    ("CELLS2", pending(2047)),
-    ("CELLS4", pending(2047)),
-    ("CELLS0", pending(2047)),
+    ("PLASFIRE", End::Whole),
+    ("PLASOUT", End::Whole),
+    ("PLASKEY", End::Whole),
+    ("CELLS2", End::Whole),
+    ("CELLS4", End::Whole),
+    ("CELLS0", End::Whole),
     ("KEYSKULL", pending(40)),
     ("KEYBOTH", pending(40)),
     ("INVUL", pending(2022)),
@@ -269,8 +273,8 @@ const EXPECTED: [(&str, End); 15] = [
     ("HANGING", pending(50)),
     ("HANGDOOR", pending(60)),
     ("DEADSOUL", pending(23)),
-    ("PLASDRY", pending(2004)),
-    ("PLASDRYR", pending(2004)),
+    ("PLASDRY", End::Whole),
+    ("PLASDRYR", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -283,7 +287,8 @@ fn wire_31_equals_the_genuine_engine_up_to_each_items_end() {
     let (mut compared, mut wrong) = (0, Vec::new());
     for (item, (name, end)) in items.iter().zip(EXPECTED) {
         assert_eq!(item.name, name);
-        let (got, taken, difference) = play(item);
+        let (got, digests, difference) = play(item);
+        let taken = digests.len();
         eprintln!(
             "{name}: {taken} of {} captures taken, end {got:?}, first difference {difference:?}",
             item.captures.len()
@@ -356,3 +361,4 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
         ]
     );
 }
+

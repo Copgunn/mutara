@@ -1218,7 +1218,13 @@ impl<'a> Diagnostic<'a> {
                     }
                 }
                 if tag == 23 {
-                    validate_pickup_event(event, self.version, self.slot_bound(), self.e1())?;
+                    validate_pickup_event(
+                        event,
+                        self.version,
+                        self.slot_bound(),
+                        self.e1(),
+                        self.things,
+                    )?;
                 }
                 if tag == 26 {
                     self.validate_mover_event(event)?;
@@ -1240,7 +1246,7 @@ impl<'a> Diagnostic<'a> {
                         event,
                         matches!(self.version, 24..=40),
                         matches!(self.version, 27..=40),
-                        matches!(self.version, 39 | 40),
+                        (matches!(self.version, 39 | 40), self.things),
                         self.slot_bound(),
                     )?;
                 }
@@ -1252,7 +1258,7 @@ impl<'a> Diagnostic<'a> {
                     };
                     validate_weapon_event(
                         event,
-                        matches!(self.version, 24..=40),
+                        (matches!(self.version, 24..=40), self.things),
                         matches!(self.version, 39 | 40),
                         self.slot_bound(),
                         sectors,
@@ -1263,7 +1269,7 @@ impl<'a> Diagnostic<'a> {
                         event,
                         self.slot_bound(),
                         matches!(self.version, 39 | 40),
-                        self.version == 40,
+                        (self.version == 40, self.things),
                     )?;
                 }
                 // Validate identity-bearing payloads without interpreting nested
@@ -1357,6 +1363,18 @@ impl<'a> Diagnostic<'a> {
                             OriginalActorType::MT_BRUISERSHOT,
                         ]
                         .into_iter()
+                        // DSIM47: wire 31's cells, rifle and plasma ball.
+                        .chain(
+                            self.things
+                                .then_some([
+                                    OriginalActorType::MT_MISC20,
+                                    OriginalActorType::MT_MISC21,
+                                    OriginalActorType::MT_MISC28,
+                                    OriginalActorType::MT_PLASMA,
+                                ])
+                                .into_iter()
+                                .flatten(),
+                        )
                         .any(|ty| {
                             let slot = if ty == OriginalActorType::MT_PLAYER && self.version == 21 {
                                 original_registry::body_slot()
@@ -2803,12 +2821,15 @@ impl<'a> Diagnostic<'a> {
             let rocket = OriginalActorType::MT_ROCKET.ordinal().to_le_bytes();
             // DSIM40: a Baron fireball removed against the sky likewise.
             let baron_ball = OriginalActorType::MT_BRUISERSHOT.ordinal().to_le_bytes();
+            // DSIM47: the plasma ball likewise (p_mobj.c:174-182, wire 31).
+            let plasma = OriginalActorType::MT_PLASMA.ordinal().to_le_bytes();
             let ty = self.field(&format!("{prefix}.type"));
             if self.field(&format!("{prefix}.occupied")) != Some(&[1])
                 || self.field(&format!("{prefix}.generation")) != Some(&event[6..14])
                 || !(ty == Some(&fireball)
                     || (matches!(self.version, 39 | 40) && ty == Some(&rocket))
-                    || (self.version == 40 && ty == Some(&baron_ball)))
+                    || (self.version == 40 && ty == Some(&baron_ball))
+                    || (self.things && ty == Some(&plasma)))
             {
                 return Err(DiagnosticError::Identity);
             }
@@ -3429,10 +3450,12 @@ impl Snapshot {
 /// `sectors` is the static sector count under DSIM31, where a noise flood visits any
 /// sector with `blocks` 0 or 1 (`P_RecursiveSound`); earlier versions flood sector 0.
 /// `episode1` (DSIM39) adds the rocket launcher and the chainsaw (their psprite
-/// states and actions, the rocket ammo, weapons 4 and 7) and the doubled maxima.
+/// states and actions, the rocket ammo, weapons 4 and 7) and the doubled maxima;
+/// `plasma` (DSIM47) the plasma rifle (its states, flash, `A_FirePlasma`, the
+/// cells, weapon 5).
 fn validate_weapon_event(
     event: &[u8],
-    pack: bool,
+    (pack, plasma): (bool, bool),
     episode1: bool,
     slots: u32,
     sectors: Option<u32>,
@@ -3456,6 +3479,8 @@ fn validate_weapon_event(
                             && [crate::Weapon::Rocket, crate::Weapon::Chainsaw]
                                 .into_iter()
                                 .any(|w| crate::player_weapons::weapon_state(w, state)))
+                        || (plasma
+                            && crate::player_weapons::weapon_state(crate::Weapon::Plasma, state))
                         || (pack && state == OriginalState::S_CHAIN3)
                         || matches!(
                             state,
@@ -3469,6 +3494,7 @@ fn validate_weapon_event(
                         )
                 } else {
                     (pack && crate::player_weapons::flash_light(state).is_some())
+                        || (plasma && crate::player_weapons::plasma_flash_light(state).is_some())
                         || matches!(
                             state,
                             OriginalState::S_NULL
@@ -3484,6 +3510,7 @@ fn validate_weapon_event(
                     (pack && matches!(name, Some("A_Punch" | "A_FireShotgun" | "A_FireCGun")))
                         || (episode1
                             && matches!(name, Some("A_Saw" | "A_FireMissile" | "A_GunFlash")))
+                        || (plasma && name == Some("A_FirePlasma"))
                         || matches!(
                             name,
                             Some(
@@ -3504,7 +3531,10 @@ fn validate_weapon_event(
         Some(2)
             if event.len() == 12
                 && event[2] == 0
-                && (event[3] == 0 || (pack && event[3] == 1) || (episode1 && event[3] == 3)) =>
+                && (event[3] == 0
+                    || (pack && event[3] == 1)
+                    || (episode1 && event[3] == 3)
+                    || (plasma && event[3] == 2)) =>
         {
             let before = i32::from_le_bytes(number(&event[4..8])?);
             let after = i32::from_le_bytes(number(&event[8..12])?);
@@ -3528,7 +3558,8 @@ fn validate_weapon_event(
                 && event[2] == 0
                 && (event[3] == 1
                     || (pack && event[3] <= 3)
-                    || (episode1 && matches!(event[3], 4 | 7))) =>
+                    || (episode1 && matches!(event[3], 4 | 7))
+                    || (plasma && event[3] == 5)) =>
         {
             if (0..=if pack { i32::MAX } else { 200 })
                 .contains(&i32::from_le_bytes(number(&event[4..8])?))
@@ -3574,7 +3605,7 @@ fn validate_projectile_event(
     event: &[u8],
     slots: u32,
     episode1: bool,
-    baron: bool,
+    (baron, plasma): (bool, bool),
 ) -> Result<(), DiagnosticError> {
     const FIREBALL: u16 = OriginalActorType::MT_TROOPSHOT.ordinal();
     // DSIM40: `A_BruisAttack`'s `P_SpawnMissile` names `MT_BRUISERSHOT` (16).
@@ -3583,7 +3614,10 @@ fn validate_projectile_event(
         // DSIM39: `P_SpawnPlayerMissile`'s rocket (aim kind 1, no destination).
         (Some(5), 17) if episode1 && event[14] == 1 => {
             validate_handle(&event[2..14], slots)?;
-            if u16::from_le_bytes(number(&event[15..17])?) != OriginalActorType::MT_ROCKET.ordinal()
+            let ty = u16::from_le_bytes(number(&event[15..17])?);
+            // DSIM47: `A_FirePlasma`'s `MT_PLASMA` (p_pspr.c:588).
+            if ty != OriginalActorType::MT_ROCKET.ordinal()
+                && !(plasma && ty == OriginalActorType::MT_PLASMA.ordinal())
             {
                 return Err(DiagnosticError::Identity);
             }
@@ -3616,7 +3650,7 @@ fn validate_player_event(
     event: &[u8],
     pack: bool,
     bonuses: bool,
-    episode1: bool,
+    (episode1, plasma): (bool, bool),
     slots: u32,
 ) -> Result<(), DiagnosticError> {
     match event.get(1) {
@@ -3661,6 +3695,8 @@ fn validate_player_event(
                             .into_iter()
                             .flatten(),
                     )
+                    // DSIM47: the plasma rifle lowered (wire 31).
+                    .chain(plasma.then_some(OriginalState::S_PLASMADOWN))
                     .any(|s| s.ordinal() == u16::from_le_bytes([event[6], event[7]])))
             {
                 return Err(DiagnosticError::Identity);
@@ -3778,13 +3814,18 @@ fn validate_pickup_event(
     version: u32,
     slots: u32,
     e1: Option<Episode1Bounds>,
+    things: bool,
 ) -> Result<(), DiagnosticError> {
     let armor = matches!(version, 26..=40);
     let bonuses = matches!(version, 27..=40);
     // A ready (`pending` false) or pending (`pending` true: 10 is wp_nochange)
-    // weapon number; DSIM39 adds the launcher (4) and the chainsaw (7).
+    // weapon number; DSIM39 adds the launcher (4) and the chainsaw (7), DSIM47
+    // the plasma rifle (5).
     let weapon = |w: u8, pending: bool| {
-        w <= 3 || (pending && w == 10) || (matches!(version, 39 | 40) && matches!(w, 4 | 7))
+        w <= 3
+            || (pending && w == 10)
+            || (matches!(version, 39 | 40) && matches!(w, 4 | 7))
+            || (things && w == 5)
     };
     let policy = if version == 40 {
         OriginalExecutionProfile::PlayerMonstersEpisode1V2
@@ -3868,6 +3909,15 @@ fn validate_pickup_event(
                     ]
                     .map(OriginalSprite::ordinal)
                     .contains(&sprite))
+                // DSIM47: the cell, the cell pack and the plasma rifle.
+                || (things
+                    && [
+                        OriginalSprite::SPR_CELL,
+                        OriginalSprite::SPR_CELP,
+                        OriginalSprite::SPR_PLAS,
+                    ]
+                    .map(OriginalSprite::ordinal)
+                    .contains(&sprite))
         }
         Some(1) => {
             event.len() == 14
@@ -3897,11 +3947,19 @@ fn validate_pickup_event(
             }
         }
         Some(3) => {
-            // DSIM39 also gives the launcher (4) and the chainsaw (7).
-            let owned = if matches!(version, 39 | 40) { 0x9f } else { 15 };
+            // DSIM39 also gives the launcher (4) and the chainsaw (7), DSIM47 the
+            // plasma rifle (5).
+            let owned = if things {
+                0xbf
+            } else if matches!(version, 39 | 40) {
+                0x9f
+            } else {
+                15
+            };
             event.len() == 10
                 && (matches!(event[2], 2 | 3)
-                    || (matches!(version, 39 | 40) && matches!(event[2], 4 | 7)))
+                    || (matches!(version, 39 | 40) && matches!(event[2], 4 | 7))
+                    || (things && event[2] == 5))
                 && event[3] <= 1
                 && u16::from_le_bytes(number(get(4, 6)?)?) & !owned == 0
                 && u16::from_le_bytes(number(get(6, 8)?)?) & !owned == 0
@@ -3913,7 +3971,9 @@ fn validate_pickup_event(
                 && (matches!(event[2],1..=6|8..=9)
                     || (armor && matches!(event[2], 10..=11))
                     || (bonuses && matches!(event[2], 12..=13))
-                    || (matches!(version, 39 | 40) && matches!(event[2], 14..=29)))
+                    || (matches!(version, 39 | 40) && matches!(event[2], 14..=29))
+                    // DSIM47: GOTPLASMA, GOTCELL, GOTCELLBOX (wire 31 step 2).
+                    || (things && matches!(event[2], 31..=33)))
         }
         Some(5) => {
             event.len() == 10
