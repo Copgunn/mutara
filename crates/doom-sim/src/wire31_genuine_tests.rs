@@ -652,6 +652,66 @@ fn the_power_faults_are_caught_at_their_variants_captures() {
     eprintln!("planted berserkx: BERSERK caught at capture {k}");
 }
 
+/// PLASDIE (review fix): `P_KillMobj` calls `P_DropWeapon` (p_inter.c:707),
+/// which sets `weaponinfo[readyweapon].downstate` (p_pspr.c:265-270),
+/// `S_PLASMADOWN` for the rifle (d_items.c:98). At the death capture, equal to
+/// the genuine one and read by the DSIM47 reader, the `Died` event names the
+/// psprite's state; with the old value planted (`diedrifle`) it does not. With
+/// the variant `plasdown` planted (the pistol's downstate) the port's weapon
+/// definition check refuses the tic of the variant's first differing capture,
+/// every capture before it equal.
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn the_rifle_death_event_names_the_genuine_psprite_state() {
+    use crate::identity::OriginalState;
+    let (items, _) = golden();
+    let it = items.iter().find(|i| i.name == "PLASDIE").expect("PLASDIE");
+    let died = || {
+        let (s, commands) = level(it);
+        let mut s = s.expect("PLASDIE loads");
+        for (tic, c) in commands.iter().enumerate() {
+            let none = TicCommand::default();
+            s.advance([*c, none, none, none]).expect("a PLASDIE tic");
+            assert_eq!(checked(&s), it.captures[tic + 1], "capture {}", tic + 1);
+            let down = s.events().iter().find_map(|e| match e {
+                Event::PlayerBody(PlayerBodyEvent::Died { weapon_down, .. }) => Some(*weapon_down),
+                _ => None,
+            });
+            if let Some(down) = down {
+                let state = s
+                    .snapshot()
+                    .fields()
+                    .find(|f| f.path() == "original_player.0.weapons.psprite.0.state")
+                    .map(|f| u16::from_le_bytes(f.value().try_into().unwrap()));
+                return (tic + 1, down, state);
+            }
+        }
+        panic!("PLASDIE: no death");
+    };
+    let plasma = Some(OriginalState::S_PLASMADOWN.ordinal());
+    assert_eq!(died(), (161, OriginalState::S_PLASMADOWN, plasma));
+    let (_, down, state) = crate::lines::with_fault(crate::lines::Fault::Diedrifle, died);
+    assert_ne!(
+        Some(down.ordinal()),
+        state,
+        "diedrifle: the old event value"
+    );
+    let (_, variants) = golden();
+    let k = variants
+        .iter()
+        .find(|v| v.0 == "plasdown")
+        .and_then(|v| v.3);
+    let (end, digests, difference) =
+        crate::lines::with_fault(crate::lines::Fault::Plasdown, || play(it));
+    assert_eq!(k, Some(161), "the plasdown row");
+    assert_eq!(
+        end,
+        End::Tic(160, WeaponError::Definition.into()),
+        "plasdown"
+    );
+    assert_eq!((digests.len(), difference), (161, None), "plasdown");
+}
+
 /// The golden's `T` rows: (item, the session tic at which the port must refuse).
 fn pins() -> Vec<(String, usize)> {
     let text = std::fs::read_to_string(repo("tests/reference/wire31_state.txt")).expect("golden");

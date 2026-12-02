@@ -429,6 +429,9 @@ pub(crate) enum Fault {
     /// (the port before the review fix; P_DropWeapon, p_pspr.c:268-270).
     #[cfg(test)]
     Diedrifle,
+    /// `plasdown`: the plasma rifle's downstate is the pistol's (d_items.c:98).
+    #[cfg(test)]
+    Plasdown,
 }
 #[cfg(test)]
 thread_local! {

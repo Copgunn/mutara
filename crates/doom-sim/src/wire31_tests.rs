@@ -35,6 +35,10 @@ fn textures() -> TextureHeights {
 /// The plats room with `extra` THINGS records (x, y, angle, type, options)
 /// appended to its lump.
 fn map(extra: &[[i16; 5]]) -> doom_map::Map {
+    map_special(extra, None)
+}
+/// [`map`] with every sector's special set to `special`.
+fn map_special(extra: &[[i16; 5]], special: Option<i16>) -> doom_map::Map {
     let bytes = reference("m4a_wads/plats.wad");
     let u32at = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
     let (count, directory) = (u32at(4), u32at(8));
@@ -46,6 +50,11 @@ fn map(extra: &[[i16; 5]]) -> doom_map::Map {
         out.extend_from_slice(&bytes[u32at(at)..u32at(at) + u32at(at + 4)]);
         if &bytes[at + 8..at + 16] == b"THINGS\0\0" {
             out.extend(extra.iter().flatten().flat_map(|v| v.to_le_bytes()));
+        }
+        if let (b"SECTORS\0", Some(special)) = (&bytes[at + 8..at + 16], special) {
+            for sector in out[offset..].chunks_exact_mut(26) {
+                sector[22..24].copy_from_slice(&special.to_le_bytes());
+            }
         }
         entries.extend((offset as u32).to_le_bytes());
         entries.extend(((out.len() - offset) as u32).to_le_bytes());
@@ -630,6 +639,64 @@ fn the_dsim47_reader_holds_invulnerability_and_berserk() {
     assert_eq!(int(&f, "original_player.0.powers.0"), 1049);
     assert_eq!(int(&f, "original_player.0.powers.1"), 2);
     assert_eq!(value(&f, FIXED), [32]);
+}
+
+/// A wire 31 player killed by a 20-damage floor (special 16, p_spec.c:1036-1047)
+/// with the plasma rifle ready: `P_DropWeapon` (p_inter.c:707, p_pspr.c:265-270)
+/// lowers it to `S_PLASMADOWN` (d_items.c:98), and the `Died` event names that
+/// state, as the psprite of the capture does; the DSIM47 reader reads it. With
+/// the port's old value planted (`diedrifle`) the event names `S_PISTOLDOWN`.
+#[test]
+fn a_death_with_the_rifle_ready_names_s_plasmadown() {
+    let died = || {
+        let (x, y) = start();
+        let lmp = reference("m4a_scripts/PLATS1.lmp");
+        let (h, _) = demo::parse_demo_episode1_v4(&lmp, 1).expect("PLATS1");
+        let mut s = Simulation::original_player_episode2_v2_level_at(
+            map_special(&[[x, y, 0, 2004, 7]], Some(16)),
+            1,
+            Skill::Medium,
+            h.parameters,
+            textures(),
+            GameMode::Registered,
+            MapContextOptions::default(),
+            LevelStart::NewGame,
+            0,
+        )
+        .expect("loads");
+        let nudge = TicCommand {
+            forward: 1,
+            ..TicCommand::default()
+        };
+        let none = TicCommand::default();
+        s.advance([nudge, none, none, none])
+            .expect("the pickup tic");
+        for _ in 0..400 {
+            s.advance([none; 4]).expect("a tic");
+            let down = s.events().iter().find_map(|e| match e {
+                Event::PlayerBody(PlayerBodyEvent::Died { weapon_down, .. }) => Some(*weapon_down),
+                _ => None,
+            });
+            if let Some(down) = down {
+                let f = fields(&s);
+                assert_eq!(read47(&f), Ok(47), "the death capture");
+                assert_eq!(value(&f, "original_player.0.weapons.ready"), [5]);
+                let state = u16::from_le_bytes(
+                    value(&f, "original_player.0.weapons.psprite.0.state")
+                        .try_into()
+                        .expect("u16"),
+                );
+                return (down, state);
+            }
+        }
+        panic!("no death");
+    };
+    let plasma = OriginalState::S_PLASMADOWN;
+    assert_eq!(died(), (plasma, plasma.ordinal()));
+    assert_eq!(
+        lines::with_fault(lines::Fault::Diedrifle, died),
+        (OriginalState::S_PISTOLDOWN, plasma.ordinal())
+    );
 }
 
 /// Strength counts up each live tic without a bound (p_user.c:339-340): from

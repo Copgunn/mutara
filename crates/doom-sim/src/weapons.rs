@@ -141,6 +141,13 @@ impl Weapon {
             ],
             _ => unreachable!("weapon admission"),
         };
+        #[cfg(test)]
+        let states = match crate::lines::planted(crate::lines::Fault::Plasdown) {
+            true if self == Self::Plasma => {
+                [states[0], S::S_PISTOLDOWN, states[2], states[3], states[4]]
+            }
+            _ => states,
+        };
         states.map(source_state)
     }
 }
