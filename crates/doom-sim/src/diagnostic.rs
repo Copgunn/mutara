@@ -2053,8 +2053,9 @@ impl<'a> Diagnostic<'a> {
     }
     /// The DSIM47 rules of [`Self::decode_episode2_v2`] beyond DSIM46's.
     /// `original_player.0.fixed_colormap` is what the last live `P_PlayerThink`
-    /// wrote from the powers after its countdowns (p_user.c:362-383,
-    /// `things::fixed_colormap`), 0 at a spawn (p_mobj.c:682). A live player
+    /// wrote from the powers after its countdowns ([`think_colormap`], the
+    /// reader's own transcription of p_user.c:362-383), 0 at a spawn
+    /// (p_mobj.c:682). A live player
     /// thinks every tic before any thing moves (p_tick.c:150-152); a dead one
     /// returns before the countdowns (p_user.c:258-262) and picks nothing up
     /// (p_inter.c:363-364). So the map is that function of the capture's
@@ -2085,11 +2086,10 @@ impl<'a> Diagnostic<'a> {
             _ => &[infrared],
         };
         let fixed = number::<1>(self.required(FIXED_COLORMAP)?)?[0];
-        if !invuls.iter().any(|&a| {
-            infrareds
-                .iter()
-                .any(|&b| crate::things::fixed_colormap(&[a, 0, 0, 0, 0, b]) == fixed)
-        }) {
+        if !invuls
+            .iter()
+            .any(|&a| infrareds.iter().any(|&b| think_colormap(a, b) == fixed))
+        {
             return Err(DiagnosticError::Identity);
         }
         Ok(())
@@ -3390,6 +3390,22 @@ fn validate_handle(bytes: &[u8], slots: u32) -> Result<(), DiagnosticError> {
 const MF_SHADOW: u32 = 0x40000;
 /// DSIM47's `player->fixedcolormap` (`Diagnostic::validate_wire31`).
 const FIXED_COLORMAP: &str = "original_player.0.fixed_colormap";
+/// The colour map a live `P_PlayerThink` writes from the invulnerability and
+/// light visor counts it holds after its countdowns (p_user.c:362-383): the
+/// reader's own transcription, apart from the simulation's. Invulnerability
+/// above `4*32` or with bit 3 set gives `INVERSECOLORMAP` (32, p_user.c:41),
+/// else 0 (363-370); without it the visor on the same rule gives 1, else 0
+/// (371-381); with neither, 0 (382-383).
+fn think_colormap(invulnerability: i32, infrared: i32) -> u8 {
+    let lit = |count: i32| count > 4 * 32 || count & 8 != 0;
+    if invulnerability != 0 {
+        if lit(invulnerability) { 32 } else { 0 }
+    } else if infrared != 0 && lit(infrared) {
+        1
+    } else {
+        0
+    }
+}
 /// A DSIM39 normalized flat name (decision D2): at least one byte, upper-case
 /// ASCII graphic bytes up to the first NUL, NUL padding after it.
 fn normalized_flat_name(name: &[u8; 8]) -> bool {

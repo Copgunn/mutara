@@ -613,13 +613,14 @@ fn the_skull_key_faults_are_caught_at_their_variants_captures() {
 /// player with an unlit map and a lit visor is no state the original reaches
 /// (p_user.c:258-262): the DSIM47 reader refuses it at the variant's capture;
 /// nor is `inv1000`'s player killed through invulnerability (p_inter.c:847-852):
-/// refused at its death, capture 161.
+/// refused at its death, capture 161; nor `invblink`'s inverse map at a count of
+/// 65 to 128 with bit 3 clear (p_user.c:363-370), refused at the variant's
+/// capture by the reader's own rule (review 2, finding 8).
 #[test]
 #[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
 fn the_power_faults_are_caught_at_their_variants_captures() {
     use crate::lines::Fault;
     faults_caught(&[
-        (Fault::Invblink, "invblink", "INVUL"),
         (Fault::Strtoggle, "strtoggle", "BERTOGL"),
         (Fault::Berfist, "berfist", "BERMID"),
         (Fault::Berfist, "berfist", "BERMIDR"),
@@ -636,6 +637,7 @@ fn the_power_faults_are_caught_at_their_variants_captures() {
         (Fault::Berserkx, "berserkx", "BERSERK", None),
         (Fault::Inv1000, "inv1000", "INVUL", Some(161)),
         (Fault::Deadmap, "deadmap", "BERDIE", Some(0)),
+        (Fault::Invblink, "invblink", "INVUL", Some(0)),
     ] {
         let it = items.iter().find(|i| i.name == item).expect(item);
         let (_, _, _, k, d) = variants
