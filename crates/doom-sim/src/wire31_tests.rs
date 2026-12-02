@@ -219,8 +219,8 @@ fn the_dsim47_reader_holds_the_wire_31_domains() {
             Err(DiagnosticError::Identity),
         ),
         (vec![(FIXED, Some(vec![1]))], Err(DiagnosticError::Identity)),
-        (vec![(FIXED, Some(vec![32])), (pw0, i(1))], Ok(47)),
-        (vec![(FIXED, Some(vec![1])), (pw5, i(1))], Ok(47)),
+        (vec![(FIXED, Some(vec![32])), (pw0, i(129))], Ok(47)),
+        (vec![(FIXED, Some(vec![1])), (pw5, i(129))], Ok(47)),
         (
             vec![(FIXED, Some(vec![1])), (pw0, i(1))],
             Err(DiagnosticError::Identity),

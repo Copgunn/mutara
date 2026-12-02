@@ -609,13 +609,16 @@ fn the_skull_key_faults_are_caught_at_their_variants_captures() {
 /// made pending though ready), `bermid` on both (the same line, a change under
 /// way left alone), `invthrust` on INVHIT (p_inter.c:806, no thrust for an
 /// invulnerable player), `deadstr` and `deadmap` on BERDIE (p_user.c:187,
-/// strength counting and the colour map cleared while dead).
+/// strength counting and the colour map cleared while dead). `deadmap`'s dead
+/// player with an unlit map and a lit visor is no state the original reaches
+/// (p_user.c:258-262): the DSIM47 reader refuses it at the variant's capture;
+/// nor is `inv1000`'s player killed through invulnerability (p_inter.c:847-852):
+/// refused at its death, capture 161.
 #[test]
 #[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
 fn the_power_faults_are_caught_at_their_variants_captures() {
     use crate::lines::Fault;
     faults_caught(&[
-        (Fault::Inv1000, "inv1000", "INVUL"),
         (Fault::Invblink, "invblink", "INVUL"),
         (Fault::Strtoggle, "strtoggle", "BERTOGL"),
         (Fault::Berfist, "berfist", "BERMID"),
@@ -624,32 +627,39 @@ fn the_power_faults_are_caught_at_their_variants_captures() {
         (Fault::Bermid, "bermid", "BERMIDR"),
         (Fault::Invthrust, "invthrust", "INVHIT"),
         (Fault::Deadstr, "deadstr", "BERDIE"),
-        (Fault::Deadmap, "deadmap", "BERDIE"),
     ]);
     // `berserkx`'s punch of 4 to 40 by 4 is no damage the original deals (2 to
     // 20 by 2, or x10 with strength): the DSIM47 reader refuses its first shot
     // with strength, and the bare digests equal the variant's at its capture.
     let (items, variants) = golden();
-    let it = items.iter().find(|i| i.name == "BERSERK").expect("BERSERK");
-    let (_, _, _, k, d) = variants
-        .iter()
-        .find(|v| v.0 == "berserkx")
-        .expect("the berserkx row");
-    let k = k.expect("a differing capture");
-    let bare = |s: &Simulation| digest(&s.snapshot());
-    let (end, digests, difference) =
-        crate::lines::with_fault(Fault::Berserkx, || play_with(it, bare));
-    assert_eq!(end, End::Whole, "berserkx: no refusal");
-    assert_eq!(difference, Some(k), "berserkx: first differing capture");
-    assert_eq!(digests[k], *d, "berserkx: the variant's capture");
-    let refused = crate::lines::with_fault(Fault::Berserkx, || {
-        std::panic::catch_unwind(|| play_with(it, checked))
-    });
-    assert!(
-        refused.is_err(),
-        "berserkx: the DSIM47 reader refuses a capture"
-    );
-    eprintln!("planted berserkx: BERSERK caught at capture {k}");
+    for (fault, name, item, at) in [
+        (Fault::Berserkx, "berserkx", "BERSERK", None),
+        (Fault::Inv1000, "inv1000", "INVUL", Some(161)),
+        (Fault::Deadmap, "deadmap", "BERDIE", Some(0)),
+    ] {
+        let it = items.iter().find(|i| i.name == item).expect(item);
+        let (_, _, _, k, d) = variants
+            .iter()
+            .find(|v| v.0 == name)
+            .expect("the variant's row");
+        let k = k.expect("a differing capture");
+        let bare = |s: &Simulation| digest(&s.snapshot());
+        let (end, digests, difference) = crate::lines::with_fault(fault, || play_with(it, bare));
+        assert_eq!(end, End::Whole, "{name}: no refusal");
+        assert_eq!(difference, Some(k), "{name}: first differing capture");
+        assert_eq!(digests[k], *d, "{name}: the variant's capture");
+        let refused = crate::lines::with_fault(fault, || {
+            std::panic::catch_unwind(|| play_with(it, checked))
+        });
+        let message = refused.expect_err("the DSIM47 reader refuses a capture");
+        let message = message.downcast_ref::<String>().expect("a panic message");
+        let at = at.map(|t| if t == 0 { k } else { t });
+        assert!(
+            at.is_none_or(|t| message.contains(&format!("the capture of tic {t}: Identity"))),
+            "{name}: {message}"
+        );
+        eprintln!("planted {name}: {item} caught at capture {k}");
+    }
 }
 
 /// PLASDIE (review fix): `P_KillMobj` calls `P_DropWeapon` (p_inter.c:707),

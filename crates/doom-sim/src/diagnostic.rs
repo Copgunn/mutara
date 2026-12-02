@@ -2051,6 +2051,49 @@ impl<'a> Diagnostic<'a> {
         }
         Ok(())
     }
+    /// The DSIM47 rules of [`Self::decode_episode2_v2`] beyond DSIM46's.
+    /// `original_player.0.fixed_colormap` is what the last live `P_PlayerThink`
+    /// wrote from the powers after its countdowns (p_user.c:362-383,
+    /// `things::fixed_colormap`), 0 at a spawn (p_mobj.c:682). A live player
+    /// thinks every tic before any thing moves (p_tick.c:150-152); a dead one
+    /// returns before the countdowns (p_user.c:258-262) and picks nothing up
+    /// (p_inter.c:363-364). So the map is that function of the capture's
+    /// invulnerability and visor counters, except that a counter at
+    /// `INVULNTICS` or `INFRATICS` was set by a pickup after this tic's think
+    /// (p_inter.c:294-298, 307-311) over any smaller value. A dead player holds
+    /// no invulnerability: only damage of 1,000 or more kills through it
+    /// (p_inter.c:847-852), which no single-player Doom 1 thing deals (decision
+    /// L5).
+    fn validate_wire31(&self) -> Result<(), DiagnosticError> {
+        let power = |i: usize| -> Result<i32, DiagnosticError> {
+            Ok(i32::from_le_bytes(number(
+                self.required(&format!("original_player.0.powers.{i}"))?,
+            )?))
+        };
+        let dead = self.required("original_player.0.state")? != [0];
+        // The counters the think saw: the capture's, or under a fresh pickup any
+        // smaller count, which the function reads only as 0, unlit or lit (0, 1
+        // and the count just below stand for them).
+        let (invul, infrared) = (power(0)?, power(5)?);
+        let invuls: &[i32] = match invul {
+            _ if dead && invul != 0 => return Err(DiagnosticError::Identity),
+            crate::things::INVULNTICS => &[0, 1, crate::things::INVULNTICS - 1],
+            _ => &[invul],
+        };
+        let infrareds: &[i32] = match infrared {
+            world_pickups::INFRATICS => &[0, world_pickups::INFRATICS - 1],
+            _ => &[infrared],
+        };
+        let fixed = number::<1>(self.required(FIXED_COLORMAP)?)?[0];
+        if !invuls.iter().any(|&a| {
+            infrareds
+                .iter()
+                .any(|&b| crate::things::fixed_colormap(&[a, 0, 0, 0, 0, b]) == fixed)
+        }) {
+            return Err(DiagnosticError::Identity);
+        }
+        Ok(())
+    }
     /// The DSIM46 rules of [`Self::decode_episode2_v1`] beyond DSIM45's and the
     /// widened domains of `validate_movers` and `validate_episode1`: the plat,
     /// floor and ceiling fields wire 30 adds and `map.texture_heights`. A ceiling
@@ -2061,26 +2104,6 @@ impl<'a> Diagnostic<'a> {
     /// removed, 82-143), with `olddirection` never written (no stop line finds it,
     /// 295-305, 320-331). The texture table names every sidedef texture and the
     /// mode's switch list (`lines::texture_missing`).
-    /// The DSIM47 rules of [`Self::decode_episode2_v2`] beyond DSIM46's.
-    /// `original_player.0.fixed_colormap` is what the last live `P_PlayerThink`
-    /// wrote (p_user.c:362-383), 0 at the spawn (p_mobj.c:682): 0, 1 or 32. A
-    /// think ends every tic of a live player and nothing lowers a power between
-    /// thinks (the pickups only raise them, p_inter.c:294-338), so 32 needs
-    /// invulnerability and 1 the light visor at the capture.
-    fn validate_wire31(&self) -> Result<(), DiagnosticError> {
-        let power = |i: usize| -> Result<i32, DiagnosticError> {
-            Ok(i32::from_le_bytes(number(
-                self.required(&format!("original_player.0.powers.{i}"))?,
-            )?))
-        };
-        match number::<1>(self.required(FIXED_COLORMAP)?)?[0] {
-            0 => {}
-            1 if power(5)? > 0 => {}
-            32 if power(0)? > 0 => {}
-            _ => return Err(DiagnosticError::Identity),
-        }
-        Ok(())
-    }
     fn validate_wire30(&self) -> Result<(), DiagnosticError> {
         let map = self.required("map.sectors")?;
         let tag = |sector: usize| -> Result<i16, DiagnosticError> {
