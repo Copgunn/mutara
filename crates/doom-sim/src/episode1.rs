@@ -374,10 +374,7 @@ pub(crate) fn powers_tick(
     validate_powers_for(powers, p.policy)?;
     // `deadstr`: strength counts up while dead (p_user.c:187).
     #[cfg(test)]
-    if !think_live
-        && powers.powers[1] != 0
-        && crate::lines::planted(crate::lines::Fault::Deadstr)
-    {
+    if !think_live && powers.powers[1] != 0 && crate::lines::planted(crate::lines::Fault::Deadstr) {
         powers.powers[1] += 1;
     }
     if !think_live {

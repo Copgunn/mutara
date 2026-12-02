@@ -1136,7 +1136,8 @@ impl<A: ActorAccess> LifeHost<'_, A> {
             .is_some_and(|p| p.mo == Some(id) && crate::things::invulnerable(p, plan.amount));
         let thrust = plan.thrust;
         #[cfg(test)]
-        let thrust = thrust && !(invulnerable && crate::lines::planted(crate::lines::Fault::Invthrust));
+        let thrust =
+            thrust && !(invulnerable && crate::lines::planted(crate::lines::Fault::Invthrust));
         if let Some(inflictor) = request.inflictor.filter(|_| thrust) {
             let origin = *self.access.get(inflictor).unwrap();
             let delta = [
