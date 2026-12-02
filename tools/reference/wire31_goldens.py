@@ -11,7 +11,8 @@ tools/reference/e2_wad.py's generated files (read-only), written under --work.
 Items: the 13 Phase 1 items of wire 31's scope (docs/M7A_REFERENCE_INVESTIGATION.md section 8.1, "Plasma rifle and
 cells" and "Keys, powers and decorations"), then the NEW items of tools/reference/wire31_wad.py (step 2: the rifle fired
 dry, a cell and a second rifle from 0 cells, keys 2 and 6, in registered and retail), registered in e2_wad's tables in
-memory (wire31_wad.install); step 3 adds KEYLOCK and KEYRED (the skull keys at the locks). A NEW item has no e2_genuine.txt row: it runs in the strict, overflow and address builds
+memory (wire31_wad.install); step 3 adds KEYLOCK and KEYRED (the skull keys at the locks), step 4 BERTOGL, BERMID,
+BERMIDR, INVHIT and BERDIE (berserk and invulnerability). A NEW item has no e2_genuine.txt row: it runs in the strict, overflow and address builds
 (each with wire 30's observer), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS
 (place `w31`), each of which must differ over DSIM47. Each run's captures (the load dump and every session tic) are projected
 by the DSIM47 encoder. V rows: every e2_genuine.txt V row of these items, its variant rebuilt (e2_build.variant over
@@ -73,10 +74,26 @@ NEW_VARIANTS = {
     'heldskull': ({'p_inter.c': [G.at('p_inter.c', n, f'if (!player->cards[it_{c}skull])', 'if (1)')
                                  for n, c in ((446, 'blue'), (462, 'red'))]}, ['KEYLOCK', 'KEYRED'],
                   'p_inter.c:446, 462: a skull already held assigns its message'),
+    'strtoggle': G.v('p_user.c', 293, '&& player->powers[pw_strength]))', '&& 0))', ['BERTOGL'],
+                     'key 1 ignores strength: always the chainsaw once owned'),
+    'berfist': G.v('p_inter.c', 499, 'if (player->readyweapon != wp_fist)', 'if (1)', ['BERMID', 'BERMIDR'],
+                   'berserk makes the fist pending even when it is ready'),
+    'bermid': G.v('p_inter.c', 499, 'if (player->readyweapon != wp_fist)',
+                  'if (player->readyweapon != wp_fist && player->pendingweapon == wp_nochange)', ['BERMID', 'BERMIDR'],
+                  'berserk leaves a weapon change under way alone'),
+    'invthrust': G.v('p_inter.c', 806, 'if (inflictor',
+                     'if (inflictor && !(target->player && target->player->powers[pw_invulnerability])', ['INVHIT'],
+                     'an invulnerable player is not pushed (no thrust, no fall-forward draw)'),
+    'deadstr': G.v('p_user.c', 187, 'P_MovePsprites (player);',
+                   'P_MovePsprites (player); if (player->powers[pw_strength]) player->powers[pw_strength]++;', ['BERDIE'],
+                   'strength counts up while dead'),
+    'deadmap': G.v('p_user.c', 187, 'P_MovePsprites (player);', 'P_MovePsprites (player); player->fixedcolormap = 0;',
+                   ['BERDIE'], 'a dead player\'s colour map is cleared'),
 }
 # The player fields whose changes a NEW item's facts list (printed, not pinned).
 FACTS = ('ammo0', 'ammo2', 'readyweapon', 'pendingweapon', 'ps0state', 'extralight', 'message', 'bonuscount',
-         'card0', 'card1', 'card2', 'card3', 'card4', 'card5')
+         'card0', 'card1', 'card2', 'card3', 'card4', 'card5', 'health', 'damagecount', 'pw0', 'pw1', 'pw5',
+         'fixedcolormap', 'playerstate')
 BUILDS = ('strict', 'overflow', 'address')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
 

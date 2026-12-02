@@ -8,7 +8,11 @@ registered and in retail (ruling R3); then the backpack's cells from 0 with the 
 of each type in order, the cell clip switching to the rifle) and a second rifle picked up with cells in hand and the
 rifle ready (no switch; taken for its cells). Step 3 (skull keys): the locks 32, 28, 27 and 33 refused without their
 colour (PD_*K and sfx_oof, p_doors.c:369-410) and opened by its skull, a second skull of a held colour picked up (no
-message, p_inter.c:444-466), and a card of a colour whose skull is held.
+message, p_inter.c:444-466), and a card of a colour whose skull is held. Step 4 (berserk and invulnerability): key 1
+toggling the fist and the chainsaw while strength is set (p_user.c:290-296); berserk picked up during a weapon change, during
+one away from the fist and with the fist ready (p_inter.c:495-502); an invulnerable player at 20 health bitten, shot and
+blasted from below (the thrust and the fall-forward draw before the invulnerability test, p_inter.c:806-852); a player who
+dies holding berserk and the light visor (P_DeathThink returns before the counters and the colour map, p_user.c:258-262).
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
@@ -79,7 +83,52 @@ def key_red():
     return locks('keyred', [33], [(232, 40, WAD.REDSKULL), (352, 0, WAD.REDCARD), (480, 0, WAD.REDSKULL)])
 
 
-ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}, 'w31k': {'E2M1': key_lock, 'E2M2': key_red}}
+CHAINSAW, LIGHTAMP = 2005, 2045
+
+
+def ber_toggle():
+    """BERTOGL: the chainsaw at x 32 and the berserk pack at 192 down a corridor."""
+    return WAD.corridor('bertogl', [(32, 0, WAD.E, CHAINSAW), (192, 0, WAD.E, WAD.BERSERK)])
+
+
+def ber_mid():
+    """BERMID, BERMIDR: the shotgun at the player's feet, then berserk packs at x 96, 256 and 704."""
+    return WAD.corridor('bermid', [(16, 0, WAD.E, WAD.SHOTGUN), (96, 0, WAD.E, WAD.BERSERK), (256, 0, WAD.E, WAD.BERSERK),
+                                   (704, 0, WAD.E, WAD.BERSERK)])
+
+
+def inv_hit():
+    """INVHIT: the player on a pillar 72 high and 32 square, a 20-damage floor (special 16), against the west wall of a
+    pit at floor 0; its lines block (ML_BLOCKING), so every thrust keeps the player on it, 72 above whatever hits
+    him, and a monster below bites over the line; invulnerability on the pillar, taken by a nudge the lines refuse
+    (P_CheckPosition touches things before it checks lines, p_map.c:418-433);
+    a barrel in the line of fire at x 160 and a second in a niche of the pit's south wall (x 96 to 128), whose blast
+    reaches the pillar with 21 to 39 damage; around a corner to the north-east (out of sight) a demon and an imp."""
+    p = WAD.Room('invhit', wall='M5WALLE')
+    pillar = WAD.hall(p, 'PILLAR', -16, 16, -16, 16, floor=72, ceil=200, special=16, fpic='NUKAGE1')
+    pit = p.sector('PIT', [(-16, -64, 384, -16), (-16, 16, 384, 64), (16, -16, 384, 16)], ceil=200, light=192,
+                   fpic='M5FLAT1', cpic='M5FLAT2')
+    WAD.hall(p, 'NICHE', 96, 128, -80, -64, ceil=200)
+    WAD.hall(p, 'SIDE', 256, 384, 64, 256, ceil=200)
+    for a, b in ((pillar, pit), (pit, pillar)):
+        p.style(a, b, flags=WAD.ML_BLOCKING)
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    p.thing(0, 0, WAD.E, WAD.INVUL)
+    p.thing(160, 0, WAD.E, WAD.BARREL)
+    p.thing(112, -70, WAD.E, WAD.BARREL)
+    p.thing(288, 192, WAD.SO, WAD.DEMON)
+    p.thing(352, 224, WAD.SO, WAD.IMP)
+    return p
+
+
+def ber_die():
+    """BERDIE: berserk at x 32, the light visor at 64, then a 20-damage strip (special 16) from x 96."""
+    return WAD.corridor('berdie', [(32, 0, WAD.E, WAD.BERSERK), (64, 0, WAD.E, LIGHTAMP)],
+                        extra=lambda p, s: WAD.hall(p, 'PIT', 96, 256, -64, 64, special=16, fpic='NUKAGE1'), length=96)
+
+
+ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}, 'w31k': {'E2M1': key_lock, 'E2M2': key_red},
+         'w31p': {'E2M1': ber_toggle, 'E2M2': ber_mid, 'E2M3': inv_hit, 'E2M4': ber_die}}
 # The rifle picked up and raised; fire held past the 40th shot (40 x 3 tics); the pistol up; the cell; fire held past
 # the 20th; the pistol up; the second rifle; key 2, key 6.
 DRY = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
@@ -96,6 +145,18 @@ L, R = ['cmd 4 0 -24 0 0', 'idle 20'], ['cmd 4 0 24 0 0', 'idle 20']
 LOCK = [WALK] + USE + L + USE + ['idle 10'] + R + [WALK] + USE + R + USE + L + L + USE + ['idle 10'] + R + [WALK] + USE \
     + R + USE + ['idle 10'] + L + [WALK, 'idle 10']
 RED = [WALK] + USE + L + USE + ['idle 10'] + R + ['cmd 60 25 0 0 0', 'idle 10']
+# The chainsaw picked up and raised; key 1 (nothing: the chainsaw is ready, no strength); the berserk pack (the fist);
+# key 1 three times (the chainsaw, the fist, the chainsaw).
+KEY1 = ['cmd 1 0 0 0 CHANGE|W0', 'idle 40']
+TOGGLE = ['cmd 3 25 0 0 0', 'idle 35'] + KEY1 + ['cmd 25 25 0 0 0', 'idle 40'] + KEY1 * 3
+# The shotgun raised; key 2 and a run onto the first pack while the shotgun goes down; key 2 with the fist ready and a
+# run onto the second while the fist goes down; key 1 (the fist) and a walk onto the third.
+MID = ['cmd 1 25 0 0 0', 'idle 35', 'cmd 1 50 0 0 CHANGE|W1', 'cmd 10 50 0 0 0', 'idle 45', 'cmd 1 50 0 0 CHANGE|W1',
+       'cmd 14 50 0 0 0', 'idle 45', 'cmd 1 0 0 0 CHANGE|W0', 'idle 40', 'cmd 20 50 0 0 0', 'idle 40']
+# 97 tics on the pillar (four hits of 20: health 20); a nudge onto invulnerability; the pistol at the barrel (which
+# wakes the demon and the imp); then the second barrel's blast, the demon's bites and the imp's fireballs.
+HIT = ['idle 97', 'cmd 1 1 0 0 0', 'cmd 30 0 0 0 ATTACK', 'idle 430']
+DIE = ['cmd 14 25 0 0 0', 'idle 250']
 ITEMS = {
     'PLASDRY': WAD.item(GROUP, 1, DRY, 'the plasma rifle fired dry with fire held, a cell from 0 with the pistol ready, '
                         'fired dry again, a second rifle with 0 cells, keys 2 and 6, registered'),
@@ -106,6 +167,15 @@ ITEMS = {
                         'second blue skull (no message); the yellow card with the yellow skull held; registered'),
     'KEYRED': WAD.item('w31k', 2, RED, 'lock 33 refused without red and opened by the red skull; the red card with the '
                        'red skull held; a second red skull (no message); retail', mode='retail'),
+    'BERTOGL': WAD.item('w31p', 1, TOGGLE, 'key 1 with the chainsaw ready and no strength does nothing; with strength it '
+                        'toggles the fist and the chainsaw; registered'),
+    'BERMID': WAD.item('w31p', 2, MID, 'berserk during a change from the shotgun (the fist replaces it), during a change '
+                       'from the fist (kept) and with the fist ready; registered'),
+    'BERMIDR': WAD.item('w31p', 2, MID, 'the same in retail', mode='retail'),
+    'INVHIT': WAD.item('w31p', 3, HIT, 'an invulnerable player at 20 health blasted by a barrel, bitten by a demon and hit '
+                       'by fireballs from below: thrust and fall-forward draws, no damage; registered'),
+    'BERDIE': WAD.item('w31p', 4, DIE, 'a player killed on a 20-damage floor holding berserk and the light visor: '
+                       'strength, the visor and the colour map frozen at death; registered'),
 }
 
 
