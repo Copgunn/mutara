@@ -466,8 +466,12 @@ impl<'a> Diagnostic<'a> {
     /// version. DSIM47 is DSIM46 with every DSIM46 rule, under policy 31 and the
     /// `PLAYER-MONSTERS-EPISODE2-2-v1` context, plus
     /// `original_player.0.fixed_colormap` (u8, after `original_player.0.backpack`:
-    /// 0, 1 or 32, p_user.c:362-383), except where the wire-31 things widen them
-    /// ([`Self::validate_wire31`]).
+    /// 0, 1 or 32, p_user.c:362-383; 32 only with invulnerability and 1 only with
+    /// the light visor), except where the wire-31 things widen them: the plasma
+    /// rifle (5) as a weapon with its states and flash, invulnerability up to
+    /// 1,050 tics, any nonnegative strength, the skull keys, the messages 31 to 38,
+    /// a carried plasma rifle, those things and the plasma ball as actors, and
+    /// their pickups and decorations in the frame's bounds.
     pub fn decode_episode2_v2(
         bytes: &'a [u8],
         limits: DiagnosticLimits,
