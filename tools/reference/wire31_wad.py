@@ -20,7 +20,11 @@ ceilingz - height with no fit test, p_mobj.c:779-780, 524-525) over a lowering f
 reaches it; hanging bodies under a fast crusher (pushed below their floor, never lifted, p_map.c:550-552, then on it); a solid hanging body that blocks the player at any height (p_map.c:342),
 that a bullet and a blast pass (not MF_SHOOTABLE) and that a fireball explodes on (p_map.c:299-320), with an imp walking
 round another; a player teleported onto a solid hanging body (no telefrag, p_map.c:110-112; stuck in it); one map placing
-all 27 types. Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
+all 27 types. Step 6 (presentation, rendered by tools/reference/wire31_frames.py): the god face beaten by the rampage face
+and the evil grin under the inverse colour map, with a hanging and an animated full-bright decoration and the sky in
+view (st_stuff.c:772-910, r_things.c:578-592, 716-736, r_plane.c:398-404); the berserk tint over its palette steps
+with a damage flash on top, a bonus hidden under it and shown after it, and the radiation suit (st_stuff.c:1000-1040);
+the eight pickup messages in one walk (p_inter.c:447-635). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
 721 are Doom II's sliding doors), so every step 5 item is registered.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
@@ -225,10 +229,54 @@ def all_27():
     return p
 
 
+HEALTHBONUS = 2014
+
+
+def plas_vis():
+    """PLASVIS: PLASFIRE's corridor (e2_wad.py: the rifle at x 32, a deaf zombieman at 512) at light 80, so that a
+    full-bright frame differs from the sector's light."""
+    p = WAD.Room('plasvis', wall='M5WALLE')
+    WAD.hall(p, 'HALL', -64, 1024, light=80)
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    p.thing(32, 0, WAD.E, WAD.PLASMA)
+    p.thing(512, 0, WAD.E, WAD.ZOMBIE, WAD.ALL | WAD.AMBUSH)
+    return p
+
+
+def god_vis():
+    """GODVIS: invulnerability at x 96 and a shotgun at 288 down a hall that opens to the sky (x 384 on, F_SKY1); ahead
+    the solid twitching hanging body 49, the non-solid hanging body 62 and the full-bright animated short blue torch
+    55, off the player's path."""
+    p = WAD.Room('godvis', wall='M5WALLE')
+    WAD.hall(p, 'HALL', -64, 384, -128, 128)
+    WAD.hall(p, 'SKY', 384, 768, -192, 192, ceil=256, cpic='F_SKY1')
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    p.thing(96, 0, WAD.E, WAD.INVUL)
+    p.thing(288, 0, WAD.E, WAD.SHOTGUN)
+    for x, y, kind in ((448, -96, 49), (448, 96, 62), (544, 64, 55)): p.thing(x, y, WAD.E, kind)
+    return p
+
+
+def ber_vis():
+    """BERVIS: berserk at x 32 on a 20-damage strip (special 16) from x 16 to 128, the radiation suit at 256, a health
+    bonus at 320 and a second at 448."""
+    return WAD.corridor('bervis', [(32, 0, WAD.E, WAD.BERSERK), (256, 0, WAD.E, WAD.SUIT), (320, 0, WAD.E, HEALTHBONUS),
+                                   (448, 0, WAD.E, HEALTHBONUS)],
+                        extra=lambda p, s: WAD.hall(p, 'STRIP', 16, 128, -64, 64, special=16, fpic='NUKAGE1'))
+
+
+def msg_vis():
+    """MSGVIS: the eight wire 31 pickups 64 apart: the rifle, a cell, a cell pack, the blue, yellow and red skulls,
+    invulnerability, berserk."""
+    kinds = (WAD.PLASMA, WAD.CELL, WAD.CELLPACK, WAD.BLUESKULL, WAD.YELLOWSKULL, WAD.REDSKULL, WAD.INVUL, WAD.BERSERK)
+    return WAD.corridor('msgvis', [(48 + 64 * k, 0, WAD.E, kind) for k, kind in enumerate(kinds)])
+
+
 ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}, 'w31k': {'E2M1': key_lock, 'E2M2': key_red},
          'w31p': {'E2M1': ber_toggle, 'E2M2': ber_mid, 'E2M3': inv_hit, 'E2M4': ber_die},
          'w31d': {'E2M1': hang_fall, 'E2M2': hang_low, 'E2M3': hang_crush, 'E2M4': hang_shot, 'E2M5': tele_hang,
-                  'E2M6': all_27}}
+                  'E2M6': all_27},
+         'w31v': {'E2M1': god_vis, 'E2M2': ber_vis, 'E2M3': msg_vis, 'E2M4': plas_vis}}
 # The rifle picked up and raised; fire held past the 40th shot (40 x 3 tics); the pistol up; the cell; fire held past
 # the 20th; the pistol up; the second rifle; key 2, key 6.
 DRY = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
@@ -298,14 +346,30 @@ ITEMS = {
                       'and the dead Lost Soul removed; registered'),
 }
 
+# Step 6's rendered items (tools/reference/wire31_frames.py), kept out of ITEMS so that wire31_goldens.py's items are
+# unchanged.
+VISUAL = {
+    'PLASVIS': WAD.item('w31v', 4, ['cmd 3 25 0 0 0', 'idle 30', 'cmd 40 0 0 0 ATTACK', 'idle 40'],
+                        'PLASFIRE\'s walk in a dark corridor: the rifle\'s pickup, flash, ball and burst, the cells and arms '
+                        'digit 6; registered'),
+    'GODVIS': WAD.item('w31v', 1, ['idle 20', 'cmd 8 25 0 0 0', 'cmd 80 0 0 0 ATTACK', 'cmd 30 25 0 0 0', 'idle 30'],
+                       'the god face, beaten by the rampage face and the evil grin, under the inverse colour map with '
+                       'decorations and the sky in view; registered'),
+    'BERVIS': WAD.item('w31v', 2, ['cmd 4 25 0 0 0', 'idle 40', 'cmd 40 25 0 0 0', 'idle 700', 'cmd 16 25 0 0 0',
+                                   'idle 60'],
+                       'the berserk tint over its palette steps, a damage flash on top, bonuses and the radiation suit; '
+                       'registered'),
+    'MSGVIS': WAD.item('w31v', 3, ['cmd 70 25 0 0 0', 'idle 20'], 'the eight wire 31 pickup messages in one walk; registered'),
+}
+
 
 def install():
     """Registers the rooms and items in e2_wad's tables in memory (the module file is not changed); returns a
     function that undoes it."""
-    WAD.ROOMS.update(ROOMS); WAD.ITEMS.update(ITEMS)
+    WAD.ROOMS.update(ROOMS); WAD.ITEMS.update(ITEMS); WAD.ITEMS.update(VISUAL)
     def undo():
         for k in ROOMS: WAD.ROOMS.pop(k)
-        for k in ITEMS: WAD.ITEMS.pop(k)
+        for k in [*ITEMS, *VISUAL]: WAD.ITEMS.pop(k)
     return undo
 
 
@@ -314,7 +378,7 @@ def files():
                                                        for x in [(slot, b'')] + WAD.map_lumps(build())]) for g in ROOMS}
     undo = install()
     try:
-        for name in ITEMS:
+        for name in [*ITEMS, *VISUAL]:
             assert len(name) <= 8, name
             out[f'{name}.lmp'] = WAD.lump(name)[0]
     finally: undo()
@@ -343,7 +407,7 @@ def main():
     if a.check:
         if not INPUTS.exists() or INPUTS.read_text() != text:
             print(f'{INPUTS.relative_to(ROOT)} differs from the regenerated files'); return 1
-        print(f'{len(fs)} generated files match their digests ({len(ITEMS)} items)')
+        print(f'{len(fs)} generated files match their digests ({len(ITEMS) + len(VISUAL)} items)')
         return 0
     INPUTS.write_text(text)
     print(f'wrote {INPUTS.relative_to(ROOT)} ({len(fs)} files)')
