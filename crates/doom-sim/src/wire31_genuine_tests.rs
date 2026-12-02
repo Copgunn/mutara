@@ -719,3 +719,141 @@ fn wires_29_and_30_refuse_the_blocked_plat_at_the_blocked_step() {
         eprintln!("wire {wire}: P22B refused at the blocked step {}", read - 1);
     }
 }
+
+/// A level of `tests/reference/wire31_carry.txt`: its map, load session tic,
+/// start gametic, `P_Random` index, latches after the intermission and captures.
+struct CarryLevel {
+    map: u8,
+    tic: usize,
+    gametic: u64,
+    p_random: u8,
+    latches: (bool, bool),
+    captures: Vec<String>,
+}
+/// A `V` row of CARRY: variant, level, capture, digest.
+type CarryVariant = (String, usize, usize, String);
+/// The two-level item CARRY (`tools/reference/wire31_carry.py`): the item, its
+/// levels and its `V` rows.
+fn carry_golden() -> (Item, Vec<CarryLevel>, Vec<CarryVariant>) {
+    let text = std::fs::read_to_string(repo("tests/reference/wire31_carry.txt")).expect("golden");
+    let mut lines = text.lines();
+    assert_eq!(lines.next(), Some("#schema,DOOM-WIRE31-CARRY-v1"));
+    let (mut item, mut levels, mut variants) = (None, Vec::<CarryLevel>::new(), Vec::new());
+    for line in lines.filter(|l| !l.starts_with('#')) {
+        let f: Vec<&str> = line.split(',').collect();
+        let int = |k: usize| f[k].parse::<usize>().expect(line);
+        match f[0] {
+            "I" => {
+                item = Some(Item {
+                    name: f[1].to_owned(),
+                    mode: GameMode::Registered,
+                    map: 1,
+                    skill: SKILLS[int(3)],
+                    run_captures: int(5),
+                    wads: f[7].split(';').map(str::to_owned).collect(),
+                    captures: Vec::new(),
+                });
+                assert_eq!(f[2], "registered");
+            }
+            "L" => levels.push(CarryLevel {
+                map: int(3) as u8,
+                tic: int(4),
+                gametic: int(5) as u64,
+                p_random: int(6) as u8,
+                latches: (f[7] == "1", f[8] == "1"),
+                captures: Vec::new(),
+            }),
+            "C" => levels[int(2)].captures.push(f[4].to_owned()),
+            "V" => variants.push((f[1].to_owned(), int(3), int(4), f[5].to_owned())),
+            _ => panic!("row {line}"),
+        }
+    }
+    (item.expect("an I row"), levels, variants)
+}
+
+/// CARRY in the port, level by level: the captures of E2M1 to its exit (the
+/// next tic refused with `LevelExited`), then E2M2 loaded with
+/// [`Simulation::level_finish`]'s carried start (its `P_Random` index must be
+/// the genuine load's) and its captures; `plant` changes the second level's
+/// player after the load. The latches are the genuine ones after the
+/// intermission (`WI_checkForAccelerate`, wi_stuff.c, the session's): a
+/// declared projection.
+fn carry_play(plant: impl Fn(&mut Simulation, &Simulation)) -> [Vec<String>; 2] {
+    let (item, levels, _) = carry_golden();
+    let none = TicCommand::default();
+    let (s, commands) = load(&item, 31, 1, LevelStart::NewGame, 0);
+    let mut s = s.expect("E2M1 loads");
+    let mut first = vec![checked(&s)];
+    for c in &commands[..levels[0].captures.len()] {
+        match s.advance([*c, none, none, none]) {
+            Ok(()) => first.push(checked(&s)),
+            Err(e) => {
+                assert_eq!(e, SimError::LevelExited);
+                break;
+            }
+        }
+    }
+    assert_eq!(
+        first.len(),
+        levels[0].captures.len(),
+        "E2M1 exits after its last capture"
+    );
+    let mut carried = s.level_finish().expect("finish").carried.expect("alive");
+    assert_eq!(
+        carried.p_random, levels[1].p_random,
+        "the load's P_Random index"
+    );
+    (carried.attack_down, carried.use_down) = levels[1].latches;
+    let start = LevelStart::Carried(carried);
+    let (next, _) = load(&item, 31, levels[1].map, start, levels[1].gametic);
+    let mut next = next.expect("E2M2 loads with the carried start");
+    plant(&mut next, &s);
+    let mut second = vec![checked(&next)];
+    for c in &commands[levels[1].tic..levels[1].tic + levels[1].captures.len() - 1] {
+        next.advance([*c, none, none, none]).expect("an E2M2 tic");
+        second.push(checked(&next));
+    }
+    [first, second]
+}
+
+/// Leaving a level with powers, a key and the plasma rifle
+/// (`G_PlayerFinishLevel`, g_game.c:779-792; `P_SpawnPlayer`,
+/// p_mobj.c:675-683): CARRY equals the genuine engine at every capture of both
+/// levels, so E2M2 starts with the rifle ready, the cells, ammunition and health
+/// kept and invulnerability, strength, the blue skull, the colour map and
+/// extralight cleared. A port that keeps strength (`keepstr`, g_game.c:785) or
+/// the keys (`keepcard`, 786) across the exit, built here by giving the loaded
+/// player the first level's value, is caught at the variant's capture.
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn carry_equals_the_genuine_engine_across_the_exit() {
+    let (_, levels, variants) = carry_golden();
+    let got = carry_play(|_, _| {});
+    for (k, (got, level)) in got.iter().zip(&levels).enumerate() {
+        assert_eq!(got, &level.captures, "level {k}");
+        eprintln!("CARRY level {k}: {} captures equal", got.len());
+    }
+    let powers = |s: &Simulation| s.original_player.as_ref().and_then(|p| p.powers);
+    for (name, level, k, digest) in &variants {
+        let got = carry_play(|next: &mut Simulation, before: &Simulation| {
+            let (was, now) = (powers(before).expect("powers"), &mut next.original_player);
+            let now = now
+                .as_mut()
+                .and_then(|p| p.powers.as_mut())
+                .expect("powers");
+            match name.as_str() {
+                "keepstr" => now.powers[1] = was.powers[1],
+                _ => now.cards = was.cards,
+            }
+        });
+        let first = got.iter().zip(&levels).enumerate().find_map(|(l, (g, w))| {
+            g.iter()
+                .zip(&w.captures)
+                .position(|(a, b)| a != b)
+                .map(|j| (l, j))
+        });
+        assert_eq!(first, Some((*level, *k)), "{name}");
+        assert_eq!(got[*level][*k], *digest, "{name}: the variant's capture");
+        eprintln!("planted {name}: CARRY caught at level {level} capture {k}");
+    }
+}
