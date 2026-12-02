@@ -1163,6 +1163,22 @@ Written on 2026-12-02 (America/Los_Angeles) at the start of pull request 3 (wire
 - *Evidence:* run, local: all 29 items of `wire31_state.txt` (7,895 captures) equal the genuine engine at every capture and every Rust capture is read by the `DSIM` 47 reader; `ALL27` places the 27 types (planted `twitch`, info.c:1025, caught at capture 1); `HANGING`, `HANGDOOR`, `DEADSOUL` run whole and their planted `spawnceil`, `hangfloor` and `soulnull` are caught at captures 0, 25 and 5 (`soulnull`'s loop is also refused by the reader); `HANGSHOT` and `TELEHANG` cover a solid body blocking the player at any height, bullets and a blast passing it, fireballs exploding on another, an imp walking round it and a player teleported onto one (planted `misspass` and `solidpass` caught at 209, 20 and 52); Rust-only `the_dsim47_reader_holds_the_decorations`.
 - *Sign-off:* pending.
 
+**L10. Episode 2 in the renderer for wire 31's frames, with the sky by game mode.**
+- *C:* `G_InitNew` sets `skytexture` to `SKY2` for episode 2 (g_game.c:1466-1478); `G_DoLoadLevel` then, when `gamemode` equals `commercial`, `pack_tnt` or `pack_plut`, sets `SKY3` and, below map 12, `SKY1` (g_game.c:458-468). `retail` and `pack_plut` are both 3 in their enums (doomdef.h:38-57), so a retail game's Episode 2 has the sky `SKY1` (Q-g_game-458). Shareware never reaches episode 2 (g_game.c:1393-1397). No other presentation file read in this step (r_things.c, r_plane.c, r_data.c, st_stuff.c's palette, face, arms and key boxes, hu_stuff.c's messages) reads `gamemode` outside the cheats, the chat and the automap title.
+- *Original:* registered and retail Episode 2 differ on screen only in the sky.
+- *Port:* `Level::load` still refuses any episode but 1 (`ResourceError::SkyEpisode`), so the session and doom-play are unchanged; `Level::load_episode2` (the same body) and `Resources::select_episode2_sky` (`SKY2`, in retail `SKY3` looked up and then `SKY1`, shareware refused) serve wire 31's frame comparisons only. The tic's sound draws of `M_Random` are taken from the genuine Q row, a declared fixture projection as `tests/m6a_display.rs` takes them (doom-sound depends on doom-render, and the session's Episode 2 is pull request 5's).
+- *Why:* the session's episode choice, its saved state and its music are pull request 5's; the frame comparisons need only the level, the sky and the display.
+- *Evidence:* run, local and in CI: `wire31_frames_tests` compares all 2,567 frames of nine items (`E2START`, `E2STARTR`, `KEYBOTH`, `INVUL`, `PLASVIS`, `ALL27`, `GODVIS`, `BERVIS`, `MSGVIS`) with the genuine streams of `tools/reference/wire31_frames.py` (four pinned to `e2_genuine.txt`); the planted `sky2` and `plut` are caught at tic 0 of `E2START` and `E2STARTR`, and ten other presentation faults at their variants' frames (13 rows).
+- *Sign-off:* pending.
+
+**L11. A display state holding a wire 31 message.**
+- *C:* `player->message` points at one of the `d_englsh.h` texts; the eight wire 31 pickups set `GOTPLASMA`, `GOTCELL`, `GOTCELLBOX`, the three skull texts, `GOTINVUL` and `GOTBERSERK` (p_inter.c:447-633; d_englsh.h:92-97, 108-109, 118).
+- *Original:* no saved display state exists; the message is a pointer.
+- *Port:* the display shows the eight texts (`hu_stuff::message_text`). The `DDSP` display state's message table (`ALL_MESSAGES`, 31 entries) is not extended: a state whose stored message is one of the eight encodes its code and is refused at decode as `StateDecodeError::Invalid("stored")`. No format changes; a session that saves Episode 2 is pull request 5's, which extends the table under a new version.
+- *Why:* extending the table now would change a frozen format's accepted set without a version; a typed refusal cannot pass for a restored state.
+- *Evidence:* run, local and in CI: at the end of each of the nine items `wire31_frames_tests` encodes the state and requires the refusal exactly when the stored message is a wire 31 one.
+- *Sign-off:* pending.
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.
