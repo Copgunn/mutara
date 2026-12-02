@@ -1099,6 +1099,14 @@ Written on 2026-12-02 (America/Los_Angeles) at the start of pull request 3 (wire
 - *Evidence:* run, local (not committed): all 2,648 genuine-encoded `DSIM` 47 captures of the 13 items are read; Rust-only `wire31_tests` cover the reader's own rules.
 - *Sign-off:* pending.
 
+**L2. How `DSIM` 47 records `A_FirePlasma`'s flash draw.**
+- *C:* `A_FirePlasma` takes a cell, then sets the flash to `flashstate + (P_Random() & 1)` before `P_SpawnPlayerMissile (MT_PLASMA)` (p_pspr.c:577-589); the draw is a gameplay `P_Random`.
+- *Original:* the draw moves the random index; nothing records it.
+- *Port:* the draw is recorded as the weapon event "random" (`WeaponEvent::Random`) with kind 0 and the drawn value, the form the fist's damage draw already uses (kind 0, `weapons::punch_shot`); the `DSIM` 47 reader admits it as it admits that one (kinds 0 to 2). No event kind and no format field is added.
+- *Why:* events are evidence the reader checks for shape, not part of the state digest compared with the genuine engine (`wire31_genuine_tests::checked` keeps only the sound events); a new kind would widen the event vocabulary that `DSIM` 47 fixed at step 1.
+- *Evidence:* run, local: `PLASFIRE`, `PLASOUT`, `PLASKEY`, `PLASDRY`, `PLASDRYR` and `PLASPACK` equal the genuine engine at every capture, and every Rust capture is read by the `DSIM` 47 reader; the planted fault `plasflash` (no draw) is caught at capture 45 of `PLASFIRE`, the variant's capture.
+- *Sign-off:* pending.
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.
