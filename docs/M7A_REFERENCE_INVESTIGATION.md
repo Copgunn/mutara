@@ -1072,6 +1072,25 @@ proves with genuine items in both. Three rows stand on a refusal of the profile 
 episode 1's rule (boss.rs), which is right for E1M8 and wrong for E2M8 only if a caller loads E2M8 under wire 30; the harness
 asserts map is not 8 (J12).
 
+### Wire 31: step plan, and choices taken without a ruling (L1 onward)
+
+Written on 2026-12-02 (America/Los_Angeles) at the start of pull request 3 (wire 31, "Things"), from master `27cfea84`, before any code. The scope is [§10](#10-step-plan-and-size)'s "Pull request 3, wire 31"; everything the original does in that scope is in. Wires 1 to 30 and their formats are frozen. A choice the rulings do not cover is written below as a numbered decision with the prefix L (K, D, R and J are taken) **when it is taken**, with its C citation, for the owner's sign-off at the final report; a choice that would change a format, a frozen wire or a ruling stops the work instead.
+
+**Step plan.** Each step is compared with the genuine engine on synthetic items before the next and reaches the pull request's branch only when every gate passes.
+
+| Step | What | Evidence it owes |
+| ---: | --- | --- |
+| 1 | The profile (policy 31, wire 30's successor), `DSIM` 47 with every field steps 2 to 7 need decided before any capture is pinned (cells and the rifle, the six cards, the powers and the fixed colour map, the new thing types and a hanging thing's height, pickup message codes), its independent encoder over the `e2` dumps and the golden file; temporary typed refusals for what later steps build | the 13 Phase 1 items of this scope projected and their `V` rows caught by the encoder; the reader reads every genuine capture; a self-test that the comparison can fail |
+| 2 | Cells (2047, 17, the backpack's share), the plasma rifle (2004): pickup, key 6, `A_FirePlasma`, `MT_PLASMA`, the refire and flash, `P_CheckAmmo`'s whole order with its mode reads (p_pspr.c:161-240, p_user.c:307-318) | `PLASFIRE`, `PLASOUT`, `PLASKEY`, `CELLS2`, `CELLS4`, `CELLS0` and their faults; new items for what Phase 1 left out: the rifle run out of cells with fire held, the switch on cells from 0, a second rifle; registered and retail where they differ |
+| 3 | Skull keys held, in the state and the reader (38, 39, 40); a held key picked up again (Q-p_inter-421b) | `KEYSKULL`, `KEYBOTH` and their faults; new items for the locks 27, 28, 32 and 33 and a second skull of a held colour |
+| 4 | Berserk (2023) and invulnerability (2022): the powers in the state, `A_Punch`, the fist and chainsaw toggle, damage under invulnerability, the fixed colour map and the palette in play | `BERSERK`, `INVUL` and their faults; new items for the toggle (Q-p_user-290) and the mid-change case (Q-p_inter-499) |
+| 5 | Decorations: the 27 types in the lists, thing 23's removal, hanging things (spawn at the ceiling, `P_ZMovement` every tic, pushed down by a ceiling) and the load fit rule for them | `HANGING`, `HANGDOOR`, `DEADSOUL` and their faults; a new item for a moving floor under a fallen hanging thing |
+| 6 | Presentation: the new sprites (our own art), the eight pickup messages, the status bar (arms digit 6, cells, skull boxes, the god face, the berserk tint), the inverse colour map | the rendered items' frames (`KEYBOTH`, `INVUL`) against the Rust frames; a picture or animation from a committed script |
+| 7 | Carried over (J14): under wire 31 plats 20 and 22 refuse at the first read of the never-written `low` | one new genuine item with its planted fault; wires 23 to 30 keep H7 |
+| 8 | Fuzz for the new reader, mutation testing in two passes, the independent read, the documents (the quirk rows, the roadmap's stricter-rule list, the `gamemode` census rows that wire 31 owns) and the record `docs/validation/WIRE31.md` | the record's figures from a fresh work folder at the final code |
+
+**Choices taken (L).** None yet.
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.
