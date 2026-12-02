@@ -1354,7 +1354,10 @@ impl<'a> Diagnostic<'a> {
                         ]
                         .into_iter()
                         // DSIM47: wire 31's cells, rifle, plasma ball, skull keys,
-                        // invulnerability and berserk.
+                        // invulnerability and berserk, and the decorations whose
+                        // spawn state loops (things 29, 36, 41, 45, 55, 56, 57,
+                        // 49 and 63; the others hold -1 tics, and thing 23's
+                        // S_NULL is the removal above).
                         .chain(
                             self.things
                                 .then_some([
@@ -1367,6 +1370,15 @@ impl<'a> Diagnostic<'a> {
                                     OriginalActorType::MT_MISC8,
                                     OriginalActorType::MT_INV,
                                     OriginalActorType::MT_MISC13,
+                                    OriginalActorType::MT_MISC73,
+                                    OriginalActorType::MT_MISC37,
+                                    OriginalActorType::MT_MISC38,
+                                    OriginalActorType::MT_MISC42,
+                                    OriginalActorType::MT_MISC44,
+                                    OriginalActorType::MT_MISC45,
+                                    OriginalActorType::MT_MISC46,
+                                    OriginalActorType::MT_MISC51,
+                                    OriginalActorType::MT_MISC60,
                                 ])
                                 .into_iter()
                                 .flatten(),
