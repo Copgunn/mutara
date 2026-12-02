@@ -464,6 +464,22 @@ impl Resources {
         Ok(res)
     }
 
+    /// `skytexture` for Episode 2 (wire 31; the session's episode is pull request 5's):
+    /// `G_InitNew` looks up `SKY2` (g_game.c:1466-1478); `G_DoLoadLevel` then, in retail (equal to
+    /// `pack_plut`, doomdef.h:38-57), looks up `SKY3` and below map 12 `SKY1` (g_game.c:458-468;
+    /// Q-g_game-458). Shareware has no episode 2 (g_game.c:1393-1397).
+    pub fn select_episode2_sky(&mut self, mode: GameMode) -> Result<(), ResourceError> {
+        if mode == GameMode::Shareware {
+            return Err(ResourceError::SkyEpisode(2));
+        }
+        self.skytexture = self.texture_num_for_name(b"SKY2")?;
+        if mode == GameMode::Retail {
+            self.texture_num_for_name(b"SKY3")?;
+            self.skytexture = self.texture_num_for_name(b"SKY1")?;
+        }
+        Ok(())
+    }
+
     /// The global lump list.
     pub fn directory(&self) -> &LumpDirectory {
         &self.dir

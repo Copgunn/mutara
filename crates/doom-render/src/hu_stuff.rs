@@ -61,6 +61,8 @@ pub fn message_text(m: PickupMessage) -> Option<Message> {
         P::YellowKeyNeeded => (39, "You need a yellow key to open this door"),
         P::RedKeyNeeded => (40, "You need a red key to open this door"),
         P::Turbo => (41, "Green:  is turbo!"),
+        // Wire 31: the texts of d_englsh.h:92-97, 108-109 and 118, set at p_inter.c:447, 455,
+        // 463, 491, 498, 568, 574 and 633.
         P::Plasma => (35, "You got the plasma gun!"),
         P::Cell => (26, "Picked up an energy cell."),
         P::CellBox => (27, "Picked up an energy cell pack."),
