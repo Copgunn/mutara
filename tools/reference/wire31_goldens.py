@@ -13,7 +13,7 @@ cells" and "Keys, powers and decorations"), then the NEW items of tools/referenc
 dry, a cell and a second rifle from 0 cells, keys 2 and 6, in registered and retail), registered in e2_wad's tables in
 memory (wire31_wad.install); step 3 adds KEYLOCK and KEYRED (the skull keys at the locks), step 4 BERTOGL, BERMID,
 BERMIDR, INVHIT and BERDIE (berserk and invulnerability), step 5 HANGFALL, HANGLOW, HANGCRSH, HANGSHOT, TELEHANG and
-ALL27 (the decorations). A NEW item has no e2_genuine.txt row: it runs in the strict, overflow and address builds
+ALL27 (the decorations), step 7 P20B, P20R and P22B (plats 20 and 22 blocked, decision J14, with T rows). A NEW item has no e2_genuine.txt row: it runs in the strict, overflow and address builds
 (each with wire 30's observer), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS
 (place `w31`), each of which must differ over DSIM47. Each run's captures (the load dump and every session tic) are projected
 by the DSIM47 encoder. V rows: every e2_genuine.txt V row of these items, its variant rebuilt (e2_build.variant over
@@ -103,7 +103,14 @@ NEW_VARIANTS = {
                      'PIT_CheckThing lets a mover pass every solid thing'),
     'twitch': G.v('info.c', 1025, '{SPR_GOR1,1,15,', '{SPR_GOR1,1,14,', ['ALL27'], 'S_BLOODYTWITCH2 lasts 14 tics'),
     'meat2h': G.v('info.c', 3778, '84*FRACUNIT', '68*FRACUNIT', ['ALL27'], 'MT_MISC52 (thing 50) 68 high'),
+    'plat20up': G.v('p_plats.c', 73, 'if (res == crushed && (!plat->crush))',
+                    'if (res == crushed && (!plat->crush) && plat->type != raiseToNearestAndChange)', ['P20B', 'P20R', 'P22B'],
+                    'a blocked raiseToNearestAndChange plat keeps going up'),
 }
+# The session tic at which a wire 31 port must refuse (T rows), read from the strict run's dumps by wire30_goldens.pin
+# (read-only): plat_lowered:S, the first dump whose plat lowers sector S's floor (the down step reading low,
+# p_plats.c:108-109).
+PINS = {'P20B': ('plat_lowered', 3), 'P20R': ('plat_lowered', 3), 'P22B': ('plat_lowered', 3)}
 # The player fields whose changes a NEW item's facts list (printed, not pinned).
 FACTS = ('ammo0', 'ammo2', 'readyweapon', 'pendingweapon', 'ps0state', 'extralight', 'message', 'bonuscount',
          'card0', 'card1', 'card2', 'card3', 'card4', 'card5', 'health', 'damagecount', 'pw0', 'pw1', 'pw5',
@@ -172,9 +179,12 @@ def new_record(name, bins, inputs, work):
     except L.ProjectionError as e: sys.exit(f'{name}: the DSIM47 encoder refused: {e.kind} at level tic {e.tic}: {e.text}')
     dumps = [L.Dump(str(s['dumps'] / n)) for n in s['names']]
     facts = {f: G.series(dumps, ('P', f), {}, 12) for f in FACTS}
+    if name in PINS: facts.update({f: G.series(dumps, ('S', PINS[name][1], f), {}, 6) for f in ('floorheight', 'floorpic')})
+    pin = (W30G.pin(dumps, *PINS[name]), '%s:%s' % PINS[name]) if name in PINS else None
     shutil.rmtree(work / 'runs', ignore_errors=True)
     return dict(name=name, mode=W30G.game_mode(s), map=data[3], skill=data[1], tics=tics, run_captures=len(s['digests']),
-                dumps=sha(''.join(s['digests'])), captures=caps, mapg=mapg, wads=';'.join(WAD.wads(name)), facts=facts)
+                dumps=sha(''.join(s['digests'])), captures=caps, mapg=mapg, wads=';'.join(WAD.wads(name)), facts=facts,
+                pin=pin)
 
 
 def variant_rows(work, cc, inputs, recs):
@@ -220,7 +230,9 @@ def state_text(recs, variants):
             'e2_genuine.txt; a capture variant differs over DSIM47 at that capture; a frames variant is - , every capture equal)',
             '#new,the items after the first 13 are tools/reference/wire31_wad.py\'s (digests in tests/reference/wire31_inputs.txt): '
             'dumps_sha256 is their strict run\'s, the overflow and address runs identical; their V rows have e2_place w31 '
-            '(wire31_goldens.NEW_VARIANTS)']
+            '(wire31_goldens.NEW_VARIANTS)',
+            '#columns,T,item,refusal_tic,fact (the session tic at which a wire 31 port must refuse, read from the strict '
+            'run\'s dumps, wire31_goldens.PINS: plat_lowered:S the first whose plat lowers sector S\'s floor)']
     rows = []
     for r in recs:
         seq = sha(b''.join(bytes.fromhex(c) for c in r['captures']))
@@ -228,6 +240,7 @@ def state_text(recs, variants):
                     f"{len(r['captures'])},{r['wads']},{r['mapg']},{seq}")
         rows += [f"C,{r['name']},{j},{d}" for j, d in enumerate(r['captures'])]
     rows += [f'V,{v},{n},{p},{k},{d}' for v, n, p, k, d in variants]
+    rows += [f"T,{r['name']},{r['pin'][0]},{r['pin'][1]}" for r in recs if r.get('pin')]
     return '\n'.join(head + rows) + '\n'
 
 

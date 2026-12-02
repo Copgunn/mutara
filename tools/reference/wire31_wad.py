@@ -24,7 +24,8 @@ all 27 types. Step 6 (presentation, rendered by tools/reference/wire31_frames.py
 and the evil grin under the inverse colour map, with a hanging and an animated full-bright decoration and the sky in
 view (st_stuff.c:772-910, r_things.c:578-592, 716-736, r_plane.c:398-404); the berserk tint over its palette steps
 with a damage flash on top, a bonus hidden under it and shown after it, and the radiation suit (st_stuff.c:1000-1040);
-the eight pickup messages in one walk (p_inter.c:447-635). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
+the eight pickup messages in one walk (p_inter.c:447-635). Step 7 (decision J14): an S1 20 and a W1 22 plat blocked on
+its way up, the 20 also parked by a WR 89 and restarted by a WR 87 (p_plats.c:52-129, 185-195, 258-286). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
 721 are Doom II's sliding doors), so every step 5 item is registered.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
@@ -272,11 +273,39 @@ def msg_vis():
     return WAD.corridor('msgvis', [(48 + 64 * k, 0, WAD.E, kind) for k, kind in enumerate(kinds)])
 
 
+def plat20(name, switch):
+    """P20B, P20R (switch, S1 20) and P22B (W1 22): wire 30's PLAT14 room (tools/reference/wire30_wad.py) with a ledge
+    at floor 32 north of the plat (sector 3, 64 high, tag 1), so raiseToNearestAndChange's high is 32 (p_plats.c:185-195,
+    P_FindNextHighestFloor); a barrel (42 high) blocks the rise at 22.5, the crushed step turns the plat down (73-79)
+    toward `low`, which EV_DoPlat never writes for this type (the driver's ZeroFill gives 0), read by the next down step
+    (108-109). With the switch, a WR 89 (tag 1) west of it parks the plat (273-286) and a WR 87 further west restarts it
+    (153-158, 258-271); without it, a W1 22 line at x 160 starts the plat as the player walks west."""
+    p = WAD.Room(name, wall='M5WALLA')
+    if switch:
+        a = WAD.hall(p, 'HALL', 48, 256, -128, 128, fpic='M5FLAT6')
+        b = WAD.hall(p, 'HALL2', -192, 48, -128, 128)
+        c = WAD.hall(p, 'HALL3', -448, -192, -128, 128)
+        p.special(a, b, (48, 0), 89, 1)
+        p.special(b, c, (-192, 0), 87, 1)
+        p.switch(a, (256, 0), 20, 1)
+    else:
+        a = WAD.hall(p, 'HALL', 160, 256, -128, 128, fpic='M5FLAT6')
+        b = WAD.hall(p, 'HALL2', -64, 160, -128, 128)
+        p.special(a, b, (160, 0), 22, 1)
+        WAD.hall(p, 'HALL3', -192, -64, -128, 128)
+    WAD.hall(p, 'PLAT', 64, 192, 128, 256, ceil=64, tag=1)
+    WAD.hall(p, 'LEDGE', 64, 192, 256, 320, floor=32, ceil=96)
+    p.thing(208, 0, WAD.E, WAD.PLAYER)
+    p.thing(128, 192, WAD.E, WAD.BARREL)
+    return p
+
+
 ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}, 'w31k': {'E2M1': key_lock, 'E2M2': key_red},
          'w31p': {'E2M1': ber_toggle, 'E2M2': ber_mid, 'E2M3': inv_hit, 'E2M4': ber_die},
          'w31d': {'E2M1': hang_fall, 'E2M2': hang_low, 'E2M3': hang_crush, 'E2M4': hang_shot, 'E2M5': tele_hang,
                   'E2M6': all_27},
-         'w31v': {'E2M1': god_vis, 'E2M2': ber_vis, 'E2M3': msg_vis, 'E2M4': plas_vis}}
+         'w31v': {'E2M1': god_vis, 'E2M2': ber_vis, 'E2M3': msg_vis, 'E2M4': plas_vis},
+         'w31j': {'E2M1': lambda: plat20('plat20', True), 'E2M2': lambda: plat20('plat22', False)}}
 # The rifle picked up and raised; fire held past the 40th shot (40 x 3 tics); the pistol up; the cell; fire held past
 # the 20th; the pistol up; the second rifle; key 2, key 6.
 DRY = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
@@ -313,6 +342,9 @@ SHOT = ['cmd 20 25 0 0 0', 'cmd 40 25 0 0 ATTACK', 'idle 400']
 # Across the teleport line; then forward, a strafe and a turn on the landing.
 TELE = ['cmd 30 25 0 0 0', 'idle 20', 'cmd 20 25 0 0 0', 'cmd 20 0 24 0 0', 'cmd 10 0 0 8 0', 'cmd 20 25 0 0 0',
         'idle 10']
+# Wire 30's P14B and P14R walks (wire30_wad.py): the press, then (R) the 89 crossed in the tic after the blocked step
+# and the 87 later; each ends while the plat still goes down (decision J20).
+P20WALK = ['idle 2', 'cmd 1 0 0 0 USE', 'idle 16', 'cmd 30 -25 0 0 0', 'cmd 30 -25 0 0 0', 'idle 20']
 ITEMS = {
     'PLASDRY': WAD.item(GROUP, 1, DRY, 'the plasma rifle fired dry with fire held, a cell from 0 with the pistol ready, '
                         'fired dry again, a second rifle with 0 cells, keys 2 and 6, registered'),
@@ -344,6 +376,12 @@ ITEMS = {
                          'registered'),
     'ALL27': WAD.item('w31d', 6, ['idle 100'], 'the 27 decoration types on one map: spawn heights, the animated loops '
                       'and the dead Lost Soul removed; registered'),
+    'P20B': WAD.item('w31j', 1, ['idle 2', 'cmd 1 0 0 0 USE', 'idle 80'], 'an S1 20 plat blocked by a barrel turns down '
+                     'toward its never-written low (Q-p_plats-185, decision J14); registered'),
+    'P20R': WAD.item('w31j', 1, P20WALK, 'the same, parked by a WR 89 in the tic after the blocked step and restarted by '
+                     'a WR 87: its down step reads low; registered'),
+    'P22B': WAD.item('w31j', 2, ['cmd 10 -25 0 0 0', 'idle 80'], 'a W1 22 plat blocked by a barrel turns down toward its '
+                     'never-written low; retail', mode='retail'),
 }
 
 # Step 6's rendered items (tools/reference/wire31_frames.py), kept out of ITEMS so that wire31_goldens.py's items are

@@ -98,6 +98,7 @@ fn golden() -> (Vec<Item>, Vec<Variant>) {
                 f[4].parse().ok(),
                 f[5].to_owned(),
             )),
+            "T" => {}
             _ => panic!("row {line}"),
         }
     }
@@ -263,8 +264,13 @@ fn play_with(item: &Item, take: fn(&Simulation) -> String) -> (End, Vec<String>,
     (end, digests, difference)
 }
 
-/// Each item's end at step 5: every item runs whole.
-const EXPECTED: [(&str, End); 29] = [
+/// A [`MapScaleError::PlatBlocked`] refusal at session tic `tic`.
+const fn blocked(tic: usize) -> End {
+    End::Tic(tic, SimError::MapScale(MapScaleError::PlatBlocked))
+}
+/// Each item's end: every item runs whole but the blocked plats 20 and 22,
+/// refused at the blocked step (decision H7).
+const EXPECTED: [(&str, End); 32] = [
     ("PLASFIRE", End::Whole),
     ("PLASOUT", End::Whole),
     ("PLASKEY", End::Whole),
@@ -294,6 +300,9 @@ const EXPECTED: [(&str, End); 29] = [
     ("HANGSHOT", End::Whole),
     ("TELEHANG", End::Whole),
     ("ALL27", End::Whole),
+    ("P20B", blocked(46)),
+    ("P20R", blocked(46)),
+    ("P22B", blocked(57)),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -336,7 +345,7 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 7895);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 8170);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -388,6 +397,9 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
             "plasdmg",
             "plasfirst",
             "plasflash",
+            "plat20up",
+            "plat20up",
+            "plat20up",
             "skull27",
             "skull28",
             "skull28",
