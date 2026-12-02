@@ -229,6 +229,14 @@ fn the_dsim47_reader_holds_the_wire_31_domains() {
         (vec![(pw0, i(1050))], Ok(47)),
         (vec![(pw0, i(1051))], Err(DiagnosticError::Identity)),
         (vec![(pw0, i(-1))], Err(DiagnosticError::Identity)),
+        (
+            vec![(FIXED, Some(vec![32])), (pw0, i(1051))],
+            Err(DiagnosticError::Identity),
+        ),
+        (
+            vec![(FIXED, Some(vec![32])), (pw0, i(-1))],
+            Err(DiagnosticError::Identity),
+        ),
         (vec![(pw1, i(i32::MAX))], Ok(47)),
         (vec![(pw1, i(-1))], Err(DiagnosticError::Identity)),
         (vec![("original_player.0.cards.5", Some(vec![1]))], Ok(47)),
@@ -324,15 +332,16 @@ fn the_colormap_follows_the_powers_after_the_countdown() {
     }
 }
 
-/// The DSIM47 reader's colour map rule (decision L6, finding 3 of the review):
+/// The DSIM47 reader's colour map rule (decision L13, finding 3 of the review):
 /// the map is `things::fixed_colormap` of the counters the last live think saw
 /// (p_user.c:362-383). Refused: 32 with invulnerability 100 (unlit), 1 with
 /// invulnerability 500 (32), 1 with the visor at 100 (unlit) and 0 with
 /// invulnerability 500. Read: a counter at `INVULNTICS` or `INFRATICS` is a
 /// pickup after the think (p_tick.c:150-152, p_inter.c:294-298, 307-311), the map
-/// that of any smaller count. A dead player (a visor, then a 20-damage floor)
+/// that of any smaller count (0 with 1050 and the visor at 4000: an unlit blink
+/// count, p_user.c:363-370). A dead player (a visor, then a 20-damage floor)
 /// keeps the map of its last live think (p_user.c:258-262) and holds no
-/// invulnerability.
+/// invulnerability (32 with 500 is read alive, refused dead).
 #[test]
 fn the_colour_map_is_the_function_of_the_powers_the_think_saw() {
     let (s, _) = level(true, &[]);
@@ -359,6 +368,8 @@ fn the_colour_map_is_the_function_of_the_powers_the_think_saw() {
         (32, 1050, 0, Ok(47)),
         (1, 1050, 4000, Ok(47)),
         (1, 1050, 0, refused),
+        (0, 1050, 4000, Ok(47)),
+        (32, 500, 0, Ok(47)),
         (0, 0, 4200, Ok(47)),
         (1, 0, 4200, Ok(47)),
         (32, 0, 4200, refused),
@@ -408,6 +419,7 @@ fn the_colour_map_is_the_function_of_the_powers_the_think_saw() {
             assert_eq!(value(&f, FIXED), [1], "the visor lit at death");
             assert_eq!(set(&f, 0, 0, pw5), refused, "a dead player's map changed");
             assert_eq!(set(&f, 1, 1, pw5), refused, "a dead invulnerable player");
+            assert_eq!(set(&f, 32, 500, pw5), refused, "a dead invulnerable player");
             assert_eq!(
                 set(&f, 32, 1050, pw5),
                 refused,
