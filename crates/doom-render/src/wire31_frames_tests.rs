@@ -316,6 +316,7 @@ fn play(item: &Item, golden: &BTreeMap<i64, Row>) -> (usize, Option<(i64, String
         if !same {
             return (tic as usize + 1, Some((tic, rust.record())));
         }
+        dump(item, tic, px, &rust, shadow);
     }
     assert_eq!(
         golden.len(),
@@ -337,6 +338,33 @@ fn play(item: &Item, golden: &BTreeMap<i64, Row>) -> (usize, Option<(i64, String
         item.name
     );
     (commands.len(), None)
+}
+
+/// With `WIRE31_DUMP` set and no fault planted, a frame equal to the genuine one is written to
+/// `DIR/ITEM_TIC.raw` with a line `tic,palette,face,fixed colour map,message code` in
+/// `DIR/ITEM.txt` (for `tools/media/wire31_readme_visual.py`).
+fn dump(item: &Item, tic: i64, px: &[u8], rust: &Row, fixed: Option<i32>) {
+    let Some(dir) = std::env::var_os("WIRE31_DUMP").filter(|_| FAULT.with(|f| f.get().is_none()))
+    else {
+        return;
+    };
+    let dir = PathBuf::from(dir);
+    std::fs::write(dir.join(format!("{}_{tic}.raw", item.name)), px).expect("dump");
+    let code = rust.message.as_ref().map_or(-1, |m| m.0);
+    let line = format!(
+        "{tic},{},{},{},{code}\n",
+        rust.status[0],
+        rust.status[2],
+        fixed.unwrap_or(-1)
+    );
+    let index = dir.join(format!("{}.txt", item.name));
+    let mut text = if tic == 0 {
+        String::new()
+    } else {
+        std::fs::read_to_string(&index).expect("index")
+    };
+    text.push_str(&line);
+    std::fs::write(index, text).expect("dump index");
 }
 
 /// Every rendered item's Rust frames equal the genuine frames at every tic.
