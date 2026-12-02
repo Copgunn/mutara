@@ -128,6 +128,12 @@ pub enum PickupKind {
     CellPack,
     /// MT_MISC28, DoomEd 2004, SPR_PLAS: plasma rifle (wire 31).
     PlasmaRifle,
+    /// MT_MISC9, DoomEd 40, SPR_BSKU: blue skull key (wire 31).
+    BlueSkull,
+    /// MT_MISC7, DoomEd 39, SPR_YSKU: yellow skull key (wire 31).
+    YellowSkull,
+    /// MT_MISC8, DoomEd 38, SPR_RSKU: red skull key (wire 31).
+    RedSkull,
 }
 impl PickupKind {
     /// Original definition, never a synthetic pickup alias.
@@ -161,6 +167,9 @@ impl PickupKind {
             Self::Cell => OriginalActorType::MT_MISC20,
             Self::CellPack => OriginalActorType::MT_MISC21,
             Self::PlasmaRifle => OriginalActorType::MT_MISC28,
+            Self::BlueSkull => OriginalActorType::MT_MISC9,
+            Self::YellowSkull => OriginalActorType::MT_MISC7,
+            Self::RedSkull => OriginalActorType::MT_MISC8,
         }
     }
     fn message(self) -> PickupMessage {
@@ -193,6 +202,9 @@ impl PickupKind {
             Self::Cell => PickupMessage::Cell,
             Self::CellPack => PickupMessage::CellBox,
             Self::PlasmaRifle => PickupMessage::Plasma,
+            Self::BlueSkull => PickupMessage::BlueSkull,
+            Self::YellowSkull => PickupMessage::YellowSkull,
+            Self::RedSkull => PickupMessage::RedSkull,
         }
     }
     /// One of the pickups admitted by the Episode 1 policy alone.
@@ -216,20 +228,33 @@ impl PickupKind {
     }
     /// One of the pickups admitted by wire 31 alone.
     pub(crate) fn is_wire31(self) -> bool {
-        matches!(self, Self::Cell | Self::CellPack | Self::PlasmaRifle)
+        matches!(
+            self,
+            Self::Cell
+                | Self::CellPack
+                | Self::PlasmaRifle
+                | Self::BlueSkull
+                | Self::YellowSkull
+                | Self::RedSkull
+        )
     }
-    /// The keycard index (`card_t`: blue, yellow, red) of a keycard pickup.
+    /// The `card_t` index of a key pickup (doomdef.h:162-171): the keycards 0
+    /// to 2, the skull keys 3 to 5 (wire 31).
     pub(crate) fn card(self) -> Option<usize> {
         match self {
             Self::BlueCard => Some(0),
             Self::YellowCard => Some(1),
             Self::RedCard => Some(2),
+            Self::BlueSkull => Some(3),
+            Self::YellowSkull => Some(4),
+            Self::RedSkull => Some(5),
             _ => None,
         }
     }
     /// The Episode 1 pickups whose spawn state loops through several timed
     /// frames with no action (keycards 2 × 10 tics, soulsphere and computer map
-    /// 6 × 6, invisibility 4 × 6, light amplification 2 × 6; info.c:964–1005).
+    /// 6 × 6, invisibility 4 × 6, light amplification 2 × 6; info.c:964–1005;
+    /// the wire 31 skull keys 2 × 10, info.c:970-975).
     fn is_cycling(self) -> bool {
         matches!(
             self,
@@ -240,6 +265,9 @@ impl PickupKind {
                 | Self::Invisibility
                 | Self::ComputerMap
                 | Self::LightAmp
+                | Self::BlueSkull
+                | Self::YellowSkull
+                | Self::RedSkull
         )
     }
     fn can_drop(self) -> bool {
@@ -260,7 +288,12 @@ impl PickupKind {
                 | Self::Invisibility
                 | Self::ComputerMap
                 | Self::LightAmp => MF_COUNTITEM,
-                Self::BlueCard | Self::YellowCard | Self::RedCard => MF_NOTDMATCH,
+                Self::BlueCard
+                | Self::YellowCard
+                | Self::RedCard
+                | Self::BlueSkull
+                | Self::YellowSkull
+                | Self::RedSkull => MF_NOTDMATCH,
                 _ => 0,
             }
     }
@@ -298,6 +331,9 @@ pub(crate) fn kind(ty: ActorTypeId) -> Option<PickupKind> {
         OriginalActorType::MT_MISC20 => PickupKind::Cell,
         OriginalActorType::MT_MISC21 => PickupKind::CellPack,
         OriginalActorType::MT_MISC28 => PickupKind::PlasmaRifle,
+        OriginalActorType::MT_MISC9 => PickupKind::BlueSkull,
+        OriginalActorType::MT_MISC7 => PickupKind::YellowSkull,
+        OriginalActorType::MT_MISC8 => PickupKind::RedSkull,
         _ => return None,
     })
 }
@@ -419,6 +455,12 @@ pub enum PickupMessage {
     Cell = 32,
     /// GOTCELLBOX (p_inter.c:574).
     CellBox = 33,
+    /// GOTBLUESKUL (p_inter.c:447).
+    BlueSkull = 34,
+    /// GOTYELWSKUL (p_inter.c:455).
+    YellowSkull = 35,
+    /// GOTREDSKULL (p_inter.c:463).
+    RedSkull = 36,
 }
 /// Source pickup-only fields; health, body and inventory retain their owners.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -1048,10 +1090,16 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         );
                         accepted
                     }
-                    PickupKind::BlueCard | PickupKind::YellowCard | PickupKind::RedCard => {
+                    PickupKind::BlueCard
+                    | PickupKind::YellowCard
+                    | PickupKind::RedCard
+                    | PickupKind::BlueSkull
+                    | PickupKind::YellowSkull
+                    | PickupKind::RedSkull => {
                         // `if (!cards[c]) message = …; P_GiveCard`: a held card
                         // changes nothing; a new one assigns `bonuscount = BONUSADD`
                         // (p_inter.c:274–283). Single player then breaks to the tail.
+                        // The skull keys (wire 31) are cards 3 to 5 (p_inter.c:444-466).
                         let card = k.card().ok_or(ActorError::InvalidType)?;
                         let powers = self
                             .player
@@ -1061,6 +1109,12 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         let held = powers.cards[card];
                         if held {
                             message = None;
+                            #[cfg(test)]
+                            if matches!(k, PickupKind::BlueSkull | PickupKind::RedSkull)
+                                && crate::lines::planted(crate::lines::Fault::Heldskull)
+                            {
+                                message = Some(k.message());
+                            }
                         } else {
                             powers.cards[card] = true;
                             self.player

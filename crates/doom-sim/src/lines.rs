@@ -347,6 +347,20 @@ pub(crate) enum Fault {
     /// ammunition it gave (p_inter.c:219).
     #[cfg(test)]
     Gaveammo,
+    /// `skulldoor`: the blue lock tests the card twice, not the skull
+    /// (p_doors.c:376).
+    #[cfg(test)]
+    Skulldoor,
+    /// `skull27`: the yellow lock likewise (p_doors.c:390).
+    #[cfg(test)]
+    Skull27,
+    /// `skull28`: the red lock likewise (p_doors.c:403).
+    #[cfg(test)]
+    Skull28,
+    /// `heldskull`: a blue or red skull already held assigns its message
+    /// (p_inter.c:446, 462).
+    #[cfg(test)]
+    Heldskull,
 }
 #[cfg(test)]
 thread_local! {

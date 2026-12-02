@@ -1363,7 +1363,7 @@ impl<'a> Diagnostic<'a> {
                             OriginalActorType::MT_BRUISERSHOT,
                         ]
                         .into_iter()
-                        // DSIM47: wire 31's cells, rifle and plasma ball.
+                        // DSIM47: wire 31's cells, rifle, plasma ball and skull keys.
                         .chain(
                             self.things
                                 .then_some([
@@ -1371,6 +1371,9 @@ impl<'a> Diagnostic<'a> {
                                     OriginalActorType::MT_MISC21,
                                     OriginalActorType::MT_MISC28,
                                     OriginalActorType::MT_PLASMA,
+                                    OriginalActorType::MT_MISC9,
+                                    OriginalActorType::MT_MISC7,
+                                    OriginalActorType::MT_MISC8,
                                 ])
                                 .into_iter()
                                 .flatten(),
@@ -3909,12 +3912,15 @@ fn validate_pickup_event(
                     ]
                     .map(OriginalSprite::ordinal)
                     .contains(&sprite))
-                // DSIM47: the cell, the cell pack and the plasma rifle.
+                // DSIM47: the cell, the cell pack, the plasma rifle, the skull keys.
                 || (things
                     && [
                         OriginalSprite::SPR_CELL,
                         OriginalSprite::SPR_CELP,
                         OriginalSprite::SPR_PLAS,
+                        OriginalSprite::SPR_BSKU,
+                        OriginalSprite::SPR_YSKU,
+                        OriginalSprite::SPR_RSKU,
                     ]
                     .map(OriginalSprite::ordinal)
                     .contains(&sprite))
@@ -3972,8 +3978,9 @@ fn validate_pickup_event(
                     || (armor && matches!(event[2], 10..=11))
                     || (bonuses && matches!(event[2], 12..=13))
                     || (matches!(version, 39 | 40) && matches!(event[2], 14..=29))
-                    // DSIM47: GOTPLASMA, GOTCELL, GOTCELLBOX (wire 31 step 2).
-                    || (things && matches!(event[2], 31..=33)))
+                    // DSIM47: GOTPLASMA, GOTCELL, GOTCELLBOX (wire 31 step 2) and
+                    // the skull keys' GOTBLUESKUL to GOTREDSKULL (step 3).
+                    || (things && matches!(event[2], 31..=36)))
         }
         Some(5) => {
             event.len() == 10
@@ -3995,7 +4002,8 @@ fn validate_pickup_event(
         }
         // DSIM39: P_GiveCard, P_GivePower, the soulsphere and the backpack.
         Some(11) if matches!(version, 39 | 40) => {
-            event.len() == 4 && event[2] <= 2 && event[3] <= 1
+            // DSIM47: the skull keys are cards 3 to 5 (p_inter.c:444-466).
+            event.len() == 4 && (event[2] <= 2 || (things && event[2] <= 5)) && event[3] <= 1
         }
         Some(12) if matches!(version, 39 | 40) => {
             event.len() == 12 && matches!(event[2], 2..=5) && event[3] <= 1 && {

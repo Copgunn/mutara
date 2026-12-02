@@ -621,6 +621,16 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
                 .as_deref_mut()
                 .ok_or(crate::PlayerBodyError::Profile)?;
             let cards = p.powers.ok_or(crate::PlayerBodyError::Profile)?.cards;
+            #[cfg(test)]
+            let keys = {
+                use crate::lines::{Fault, planted};
+                let card_only = [Fault::Skulldoor, Fault::Skull27, Fault::Skull28];
+                if planted(card_only[keys[0]]) {
+                    [keys[0]; 2]
+                } else {
+                    keys
+                }
+            };
             if !cards[keys[0]] && !cards[keys[1]] {
                 p.pickups
                     .as_mut()

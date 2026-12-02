@@ -5,7 +5,8 @@
 //! temporary refusals of what later steps of the wire build ([`Wire31Pending`]).
 //! Step 2 built the cell, the cell pack and the plasma rifle (pickups in
 //! `world_pickups`, `A_FirePlasma` and `P_CheckAmmo` in `weapons`, `MT_PLASMA`
-//! as a missile).
+//! as a missile); step 3 the skull keys (pickups in `world_pickups`, cards 3
+//! to 5; the locks already test the card or the skull, `movers`).
 use crate::identity::{OriginalActorType, OriginalState};
 
 /// The 35 thing types Episode 2 places that wire 30 does not admit, by
@@ -31,9 +32,9 @@ pub(crate) const COUNTED_ITEM_DOOMED_WIRE31: [i16; 8] =
 
 /// Wire 31: something a later step of the wire builds would happen; refused with
 /// the state of the tic before kept (here, at the level load, nothing is built).
-/// Temporary, removed step by step: 38, 39 and 40 by step 3 (skull keys), 2022
-/// and 2023 by step 4 (invulnerability and berserk), the 27 decorations by step 5
-/// (step 2 removed 2004, 2047, 17 and the carried plasma rifle).
+/// Temporary, removed step by step: 2022 and 2023 by step 4 (invulnerability and
+/// berserk), the 27 decorations by step 5 (step 2 removed 2004, 2047, 17 and the
+/// carried plasma rifle, step 3 the skull keys 38, 39 and 40).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Wire31Pending {
     /// `P_SpawnMapThing` would spawn a thing of this doomednum (p_mobj.c:708-797)
@@ -42,9 +43,9 @@ pub enum Wire31Pending {
 }
 
 /// Whether `kind` is one of [`WIRE31_THINGS`] that no step has built yet: all
-/// but the three of step 2 (2004, 2047, 17).
+/// but the three of step 2 (2004, 2047, 17) and the three of step 3 (40, 39, 38).
 pub(crate) fn pending_thing(kind: i16) -> bool {
-    WIRE31_THINGS[3..].contains(&kind)
+    WIRE31_THINGS[6..].contains(&kind)
 }
 
 /// `player->fixedcolormap` as `P_PlayerThink` of a live player writes it from the
@@ -76,8 +77,8 @@ pub(crate) const INVULNTICS: i32 = 30 * 35;
 
 /// The DSIM47 reader's admission of the actors wire 31 brings, before later steps
 /// give them their roles: a type of [`WIRE31_THINGS`] not yet built
-/// ([`pending_thing`]; step 2's pickups and `MT_PLASMA` have their roles and
-/// the field rules that come with them) in a state reached from its spawn or
+/// ([`pending_thing`]; the pickups of steps 2 and 3 and `MT_PLASMA` have their
+/// roles and the field rules that come with them) in a state reached from its spawn or
 /// death state through `next` (`S_NULL` for a state removed by
 /// `P_SetMobjState`, p_mobj.c:62-66, is the reader's "no state").
 pub(crate) fn reader_admits(ty: u16, state: Option<u16>) -> bool {

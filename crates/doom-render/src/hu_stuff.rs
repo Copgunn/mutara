@@ -64,6 +64,9 @@ pub fn message_text(m: PickupMessage) -> Option<Message> {
         P::Plasma => (35, "You got the plasma gun!"),
         P::Cell => (26, "Picked up an energy cell."),
         P::CellBox => (27, "Picked up an energy cell pack."),
+        P::BlueSkull => (12, "Picked up a blue skull key."),
+        P::YellowSkull => (13, "Picked up a yellow skull key."),
+        P::RedSkull => (14, "Picked up a red skull key."),
     };
     Some(Message { code, text })
 }

@@ -23,11 +23,13 @@
 //! `wire29_state.txt`'s, and every capture the port takes must be read by
 //! `Diagnostic::decode_episode2_v2`.
 //!
-//! **This step.** Step 2 built the cells and the plasma rifle: PLASFIRE,
-//! PLASOUT, PLASKEY, CELLS2, CELLS4, CELLS0, PLASDRY, PLASDRYR and PLASPACK run whole and
-//! equal the genuine engine at every capture, and each of their variants'
-//! faults, planted in the port (`lines::Fault`, test builds only), is caught at
-//! the variant's capture. Every other item's map places a thing a later step
+//! **This step.** Step 2 built the cells and the plasma rifle, step 3 the skull
+//! keys: PLASFIRE, PLASOUT, PLASKEY, CELLS2, CELLS4, CELLS0, KEYSKULL, KEYBOTH,
+//! PLASDRY, PLASDRYR, PLASPACK, KEYLOCK and KEYRED run whole and equal the
+//! genuine engine at every capture, and each of their variants' faults that
+//! shows in the state, planted in the port (`lines::Fault`, test builds only),
+//! is caught at the variant's capture (`keybox` differs in the frames only:
+//! presentation, step 6). Every other item's map places a thing a later step
 //! builds, so its load is refused ([`Wire31Pending::Thing`], lump order);
 //! [`EXPECTED`] pins each item's end, and the later steps of the wire move each
 //! end forward.
@@ -257,11 +259,11 @@ fn play(item: &Item) -> (End, Vec<String>, Option<usize>) {
 const fn pending(kind: i16) -> End {
     End::Load(SimError::Wire31Pending(Wire31Pending::Thing(kind)))
 }
-/// Each item's end at step 2: run whole once its things are built (the plasma
-/// rifle 2004, the cell 2047, the cell pack 17), otherwise the load's refusal at
-/// the first wire-31 thing its map places on the skill that a later step
-/// builds, in lump order (a skull key 38 to 40, invulnerability 2022, berserk
-/// 2023, a decoration).
+/// Each item's end at step 3: run whole once its things are built (the plasma
+/// rifle 2004, the cell 2047, the cell pack 17, the skull keys 40, 39, 38),
+/// otherwise the load's refusal at the first wire-31 thing its map places on
+/// the skill that a later step builds, in lump order (invulnerability 2022,
+/// berserk 2023, a decoration).
 const EXPECTED: [(&str, End); 18] = [
     ("PLASFIRE", End::Whole),
     ("PLASOUT", End::Whole),
@@ -269,8 +271,8 @@ const EXPECTED: [(&str, End); 18] = [
     ("CELLS2", End::Whole),
     ("CELLS4", End::Whole),
     ("CELLS0", End::Whole),
-    ("KEYSKULL", pending(40)),
-    ("KEYBOTH", pending(40)),
+    ("KEYSKULL", End::Whole),
+    ("KEYBOTH", End::Whole),
     ("INVUL", pending(2022)),
     ("BERSERK", pending(2023)),
     ("HANGING", pending(50)),
@@ -279,8 +281,8 @@ const EXPECTED: [(&str, End); 18] = [
     ("PLASDRY", End::Whole),
     ("PLASDRYR", End::Whole),
     ("PLASPACK", End::Whole),
-    ("KEYLOCK", pending(40)),
-    ("KEYRED", pending(38)),
+    ("KEYLOCK", End::Whole),
+    ("KEYRED", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
