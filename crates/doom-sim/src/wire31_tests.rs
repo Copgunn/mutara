@@ -1,7 +1,7 @@
 //! Wire 31 (`PlayerMonstersEpisode2V2`, DSIM47): Rust-only tests of the DSIM47
 //! writer and reader against DSIM46 on the same play, of the player's
-//! `fixedcolormap` (p_user.c:362-383), of the temporary load refusal
-//! ([`Wire31Pending`]), of the reader rules of steps 2 to 4 (the cells, the
+//! `fixedcolormap` (p_user.c:362-383), of the load of every wire 31 thing, of
+//! the reader rules of steps 2 to 4 (the cells, the
 //! rifle and the plasma ball; the skull keys; invulnerability and berserk), and
 //! of step 4's refusal of strength at `INT_MAX`, the invulnerability test's
 //! bound and the powers at a level's end. No genuine engine runs here (`wire31_genuine_tests`
@@ -309,10 +309,8 @@ fn the_colormap_follows_the_powers_after_the_countdown() {
     }
 }
 
-/// Until later steps build them, a wire 31 thing placed on the frame's skill
-/// refuses the load in lump order ([`Wire31Pending::Thing`]); one filtered out
-/// by its options loads, and so do steps 2 to 4's (2004, 2047, 17, 40, 39, 38, 2022, 2023); wire 30 refuses
-/// every one as before (`MapSpawnError::UnsupportedType`).
+/// Every wire 31 thing loads under wire 31 since step 5 (the 27 decorations
+/// last); wire 30 refuses every one as before (`MapSpawnError::UnsupportedType`).
 #[test]
 fn a_wire_31_thing_refuses_the_load_until_its_step() {
     let refusal = |things: bool, extra: &[[i16; 5]]| match level(things, extra).0 {
@@ -322,23 +320,14 @@ fn a_wire_31_thing_refuses_the_load_until_its_step() {
     };
     let at = |kind: i16, options: i16| [64, 0, 0, kind, options];
     for kind in crate::things::WIRE31_THINGS {
-        let built = [2004, 2047, 17, 40, 39, 38, 2022, 2023].contains(&kind);
-        assert_eq!(
-            refusal(true, &[at(kind, 7)]),
-            (!built).then_some(SimError::Wire31Pending(Wire31Pending::Thing(kind))),
-            "{kind}"
-        );
+        assert_eq!(refusal(true, &[at(kind, 7)]), None, "{kind}");
         assert_eq!(
             refusal(false, &[at(kind, 7)]),
             Some(SimError::MapSpawn(MapSpawnError::UnsupportedType(kind))),
             "{kind}"
         );
     }
-    assert_eq!(
-        refusal(true, &[at(30, 7), at(2004, 7)]),
-        Some(SimError::Wire31Pending(Wire31Pending::Thing(30)))
-    );
-    assert_eq!(refusal(true, &[at(2004, 16 | 7), at(17, 0)]), None);
+    assert_eq!(refusal(true, &[at(30, 7), at(2004, 7)]), None);
 }
 
 /// A carried plasma rifle (`G_PlayerFinishLevel` keeps the weapons,

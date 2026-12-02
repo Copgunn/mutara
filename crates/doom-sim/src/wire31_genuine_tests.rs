@@ -2,8 +2,8 @@
 //! 13 items of `tools/reference/wire31_goldens.py`: PLASFIRE, PLASOUT, PLASKEY,
 //! CELLS2, CELLS4, CELLS0, KEYSKULL, KEYBOTH, INVUL, BERSERK, HANGING, HANGDOOR
 //! and DEADSOUL (M7a investigation §8.2, the e2 runner's items), then step 2's
-//! PLASDRY, PLASDRYR and PLASPACK, step 3's KEYLOCK and KEYRED and step 4's
-//! BERTOGL, BERMID, BERMIDR, INVHIT and BERDIE
+//! PLASDRY, PLASDRYR and PLASPACK, step 3's KEYLOCK and KEYRED, step 4's
+//! BERTOGL, BERMID, BERMIDR, INVHIT and BERDIE and step 5's decoration items
 //! (`tools/reference/wire31_wad.py`). The goldens,
 //! `tests/reference/wire31_state.txt`, come from the genuine Episode 2 runner
 //! (strict build; its dump sets are those pinned in
@@ -25,17 +25,11 @@
 //! `Diagnostic::decode_episode2_v2`.
 //!
 //! **This step.** Step 2 built the cells and the plasma rifle, step 3 the skull
-//! keys, step 4 invulnerability and berserk: PLASFIRE, PLASOUT, PLASKEY, CELLS2,
-//! CELLS4, CELLS0, KEYSKULL, KEYBOTH, INVUL, BERSERK, PLASDRY, PLASDRYR,
-//! PLASPACK, KEYLOCK, KEYRED, BERTOGL, BERMID, BERMIDR, INVHIT and BERDIE run
-//! whole and equal the genuine engine at every capture, and each of their
-//! variants' faults that
-//! shows in the state, planted in the port (`lines::Fault`, test builds only),
-//! is caught at the variant's capture (`keybox` differs in the frames only:
-//! presentation, step 6). Every other item's map places a thing a later step
-//! builds, so its load is refused ([`Wire31Pending::Thing`], lump order);
-//! [`EXPECTED`] pins each item's end, and the later steps of the wire move each
-//! end forward.
+//! keys, step 4 invulnerability and berserk, step 5 the 27 decorations: every
+//! item runs whole and equals the genuine engine at every capture, and each
+//! variant's fault that shows in the state, planted in the port (`lines::Fault`,
+//! test builds only), is caught at the variant's capture (`keybox` differs in
+//! the frames only: presentation, step 6). [`EXPECTED`] pins each item's end.
 use crate::*;
 use doom_test_evidence::sha256;
 use std::path::{Path, PathBuf};
@@ -269,14 +263,7 @@ fn play_with(item: &Item, take: fn(&Simulation) -> String) -> (End, Vec<String>,
     (end, digests, difference)
 }
 
-const fn pending(kind: i16) -> End {
-    End::Load(SimError::Wire31Pending(Wire31Pending::Thing(kind)))
-}
-/// Each item's end at step 4: run whole once its things are built (the plasma
-/// rifle 2004, the cell 2047, the cell pack 17, the skull keys 40, 39, 38,
-/// invulnerability 2022, berserk 2023), otherwise the load's refusal at the
-/// first wire-31 thing its map places on the skill that a later step builds, in
-/// lump order (a decoration).
+/// Each item's end at step 5: every item runs whole.
 const EXPECTED: [(&str, End); 23] = [
     ("PLASFIRE", End::Whole),
     ("PLASOUT", End::Whole),
@@ -288,9 +275,9 @@ const EXPECTED: [(&str, End); 23] = [
     ("KEYBOTH", End::Whole),
     ("INVUL", End::Whole),
     ("BERSERK", End::Whole),
-    ("HANGING", pending(50)),
-    ("HANGDOOR", pending(60)),
-    ("DEADSOUL", pending(23)),
+    ("HANGING", End::Whole),
+    ("HANGDOOR", End::Whole),
+    ("DEADSOUL", End::Whole),
     ("PLASDRY", End::Whole),
     ("PLASDRYR", End::Whole),
     ("PLASPACK", End::Whole),

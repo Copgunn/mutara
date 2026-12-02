@@ -1,15 +1,18 @@
 //! Wire 31 (`PlayerMonstersEpisode2V2`, DSIM47): the Episode 2 things on top of
 //! wire 30 (M7a investigation §3; the step plan of §9, "Wire 31").
 //!
-//! The profile, the DSIM47 schema, the player's `fixedcolormap` and the
-//! temporary refusals of what later steps of the wire build ([`Wire31Pending`]).
+//! The profile, the DSIM47 schema and the player's `fixedcolormap`.
 //! Step 2 built the cell, the cell pack and the plasma rifle (pickups in
 //! `world_pickups`, `A_FirePlasma` and `P_CheckAmmo` in `weapons`, `MT_PLASMA`
 //! as a missile); step 3 the skull keys (pickups in `world_pickups`, cards 3
 //! to 5; the locks already test the card or the skull, `movers`); step 4
 //! invulnerability and berserk (pickups in `world_pickups`, the powers'
 //! domains and counters in `episode1::powers_tick`, `A_Punch` in
-//! `player_pistol`, the invulnerability test of `P_DamageMobj` in `combat`).
+//! `player_pistol`, the invulnerability test of `P_DamageMobj` in `combat`);
+//! step 5 the 27 decorations ([`decoration`]): decorations of the E1M1 role
+//! (`e1m1_rules`), spawned at the ceiling when hanging (`spawning`), moved by
+//! the shared `P_ZMovement` and `P_ThingHeightClip` (`multisector`, `planes`)
+//! and, for thing 23, removed at its `S_NULL` by the shared state entry.
 use crate::identity::{OriginalActorType, OriginalState};
 
 /// The 35 thing types Episode 2 places that wire 30 does not admit, by
@@ -33,18 +36,6 @@ pub(crate) const WIRE31_SKULLS: [i16; 3] = [40, 39, 38];
 pub(crate) const COUNTED_ITEM_DOOMED_WIRE31: [i16; 8] =
     [2014, 2015, 2013, 2024, 2026, 2045, 2022, 2023];
 
-/// Wire 31: something a later step of the wire builds would happen; refused with
-/// the state of the tic before kept (here, at the level load, nothing is built).
-/// Temporary, removed step by step: the 27 decorations by step 5 (step 2 removed
-/// 2004, 2047, 17 and the carried plasma rifle, step 3 the skull keys 38, 39 and
-/// 40, step 4 invulnerability 2022 and berserk 2023).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-pub enum Wire31Pending {
-    /// `P_SpawnMapThing` would spawn a thing of this doomednum (p_mobj.c:708-797)
-    /// whose behaviour wire 31 has not built yet.
-    Thing(i16),
-}
-
 /// Wire 31: a tic whose original result C leaves undefined (ruling K6); refused
 /// with the state of the tic before kept.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -56,10 +47,57 @@ pub enum Wire31Stop {
     StrengthOverflow,
 }
 
-/// Whether `kind` is one of [`WIRE31_THINGS`] that no step has built yet: the
-/// 27 decorations (steps 2 to 4 built the eight pickups).
-pub(crate) fn pending_thing(kind: i16) -> bool {
-    WIRE31_THINGS[8..].contains(&kind)
+/// One of the 27 decorations of [`WIRE31_THINGS`] (investigation §3.7), by type;
+/// the policy gate is `e1m1_rules::is_decoration`.
+pub(crate) fn decoration(ty: crate::ActorTypeId) -> Option<OriginalActorType> {
+    let t = OriginalActorType::try_from(ty.0).ok()?;
+    let n = i16::try_from(t.descriptor().doomed_number).ok()?;
+    WIRE31_THINGS[8..].contains(&n).then_some(t)
+}
+/// `MF_SPAWNCEILING|MF_NOGRAVITY`: a hanging decoration's flags beside `MF_SOLID`.
+pub(crate) const HANGING: u32 =
+    crate::e1m1_rules::MF_SPAWNCEILING | crate::original_player::MF_NOGRAVITY;
+/// The shape every one of the 27 has (info.c, investigation §3.7): health 1000,
+/// radius 16 or 20, no action in its spawn chain, either on the floor (flags 0
+/// or `MF_SOLID`, height 16) or hanging ([`HANGING`] with or without `MF_SOLID`,
+/// height 52, 68 or 84); its spawn state static (`tics` -1), a closed loop of
+/// timed states of one sprite, or thing 23's one timed state ending in `S_NULL`
+/// (info.c:736).
+pub(crate) fn decoration_definition(t: OriginalActorType) -> bool {
+    let d = t.descriptor();
+    let states = crate::e1m1_rules::decoration_states(t);
+    let first = states[0].descriptor();
+    let last = states[states.len() - 1].descriptor();
+    let shape = match states.len() {
+        1 => first.tics == -1 || (first.tics > 0 && first.next == OriginalState::S_NULL),
+        2..=7 => {
+            last.next == states[0]
+                && states
+                    .iter()
+                    .all(|s| s.descriptor().tics > 0 && s.descriptor().sprite == first.sprite)
+        }
+        _ => false,
+    };
+    let units = |u: i32| u * 65536;
+    let floor = d.flags & !crate::original_player::MF_SOLID == 0 && d.height == units(16);
+    let hanging = d.flags & !crate::original_player::MF_SOLID == HANGING
+        && [52, 68, 84].map(units).contains(&d.height);
+    shape
+        && states.iter().all(|s| s.descriptor().action.is_none())
+        && (floor || hanging)
+        && d.spawn_health == 1000
+        && (d.radius == units(16) || d.radius == units(20))
+}
+/// Where a wire 31 decoration's `z` may be at a tic boundary: on its floor, or a
+/// hanging one with its top at or below its ceiling. `P_SpawnMobj` puts a hanging
+/// one at `ceilingz - height` (p_mobj.c:524-525), below its floor in a sector
+/// lower than its height; `P_ZMovement`, run while `z != floorz` (p_mobj.c:
+/// 428-431), sets the floor and then pushes the top back under the ceiling
+/// (284-334); `P_ThingHeightClip` keeps an onfloor thing on the floor and pushes
+/// any other down under a lowered ceiling, never up (p_map.c:530-557).
+pub(crate) fn z_admitted(flags: u32, z: i32, floor: i32, ceiling: i32, height: i32) -> bool {
+    z == floor
+        || (flags & HANGING == HANGING && i64::from(z) + i64::from(height) <= i64::from(ceiling))
 }
 
 /// `player->fixedcolormap` as `P_PlayerThink` of a live player writes it from the
@@ -112,28 +150,3 @@ pub(crate) fn invulnerable(p: &crate::original_player::PlayerRuntime, amount: i3
 /// `INVULNTICS` (doomdef.h:235): the invulnerability `P_GivePower` sets
 /// (p_inter.c:294-298), DSIM47's bound of `powers.0`.
 pub(crate) const INVULNTICS: i32 = 30 * 35;
-
-/// The DSIM47 reader's admission of the actors wire 31 brings, before later steps
-/// give them their roles: a type of [`WIRE31_THINGS`] not yet built
-/// ([`pending_thing`]; the pickups of steps 2 and 3 and `MT_PLASMA` have their
-/// roles and the field rules that come with them) in a state reached from its spawn or
-/// death state through `next` (`S_NULL` for a state removed by
-/// `P_SetMobjState`, p_mobj.c:62-66, is the reader's "no state").
-pub(crate) fn reader_admits(ty: u16, state: Option<u16>) -> bool {
-    let Ok(t) = OriginalActorType::try_from(ty) else {
-        return false;
-    };
-    let d = t.descriptor();
-    let known = i16::try_from(d.doomed_number).is_ok_and(pending_thing);
-    known
-        && state.is_none_or(|s| {
-            [d.states.spawn, d.states.death].into_iter().any(|root| {
-                let mut at = root;
-                (0..16).any(|_| {
-                    let hit = at.ordinal() == s && at != OriginalState::S_NULL;
-                    at = at.descriptor().next;
-                    hit
-                })
-            })
-        })
-}

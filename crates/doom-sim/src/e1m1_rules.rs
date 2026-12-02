@@ -142,11 +142,13 @@ pub(crate) fn listed_decoration(ty: ActorTypeId) -> Option<OriginalActorType> {
 }
 /// Whether `ty` is an admitted decoration under `policy`: one of
 /// [`E1M1_DECORATIONS`] and the policy has `has_e1m1`, or one of
-/// [`EPISODE1_DECORATIONS`] and the policy has `has_episode1`.
+/// [`EPISODE1_DECORATIONS`] and the policy has `has_episode1`, or one of wire
+/// 31's 27 (`things::decoration`) and the policy has `has_things`.
 pub(crate) fn is_decoration(policy: OriginalExecutionProfile, ty: ActorTypeId) -> bool {
     policy.has_e1m1()
         && (E1M1_DECORATIONS.iter().any(|d| d.ordinal() == ty.0)
-            || (policy.has_episode1() && EPISODE1_DECORATIONS.iter().any(|d| d.ordinal() == ty.0)))
+            || (policy.has_episode1() && EPISODE1_DECORATIONS.iter().any(|d| d.ordinal() == ty.0))
+            || (policy.has_things() && crate::things::decoration(ty).is_some()))
 }
 /// The states a decoration may hold: its spawn state, or for an animated one
 /// ([`animated_decoration`]) every state of its spawn loop.
@@ -257,15 +259,18 @@ pub(crate) fn validate_definition(ty: ActorTypeId) -> Result<(), ActorError> {
 }
 /// [`validate_definition`] over [`listed_decoration`]: an Episode 1 decoration
 /// satisfies [`static_decoration`] (the candle) or [`animated_decoration`] (the
-/// firestick).
+/// firestick); one of wire 31's 27 (the caller holds the policy gate) satisfies
+/// `things::decoration_definition`.
 pub(crate) fn validate_listed_definition(ty: ActorTypeId) -> Result<(), ActorError> {
     if decoration(ty).is_some() {
         return validate_definition(ty);
     }
-    listed_decoration(ty)
-        .filter(|d| static_decoration(*d) || animated_decoration(*d))
-        .map(|_| ())
-        .ok_or(ActorError::InvalidType)
+    match listed_decoration(ty) {
+        Some(d) => Some(d).filter(|d| static_decoration(*d) || animated_decoration(*d)),
+        None => crate::things::decoration(ty).filter(|d| crate::things::decoration_definition(*d)),
+    }
+    .map(|_| ())
+    .ok_or(ActorError::InvalidType)
 }
 /// `mobj->angle = ANG45 * (mthing->angle/45)` (p_mobj.c:794): the THING's `short`
 /// angle divided by 45 with C's truncation toward zero, times `ANG45`
@@ -305,7 +310,11 @@ pub(crate) fn validate_decoration_at(
     nightmare: bool,
 ) -> Result<(), SimError> {
     let l = a.life().ok_or(ActorError::InvalidType)?;
-    let ty = listed_decoration(l.actor_type).ok_or(ActorError::InvalidType)?;
+    // Wire 31's 27 after the older lists (the callers hold the policy gate).
+    let ty = match listed_decoration(l.actor_type) {
+        Some(ty) => ty,
+        None => crate::things::decoration(l.actor_type).ok_or(ActorError::InvalidType)?,
+    };
     validate_listed_definition(l.actor_type)?;
     let d = ty.descriptor();
     let state = l
@@ -329,7 +338,14 @@ pub(crate) fn validate_decoration_at(
         || a.height() != Fixed::from_bits(d.height)
         || a.momentum() != [Fixed::ZERO; 2]
         || a.momz != Fixed::ZERO
-        || a.z != a.floor
+        || (a.z != a.floor
+            && !crate::things::z_admitted(
+                d.flags,
+                a.z.bits(),
+                a.floor.bits(),
+                a.ceiling.bits(),
+                d.height,
+            ))
         || l.flags & !(d.flags | MF_AMBUSH) != 0
         || l.flags & d.flags != d.flags
         || (a.solidity == Solidity::Solid) != (d.flags & MF_SOLID != 0)
@@ -353,7 +369,9 @@ pub(crate) fn validate_decoration_at(
 /// (`tics` −1, no successor entered, never killed), or a state of the Episode 1
 /// firestick's spawn loop.
 pub(crate) fn spawn_state(ty: ActorTypeId, state: OriginalState) -> bool {
-    listed_decoration(ty).is_some_and(|d| decoration_states(d).contains(&state))
+    listed_decoration(ty)
+        .or_else(|| crate::things::decoration(ty))
+        .is_some_and(|d| decoration_states(d).contains(&state))
 }
 
 #[cfg(test)]

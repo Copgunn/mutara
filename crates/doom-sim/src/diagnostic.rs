@@ -693,16 +693,6 @@ impl<'a> Diagnostic<'a> {
     fn identity(&self, ty: u16, state: u16) -> Result<DiagnosticIdentity, DiagnosticError> {
         let actor = ActorTypeId(ty);
         let state = (state != u16::MAX).then_some(StateId(state));
-        if self.things && crate::things::reader_admits(ty, state.map(|s| s.0)) {
-            // DSIM47: a wire-31 thing or plasma ball (`crate::things::reader_admits`).
-            return Ok(DiagnosticIdentity::Original {
-                definition: original_registry::identity(actor)
-                    .map_err(|_| DiagnosticError::Identity)?,
-                state: state
-                    .map(|s| OriginalState::try_from(s.0).map_err(|_| DiagnosticError::Identity))
-                    .transpose()?,
-            });
-        }
         if matches!(self.version, 21..=40) {
             let policy = self.policy();
             original_registry::require_role_for(policy, actor)
@@ -2001,10 +1991,13 @@ impl<'a> Diagnostic<'a> {
     /// removed, so the decoration subsequence of the thinker list is the lump
     /// order for the whole level).
     /// The decoration type of `ty` this version admits: the seven of E1M1, and
-    /// from DSIM39 the candle and the firestick.
+    /// from DSIM39 the candle and the firestick; DSIM47 also wire 31's 27 (a
+    /// hanging one's `z` by `things::z_admitted`; thing 23 also pending removal
+    /// after its own `S_NULL`, p_mobj.c:62-66, with `tics` 0).
     fn decoration(&self, ty: ActorTypeId) -> Option<crate::identity::OriginalActorType> {
         if matches!(self.version, 39 | 40) {
             e1m1_rules::listed_decoration(ty)
+                .or_else(|| self.things.then(|| crate::things::decoration(ty)).flatten())
         } else {
             e1m1_rules::decoration(ty)
         }
@@ -2217,10 +2210,16 @@ impl<'a> Diagnostic<'a> {
             }
             let d = decoration.descriptor();
             // The firestick (DSIM39) may hold any state of its spawn loop.
-            let state = OriginalState::try_from(u16::from_le_bytes(number(
-                self.required(&format!("{prefix}.state"))?,
-            )?))
-            .map_err(|_| DiagnosticError::Identity)?;
+            let raw = u16::from_le_bytes(number(self.required(&format!("{prefix}.state"))?)?);
+            let first = d.states.spawn.descriptor();
+            let removed = self.things
+                && raw == u16::MAX
+                && first.tics > 0
+                && first.next == OriginalState::S_NULL;
+            let state = match removed {
+                true => d.states.spawn,
+                false => OriginalState::try_from(raw).map_err(|_| DiagnosticError::Identity)?,
+            };
             // Redundant with the generic per-actor check that ran first
             // (`identity` → `state_role_for` → `e1m1_rules::spawn_state`, the same
             // `decoration_states` predicate), so only a loop state reaches here and
@@ -2248,7 +2247,10 @@ impl<'a> Diagnostic<'a> {
             if u16field("sprite")? != s.sprite.ordinal()
                 || u32::from_le_bytes(number(self.required(&format!("{prefix}.frame"))?)?)
                     != s.frame
-                || !e1m1_rules::decoration_tics(state, i32field("tics")?)
+                || !(match removed {
+                    true => i32field("tics")? == 0,
+                    false => e1m1_rules::decoration_tics(state, i32field("tics")?),
+                })
                 || i32field("health")? != d.spawn_health
                 || i32field("radius")? != d.radius
                 || i32field("height")? != d.height
@@ -2257,13 +2259,19 @@ impl<'a> Diagnostic<'a> {
                 || i32field("momx")? != 0
                 || i32field("momy")? != 0
                 || i32field("momz")? != 0
-                || i32field("z")? != i32field("floor")?
+                || !crate::things::z_admitted(
+                    d.flags,
+                    i32field("z")?,
+                    i32field("floor")?,
+                    i32field("ceiling")?,
+                    d.height,
+                )
                 || i32field("reaction_time")? != self.spawn_reaction_time(d.reaction_time)
                 || i32field("threshold")? != 0
                 || self.required(&format!("{prefix}.movedir"))? != [0]
                 || i32field("movecount")? != 0
                 || self.required(&format!("{prefix}.player"))? != [255]
-                || self.required(&format!("{prefix}.pending_removal"))? != [0]
+                || self.required(&format!("{prefix}.pending_removal"))? != [u8::from(removed)]
                 || self.required(&format!("{prefix}.target"))? != [0; 13]
                 || spawn.len() != 11
                 || spawn[0] != 1

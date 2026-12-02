@@ -1046,7 +1046,10 @@ impl ActorRegistry {
             )?;
             return Ok(());
         }
-        if crate::e1m1_rules::listed_decoration(ty).is_some() {
+        // Wire 31's 27 after the older lists: also `MF_SPAWNCEILING|MF_NOGRAVITY`.
+        let wire31 = crate::e1m1_rules::listed_decoration(ty).is_none()
+            && crate::things::decoration(ty).is_some();
+        if wire31 || crate::e1m1_rules::listed_decoration(ty).is_some() {
             // Caller already required the E1M1 role. A static decoration (M3h9 note
             // §2.5): flags 0 or MF_SOLID, no look, chase, attack or melee action in
             // its spawn or death graph (its spawn state has tics −1 and no action,
@@ -1060,7 +1063,8 @@ impl ActorRegistry {
                 &mut BTreeSet::new(),
                 &mut 0,
                 Admission {
-                    flags: crate::original_player::MF_SOLID,
+                    flags: crate::original_player::MF_SOLID
+                        | if wire31 { crate::things::HANGING } else { 0 },
                     look: false,
                     chase: false,
                     attacks: false,

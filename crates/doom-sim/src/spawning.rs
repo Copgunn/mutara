@@ -594,13 +594,6 @@ impl Simulation {
                             .resolve(registry)
                             .map_err(|_| MonsterError::Definition)?
                 {
-                    // Wire 31: a thing of a later step refuses the load in lump
-                    // order (`crate::Wire31Pending`, temporary); tested only on
-                    // the refusal branch, so older policies run nothing new.
-                    if self.player_policy().has_things() && crate::things::pending_thing(thing.kind)
-                    {
-                        return Err(crate::Wire31Pending::Thing(thing.kind).into());
-                    }
                     return Err(MapSpawnError::UnsupportedType(thing.kind).into());
                 }
                 // Every older policy refuses octants outside −4..=3; the barrels policy
@@ -674,9 +667,12 @@ impl Simulation {
                 // clips (MF_NOSECTOR|MF_NOBLOCKMAP, p_maputl.c:365, 425) and
                 // `EV_Teleport` reads for its x, y, sector and angle only
                 // (p_telept.c:94-103, 113, 124).
+                // Wire 31: a decoration likewise, a hanging one at its ceiling
+                // (p_mobj.c:524-525, 779-780), however low the sector.
                 let unfit_monster = self.player_policy().has_nightmare()
                     && (info.flags() & world_pickups::MF_COUNTKILL != 0
-                        || (landing && self.player_policy().has_lines()))
+                        || (landing && self.player_policy().has_lines())
+                        || (decoration && self.player_policy().has_things()))
                     && {
                         let sectors = self.sector_view();
                         let s = sectors[usize::from(self.world.locate_validated(position).sector)];

@@ -581,8 +581,7 @@ impl Simulation {
     /// 30 plus the Episode 2 things. Captures are DSIM47, read by
     /// [`crate::Diagnostic::decode_episode2_v2`]: DSIM46 under policy 31 and
     /// [`PLAYER_EPISODE2_V2_CONTEXT_SCHEMA`], with
-    /// `original_player.0.fixed_colormap`. A thing whose behaviour is not built yet
-    /// refuses the load ([`crate::Wire31Pending`]).
+    /// `original_player.0.fixed_colormap`.
     #[expect(clippy::too_many_arguments, reason = "wire 30's arguments")]
     pub fn original_player_episode2_v2_level_at(
         map: Map,

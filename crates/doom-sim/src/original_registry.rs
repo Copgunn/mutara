@@ -159,8 +159,7 @@ pub enum OriginalExecutionProfile {
     /// Episode 2, part 2 (wire 31, M7a pull request 3): wire 30 in every respect,
     /// plus the Episode 2 things (`has_things`): the plasma rifle and cells, skull
     /// keys, berserk, invulnerability and the 27 decorations. Captures are DSIM47,
-    /// read by `Diagnostic::decode_episode2_v2`. Things not built yet refuse
-    /// (`crate::Wire31Pending`).
+    /// read by `Diagnostic::decode_episode2_v2`.
     PlayerMonstersEpisode2V2,
 }
 impl OriginalExecutionProfile {
@@ -1692,6 +1691,13 @@ pub(crate) fn require_role_for(
             ) if profile.has_baron() => Ok(()),
             // The plasma ball (info.c:1992-2016), wire 31 only, after every older arm.
             DefinitionIdentity::Original(OriginalActorType::MT_PLASMA) if profile.has_things() => {
+                Ok(())
+            }
+            // The 27 decorations of wire 31 (investigation §3.7), likewise.
+            DefinitionIdentity::Original(ty)
+                if profile.has_things()
+                    && crate::things::decoration(ActorTypeId(ty.ordinal())).is_some() =>
+            {
                 Ok(())
             }
             other => Err(OriginalRegistryError::Unsupported(other)),
