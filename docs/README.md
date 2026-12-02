@@ -204,7 +204,11 @@ original evidence and former guide contents with exact-byte copies and digests.
   would need, and decisions N1–N11 with the owner's rulings).
 - [M7a Episode 2 investigation](M7A_REFERENCE_INVESTIGATION.md) (phase 1: a census of the nine maps as counts, the C facts of
   every monster, weapon, item and special Episode 2 adds and of the episode itself, the genuine-engine items that ran them,
-  what the Rust code lacks, and decisions K1–K12 for the owner).
+  what the Rust code lacks, and decisions K1–K12 for the owner). Wire 30 adds decisions J1–J23 (choices taken without a
+  ruling, for sign-off), the options for the instruction-count gate and the `gamemode` census.
+- Wire 30, Episode 2's line specials and movers (draft PR #98): [support](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers)
+  and [DSIM46](STATE_FORMAT.md#dsim-v46--wire-30-episode-2s-line-specials-and-movers); the decisions and the census are in the
+  [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).
 - Wire 29, Nightmare, respawn, fast and the original's pause (PR #89, merged 2026-11-28): [observations](validation/WIRE29.md),
   [support](COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause) and
   [DSIM45 and the session formats](STATE_FORMAT.md#dsim-v45--wire-29-nightmare-and-the-originals-pause).

@@ -406,12 +406,13 @@ commits and CI belong to GitHub. See
 ## Current milestone
 
 The current milestone is **M7a: Episode 2, The Shores of Hell** (E2M1 to E2M9, played as exactly as Episode 1 is
-now). The name is proposed and waits for the owner (decision K1). **Phase 1**, the investigation, is written
-(2026-11-29): a census of the nine maps as counts, the C facts of everything Episode 2 adds, 55 synthetic items run in
-the genuine engine with a CI step that checks them, and decisions K1 to K12 for the owner, in the
-[investigation note](M7A_REFERENCE_INVESTIGATION.md). No Rust behaviour changed. Today's build refuses all nine maps at
-load: they need 38 thing types and 23 line specials it does not have. Phase 2 starts after the owner's rulings; the note
-proposes wires 30 to 32 and four pull requests.
+now). The owner ruled on its name and plan on 2026-11-29 (K1 to K12, in the
+[investigation note](M7A_REFERENCE_INVESTIGATION.md#rulings)). **Phase 1**, the investigation (merged as PR #97), is
+written. **Wire 30**, lines and movers, is built on the draft [PR #98](https://github.com/Copgunn/mutara/pull/98) and is not
+merged: the 23 line specials Episode 2 uses that no earlier wire admitted, the three load rules of K8 and the game mode as
+a simulation input, compared with the genuine engine on synthetic items ([support](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers);
+the choices it took without a ruling wait for the owner's sign-off, J1 to J23 in the note). No Episode 2 map loads yet:
+the thing types and the monsters are wires 31 and 32, and the session is a fifth pull request.
 
 Before it: M6a (Episode 1 as one session, with the finale, the easy skills and E1M7 on skill 3, wires 26 to 28) and M6b
 (Nightmare, `-fast`, `-respawn` and the original's pause, wire 29) are merged; both are described under
@@ -716,13 +717,22 @@ The entries marked merged below are done; they keep their place here because thi
   freed respawned corpse (four readers: the dead player's turn, a monster's chase, a barrel's explosion, a missile's contact) is a refuse-the-tic stop (`FreedRead`), not the original's behaviour, and a non-vanilla option to play on is decision D50, for a later milestone; the other fast-table histories wait for menus, saves and cheats;
   mutation testing of the diff is done, six survivors answered ([record §12](validation/WIRE29.md#12-mutation-testing)); cheats are not in
   this milestone, and no Nightmare lockout exists; the independent read's eight findings are answered in [record §17](validation/WIRE29.md#17-the-independent-read-eight-findings).
-- **M7a, Episode 2 (current; phase 1 written 2026-11-29, decisions K1 to K12 wait for the owner; see the
+- **M7a, Episode 2 (current; phase 1 merged as PR #97 on 2026-11-29 and K1 to K12 ruled that day; see the
   [investigation note](M7A_REFERENCE_INVESTIGATION.md)).** The Cacodemon, the Lost Soul and the Cyberdemon; the plasma
   rifle, cells, skull keys, berserk and invulnerability; crushers, stop lines, perpetual lifts, close doors and the
   other line specials Episode 2 uses; a game started on episode 2, the secret route through E2M9, the boss death on
-  E2M8, the Episode 2 intermission, sky and finale; both game modes. Proposed split (decision K2): wire 30 lines and
-  movers, wire 31 things, wire 32 monsters, then the episode in the session, one pull request each. Nothing of it is
-  built in Rust yet.
+  E2M8, the Episode 2 intermission, sky and finale; both game modes. Split (ruling K2): wire 30 lines and
+  movers, wire 31 things, wire 32 monsters, then the episode in the session, one pull request each.
+  **Wire 30** (`PlayerMonstersEpisode2V1`, `DSIM` 46; draft [PR #98](https://github.com/Copgunn/mutara/pull/98), not merged):
+  crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor
+  types with texture heights, two light types, the gun line and the -1 line; the three load rules of K8; registered and
+  retail as a simulation input. Built and compared with the genuine engine on synthetic items, with planted faults, a load
+  probe of the nine maps, a fuzz target and an independent review ([rule](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers)).
+  Not done, by design: no Episode 2 map loads (things and monsters are wires 31 and 32); states the original leaves
+  undefined are refuse-the-tic stops, not its behaviour (the 31st plat, the 17th button, a floor 37 with no model, a floor 30
+  whose pressed switch changes the destination, a blocked plat 14); the runtime sidedef textures a switch changes are not in
+  the state (they belong to the saving milestone, ruling D2); shareware, commercial and indetermined modes are refused; the
+  choices taken without a ruling (J1 to J23) wait for the owner. Wires 31 and 32 and the session are not built.
 - **Simulation follow-up (decided: the THING-loading truncation is closed under wire 25 only).** `P_LoadThings` ends the
   whole THINGS loop at the first Doom II type (doomednums 64-69, 71, 84, 88, 89) when `gamemode != commercial`
   (p_setup.c:317-337). Wire 25 (decision T4, confirmed 2026-11-18) stops loading there, with a synthetic map and
@@ -768,7 +778,9 @@ and in [COMPATIBILITY](COMPATIBILITY.md) on 2026-11-21:
   ([PR #65](https://github.com/Copgunn/DOOM/pull/65), merged 2026-11-23) is marked "(M6a part 1)". Two broader directions under Later are
   also named where they apply: "M4 — Demo compatibility" and the M3e direction for moving sectors.
 - **in M7a**: Episode 2 ([Current milestone](#current-milestone)); "phase 1 investigated" means read in the source and, where the
-  row says so, run in the genuine engine on synthetic items, with nothing built in Rust yet (rows updated 2026-11-29).
+  row says so, run in the genuine engine on synthetic items, with nothing built in Rust yet (rows updated 2026-11-29); "built in
+  wire 30" means built on the draft [PR #98](https://github.com/Copgunn/mutara/pull/98) and compared with the genuine engine (rows
+  updated 2026-12-01).
 - **in a later milestone, to be named by the owner**: ruled in on 2026-11-21, no milestone named yet.
 - **not started**: no milestone is named for it yet. It is not optional; it waits for the owner to name one.
 - **declined by the owner's ruling (2026-11-21)**: code in the source that is a separate DOS program, a separate
@@ -923,7 +935,7 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | What | C files | Status |
 | --- | --- | --- |
 | Saving a game: six slots, a description, a version string, the 0x2c000-byte buffer limit | `g_game.c:74-75`, `g_game.c:1261-1320` | not started |
-| What a save holds: players, the world, thinkers and specials | `p_saveg.c:47-586` | not started |
+| What a save holds: players, the world, thinkers and specials, **and the runtime sidedef textures** (a switch press writes one, `p_switch.c:229, 241, 253`; wire 30's `DSIM` 46 does not carry them, ruling D2 of M7a, so a floor 30 whose destination depends on a pressed switch is refused there) | `p_saveg.c:47-586` | not started |
 | Loading a game, with the version check | `g_game.c:1192-1252` | not started |
 | Saving through the game command, so a network game saves on every machine | `g_game.c:435`, `g_game.c:714-720` | not started |
 
@@ -980,8 +992,8 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | The plasma rifle and the BFG 9000 | `p_pspr.c:564`, `p_pspr.c:578`, `p_pspr.c:781`, `p_pspr.c:818` | the plasma rifle is in M7a (phase 1 investigated; not built); the BFG is not placed in Episode 2 and is not started |
 | Items wire 24 does not admit: berserk, invulnerability, skull keys, cells | `p_inter.c:339` (`P_TouchSpecialThing`) | in M7a (phase 1 investigated; not built) |
 | The skies of episodes 2-4, and the level load that replaces them in retail | `g_game.c:1464-1479`, `g_game.c:458-468` | episode 2's is in M7a (phase 1 investigated; not built); the rest not started |
-| Switch textures by game mode (registered: episodes 1-2; retail: episode 1 only; commercial: all) | `p_switch.c:107-131` | partly done (M4a): the episode 1 list; a texture only in another list is refused (decision D3); the episode 2 list by mode is in M7a (phase 1 investigated; not built) |
-| Episode 2's line specials that Episode 1 does not use: crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor types, two light types, a gun line | `p_ceilng.c:172`, `p_plats.c:139`, `p_doors.c:264`, `p_floor.c:260`, `p_lights.c:236` | in M7a (phase 1 investigated and run in the genuine engine; not built) |
+| Switch textures by game mode (registered: episodes 1-2; retail: episode 1 only; commercial: all) | `p_switch.c:107-131` | partly done (M4a, M7a wire 30): the episode 1 list, and under wire 30 the list of the game mode (registered 29 pairs, retail 19), proven in both modes on synthetic items; a texture only in another list is still refused on wires 23 to 29 (decision D3); commercial is refused |
+| Episode 2's line specials that Episode 1 does not use: crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor types, two light types, a gun line | `p_ceilng.c:172`, `p_plats.c:139`, `p_doors.c:264`, `p_floor.c:260`, `p_lights.c:236` | built in wire 30 (draft PR #98): all 23, compared with the genuine engine on synthetic items; no Episode 2 map loads yet |
 | Episode 2 as a game: the start on episode 2, the secret route through E2M9, the Episode 2 intermission and finale | `g_game.c:1386-1481`, `g_game.c:1097-1099`, `wi_stuff.c:240-251`, `f_finale.c:122-124` | in M7a (phase 1 investigated and run in the genuine engine; not built) |
 | Episode 4 (retail only) and the shareware limit of one episode | `g_game.c:1389-1403`, `m_menu.c:919-948` | not started |
 
@@ -1025,12 +1037,12 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | The monsters of Episode 1: Zombieman, Shotgun Guy, Imp, Demon, Spectre, Baron of Hell (with E1M8's boss death) | `p_enemy.c:802`, `p_enemy.c:821`, `p_enemy.c:913`, `p_enemy.c:935`, `p_enemy.c:979`, `p_enemy.c:1609`, `info.c` | done (M3g6, M3h1, M3h2, M4a, M4b) |
 | Pickups, damage, death and drops for Episode 1 | `p_inter.c:74-918` | done (M3g9-M4a) for what wire 24 admits |
 | Exploding barrels | `p_enemy.c:1598` (`A_Explode`), `p_map.c:1164` | done (M3h9b) |
-| Doors | `p_doors.c:63-499` | partly done (M3h8, M4a): every Episode 1 kind; the rest not started |
-| Floors, stairs and the donut | `p_floor.c:209-555`, `p_spec.c:1163` | partly done (M3h8, M4a): every Episode 1 kind; the rest not started |
-| Lifts and platforms | `p_plats.c:52-314` | partly done (M3h8, M4a): the three Episode 1 kinds; the rest not started |
-| Ceilings and crushers | `p_ceilng.c:52-335` | not started (listed under [Later](#later) as part of the M3e direction, which has no milestone yet) |
-| Lights | `p_lights.c:46-357` | partly done (M3h7, M4a): every sector light and line 35; the other light lines not started |
-| Switches and buttons | `p_switch.c:155-654` | partly done (M3h8, M4a): Episode 1's switches; the rest not started |
+| Doors | `p_doors.c:63-499` | partly done (M3h8, M4a, M7a wire 30): every Episode 1 kind, and under wire 30 the close doors and the switch doors; the others not started |
+| Floors, stairs and the donut | `p_floor.c:209-555`, `p_spec.c:1163` | partly done (M3h8, M4a, M7a wire 30): every Episode 1 kind, and under wire 30 the floors 19, 102, 37, 30, 58, 59 and 56 and the gun line 24; the others not started |
+| Lifts and platforms | `p_plats.c:52-314` | partly done (M3h8, M4a, M7a wire 30): the three Episode 1 kinds, and under wire 30 the perpetual and raise-and-change lifts and their stop line; the others not started |
+| Ceilings and crushers | `p_ceilng.c:52-335` | partly done (M7a wire 30): the crush-and-raise types 3 and 4 (specials 73, 74 and 77), their 30 slots and the stop line; the other ceiling types (lower to floor, raise to highest, silent crushers) are not started |
+| Lights | `p_lights.c:46-357` | partly done (M3h7, M4a, M7a wire 30): every sector light and the line specials 35, 13 and 104; the other light lines not started |
+| Switches and buttons | `p_switch.c:155-654` | partly done (M3h8, M4a, M7a wire 30): Episode 1's switches and Episode 2's (registered and retail lists); the rest not started |
 | Teleporters | `p_telept.c:48` (`EV_Teleport`) | done (M4b) |
 | Line specials by crossing, use and shot | `p_spec.c:492`, `p_switch.c:276`, `p_spec.c:959` | partly done (M3h8-M4b): the 38 specials Episode 1 uses; the rest not started |
 | Sector specials | `p_spec.c:1009`, `p_spec.c:1239` | partly done (M3h7, M4a): all but 10 (a door that closes after 30 seconds) and 14 (one that opens after 5 minutes) |
@@ -1058,7 +1070,7 @@ it is not claimed to be complete. The rows below are the checklist of what this 
 | A Baron fireball that passes through a thin wall | `p_map.c:191-195` | partly done (M4b): refused ([COMPATIBILITY](COMPATIBILITY.md#the-baron-fireball-wall-tunnel-wire-24)) |
 | 128 visplanes, 20,480 openings, 32 solid segments | `r_plane.c:52`, `r_plane.c:59`, `r_bsp.c:88` | partly done (M5a): refused with a named witness |
 | 256 drawsegs and 128 vissprites, dropped silently | `r_defs.h:55`, `r_things.h:31` | done (M5a) |
-| Tables that stop the original when full: 30 lifts, 30 ceilings, 16 buttons | `p_spec.h:244`, `p_spec.h:306`, `p_spec.h:518` | partly done (M3h8): more than 30 lifts or 16 switches are refused at load; ceilings not started |
+| Tables that stop the original when full: 30 lifts, 30 ceilings, 16 buttons | `p_spec.h:244`, `p_spec.h:306`, `p_spec.h:518` | partly done (M3h8, M7a wire 30): wires 19 to 29 refuse more than 30 lifts or 16 switch lines at load; wire 30 stops at the tic that needs a 31st plat or a 17th button, and follows the 31st ceiling's silent drop (Q-p_ceilng-251) |
 
 ### Zone-dependent behaviour
 

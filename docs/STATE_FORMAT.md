@@ -2618,6 +2618,42 @@ table (D4). Missile speeds are not validated. The paused byte of the simulation 
 built only by the wire 29 level-start constructor (`original_player_episode1_v7_level_at`). The independent encoder is
 `tools/reference/level_snapshot_wire29.py`. The reader is fuzzed (`wire29_dsim45`). DSIM1-44 bytes, encoders and fixtures are unchanged.
 
+## DSIM v46 — wire 30: Episode 2's line specials and movers
+
+`PlayerMonstersEpisode2V1` captures are version 46 (wire 30, [rule](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers)).
+**The layout is the DSIM45 layout field for field, plus the fields below; nothing is removed or reordered.** The field count is N plus 2
+(`actors.game_mode`, `map.texture_heights`) plus the new fields of each plat, floor and ceiling record, so every offset after the first new
+field moves. The independent encoder's header (`tools/reference/level_snapshot_wire30.py`) is the line-by-line account.
+
+| Where | DSIM45 | DSIM46 |
+| --- | --- | --- |
+| version word, byte offset 4 | 45 | 46 |
+| `profile` value | 29 | 30 |
+| `context.schema` string | `PLAYER-MONSTERS-EPISODE1-7-v1` | `PLAYER-MONSTERS-EPISODE2-1-v1` (same length) |
+| **new** `actors.game_mode` (right after `actors.parameters`) | absent | u8, `GameMode_t` (doomdef.h:38-47): 1 registered or 3 retail; any other value is `Structure` |
+| door record (sector-thinker kind 5), `type` | the types of the earlier wires | also 2 (`close`, p_spec.h `vldoor_e`) |
+| plat record (kind 6), after `type` | none | **new** `oldstatus` u8 (the status before `EV_StopPlat`, p_plats.c:273-286), `tag` i16 (p_plats.c:181), `active_slot` u8 (the index of `activeplats[]` holding the plat, p_plats.c:288-299); `status` 0 to 3 (3 = in stasis = a NULL thinker function, p_plats.c:258-286); `type` 0 to 3 |
+| floor record (kind 7), after `speed` | none | **new** `crush` u8 (1 exactly for type 9, p_floor.c:317-318); then `texture` (a normalized flat name) and `newspecial` i16 exactly for types 6 and 11 (`lowerAndChange` writes `texture` always and `newspecial` only with a model sector, p_floor.c:403-438; no model projects 0, the genuine runner's declared zero fill) |
+| **new** ceiling record (kind 9) | absent | `sector` u16, `type` u8 (3 or 4, p_spec.h `ceiling_e`), `bottomheight`, `topheight`, `speed` i32, `crush` u8 (1), `direction` i32, `tag` i16, `olddirection` i32, `stasis` u8 (1 exactly when `direction` is 0, a NULL function, p_ceilng.c:314-335), `active_slot` u8 (0 to 29, or 255 when the 31st ceiling found no slot, Q-p_ceilng-251, p_ceilng.c:251-263) |
+| removed mover (kind 8) | sector only | the same: a removed ceiling is kind 8 with its sector only |
+| **new** `map.texture_heights` (the last `map.*` field) | absent | per texture in `R_InitTextures` order (TEXTURE1 then TEXTURE2, the last lump of each name, r_data.c): the 8 name bytes as stored, then the height i16 (`textureheight[]` is it << FRACBITS) |
+| events | DSIM45's `Call` functions | also a `Call` with function 7 (`EV_DoCeiling`) |
+
+Not added: the 16 button slots are DSIM35's `button.{k}.*`; the linedef flags word is the raw `map.linedefs` u16 as read (bits 9 to 15 are carried, ruling K8);
+**the runtime sidedef textures a switch changes are not carried** (ruling D2: they belong to the saving milestone, [roadmap](ROADMAP.md)), which is why a floor 30 whose result depends on a pressed switch is refused.
+The bytes of DSIM46 did not change when the reader was tightened in review.
+
+**What the v46 reader (`Diagnostic::decode_episode2_v1`) checks beyond v45's:** `actors.game_mode` is 1 or 3; a sector special may be 0 or the special of any map sector (14, 37 and 59 copy one); a wire 30 line of the specials 3, 10, 13, 14, 19, 21, 24, 29, 30, 37, 56, 58, 59, 102 and 104 may read 0 and a button may hold an SR 61 line;
+a plat's `status`, `type`, speed and wait agree with the type and the thinker function (`status` 3 exactly when the thinker is NULL); a floor's `crush` is 1 only for type 9; `map.texture_heights` is whole records. **It refuses five states the original cannot produce** (each `Identity`; the first four are ceiling records, the fifth the table):
+
+1. a ceiling with `active_slot` 255 while fewer than 30 slots are held (255 means all 30 are taken, p_ceilng.c:251-263, and ceilings are never removed);
+2. a ceiling with `active_slot` 255 and a nonzero `olddirection` (the stop line walks the 30 slots only, p_ceilng.c:295-305, 320-331; this includes one in stasis);
+3. a ceiling with `direction` 0 and `olddirection` 0 (`EV_CeilingCrushStop` stores the nonzero direction, p_ceilng.c:320-331);
+4. a ceiling whose `speed` is not one its type can hold: type 3 one of 65,536, 8,192, 1 or -1, type 4 one of 131,072, 1 or -1 (p_ceilng.c:131, 154, 217, 230; the 1 and -1 are a door use, p_doors.c:426-433);
+5. a `map.texture_heights` that lacks a texture a sidedef names or a name of the mode's switch list (r_data.c:718-728, p_setup.c:456-458, p_switch.c:144-145; the same function the constructor uses).
+
+**Frozen-reader rule:** the v45 reader and every older one refuse 46 (`Version`); the v46 reader reads 46 only. A DSIM46 writer is built only by the wire 30 constructor. The independent encoder is `tools/reference/level_snapshot_wire30.py`. The reader is fuzzed (`wire30_dsim46`). DSIM1-45 bytes, encoders and fixtures are unchanged.
+
 ## Session formats of wire 29 (`DSES` 4, `DDSP` 5, `DSND` 4, demo version 4)
 
 All four are written and read by the wire 29 configuration only (`Configuration::FinaleAndMeltWire29`). **Earlier versions keep their bytes
@@ -3115,6 +3151,15 @@ is `DemoError::Header`. The version 2 readers keep refusing 0 and 1. Both v3 rea
 | `tests/reference/wire29_mixer/`, `wire29_mixer_results.json` | per file | the genuine mixer's rows for the M6b and wire 29 sound streams (14 items at the last `--check`) |
 
 Digests come from the genuine runner's dumps through the independent encoder, never from Rust output. Commands: [TESTING](TESTING.md#m6b-phase-2-wire-29-against-the-genuine-engine).
+
+## Wire 30 golden files
+
+| File | Schema | Rows |
+| --- | --- | --- |
+| `tests/reference/wire30_state.txt` | `DOOM-WIRE30-STATE-v1` | `I,item,game_mode,map,skill,tics,run_captures,dumps_sha256,captures,wads,map_sha256,sequence_sha256`: one per item; `C,item,capture,state_sha256`: the genuine strict build's DSIM46 state after each tic, through the independent encoder; `V,variant,item,e2_place,first_differing_capture,variant_state_sha256` (the planted faults); `U,item,build,file:line,runtime_error,captures_written` (a sanitizer build stopped at the original's own `I_Error` or overflow, its dumps equal to the strict run's first ones); `T,item,refusal_tic,fact` (the session tic of each pinned refusal, found from the strict dumps) |
+| `tests/reference/wire30_inputs.txt` | `DOOM-WIRE30-INPUTS-v1` | `file,bytes,sha256` of each generated input of `tools/reference/wire30_wad.py` (synthetic WADs and demos; the first items' inputs are `e2_inputs.txt`'s) |
+
+Digests come from the genuine runner's dumps through the independent encoder, never from Rust output; the state digest leaves out `map.*` and `events.*`, and the map's own digest is the `I` row's `map_sha256` column, which the Rust test compares with the port's. Commands: [TESTING](TESTING.md#wire-30-episode-2s-line-specials-against-the-genuine-engine).
 
 ## M6a golden files that hold state digests
 
