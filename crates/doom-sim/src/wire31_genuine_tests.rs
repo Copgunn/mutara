@@ -2,7 +2,8 @@
 //! 13 items of `tools/reference/wire31_goldens.py`: PLASFIRE, PLASOUT, PLASKEY,
 //! CELLS2, CELLS4, CELLS0, KEYSKULL, KEYBOTH, INVUL, BERSERK, HANGING, HANGDOOR
 //! and DEADSOUL (M7a investigation §8.2, the e2 runner's items), then step 2's
-//! PLASDRY, PLASDRYR and PLASPACK (`tools/reference/wire31_wad.py`). The goldens,
+//! PLASDRY, PLASDRYR and PLASPACK and step 3's KEYLOCK and KEYRED
+//! (`tools/reference/wire31_wad.py`). The goldens,
 //! `tests/reference/wire31_state.txt`, come from the genuine Episode 2 runner
 //! (strict build; its dump sets are those pinned in
 //! `tests/reference/e2_genuine.txt`) and the independent DSIM47 encoder
@@ -261,7 +262,7 @@ const fn pending(kind: i16) -> End {
 /// the first wire-31 thing its map places on the skill that a later step
 /// builds, in lump order (a skull key 38 to 40, invulnerability 2022, berserk
 /// 2023, a decoration).
-const EXPECTED: [(&str, End); 16] = [
+const EXPECTED: [(&str, End); 18] = [
     ("PLASFIRE", End::Whole),
     ("PLASOUT", End::Whole),
     ("PLASKEY", End::Whole),
@@ -278,6 +279,8 @@ const EXPECTED: [(&str, End); 16] = [
     ("PLASDRY", End::Whole),
     ("PLASDRYR", End::Whole),
     ("PLASPACK", End::Whole),
+    ("KEYLOCK", pending(40)),
+    ("KEYRED", pending(38)),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -306,8 +309,8 @@ fn wire_31_equals_the_genuine_engine_up_to_each_items_end() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order, a
-/// digest per run capture, and the 19 `V` rows, each capture variant first
-/// differing at its e2 capture (a `w31` variant of step 2 at some capture) with
+/// digest per run capture, and the 24 `V` rows, each capture variant first
+/// differing at its e2 capture (a `w31` variant of steps 2 and 3 at some capture) with
 /// a digest unlike the golden's there, and `keybox` (a status-bar frame,
 /// st_stuff.c) equal at every capture.
 #[test]
@@ -320,7 +323,7 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 4105);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 4721);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -350,6 +353,8 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
             "cellsw",
             "gaveammo",
             "hangfloor",
+            "heldskull",
+            "heldskull",
             "inv1000",
             "invblink",
             "key6",
@@ -359,6 +364,9 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
             "plasdmg",
             "plasfirst",
             "plasflash",
+            "skull27",
+            "skull28",
+            "skull28",
             "skulldoor",
             "soulnull",
             "spawnceil",

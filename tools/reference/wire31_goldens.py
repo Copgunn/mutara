@@ -11,7 +11,7 @@ tools/reference/e2_wad.py's generated files (read-only), written under --work.
 Items: the 13 Phase 1 items of wire 31's scope (docs/M7A_REFERENCE_INVESTIGATION.md section 8.1, "Plasma rifle and
 cells" and "Keys, powers and decorations"), then the NEW items of tools/reference/wire31_wad.py (step 2: the rifle fired
 dry, a cell and a second rifle from 0 cells, keys 2 and 6, in registered and retail), registered in e2_wad's tables in
-memory (wire31_wad.install). A NEW item has no e2_genuine.txt row: it runs in the strict, overflow and address builds
+memory (wire31_wad.install); step 3 adds KEYLOCK and KEYRED (the skull keys at the locks). A NEW item has no e2_genuine.txt row: it runs in the strict, overflow and address builds
 (each with wire 30's observer), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS
 (place `w31`), each of which must differ over DSIM47. Each run's captures (the load dump and every session tic) are projected
 by the DSIM47 encoder. V rows: every e2_genuine.txt V row of these items, its variant rebuilt (e2_build.variant over
@@ -65,9 +65,18 @@ NEW_VARIANTS = {
                     'P_GiveWeapon refuses a weapon already owned whatever ammunition it gave'),
     'packcell': G.v('p_inter.c', 597, 'P_GiveAmmo (player, i, 1);', 'if (i != am_cell) P_GiveAmmo (player, i, 1);',
                     ['PLASPACK'], 'the backpack gives no cells'),
+    'skull27': G.v('p_doors.c', 390, '!player->cards[it_yellowskull])', '!player->cards[it_yellowcard])', ['KEYLOCK'],
+                   'the yellow lock tests the card twice (no skull)'),
+    'skull28': G.v('p_doors.c', 403, '!player->cards[it_redskull])', '!player->cards[it_redcard])', ['KEYLOCK', 'KEYRED'],
+                   'the red lock tests the card twice (no skull)'),
+    # Two exact-once replacements in one build: the blue and the red skull assign their message when already held.
+    'heldskull': ({'p_inter.c': [G.at('p_inter.c', n, f'if (!player->cards[it_{c}skull])', 'if (1)')
+                                 for n, c in ((446, 'blue'), (462, 'red'))]}, ['KEYLOCK', 'KEYRED'],
+                  'p_inter.c:446, 462: a skull already held assigns its message'),
 }
 # The player fields whose changes a NEW item's facts list (printed, not pinned).
-FACTS = ('ammo0', 'ammo2', 'readyweapon', 'pendingweapon', 'ps0state', 'extralight', 'message')
+FACTS = ('ammo0', 'ammo2', 'readyweapon', 'pendingweapon', 'ps0state', 'extralight', 'message', 'bonuscount',
+         'card0', 'card1', 'card2', 'card3', 'card4', 'card5')
 BUILDS = ('strict', 'overflow', 'address')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
 

@@ -6,7 +6,9 @@ pistol ready (the switch of P_GiveAmmo, p_inter.c:113-114, 140-147), a second ri
 switch, reached through P_GiveWeapon's ammunition, p_inter.c:198-221), and keys 2 and 6 (p_user.c:307-318); in
 registered and in retail (ruling R3); then the backpack's cells from 0 with the pistol ready (p_inter.c:589-598: one clip
 of each type in order, the cell clip switching to the rifle) and a second rifle picked up with cells in hand and the
-rifle ready (no switch; taken for its cells).
+rifle ready (no switch; taken for its cells). Step 3 (skull keys): the locks 32, 28, 27 and 33 refused without their
+colour (PD_*K and sfx_oof, p_doors.c:369-410) and opened by its skull, a second skull of a held colour picked up (no
+message, p_inter.c:444-466), and a card of a colour whose skull is held.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
@@ -14,7 +16,7 @@ committed: `files()` returns them, wire31_goldens.py writes them beside e2_wad.p
 tests/reference/wire31_inputs.txt (DOOM-WIRE31-INPUTS-v1) holds the SHA-256 of each, which --check compares byte for
 byte with a fresh generation.
 
-  w31.wad      an IWAD with the room of ROOMS in an Episode 2 map slot.
+  w31.wad      an IWAD with the rooms of ROOMS['w31'] in Episode 2 map slots; w31k.wad those of ROOMS['w31k'].
   <ITEM>.lmp   one version-110 demo per item (e2_wad.py's lump writer).
 
 `install()` registers ROOMS and ITEMS in e2_wad's tables in memory, for e2_goldens.run and wire31_goldens.py.
@@ -48,7 +50,36 @@ def plas_pack():
                                      (448, 0, WAD.E, WAD.PLASMA)])
 
 
-ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}}
+def locks(name, doors, things):
+    """A corridor along +x of halls 224 long, each closed by a door sector 32 wide whose west line has the special of
+    `doors` (in order); `things` (x, y, kind) beside the doors (|y| 40: never touched at y 0, radii 16 + 20)."""
+    p = WAD.Room(name, wall='M5WALLE')
+    x, last = -64, None
+    for k, special in enumerate(doors + [None]):
+        x1 = 256 + 256 * k
+        h = WAD.hall(p, f'HALL{k}', x, x1, -64, 64)
+        if last: p.special(*last)
+        if special is None: break
+        d = WAD.hall(p, f'DOOR{k}', x1, x1 + 32, -64, 64, ceil=0, door=True)
+        last, x = (h, d, (x1, 0), special), x1 + 32
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    for x, y, kind in things: p.thing(x, y, WAD.E, kind)
+    return p
+
+
+def key_lock():
+    """KEYLOCK: a blue D1 door (32), a red DR door (28), a yellow DR door (27); the blue skull by the first, a second
+    blue skull and the red skull by the second, the yellow skull by the third, the yellow card past it."""
+    return locks('keylock', [32, 28, 27], [(232, 40, WAD.BLUESKULL), (488, -40, WAD.BLUESKULL), (488, 40, WAD.REDSKULL),
+                                           (744, -40, WAD.YELLOWSKULL), (880, 0, WAD.YELLOWCARD)])
+
+
+def key_red():
+    """KEYRED: a red D1 door (33) with the red skull by it; past it the red card, then a second red skull."""
+    return locks('keyred', [33], [(232, 40, WAD.REDSKULL), (352, 0, WAD.REDCARD), (480, 0, WAD.REDSKULL)])
+
+
+ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}, 'w31k': {'E2M1': key_lock, 'E2M2': key_red}}
 # The rifle picked up and raised; fire held past the 40th shot (40 x 3 tics); the pistol up; the cell; fire held past
 # the 20th; the pistol up; the second rifle; key 2, key 6.
 DRY = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
@@ -58,12 +89,23 @@ DRY = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 2
 # cells in hand and the rifle ready; key 2.
 PACK = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
         'cmd 10 0 0 0 ATTACK', 'idle 40', 'cmd 30 25 0 0 0', 'idle 40', 'cmd 1 0 0 0 CHANGE|W1', 'idle 35']
+# Walk to a closed door; use it; strafe 4 tics left (L) or right (R) onto a key beside it; use it again; a door rising
+# (2 units a tic, p_doors.c VDOORSPEED) is passable after 28 tics, during which the player strafes back to y 0.
+WALK, USE = 'cmd 40 25 0 0 0', ['cmd 1 0 0 0 USE', 'idle 5']
+L, R = ['cmd 4 0 -24 0 0', 'idle 20'], ['cmd 4 0 24 0 0', 'idle 20']
+LOCK = [WALK] + USE + L + USE + ['idle 10'] + R + [WALK] + USE + R + USE + L + L + USE + ['idle 10'] + R + [WALK] + USE \
+    + R + USE + ['idle 10'] + L + [WALK, 'idle 10']
+RED = [WALK] + USE + L + USE + ['idle 10'] + R + ['cmd 60 25 0 0 0', 'idle 10']
 ITEMS = {
     'PLASDRY': WAD.item(GROUP, 1, DRY, 'the plasma rifle fired dry with fire held, a cell from 0 with the pistol ready, '
                         'fired dry again, a second rifle with 0 cells, keys 2 and 6, registered'),
     'PLASDRYR': WAD.item(GROUP, 1, DRY, 'the same in retail', mode='retail'),
     'PLASPACK': WAD.item(GROUP, 2, PACK, 'the rifle fired dry, the backpack\'s cells from 0 with the pistol ready, a '
                          'second rifle with cells in hand and the rifle ready, key 2, registered'),
+    'KEYLOCK': WAD.item('w31k', 1, LOCK, 'locks 32, 28 and 27 refused without their colour and opened by its skull; a '
+                        'second blue skull (no message); the yellow card with the yellow skull held; registered'),
+    'KEYRED': WAD.item('w31k', 2, RED, 'lock 33 refused without red and opened by the red skull; the red card with the '
+                       'red skull held; a second red skull (no message); retail', mode='retail'),
 }
 
 
