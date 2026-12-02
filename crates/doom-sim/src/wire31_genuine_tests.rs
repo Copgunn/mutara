@@ -776,7 +776,7 @@ fn carry_golden() -> (Item, Vec<CarryLevel>, Vec<CarryVariant>) {
 /// [`Simulation::level_finish`]'s carried start (its `P_Random` index must be
 /// the genuine load's) and its captures; `plant` changes the second level's
 /// player after the load. The latches are the genuine ones after the
-/// intermission (`WI_checkForAccelerate`, wi_stuff.c, the session's): a
+/// intermission (`WI_checkForAccelerate`, wi_stuff.c:1470-1498, the session's): a
 /// declared projection.
 fn carry_play(plant: impl Fn(&mut Simulation, &Simulation)) -> [Vec<String>; 2] {
     let (item, levels, _) = carry_golden();

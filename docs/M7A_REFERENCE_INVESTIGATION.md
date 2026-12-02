@@ -1179,6 +1179,14 @@ Written on 2026-12-02 (America/Los_Angeles) at the start of pull request 3 (wire
 - *Evidence:* run, local and in CI: at the end of each of the nine items `wire31_frames_tests` encodes the state and requires the refusal exactly when the stored message is a wire 31 one.
 - *Sign-off:* pending.
 
+**L12. Leaving a level with powers, a key and the rifle: the two-level item `CARRY`.**
+- *C:* `G_PlayerFinishLevel` clears the powers, the cards, `MF_SHADOW`, `extralight`, `fixedcolormap`, `damagecount` and `bonuscount` and keeps the rest (g_game.c:779-792); `P_SpawnPlayer` clears the two counts, `extralight` and `fixedcolormap` again and `P_SetupPsprites` brings up the ready weapon (p_mobj.c:675-686, p_pspr.c:831-842), so only the powers and the cards depend on `G_PlayerFinishLevel` alone. During the intermission `WI_checkForAccelerate` rewrites `attackdown` and `usedown` every tic (wi_stuff.c:1470-1498).
+- *Original:* the next level's player has the weapons, ammunition, health, armour and backpack of the exit, no power, key or colour map, and the latches of the last intermission tic.
+- *Port:* `wire31_genuine_tests::carry_play` loads E2M2 with `Simulation::level_finish`'s carried start (its `P_Random` index asserted equal to the genuine load's) and the two latches taken from the golden's `L` row, which `tools/reference/wire31_carry.py` reads from the genuine session's `C` row of the tic before the load: the intermission is the session layer's, not the simulation's (the same projection as `tests/wire26_chain.rs`). The DSIM47 encoder admits a carried plasma rifle in the start group, as the reader has since step 1. The variants `keepstr` (g_game.c:785) and `keepcard` (786) are matched in the test by giving the loaded player the first level's strength or cards: `CarriedStart` has no powers or cards, so no fault hook in release code could hold the kept value.
+- *Why:* the latches are what the session layer writes, declared rather than modelled twice; a fault field in the carried start would widen a type for a test.
+- *Evidence:* run, local: `CARRY` (registered) in the strict, overflow and address builds, identical and clean; E2M1's 102 captures and E2M2's 40 equal the genuine engine and each is read by the `DSIM47` reader; `keepstr` and `keepcard` are caught at E2M2's capture 0 with the variant's digest. The first design left the level with a fist ready and the address build stopped at st_stuff.c:1292 (Q-st_stuff-1292), so the rifle is raised before the exit. Registered and retail take the same branches here (g_game.c:779-792 and the `gamemode` reads of `G_DoCompleted`, 1012-1069, none true outside commercial): read, not run in retail.
+- *Sign-off:* pending.
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.
