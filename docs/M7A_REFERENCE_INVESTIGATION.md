@@ -1115,6 +1115,30 @@ Written on 2026-12-02 (America/Los_Angeles) at the start of pull request 3 (wire
 - *Evidence:* run, local: `KEYSKULL`, `KEYBOTH`, `KEYLOCK` and `KEYRED` equal the genuine engine at every capture and every Rust capture, events included, is read by the `DSIM` 47 reader; Rust-only `the_dsim47_reader_holds_the_skull_keys` (another type's state and the flags without `MF_NOTDMATCH` refused).
 - *Sign-off:* pending.
 
+**L4. Strength counted up from `INT_MAX`.**
+- *C:* a live `P_PlayerThink` runs `if (player->powers[pw_strength]) player->powers[pw_strength]++;` with no bound (p_user.c:339-340); `P_GivePower` sets it to 1 (p_inter.c:319-323) and only a level's end or a reborn clears it (g_game.c:785, 815). From `INT_MAX` the `++` is a signed overflow, which C leaves undefined.
+- *Original:* undefined; reaching it takes 2,147,483,646 live tics on one level after a berserk pack (about 708 days at 35 tics a second).
+- *Port:* wire 31 admits any strength from 0 to `INT_MAX` (`episode1::validate_powers_for`, the `DSIM` 47 reader's bound from step 1); a live think whose strength is `INT_MAX` is refused before any write with `SimError::Wire31Stop(Wire31Stop::StrengthOverflow)`, the state of the tic before kept (the tic's staged plan is not committed). A dead player's think never counts (p_user.c:258-262), so it is never refused for this.
+- *Why:* ruling K6's rule for what the original leaves undefined: a typed refusal at the tic rather than a chosen wrap or saturation that would pass for the original.
+- *Evidence:* Rust-only `strength_at_int_max_refuses_the_tic` (from `INT_MAX - 1` the tic reaches `INT_MAX` and is read by `DSIM` 47; from `INT_MAX` the refusal, with the canonical bytes unchanged).
+- *Sign-off:* pending.
+
+**L5. Damage of 1,000 or more to an invulnerable player.**
+- *C:* `P_DamageMobj` ignores a player's damage when `damage < 1000` and invulnerability (or the god cheat) is set, after the sector-11 cap (p_inter.c:837-852); 1,000 or more goes through. Only `PIT_StompThing`'s 10,000 exceeds 1,000 (p_map.c:105), and a player is stomped only by a monster on map 30 (p_map.c:102-103) or by another player.
+- *Original:* in single-player Doom 1 no damage of 1,000 or more reaches a player; the largest is a few hundred.
+- *Port:* every damage request keeps the bound 0 to 1,000 under every policy (`CombatError::Damage` above it; combat.rs's three request checks); a telefrag whose victim is the player is refused (`DamagePlan::telefrag`). The test is the C's: invulnerable below 1,000 (after the cap), not at 1,000 (`things::invulnerable`). Nothing can differ silently: a request the port cannot follow is refused, typed.
+- *Why:* the existing bound already refuses what single-player Doom 1 never produces; writing a separate path for it would be untestable against the genuine engine.
+- *Evidence:* Rust-only `invulnerability_ignores_damage_below_1000_only` (999 ignored, 1,000 not; no power or wire 30: never); `INVHIT` and `INVUL` equal the genuine engine with sector damage, blast, bites and fireballs on an invulnerable player.
+- *Sign-off:* pending.
+
+**L6. What the `DSIM` 47 reader checks of invulnerability, berserk and the berserk punch (L1's remainder for step 4).**
+- *C:* `MT_INV` is `MF_SPECIAL|MF_COUNTITEM` with a loop of four 6-tic states, `MT_MISC13` the same flags with one state of no end (info.c:984-988, 2564-2615); `P_GivePower` always gives `INVULNTICS` and, after `P_GiveBody (player, 100)`, strength 1 (p_inter.c:229-242, 294-298, 319-323); messages `GOTINVUL` and `GOTBERSERK` (p_inter.c:491, 498); `A_Punch` deals `(P_Random()%10+1)<<1`, times 10 with strength (p_pspr.c:476-479).
+- *Original:* those fields and events follow from those rules.
+- *Port:* the two actors are read under the pickup rules of their roles (`world_pickups::kind_for`: state, sprite, flags, height, floor span), no longer by step 1's admission. Pickup events admit `SPR_PINV` and `SPR_PSTR`, messages 37 and 38, and `P_GivePower` events for powers 0 (before 0 to 1,050, after 1,050, accepted) and 1 (before 0 or more, after 1, accepted); the `P_GiveBody` event is the existing one. A shot event's damage may also be 20 to 200 by 20 under `DSIM` 47, without tying it to the player's strength (the event check sees no player state, as for every earlier damage rule). No format change.
+- *Why:* the rules of the roles are the C's; tying a punch's damage to strength would need the event check to read the player block, which no earlier event rule does.
+- *Evidence:* run, local: `INVUL`, `BERSERK`, `BERTOGL`, `BERMID`, `BERMIDR`, `INVHIT` and `BERDIE` equal the genuine engine at every capture and every Rust capture, events included, is read; Rust-only `the_dsim47_reader_holds_invulnerability_and_berserk` (another type's state and the flags without `MF_COUNTITEM` refused, the pickup capture read). The planted `berserkx` (a punch of 4 to 40 by 4) is refused by the reader as well as caught at its capture.
+- *Sign-off:* pending.
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.
