@@ -13,6 +13,15 @@ toggling the fist and the chainsaw while strength is set (p_user.c:290-296); ber
 one away from the fist and with the fist ready (p_inter.c:495-502); an invulnerable player at 20 health bitten, shot and
 blasted from below (the thrust and the fall-forward draw before the invulnerability test, p_inter.c:806-852); a player who
 dies holding berserk and the light visor (P_DeathThink returns before the counters and the colour map, p_user.c:258-262).
+Step 5 (the 27 decorations, investigation section 3.7): a hanging body pushed below its floor by a closing door, put on
+the floor by its own P_ZMovement when the door reopens (p_mobj.c:428-431, 284-311) and then riding a lowering and a rising
+floor (P_ThingHeightClip, p_map.c:542-545); hanging bodies in a sector lower than their height (spawned at
+ceilingz - height with no fit test, p_mobj.c:779-780, 524-525) over a lowering floor, which carries each down once it
+reaches it; hanging bodies under a fast crusher (pushed below their floor, never lifted, p_map.c:550-552, then on it); a solid hanging body that blocks the player at any height (p_map.c:342),
+that a bullet and a blast pass (not MF_SHOOTABLE) and that a fireball explodes on (p_map.c:299-320), with an imp walking
+round another; a player teleported onto a solid hanging body (no telefrag, p_map.c:110-112; stuck in it); one map placing
+all 27 types. Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
+721 are Doom II's sliding doors), so every step 5 item is registered.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
@@ -127,8 +136,99 @@ def ber_die():
                         extra=lambda p, s: WAD.hall(p, 'PIT', 96, 256, -64, 64, special=16, fpic='NUKAGE1'), length=96)
 
 
+def hang_fall():
+    """HANGFALL: a hall cut by four tag 1 lines (WR 75 close at x 64, WR 86 open at 144, W1 38 lower at 224, W1 5 raise
+    at 288); the door sector north of its last part (x 352 to 416, y 64 to 128, ceiling 129: an odd height, so the
+    closing door steps past the body's bottom at the floor and pushes it below) holds the non-solid hanging body 60
+    (height 68); north of it a pit at floor -32, the lowest neighbouring floor."""
+    p = WAD.Room('hangfall', wall='M5WALLE')
+    xs, hs = [-64, 64, 144, 224, 288, 448], []
+    for k in range(5): hs.append(WAD.hall(p, f'H{k}', xs[k], xs[k + 1], -64, 64))
+    for k, special in enumerate((75, 86, 38, 5)): p.special(hs[k], hs[k + 1], (xs[k + 1], 0), special, 1)
+    WAD.hall(p, 'DOOR', 352, 416, 64, 128, ceil=129, tag=1, fpic='M5FLAT4')
+    WAD.hall(p, 'PIT', 352, 416, 128, 192, floor=-32, fpic='M5FLAT3')
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    p.thing(384, 96, WAD.E, WAD.HANG60)
+    return p
+
+
+def hang_low():
+    """HANGLOW: an alcove 48 high (x 256 to 384, y 64 to 128, tag 2) holding the non-solid body 61 (height 52) and the
+    solid body 50 (height 84), both below their floor; north of it a pit at floor -96; a W1 38 line (tag 2) at x 64."""
+    p = WAD.Room('hanglow', wall='M5WALLE')
+    a = WAD.hall(p, 'HALL', -64, 64, -64, 64)
+    b = WAD.hall(p, 'HALL2', 64, 512, -64, 64)
+    p.special(a, b, (64, 0), 38, 2)
+    WAD.hall(p, 'LOW', 256, 384, 64, 128, ceil=48, tag=2, fpic='M5FLAT4')
+    WAD.hall(p, 'PIT', 256, 384, 128, 192, floor=-96, fpic='M5FLAT3')
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    p.thing(288, 96, WAD.E, 61)
+    p.thing(352, 96, WAD.E, WAD.HANG50)
+    return p
+
+
+def hang_crush():
+    """HANGCRSH: a WR 77 fast crusher line (tag 1) at x 128 before a crusher sector (x 256 to 384, ceiling 129, odd as
+    HANGFALL's door) holding the solid body 52 and the twitching non-solid body 63 (both height 68)."""
+    p = WAD.Room('hangcrsh', wall='M5WALLB')
+    a = WAD.hall(p, 'HALL', -64, 128, -64, 64)
+    b = WAD.hall(p, 'HALL2', 128, 256, -64, 64)
+    WAD.hall(p, 'CRUSH', 256, 384, -64, 64, ceil=129, tag=1, fpic='M5FLAT4')
+    WAD.hall(p, 'HALL3', 384, 512, -64, 64)
+    p.special(a, b, (128, 0), 77, 1)
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    p.thing(288, -32, WAD.E, 52)
+    p.thing(352, 32, WAD.E, 63)
+    return p
+
+
+def hang_shot():
+    """HANGSHOT: the twitching solid body 49 (height 68, 60 above the floor) on the player's path at x 128; past it a
+    stretch 96 high (x 160 to 224) holding the solid body 50 12 above its floor, in the path of fireballs aimed at the
+    player; a barrel at 320 with the non-solid body 62 beside it; an imp at the far end."""
+    p = WAD.Room('hangshot', wall='M5WALLE')
+    WAD.hall(p, 'HALL', -64, 160, -64, 64)
+    WAD.hall(p, 'LOW', 160, 224, -64, 64, ceil=96, fpic='M5FLAT4')
+    WAD.hall(p, 'HALL2', 224, 768, -64, 64)
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    p.thing(128, 0, WAD.E, 49)
+    p.thing(192, 0, WAD.E, WAD.HANG50)
+    p.thing(320, 0, WAD.E, WAD.BARREL)
+    p.thing(352, 32, WAD.E, 62)
+    p.thing(704, 0, WAD.WE, WAD.IMP)
+    return p
+
+
+def tele_hang():
+    """TELEHANG: a WR 97 teleport line (tag 1) at x 192; the landing (a teleport man, x 128, y 128) under the solid body
+    52 in a side room open to the hall."""
+    p = WAD.Room('telehang', wall='M5WALLA')
+    a = WAD.hall(p, 'HALL', -64, 192, -64, 64)
+    b = WAD.hall(p, 'HALL2', 192, 320, -64, 64)
+    WAD.hall(p, 'SIDE', 64, 192, 64, 192, tag=1, fpic='M5FLAT4')
+    p.special(a, b, (192, 0), W.WR_TELEPORT, 1)
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    p.thing(128, 128, WAD.E, WAD.TELEPORTMAN)
+    p.thing(128, 128, WAD.E, 52)
+    return p
+
+
+DECORATIONS = (18, 19, 21, 22, 23, 27, 28, 29, 30, 31, 32, 33, 36, 37, 41, 45, 49, 50, 51, 52, 55, 56, 57, 60, 61, 62, 63)
+
+
+def all_27():
+    """ALL27: the 27 decoration types in three rows of nine, 64 apart, away from the player."""
+    p = WAD.Room('all27', wall='M5WALLA')
+    WAD.hall(p, 'HALL', -64, 640, -256, 256)
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    for k, kind in enumerate(DECORATIONS): p.thing(64 + 64 * (k % 9), (-192, 128, 192)[k // 9], WAD.E, kind)
+    return p
+
+
 ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}, 'w31k': {'E2M1': key_lock, 'E2M2': key_red},
-         'w31p': {'E2M1': ber_toggle, 'E2M2': ber_mid, 'E2M3': inv_hit, 'E2M4': ber_die}}
+         'w31p': {'E2M1': ber_toggle, 'E2M2': ber_mid, 'E2M3': inv_hit, 'E2M4': ber_die},
+         'w31d': {'E2M1': hang_fall, 'E2M2': hang_low, 'E2M3': hang_crush, 'E2M4': hang_shot, 'E2M5': tele_hang,
+                  'E2M6': all_27}}
 # The rifle picked up and raised; fire held past the 40th shot (40 x 3 tics); the pistol up; the cell; fire held past
 # the 20th; the pistol up; the second rifle; key 2, key 6.
 DRY = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
@@ -157,6 +257,14 @@ MID = ['cmd 1 25 0 0 0', 'idle 35', 'cmd 1 50 0 0 CHANGE|W1', 'cmd 10 50 0 0 0',
 # wakes the demon and the imp); then the second barrel's blast, the demon's bites and the imp's fireballs.
 HIT = ['idle 97', 'cmd 1 1 0 0 0', 'cmd 30 0 0 0 ATTACK', 'idle 430']
 DIE = ['cmd 14 25 0 0 0', 'idle 250']
+# Across the close line, then each later line once the mover before it has finished.
+FALL = ['cmd 12 25 0 0 0', 'idle 80', 'cmd 8 25 0 0 0', 'idle 80', 'cmd 8 25 0 0 0', 'idle 50', 'cmd 8 25 0 0 0',
+        'idle 200']
+# Run into body 49 and stay against it, fire past it, wait for the imp.
+SHOT = ['cmd 20 25 0 0 0', 'cmd 40 25 0 0 ATTACK', 'idle 400']
+# Across the teleport line; then forward, a strafe and a turn on the landing.
+TELE = ['cmd 30 25 0 0 0', 'idle 20', 'cmd 20 25 0 0 0', 'cmd 20 0 24 0 0', 'cmd 10 0 0 8 0', 'cmd 20 25 0 0 0',
+        'idle 10']
 ITEMS = {
     'PLASDRY': WAD.item(GROUP, 1, DRY, 'the plasma rifle fired dry with fire held, a cell from 0 with the pistol ready, '
                         'fired dry again, a second rifle with 0 cells, keys 2 and 6, registered'),
@@ -176,6 +284,18 @@ ITEMS = {
                        'by fireballs from below: thrust and fall-forward draws, no damage; registered'),
     'BERDIE': WAD.item('w31p', 4, DIE, 'a player killed on a 20-damage floor holding berserk and the light visor: '
                        'strength, the visor and the colour map frozen at death; registered'),
+    'HANGFALL': WAD.item('w31d', 1, FALL, 'a hanging body pushed below its floor by a closing door, on the floor once '
+                         'the door reopens, then riding a lowering and a rising floor; registered'),
+    'HANGLOW': WAD.item('w31d', 2, ['cmd 12 25 0 0 0', 'idle 140'], 'hanging bodies in a sector lower than their '
+                        'height, below their floor, then carried down by a lowering floor; registered'),
+    'HANGCRSH': WAD.item('w31d', 3, ['cmd 20 25 0 0 0', 'idle 260'], 'hanging bodies under a fast crusher: pushed '
+                         'below their floor, never lifted, then on the floor; registered'),
+    'HANGSHOT': WAD.item('w31d', 4, SHOT, 'a solid hanging body blocking the player at any height, passed by bullets '
+                         'and a barrel\'s blast; fireballs exploding on another; an imp walking round it; registered'),
+    'TELEHANG': WAD.item('w31d', 5, TELE, 'a player teleported onto a solid hanging body: no telefrag, stuck in it; '
+                         'registered'),
+    'ALL27': WAD.item('w31d', 6, ['idle 100'], 'the 27 decoration types on one map: spawn heights, the animated loops '
+                      'and the dead Lost Soul removed; registered'),
 }
 
 

@@ -12,7 +12,8 @@ Items: the 13 Phase 1 items of wire 31's scope (docs/M7A_REFERENCE_INVESTIGATION
 cells" and "Keys, powers and decorations"), then the NEW items of tools/reference/wire31_wad.py (step 2: the rifle fired
 dry, a cell and a second rifle from 0 cells, keys 2 and 6, in registered and retail), registered in e2_wad's tables in
 memory (wire31_wad.install); step 3 adds KEYLOCK and KEYRED (the skull keys at the locks), step 4 BERTOGL, BERMID,
-BERMIDR, INVHIT and BERDIE (berserk and invulnerability). A NEW item has no e2_genuine.txt row: it runs in the strict, overflow and address builds
+BERMIDR, INVHIT and BERDIE (berserk and invulnerability), step 5 HANGFALL, HANGLOW, HANGCRSH, HANGSHOT, TELEHANG and
+ALL27 (the decorations). A NEW item has no e2_genuine.txt row: it runs in the strict, overflow and address builds
 (each with wire 30's observer), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS
 (place `w31`), each of which must differ over DSIM47. Each run's captures (the load dump and every session tic) are projected
 by the DSIM47 encoder. V rows: every e2_genuine.txt V row of these items, its variant rebuilt (e2_build.variant over
@@ -89,6 +90,19 @@ NEW_VARIANTS = {
                    'strength counts up while dead'),
     'deadmap': G.v('p_user.c', 187, 'P_MovePsprites (player);', 'P_MovePsprites (player); player->fixedcolormap = 0;',
                    ['BERDIE'], 'a dead player\'s colour map is cleared'),
+    'zbelow': G.v('p_mobj.c', 428, '(mobj->z != mobj->floorz)', '(mobj->z > mobj->floorz)', ['HANGFALL', 'HANGCRSH'],
+                  'P_ZMovement never runs for a thing below its floor'),
+    'nopush': G.v('p_map.c', 550, 'if (thing->z+thing->height > thing->ceilingz)', 'if (0)', ['HANGFALL', 'HANGCRSH'],
+                  'P_ThingHeightClip never pushes a thing off the floor down under the ceiling'),
+    'spawnfit': G.v('p_mobj.c', 525, 'mobj->z = mobj->ceilingz - mobj->info->height;',
+                    'mobj->z = mobj->ceilingz - mobj->info->height; if (mobj->z < mobj->floorz) mobj->z = mobj->floorz;',
+                    ['HANGLOW'], 'a ceiling spawn is kept above the floor'),
+    'misspass': G.v('p_map.c', 319, 'return !(thing->flags & MF_SOLID);', 'return true;', ['HANGSHOT'],
+                    'a missile passes every thing that is not shootable'),
+    'solidpass': G.v('p_map.c', 342, 'return !(thing->flags & MF_SOLID);', 'return true;', ['HANGSHOT', 'TELEHANG'],
+                     'PIT_CheckThing lets a mover pass every solid thing'),
+    'twitch': G.v('info.c', 1025, '{SPR_GOR1,1,15,', '{SPR_GOR1,1,14,', ['ALL27'], 'S_BLOODYTWITCH2 lasts 14 tics'),
+    'meat2h': G.v('info.c', 3778, '84*FRACUNIT', '68*FRACUNIT', ['ALL27'], 'MT_MISC52 (thing 50) 68 high'),
 }
 # The player fields whose changes a NEW item's facts list (printed, not pinned).
 FACTS = ('ammo0', 'ammo2', 'readyweapon', 'pendingweapon', 'ps0state', 'extralight', 'message', 'bonuscount',
