@@ -48,6 +48,8 @@ mod test_support;
 pub mod v_video;
 pub mod view;
 pub mod wi_stuff;
+#[cfg(test)]
+mod wire31_frames_tests;
 
 pub use d_display::session::finale_melt::{
     MeltFault, MeltProgress, MeltStep, SessionDisplayStateV4, SessionStateRefusal,

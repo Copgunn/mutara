@@ -8,6 +8,8 @@
 //! matching variant. Texel reads during drawing that would be undefined in the genuine engine
 //! (outside the source lump, or a composite byte no patch wrote) are reported by
 //! [`ColumnSource::texel`] so the drawers can flag the column as non-comparable (decision R4).
+#[cfg(test)]
+use crate::wire31_frames_tests::{Fault, planted};
 use std::fmt;
 
 /// Number of composite or lump bytes a wall column can address (`& 127`, r_draw.c:142).
@@ -472,7 +474,15 @@ impl Resources {
         if mode == GameMode::Shareware {
             return Err(ResourceError::SkyEpisode(2));
         }
-        self.skytexture = self.texture_num_for_name(b"SKY2")?;
+        let sky2: &[u8] = b"SKY2";
+        // `sky2` and `plut`: episode 2 given `SKY1` (g_game.c:1471); retail keeps it (g_game.c:458).
+        #[cfg(test)]
+        let sky2: &[u8] = if planted(Fault::Sky2) { b"SKY1" } else { sky2 };
+        self.skytexture = self.texture_num_for_name(sky2)?;
+        #[cfg(test)]
+        if planted(Fault::Plut) {
+            return Ok(());
+        }
         if mode == GameMode::Retail {
             self.texture_num_for_name(b"SKY3")?;
             self.skytexture = self.texture_num_for_name(b"SKY1")?;

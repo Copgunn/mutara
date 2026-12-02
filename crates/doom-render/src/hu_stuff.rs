@@ -29,6 +29,13 @@ pub struct Message {
 /// d_englsh.h:312).
 pub fn message_text(m: PickupMessage) -> Option<Message> {
     use PickupMessage as P;
+    // `msgcell`: the cell pack shows `GOTCELL` (p_inter.c:574).
+    #[cfg(test)]
+    if m == P::CellBox
+        && crate::wire31_frames_tests::planted(crate::wire31_frames_tests::Fault::MsgCell)
+    {
+        return message_text(P::Cell);
+    }
     let (code, text) = match m {
         P::None => return None,
         P::Clip => (22, "Picked up a clip."),
