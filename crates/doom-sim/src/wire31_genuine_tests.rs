@@ -768,17 +768,19 @@ fn the_plat20up_fault_is_caught_at_its_variants_captures() {
     ]);
 }
 
-/// Decision H7 holds before wire 31 (J14): P22B's map and demo under wires 29
-/// and 30 refuse at the blocked step, the tic before the `T` row's read, with
-/// the state of the tic before kept.
+/// Decision H7 holds before wire 31 (J14): the maps and demos of P22B (W1 22)
+/// under wires 29 and 30 and P20B (S1 20) under wire 30 refuse at the blocked
+/// step, the tic before the `T` row's read, with the state of the tic before
+/// kept. Wire 29 refuses P20B's map at the load: its WR 89 and 87 lines (for
+/// P20R) are wire 30's (`lines::admitted`).
 #[test]
 #[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
 fn wires_29_and_30_refuse_the_blocked_plat_at_the_blocked_step() {
     let (items, _) = golden();
-    let item = items.iter().find(|i| i.name == "P22B").expect("P22B");
-    let (_, read) = pins().into_iter().find(|p| p.0 == "P22B").expect("pin");
     let none = TicCommand::default();
-    for wire in [29, 30] {
+    for (name, wire) in [("P22B", 29), ("P22B", 30), ("P20B", 30)] {
+        let item = items.iter().find(|i| i.name == name).expect(name);
+        let (_, read) = pins().into_iter().find(|p| p.0 == name).expect("pin");
         let (s, commands) = load(item, wire, item.map, LevelStart::NewGame, 0);
         let mut s = s.expect("the map loads");
         let mut first = None;
@@ -791,9 +793,16 @@ fn wires_29_and_30_refuse_the_blocked_plat_at_the_blocked_step() {
             }
         }
         let want = (read - 1, SimError::MapScale(MapScaleError::PlatBlocked));
-        assert_eq!(first, Some(want), "wire {wire}");
-        eprintln!("wire {wire}: P22B refused at the blocked step {}", read - 1);
+        assert_eq!(first, Some(want), "{name} wire {wire}");
+        eprintln!(
+            "wire {wire}: {name} refused at the blocked step {}",
+            read - 1
+        );
     }
+    let item = items.iter().find(|i| i.name == "P20B").expect("P20B");
+    let load29 = load(item, 29, item.map, LevelStart::NewGame, 0).0.err();
+    let refusal = format!("{:?}", load29.expect("wire 29 refuses"));
+    assert_eq!(refusal, "Registry(Runtime(Pursuit(Specials)))");
 }
 
 /// A level of `tests/reference/wire31_carry.txt`: its map, load session tic,
