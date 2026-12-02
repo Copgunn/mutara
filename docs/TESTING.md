@@ -3942,35 +3942,58 @@ checking that observation changes did not change state. No timing threshold gate
 
 `tools/bench_advance.py` (standard library only, run with `python3 -I`) has two modes. Both use the release
 examples; build them into a target directory on the Linux disk (ext4, for example `~/scratch`), never on
-`/mnt/*`, and use the pinned toolchain for instruction counts:
+`/mnt/*`. For instruction counts use the pinned toolchain and **one code-generation unit**, in a target directory
+that holds no other release build (decision J22, below); the timing mode uses the ordinary release build:
 
 ```sh
-CARGO_TARGET_DIR=~/scratch/m4p/target cargo +1.85.0 build -p doom-sim --examples --release --locked
+CARGO_TARGET_DIR=~/scratch/ir/target CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 \
+  cargo +1.85.0 build -p doom-sim --examples --release --locked     # the instruction-count gate's build
+CARGO_TARGET_DIR=~/scratch/m4p/target cargo +1.85.0 build -p doom-sim --examples --release --locked   # timing
 ```
 
 **`ir`** (CI-safe, no IWAD, needs `valgrind`). Runs nine fixed workloads under
 `valgrind --tool=callgrind --toggle-collect` on `Simulation::advance` and compares them with
-`tests/reference/m4p_ir_baseline.json`: instructions inside `advance` outside libc and ld.so, plus the
+`tests/reference/m7a_ir_baseline_cgu1.json`: instructions inside `advance` outside libc and ld.so, plus the
 `malloc`, `realloc` and `memcpy` call counts (total `advance` instructions are printed for information).
 A final-state digest or outcome that differs from the baseline also fails, so a behaviour change is caught. A gated
 count that falls to 0 from a nonzero baseline fails too (a renamed glibc symbol would otherwise stop the guard).
 It refuses examples built by a different rustc than the baseline's, also when rewriting the baseline
 (`--allow-toolchain-mismatch` overrides). These are instruction counts, not time.
 
+**One codegen unit (decision J22, 2026-12-01).** The gate checks and records only a build made with
+`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`. The tool reads how each workspace crate was compiled from the build itself (one
+`*.rcgu.o` object per unit in every `libdoom_*.rlib` of `<target>/release/deps`) and refuses `--check` and
+`--update-baseline` when any of them has more than one, when the target directory also holds another release build, or
+when the baseline file was not recorded with one unit. `--allow-codegen-units-mismatch` only prints such a build's counts
+for information; it never checks or records. Why: with the default build, where rustc places code (how it splits a crate
+into units, and what it then inlines) moved the counts of code that had not changed, and that drift used up the budget;
+with one unit it does not (the tables are in the
+[M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23), decision J22).
+**The gate's binary is not the shipped binary.** The workspace has no `[profile.release]` section, so every other release
+build, including what a player runs and what the timing mode measures, uses rustc's default split. The gate therefore
+says whether the simulation executes more instructions as written and compiled whole; it does not say how fast the
+shipped build is, and a slowdown that only the default build's inlining causes is not seen by it. Timing remains the
+measure of the shipped build. The threshold stays 3.0% and the baseline is not re-recorded when a wire merges.
+`tests/reference/m4p_ir_baseline.json` is the baseline of the default build (2026-11-15) that the gate used before; it is
+kept unchanged as history and the tool no longer reads it.
+
 ```sh
-export CARGO_TARGET_DIR=~/scratch/m4p/target
+export CARGO_TARGET_DIR=~/scratch/ir/target
 python3 -I tools/bench_advance.py ir --check                  # fail above the threshold (default 3%)
 python3 -I tools/bench_advance.py ir --update-baseline        # rewrite the baseline after a reviewed change
 python3 -I tools/bench_advance.py ir --only TFRAG1_wire24     # one workload; --jobs N, --keep, --json-out PATH
 ```
 
 CI runs `ir --check` in the Linux job **Simulation instruction counts** (`simulation-ir`): it installs the
-runner's `valgrind` package and Rust 1.85.0, builds the release examples with `cargo +1.85.0`, and uploads the
+runner's `valgrind` package and Rust 1.85.0, builds the release examples with `cargo +1.85.0` and
+`CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`, and uploads the
 measured counts as the `simulation-ir` artifact. It is not a required check unless the owner makes it one. After a
-reviewed change that lowers the counts, rewrite the baseline from a pinned build (`ir --update-baseline` refuses a
-build by another rustc) and commit it with the change. A failure of this check can also come from code generation alone: a
-change in code the case never runs can shift how rustc splits the crate into code-generation units and add `memcpy` calls
-(M5c, [record](validation/M5C.md#the-instruction-count-check)); bisect the case by commit before changing the baseline. Wire 30's drift and the options for the gate's policy (decision J22, no option adopted) are in the [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).
+reviewed change that lowers the counts, rewrite the baseline from a pinned one-unit build (`ir --update-baseline` refuses a
+build by another rustc or with more than one unit) and commit it with the change. Before J22 a failure of this check could
+come from code generation alone: a change in code the case never runs shifted how rustc split the crate into
+code-generation units and added `memcpy` calls (M5c, [record](validation/M5C.md#the-instruction-count-check)), and wire 30
+failed once for placement alone. The measurements behind J22 and the options that were not chosen are in the
+[M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).
 
 **`timing`** (local only, needs an IWAD copy in scratch). Times `player_level_advance --policy episode1v2`
 over the 61 real-map cases of `tests/reference/m4b_real_results.json` (DEMO1 is extracted from the IWAD copy

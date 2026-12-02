@@ -639,7 +639,7 @@ The owner's fourth rulings of 2026-12-01 (America/Los_Angeles), given on wire 30
 | J14 | Signed for this wire. Moving plats 20 and 22 to refuse at the read under the next wire (two lines and one genuine item) goes on wire 31's list ([§10](#10-step-plan-and-size)). |
 | J15 | Signed as recorded, not aligned. The [roadmap](ROADMAP.md#load-rules-stricter-than-the-original) carries one list of every load rule that is stricter than the C (J8 (b), J10, J15 and the older ones that can be cited), each with its rule name and C citation, for the later work on other people's maps. |
 | J18 | The doc comment is fixed now. |
-| J22 | Option 3 is chosen in principle: measure with one codegen unit, keep the 3.0% threshold, no re-baselining per wire. It is **not done in this pull request**; it is its own pull request after this one merges. The gate, its baseline and its threshold are not changed here. |
+| J22 | Option 3 is chosen in principle: measure with one codegen unit, keep the 3.0% threshold, no re-baselining per wire. It is **not done in this pull request**; it is its own pull request after this one merges. The gate, its baseline and its threshold are not changed here. *Later:* done on 2026-12-01 in that pull request (decision J22 below, "Done"). |
 | J23 | The citation in `crates/doom-sim/src/use_lines.rs` is corrected now. It is a comment-only edit to an existing file and is listed with the compile-only edits ([record §10](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts)). |
 | Fuzz | The campaigns ran at `a8aa44a3`, before the `DSIM` 46 reader was tightened. Both are run again on the final code (coverage-guided, then AddressSanitizer with leak detection, the same durations as before) and the record names the head they ran at and the results. |
 | README | "Where it stands" is not changed: wire 30 makes nothing new playable. A number under "Parity evidence" is updated only if it is now out of date. |
@@ -737,7 +737,7 @@ These are the choices the building and review steps of pull request 2 (wire 30) 
 | J19 | The reader's refusal for a texture table missing a needed name is `Identity` | review finding 4 |
 | J20 | P14B ends at 83 tics, while the plat is still going down | review fix step |
 | J21 | The restart case of a blocked 14 plat is a genuine item (P14R), not a Rust-only test | review fix step |
-| J22 | The instruction-count gate's policy (data and options below): option 3 chosen in principle on 2026-12-01, to be done in its own pull request | third rulings, "Gate policy" |
+| J22 | The instruction-count gate's policy (data and options below): option 3 chosen in principle on 2026-12-01 and done in its own pull request the same day | third rulings, "Gate policy" |
 | J23 | A wrong C citation in a file on master: corrected on the owner's ruling of 2026-12-01 | review finding 2 |
 
 How the choices were counted. Ruling R4 names four choices (J1 to J4). The third rulings' "Documents owed" row names "the five since": the fact sheet records seven "choices taken" bullets in the steps that followed, which the orchestrator's brief grouped as five: two of one step (J5, J6), three of the next as two (the blood J7; the 24 clear with its family J8) and two of the last as one (J9, whose two parts are signed off separately as J9a and J9b). Three further choices appear in the fact sheet's other steps and in no list (J10 to J12). J13 to J21 are the points the independent review of the pull request and the step that fixed its findings raised (the facts sheet's D8 to D11 are J19, J20, J21 and the second half of J14).
@@ -886,7 +886,7 @@ How the choices were counted. Ruling R4 names four choices (J1 to J4). The third
 - The plan was a Rust-only test of "an 89, then an 87" on a blocked 14 plat. The genuine item P14R (the same room, one more demo) replaced it: genuine data instead of a hand-derived expectation. It adds the restart-and-read case (p_plats.c:153-158, 258-271). **Recommendation:** keep.
 - *Sign-off:* signed as written (owner, 2026-12-01).
 
-**J22. The instruction-count gate's policy (option 3 chosen in principle on 2026-12-01; not done in this pull request).**
+**J22. The instruction-count gate's policy (option 3 chosen in principle on 2026-12-01; not done in wire 30's pull request; done in the next one, see "Done" at the end of this decision).**
 
 *Ruling (owner, 2026-12-01):* option (3) below is chosen in principle: the gate measures a build with one codegen unit, the 3.0% threshold stays, and the baseline is not re-recorded per wire. It is its own pull request after this one merges. **Nothing of it is done here:** the gate, its baseline file and its threshold are as they were on master, and what follows is the data and the options as they were put to the owner.
 
@@ -955,6 +955,56 @@ build gives the same numbers (step B ran its final head twice: identical).
 | (6) Pin inlining by attributes | `#[inline(always)]` or `(never)` on the functions whose inlining flipped (`ThinkerStore::run` into `thinkers::run`) | nothing; but only the flips seen are cured and the next partition change moves another | attributes in old-wire code (frozen files); step A and the 14:15 PST measurement found no effect from the attributes tried |
 
 Not examined here: a gate on Callgrind's per-function counts of the functions each wire executes (keeps executed-work regressions, ignores out-lining), which would need a new tool.
+
+**Done (2026-12-01), in the pull request after wire 30.** The gate now measures a build made with `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`: CI's job "Simulation instruction counts" sets it on its build step (name, place and steps unchanged), `tools/bench_advance.py ir` refuses to check or record any other build (it counts the `*.rcgu.o` objects in each `libdoom_*.rlib` beside the examples; [TESTING](TESTING.md#advance-benchmarks-m4p) has the rule), and the baseline is the new file `tests/reference/m7a_ir_baseline_cgu1.json`, recorded from master `be8bac0` built that way. The threshold is 3.0% as before. `tests/reference/m4p_ir_baseline.json` is unchanged and no longer read. No file under `crates/` changed.
+
+*Method.* Four commits, exported with `git archive` into `~/scratch/j22` (ext4): `6cab0a3f` (master before wire 30), `be8bac0` (master with wire 30), and the wire 30 heads `e51a10b2` and its child `73be0c63` (the head that failed the old gate; its parent passed). Each was built with `cargo +1.85.0 build -p doom-sim --examples --release --locked` three ways, each in an empty target directory: the default profile, `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=16` and `=1`; then each commit's own `bench_advance.py ir` measured the nine workloads (Callgrind 3.26.0, rustc 1.85.0, 2026-12-01 from 22:55 to about 23:16 PST, twelve builds and twelve measurements, every exit 0). Figures are `ir_advance_excl_libc`: instructions, not time. The default build and the explicit 16 gave the same figure on every row at every commit, so one table stands for both. `malloc` and `realloc` calls were the same in all 108 rows and every outcome and digest equals the old baseline's.
+
+*One codegen unit (the gate's build from now on).*
+
+| Workload | `6cab0a3f` | `e51a10b2` | `73be0c63` | `be8bac0` | `73be0c63` − `e51a10b2` | Wire 30 (`6cab0a3f` to `be8bac0`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SYNCHAOS_wire22 | 1,249,082,390 | 1,249,169,202 | 1,249,169,202 | 1,249,169,202 | 0 | +86,812 (+0.01%) |
+| SCALE2_episode1v2 | 284,112,773 | 284,238,781 | 284,238,781 | 284,238,781 | 0 | +126,008 (+0.04%) |
+| MTELE1_wire24 | 4,285,861 | 4,285,645 | 4,285,645 | 4,285,645 | 0 | -216 (-0.01%) |
+| TFRAG1_wire24 | 7,607,975 | 7,615,523 | 7,615,523 | 7,615,523 | 0 | +7,548 (+0.10%) |
+| BVB1_wire24 | 15,414,215 | 15,416,302 | 15,416,302 | 15,416,302 | 0 | +2,087 (+0.01%) |
+| M4a_dense64_lift | 1,420,566,478 | 1,423,997,890 | 1,423,997,890 | 1,423,993,848 | 0 | +3,427,370 (+0.24%) |
+| M4a_dense64_fight | 938,406,880 | 938,996,184 | 938,996,184 | 938,996,184 | 0 | +589,304 (+0.06%) |
+| M4a_gallery_patrol | 147,792,495 | 147,906,721 | 147,906,721 | 147,906,721 | 0 | +114,226 (+0.08%) |
+| M4a_corpse_continuation | 3,460,570 | 3,460,725 | 3,460,725 | 3,460,725 | 0 | +155 (+0.00%) |
+
+*The default build (what the gate measured before, and what ships).*
+
+| Workload | `6cab0a3f` | `e51a10b2` | `73be0c63` | `be8bac0` | `73be0c63` − `e51a10b2` | Wire 30 (`6cab0a3f` to `be8bac0`) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SYNCHAOS_wire22 | 1,241,524,078 | 1,245,599,665 | 1,255,760,229 | 1,257,098,635 | +10,160,564 (+0.82%) | +15,574,557 (+1.25%) |
+| SCALE2_episode1v2 | 283,568,900 | 284,702,634 | 286,709,734 | 286,967,662 | +2,007,100 (+0.70%) | +3,398,762 (+1.20%) |
+| MTELE1_wire24 | 4,308,557 | 4,309,165 | 4,344,693 | 4,331,690 | +35,528 (+0.82%) | +23,133 (+0.54%) |
+| TFRAG1_wire24 | 7,509,019 | 7,543,509 | 7,616,937 | 7,558,851 | +73,428 (+0.97%) | +49,832 (+0.66%) |
+| BVB1_wire24 | 15,466,390 | 15,478,843 | 15,608,161 | 15,500,173 | +129,318 (+0.84%) | +33,783 (+0.22%) |
+| M4a_dense64_lift | 1,422,968,558 | 1,424,908,726 | 1,430,959,738 | 1,431,442,362 | +6,051,012 (+0.42%) | +8,473,804 (+0.60%) |
+| M4a_dense64_fight | 933,953,960 | 938,024,118 | 945,891,765 | 946,827,952 | +7,867,647 (+0.84%) | +12,873,992 (+1.38%) |
+| M4a_gallery_patrol | 146,518,792 | 146,997,113 | 148,245,533 | 148,836,193 | +1,248,420 (+0.85%) | +2,317,401 (+1.58%) |
+| M4a_corpse_continuation | 3,396,458 | 3,399,238 | 3,448,729 | 3,404,670 | +49,491 (+1.46%) | +8,212 (+0.24%) |
+
+*What the tables show.*
+1. **The premise holds.** `73be0c63` added `cfg!(test) && planted(..)` checks that are constant-false in a release build. Under the default build it measures +0.42% to +1.46% above its parent on all nine rows (and +3.07% on BVB1 and +3.45% on corpse_continuation against the old baseline, the recorded failure); under one unit it is identical to its parent on all nine rows, to the instruction.
+2. **Wire 30's executed-work cost** on these nine workloads, none of which runs wire 30's new specials, is the last column of the first table: −0.01% to +0.24% (dense64_lift, 3,427,370 instructions), where the default build showed +0.22% to +1.58%. The difference between the two columns is placement.
+3. **One unit is not cheaper or dearer in general**: at `be8bac0` it is below the default build on seven rows and above it on two (TFRAG1 +0.75%, corpse_continuation +1.65%). Against the old baseline the one-unit build of `be8bac0` is +0.26% to +3.81%, which is why the old file cannot serve it and a new one was recorded. `memcpy` calls are lower with one unit on every row (at `be8bac0`: SYNCHAOS 1,728,233; SCALE2 376,134; MTELE1 8,325; TFRAG1 13,822; BVB1 33,079; dense64_lift 1,322,866; dense64_fight 1,389,175; gallery_patrol 254,100; corpse_continuation 8,343; default: SYNCHAOS 1,758,633; SCALE2 391,511; MTELE1 8,953; TFRAG1 14,665; BVB1 33,642; dense64_lift 1,361,280; dense64_fight 1,412,016; gallery_patrol 254,536; corpse_continuation 8,407).
+4. **`ir_advance_total` is not reproducible between target directories** (it includes libc; two one-unit builds of `be8bac0`, built and run from different directories, differed on five rows by up to 0.13%). It was and stays information only; the gated figures were identical.
+
+*Build time* of the gate's examples at `be8bac0`, each build in an empty target directory on ext4 with crates already downloaded, default and one unit alternately, nothing else running (2026-12-01, about 23:16 to 23:22 PST; wall seconds; the 1-minute load was 3.7 when the first began, left by the measurements before it):
+
+| Run | Default profile | One codegen unit |
+| --- | ---: | ---: |
+| 1 | 51.4 s | 63.3 s |
+| 2 | 52.3 s | 64.5 s |
+| 3 | 55.0 s | 94.0 s |
+
+The third one-unit build took half as long again as the other two; why was not established. The twelve builds of the method above, one after another on the same machine while this pull request's files were being edited, took 52.8 to 53.4 s (default), 62.4 to 68.5 s (explicit 16, run first, crates not yet in the page cache) and 71.5 to 82.0 s (one unit). CI's build time was not measured here; it is in the job's step times.
+
+*What the gate no longer tells.* Its binary is not the shipped binary: the workspace sets no `[profile.release]`, so `cargo build --release`, `doom-play` and the timing harness use the default split. A change that costs instructions only through the default build's partition or inlining (as `73be0c63` did, about 1% on these rows) now passes unseen, and nothing in CI measures the shipped build's instruction counts. The gate answers one question: does the simulation, compiled whole, execute more than 3.0% more instructions than master did at `be8bac0`. Timing ([M4P](validation/M4P.md)) is still the only measure of the shipped build's speed. *Not done:* no workload was added for wire 30's own paths; the shipped profile was not changed; whether the check is required on GitHub was not read or changed.
 
 **J23. A wrong citation in a file on master (corrected).**
 - `crates/doom-sim/src/use_lines.rs` (the doc comment of `shoot_special_line`) cited `p_map.c:907-908` for the `P_ShootSpecialLine` call in `PTR_ShootTraverse`. The call is at p_map.c:919-920 (`if (li->special) P_ShootSpecialLine (shootthing, li);`). The wire 30 file `tools/reference/wire30_wad.py` copied the error and now cites 919-920. The file is on master and the comment is not a behaviour, so the pull request did not edit it before the ruling. **Choice put to the owner:** correct the comment in this pull request (one line, a master file), or leave it for the next edit of the file.

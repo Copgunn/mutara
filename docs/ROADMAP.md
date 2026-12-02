@@ -805,8 +805,8 @@ The entries marked merged below are done; they keep their place here because thi
   whose pressed switch changes the destination, a blocked plat 14); the runtime sidedef textures a switch changes are not in
   the state (they belong to the saving milestone, ruling D2); shareware, commercial and indetermined modes are refused. The
   owner ruled on the choices taken without a ruling (J1 to J23) on 2026-12-01: plats 20 and 22 move to the read under
-  wire 31 (J14), and the instruction-count gate is to measure one codegen unit in a pull request of its own (J22, not done
-  yet). Wires 31 and 32 and the session are not built.
+  wire 31 (J14), and the instruction-count gate is to measure one codegen unit in a pull request of its own (J22, done
+  there: [the measurements](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23)). Wires 31 and 32 and the session are not built.
 - **Simulation follow-up (decided: the THING-loading truncation is closed under wire 25 only).** `P_LoadThings` ends the
   whole THINGS loop at the first Doom II type (doomednums 64-69, 71, 84, 88, 89) when `gamemode != commercial`
   (p_setup.c:317-337). Wire 25 (decision T4, confirmed 2026-11-18) stops loading there, with a synthetic map and
