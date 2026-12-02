@@ -26,7 +26,9 @@ edited) with these differences and nothing else:
     p_inter.c:274-283, from p_inter.c:444-467);
   - `pickups.message`: DSIM codes 31 to 38 for the eight messages of the new pickups (the driver's PICKUP_MESSAGES
     indices, tools/reference/m4a_driver.c): GOTPLASMA 31 (p_inter.c:633), GOTCELL 32 (568), GOTCELLBOX 33 (574),
-    GOTBLUESKUL 34 (447), GOTYELWSKUL 35 (455), GOTREDSKULL 36 (463), GOTINVUL 37 (491), GOTBERSERK 38 (498).
+    GOTBLUESKUL 34 (447), GOTYELWSKUL 35 (455), GOTREDSKULL 36 (463), GOTINVUL 37 (491), GOTBERSERK 38 (498);
+  - a carried start group's weapons may hold the plasma rifle, ready or owned (G_PlayerFinishLevel keeps the weapons,
+    g_game.c:779-792): level_snapshot_m6a.check_carried with wp_plasma among its weapons.
 
 Everything else a wire 31 thing writes is already a DSIM46 field: cells and their maximum (`cells`, `max_ammo.2`),
 `extra_light` (A_Light1 of the plasma flash, 0 to 2), the psprite states, an actor's `z`, `flags` and
@@ -44,6 +46,7 @@ HERE = Path(__file__).resolve().parent
 if str(HERE) not in sys.path: sys.path.insert(0, str(HERE))
 import level_snapshot as L           # noqa: E402
 import level_snapshot_wire30 as W30  # noqa: E402  the DSIM46 projection (read-only)
+import level_snapshot_m6a as S6      # noqa: E402  the DSIM42 start group (read-only: its weapon set swapped in memory)
 
 n = L.n
 VERSION = 47
@@ -83,8 +86,9 @@ class Projector(W30.Projector):
 
     def step(self, dump, following=None):
         saved, L.episode1_weapon_fields = L.episode1_weapon_fields, weapon_fields
+        carried, S6.WEAPONS = S6.WEAPONS, tuple(sorted(WEAPONS))
         try: fields, report = super().step(dump, following)
-        finally: L.episode1_weapon_fields = saved
+        finally: L.episode1_weapon_fields, S6.WEAPONS = saved, carried
         fixed = dump.players[0]['fixedcolormap']
         if fixed not in FIXED_COLORMAPS:
             raise L.ProjectionError('Unadmitted', dump.tic, f'fixedcolormap {fixed} outside 0, 1, 32')

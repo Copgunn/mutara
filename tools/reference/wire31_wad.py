@@ -300,12 +300,21 @@ def plat20(name, switch):
     return p
 
 
+def carry1():
+    """CARRY's E2M1: invulnerability, berserk, the blue skull, the plasma rifle and a cell pack down a corridor, and an
+    S1 11 exit switch on its east wall."""
+    kinds = (WAD.INVUL, WAD.BERSERK, WAD.BLUESKULL, WAD.PLASMA, WAD.CELLPACK)
+    return WAD.corridor('carry1', [(64 + 64 * k, 0, WAD.E, kind) for k, kind in enumerate(kinds)], length=448,
+                        extra=lambda p, s: p.switch(s, (448, 0), 11))
+
+
 ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}, 'w31k': {'E2M1': key_lock, 'E2M2': key_red},
          'w31p': {'E2M1': ber_toggle, 'E2M2': ber_mid, 'E2M3': inv_hit, 'E2M4': ber_die},
          'w31d': {'E2M1': hang_fall, 'E2M2': hang_low, 'E2M3': hang_crush, 'E2M4': hang_shot, 'E2M5': tele_hang,
                   'E2M6': all_27},
          'w31v': {'E2M1': god_vis, 'E2M2': ber_vis, 'E2M3': msg_vis, 'E2M4': plas_vis},
-         'w31j': {'E2M1': lambda: plat20('plat20', True), 'E2M2': lambda: plat20('plat22', False)}}
+         'w31j': {'E2M1': lambda: plat20('plat20', True), 'E2M2': lambda: plat20('plat22', False)},
+         'w31c': {'E2M1': carry1, 'E2M2': lambda: WAD.corridor('carry2', [], length=256)}}
 # The rifle picked up and raised; fire held past the 40th shot (40 x 3 tics); the pistol up; the cell; fire held past
 # the 20th; the pistol up; the second rifle; key 2, key 6.
 DRY = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
@@ -401,13 +410,24 @@ VISUAL = {
 }
 
 
+# Step 7's two-level item (tools/reference/wire31_carry.py), kept out of ITEMS likewise: E2M1's five pickups, the exit
+# switch once the rifle is up (a fist ready at a later load is the address build's declared stop in ST_createWidgets,
+# st_stuff.c:1292, e2_goldens.py), the intermission (e2_wad.INTER), then E2M2 with the rifle fired.
+CARRY = {
+    'CARRY': WAD.item('w31c', 1, ['cmd 60 25 0 0 0', 'idle 40', 'cmd 1 0 0 0 USE'] + WAD.INTER
+                      + ['idle 20', 'cmd 4 0 0 0 ATTACK', 'idle 20'],
+                      'invulnerability, berserk, the blue skull, the rifle and cells taken on E2M1, which is left by its '
+                      'exit switch; E2M2 starts with what G_PlayerFinishLevel kept; registered'),
+}
+
+
 def install():
     """Registers the rooms and items in e2_wad's tables in memory (the module file is not changed); returns a
     function that undoes it."""
-    WAD.ROOMS.update(ROOMS); WAD.ITEMS.update(ITEMS); WAD.ITEMS.update(VISUAL)
+    WAD.ROOMS.update(ROOMS); WAD.ITEMS.update(ITEMS); WAD.ITEMS.update(VISUAL); WAD.ITEMS.update(CARRY)
     def undo():
         for k in ROOMS: WAD.ROOMS.pop(k)
-        for k in [*ITEMS, *VISUAL]: WAD.ITEMS.pop(k)
+        for k in [*ITEMS, *VISUAL, *CARRY]: WAD.ITEMS.pop(k)
     return undo
 
 
@@ -416,7 +436,7 @@ def files():
                                                        for x in [(slot, b'')] + WAD.map_lumps(build())]) for g in ROOMS}
     undo = install()
     try:
-        for name in [*ITEMS, *VISUAL]:
+        for name in [*ITEMS, *VISUAL, *CARRY]:
             assert len(name) <= 8, name
             out[f'{name}.lmp'] = WAD.lump(name)[0]
     finally: undo()
@@ -445,7 +465,7 @@ def main():
     if a.check:
         if not INPUTS.exists() or INPUTS.read_text() != text:
             print(f'{INPUTS.relative_to(ROOT)} differs from the regenerated files'); return 1
-        print(f'{len(fs)} generated files match their digests ({len(ITEMS) + len(VISUAL)} items)')
+        print(f'{len(fs)} generated files match their digests ({len(ITEMS) + len(VISUAL) + len(CARRY)} items)')
         return 0
     INPUTS.write_text(text)
     print(f'wrote {INPUTS.relative_to(ROOT)} ({len(fs)} files)')
