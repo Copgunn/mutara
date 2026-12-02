@@ -148,6 +148,12 @@ jobs:
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire30_inputs"
           python3 tools/reference/wire30_wad.py --out "$RUNNER_TEMP/wire30_inputs"
           WIRE30_INPUTS="$RUNNER_TEMP/wire30_inputs" cargo +stable test -p doom-sim --release --locked wire30_genuine -- --ignored
+      - name: Rust wire-31 run of the Episode 2 thing items against the DSIM47 goldens (inputs generated and checked by digest)
+        if: env.DOCS_ONLY != 'true'
+        shell: bash
+        run: |
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire31_inputs"
+          WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +stable test -p doom-sim --release --locked wire31_genuine -- --ignored
       - name: Reproduce isolated reference vectors and snapshot goldens
         if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
         run: |
@@ -463,6 +469,11 @@ jobs:
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire30_inputs"
           python3 tools/reference/wire30_wad.py --out "$RUNNER_TEMP/wire30_inputs"
           WIRE30_INPUTS="$RUNNER_TEMP/wire30_inputs" cargo +1.85.0 test -p doom-sim --locked wire30_genuine -- --ignored
+      - name: Rust wire-31 run of the Episode 2 thing items against the DSIM47 goldens (minimum supported Rust)
+        if: env.DOCS_ONLY != 'true'
+        run: |
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire31_inputs"
+          WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +1.85.0 test -p doom-sim --locked wire31_genuine -- --ignored
       - name: Documentation-only fast path
         if: env.DOCS_ONLY == 'true'
         run: echo "documentation-only change, so the build, test, evidence and example steps were skipped and the documentation check ran"
@@ -740,6 +751,9 @@ jobs:
       - name: Wire 30 against the genuine engine (the Episode 2 line and sector special items in the strict Episode 2 runner with the slot observer, dump sets equal to e2_genuine.txt, DSIM46 state goldens and the planted-fault variants), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/wire30_goldens.py --work "$RUNNER_TEMP/wire30" --check --selftest
+      - name: Wire 31 against the genuine engine (the Episode 2 thing items in the strict Episode 2 runner with the slot observer, dump sets equal to e2_genuine.txt, DSIM47 state goldens and the e2 variants caught at their captures), and self-test
+        if: env.DOCS_ONLY != 'true'
+        run: python3 tools/reference/wire31_goldens.py --work "$RUNNER_TEMP/wire31" --check --selftest
       - name: Wire 29 against the genuine engine (DSIM45 state goldens, the stale-pointer items, the pause items and session streams, the pause picture below screen size 10, mixer goldens of the M6b sound streams, the block-walk overshoot item WRAP; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0), and self-tests
         if: env.DOCS_ONLY != 'true'
         run: |
