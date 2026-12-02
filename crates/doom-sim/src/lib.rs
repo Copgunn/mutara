@@ -52,13 +52,20 @@ pub use player_monsters::{
     PLAYER_MAP_SCALE_CONTEXT_SCHEMA, PLAYER_MONSTERS_CONTEXT_SCHEMA, PLAYER_MOVERS_CONTEXT_SCHEMA,
     PLAYER_REAL_MAP_CONTEXT_SCHEMA, PLAYER_SPECIALS_CONTEXT_SCHEMA,
 };
+mod lines;
+pub use lines::{GameMode, TextureHeights, Wire30Stop};
+mod ceilings;
+mod episode2_floors;
+mod episode2_movers;
+pub use ceilings::{Ceiling, CeilingKind};
 mod nightmare;
 pub use nightmare::{BT_SPECIAL, GameParameters, save_command, toggles_pause};
 mod carried_start;
 pub use carried_start::{
     CarriedField, CarriedStart, LevelExit, LevelFinish, LevelStart, LevelStartError,
     PLAYER_EPISODE1_V4_CONTEXT_SCHEMA, PLAYER_EPISODE1_V5_CONTEXT_SCHEMA,
-    PLAYER_EPISODE1_V6_CONTEXT_SCHEMA, PLAYER_EPISODE1_V7_CONTEXT_SCHEMA, StartKind,
+    PLAYER_EPISODE1_V6_CONTEXT_SCHEMA, PLAYER_EPISODE1_V7_CONTEXT_SCHEMA,
+    PLAYER_EPISODE2_V1_CONTEXT_SCHEMA, StartKind,
 };
 mod player_commands;
 mod player_pistol;
@@ -339,6 +346,15 @@ pub enum SimError {
     /// freed (p_tick.c:107-112): zone memory whose contents the C leaves to the
     /// allocator (M6b step 4). No state is advanced.
     FreedRead,
+    /// Wire 30: the original would read memory the game never defined, or a
+    /// result that depends on state the simulation does not hold (rulings K6,
+    /// D2); no state is advanced.
+    Wire30Stop(Wire30Stop),
+}
+impl From<Wire30Stop> for SimError {
+    fn from(e: Wire30Stop) -> Self {
+        Self::Wire30Stop(e)
+    }
 }
 impl fmt::Display for SimError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -1710,7 +1726,15 @@ mod wire24_rejection_tests;
 mod wire25_tests;
 
 #[cfg(test)]
+mod ceilings_alias_tests;
+#[cfg(test)]
+mod ceilings_mutant_tests;
+#[cfg(test)]
+mod episode2_service_tests;
+#[cfg(test)]
 mod m4p_elision_tests;
+#[cfg(test)]
+mod mover_rules_wire30_tests;
 #[cfg(test)]
 mod nightmare_genuine_tests;
 #[cfg(test)]
@@ -1727,3 +1751,11 @@ mod wire28_genuine_tests;
 mod wire28_mutant_tests;
 #[cfg(test)]
 mod wire28_tests;
+#[cfg(test)]
+mod wire30_genuine_tests;
+#[cfg(test)]
+mod wire30_reader_ceilings_tests;
+#[cfg(test)]
+mod wire30_reader_rejections_tests;
+#[cfg(test)]
+mod wire30_tests;

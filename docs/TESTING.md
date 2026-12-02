@@ -3632,6 +3632,49 @@ python3 -I tools/local/episode2_census.py --iwad IWAD --admission target/release
   self-check exits 1 unless every type and special that Episode 1 spawns is in them.
 - `episode2_admission` loads each map on skills 0 to 4 through the wire 29 constructor and prints the first refusal.
 
+### Wire 30: Episode 2's line specials against the genuine engine
+
+The genuine-engine tools and Rust tests of wire 30 ([draft PR #98](https://github.com/Copgunn/mutara/pull/98); the figures are in the [wire 30 record](validation/WIRE30.md)). Each tool writes its goldens without
+`--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers.
+
+```sh
+# the synthetic IWADs, graphics and demos of the first items (e2) and of the new items, generated in memory and compared with their digest files
+python3 tools/reference/e2_wad.py --check
+python3 tools/reference/wire30_wad.py --check
+# the genuine engine on every wire 30 item in the strict, overflow and address builds, the planted-fault variants, the DSIM46 projection and its self-test (--work is outside the repository)
+python3 tools/reference/wire30_goldens.py --work DIR --check --selftest
+# the inputs for the Rust comparison, then the Rust side (CI runs the first in release on the stable jobs and the second in debug on Minimum Rust)
+python3 tools/reference/e2_wad.py --out DIR/inputs
+python3 tools/reference/wire30_wad.py --out DIR/inputs
+WIRE30_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked wire30_genuine -- --ignored
+WIRE30_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-sim --locked wire30_genuine -- --ignored
+```
+
+- The Rust comparison is `crates/doom-sim/src/wire30_genuine_tests.rs` (ignored tests; `WIRE30_INPUTS` names the directory above). It compares every
+  capture of every item with the golden, runs each planted fault as a port that behaves like the variant, checks that each expected refusal tic is a `T` row
+  or the last capture of a `U` row, and compares the map fields with the encoder's. The Rust-only tests run with plain `cargo test -p doom-sim`:
+  `wire30_tests.rs`, `ceilings_tests.rs`, `ceilings_alias_tests.rs`, `ceilings_mutant_tests.rs`, `episode2_movers_tests.rs`,
+  `episode2_floors_tests.rs`, `episode2_service_tests.rs`, `mover_rules_wire30_tests.rs`, `wire30_reader_ceilings_tests.rs` and
+  `wire30_reader_rejections_tests.rs`.
+- CI: `wire30_goldens.py --check --selftest` is a step of the "M6a genuine session" job; the inputs are generated and digest-checked there, not committed.
+- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite the goldens after a deliberate change run
+  `wire30_goldens.py --work DIR --selftest` without `--check`.
+- **The load probe (local only; reads the owner's IWAD from a scratch copy, prints counts and refusal names only):**
+  `cargo +1.85.0 build --release -p doom-sim --example episode2_wire30_admission` then `target/release/examples/episode2_wire30_admission --wad IWAD [--episode N]`:
+  each of the nine maps on skills 0 to 4 in registered and retail through the wire 30 constructor, with the IWAD's texture table, and the counts of the load rules.
+- **Fuzz** (`wire30_dsim46`, the DSIM46 reader; the workspace forbids `unsafe`, so the sanitizer covers only the reader): `python3 tools/reference/wire30_fuzz_seeds.py OUT_DIR WORK_DIR`
+  writes the seeds outside the repository (the independent encoder's first, middle and last capture of each item; it needs the C build), then
+  `cargo +nightly fuzz build --sanitizer address` and `cargo +nightly fuzz run wire30_dsim46 OUT_DIR --sanitizer address -- -max_len=131072 -seed=1 -timeout=20 -rss_limit_mb=2048 -max_total_time=601`
+  (leak detection on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset; to replay the seeds only, add `-runs=0`).
+- **Mutation** (local, one heavy job): a worktree on the Linux disk, `git diff 6cab0a3f HEAD -- crates/doom-sim > MUTANTS.patch`, then
+  `cargo mutants --test-tool nextest -p doom-sim --in-place --in-diff ../MUTANTS.patch --timeout 400 --build-timeout 900 --output OUT -- --lib --run-ignored all`
+  (do not pass `-j`; `WIRE30_INPUTS` set; `CARGO_PROFILE_DEV_DEBUG=0`; a filter after `--`, `-E 'test(/wire30|episode2|wire_30/)'`, makes a first, cheaper pass).
+  The tiers and results of the run are in the [wire 30 record](validation/WIRE30.md#8-mutation-testing).
+- **The animation** (`docs/media/wire30-crushb-side-by-side.svg`, item CRUSHB, genuine engine beside Rust, state numbers only): `python3 tools/media/wire30_readme_recording.py --work DIR`
+  writes it and `--check` regenerates it under `--work` (outside the repository) and compares; it needs a C compiler and builds the example `wire30_item_run`.
+- **Instruction counts**: unchanged ([Advance benchmarks](#advance-benchmarks-m4p)); the data on wire 30's drift and the gate's policy (the owner chose measuring with one codegen unit, in a later pull request; nothing of the gate changed in wire 30) are decision J22 in the
+  [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).
+
 ## Mutation testing
 
 M4a used cargo-mutants 27.1.0 with cargo-nextest 0.9.151. These are separate
@@ -3861,7 +3904,7 @@ measured counts as the `simulation-ir` artifact. It is not a required check unle
 reviewed change that lowers the counts, rewrite the baseline from a pinned build (`ir --update-baseline` refuses a
 build by another rustc) and commit it with the change. A failure of this check can also come from code generation alone: a
 change in code the case never runs can shift how rustc splits the crate into code-generation units and add `memcpy` calls
-(M5c, [record](validation/M5C.md#the-instruction-count-check)); bisect the case by commit before changing the baseline.
+(M5c, [record](validation/M5C.md#the-instruction-count-check)); bisect the case by commit before changing the baseline. Wire 30's drift and the options for the gate's policy (decision J22, no option adopted) are in the [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).
 
 **`timing`** (local only, needs an IWAD copy in scratch). Times `player_level_advance --policy episode1v2`
 over the 61 real-map cases of `tests/reference/m4b_real_results.json` (DEMO1 is extracted from the IWAD copy

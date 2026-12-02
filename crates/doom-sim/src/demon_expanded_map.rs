@@ -31,6 +31,9 @@ pub(crate) struct ExpandedSelection {
     pub walk_exits: bool,
     /// Skill 4 (wire 29 alone, ruling N1); false under every other policy.
     pub nightmare: bool,
+    /// The Episode 2 line specials (wire 30 alone, a superset of wire 29's rules:
+    /// `walk_exits` and `nightmare` are set too); false under every other policy.
+    pub lines: bool,
 }
 impl Simulation {
     /// Profile 20: larger static maps with the exact map-context Demon registry.
@@ -61,6 +64,7 @@ impl Simulation {
                 teleport: false,
                 walk_exits: false,
                 nightmare: false,
+                lines: false,
             },
         )
     }
@@ -84,6 +88,7 @@ impl Simulation {
             teleport,
             walk_exits,
             nightmare,
+            lines,
         } = selection;
         if context.respawn_monsters {
             return Err(MapSpawnError::Respawn.into());
@@ -99,7 +104,9 @@ impl Simulation {
         if !real_map && map.things().len() > MAX_DEMON_MAP_THINGS {
             return Err(MapSpawnError::WorkLimit.into());
         }
-        let movers = if episode1.is_some() && walk_exits {
+        let movers = if episode1.is_some() && lines {
+            Some(mover_rules::validate_episode2_lines(&map)?)
+        } else if episode1.is_some() && walk_exits {
             Some(mover_rules::validate_episode1_walk_exits(&map)?)
         } else if episode1.is_some() && teleport {
             Some(mover_rules::validate_episode1_teleport(&map)?)
@@ -176,6 +183,7 @@ impl Simulation {
                     .ok_or(GeometryError::WorkLimit)?;
                 sim.world.episode1 = Some(bounds);
                 sim.world.teleport = teleport;
+                sim.world.episode2_lines = lines;
                 sim.world.sight_query_limit = sight_queries;
                 sim.world.checked_arithmetic = true;
             }
@@ -992,6 +1000,14 @@ impl Simulation {
             if let Some(line) = used.cleared {
                 plan.writes
                     .write_line_special(&self.line_specials, line, 0)?;
+            }
+            // Wire 30: the gun lines the player's shots cleared.
+            if self.world.episode2_lines {
+                crate::episode2_movers::stage_gun_clears(
+                    &plan.events,
+                    &mut plan.writes,
+                    &self.line_specials,
+                )?;
             }
             plan.exit |= used.exit || special_exit;
             plan.secret_exit |= used.secret;

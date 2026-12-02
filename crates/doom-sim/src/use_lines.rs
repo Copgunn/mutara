@@ -6,6 +6,8 @@
 //! (decision N9a, `mover_rules::switch_match`) guarantees that every 11 and 63 line
 //! carries an episode-1 switch texture on its front side, so `P_ChangeSwitchTexture`
 //! always finds its `switchlist` entry, makes its sound and (for 63) starts a button.
+//! Wire 30 finds a front side in the game mode's list (`crate::lines::switch_found`,
+//! ruling R3): whether a switch sounds and starts a button depends on the mode.
 //! The button list is kept as far as the simulation needs it: a switch sound plays at
 //! `buttonlist[0].soundorg` (the first slot's line front sector, or a global sound
 //! when that slot is free) and a finished button's sound names its slot. Each slot's
@@ -99,7 +101,7 @@ pub(crate) fn change_switch_texture(
 /// [`change_switch_texture`] for a starter: under wire 25 a busy slot 0 places
 /// the press at that slot's line's front sector origin, read now (the value of
 /// `buttonlist[0].soundorg` before `P_StartButton`, M5c decision T12).
-fn change_switch_texture_at<M: MoverAccess + ?Sized>(
+pub(crate) fn change_switch_texture_at<M: MoverAccess + ?Sized>(
     starter: &mut Starter<'_, M>,
     buttons: &mut Buttons,
     line: u16,
@@ -135,10 +137,16 @@ fn change_switch(
     let after = if use_again { special } else { 0 };
     // Decision D3 (Episode 1 policy): a front side with no episode-1 switch
     // texture is searched in vain (p_switch.c:224–262): the special is cleared
-    // above for a non-reusable line, and there is no sound and no button.
-    if world.episode1.is_some()
-        && crate::mover_rules::line_switch_match(world.map(), usize::from(line)).is_none()
-    {
+    // above for a non-reusable line, and there is no sound and no button. Wire 30
+    // searches the game mode's list (ruling R3).
+    let found = match world.game_mode {
+        Some(_) => crate::lines::switch_found(world, line)?,
+        None => {
+            world.episode1.is_none()
+                || crate::mover_rules::line_switch_match(world.map(), usize::from(line)).is_some()
+        }
+    };
+    if !found {
         return Ok(after);
     }
     let sound = crate::lifecycle::source_sound_id(if after == LINE_EXIT {
@@ -154,7 +162,9 @@ fn change_switch(
 }
 /// p_switch.c `P_StartButton` (155–190): nothing if a running button holds `line`;
 /// otherwise the first free slot, timer `BUTTONTIME`, sound origin the line's front
-/// sector; `I_Error` without a free slot (unreachable under rule 5).
+/// sector; `I_Error` without a free slot (p_switch.c:189): unreachable under rule
+/// 5, and under wire 30 (no such load rule, ruling K8) the tic is refused with
+/// `MapScaleError::MoverCount`, the state before it kept (K6: stop at that tic).
 fn start_button(world: &StaticWorld, buttons: &mut Buttons, line: u16) -> Result<(), SimError> {
     if buttons.iter().flatten().any(|b| b.line == line) {
         return Ok(());
@@ -166,8 +176,12 @@ fn start_button(world: &StaticWorld, buttons: &mut Buttons, line: u16) -> Result
         .and_then(|l| l.sides[0])
         .ok_or(crate::GeometryError::InvalidReference)?;
     let sector = map.sidedefs()[usize::from(front)].sector;
-    let slot = buttons
-        .iter_mut()
+    let mut free = buttons.iter_mut();
+    #[cfg(test)]
+    if crate::lines::planted(crate::lines::Fault::Slot1) {
+        free.next();
+    }
+    let slot = free
         .find(|b| b.is_none())
         .ok_or(crate::MapScaleError::MoverCount)?;
     *slot = Some(Button {
@@ -336,6 +350,13 @@ pub(crate) fn use_special_line<M: MoverAccess + ?Sized>(
                             switch(starter, buttons, matches!(special, 62 | 70))?;
                         }
                     }
+                    // Wire 30: S1 14, 21, 29, 102 and SR 61.
+                    14 | 21 | 29 | 61 | 102 => {
+                        let done = starter.use_switch_wire30(line, special)?;
+                        if done {
+                            switch(starter, buttons, special == 61)?;
+                        }
+                    }
                     _ => {}
                 }
             }
@@ -355,7 +376,7 @@ pub(crate) fn use_special_line<M: MoverAccess + ?Sized>(
 }
 
 /// p_spec.c `P_ShootSpecialLine` (959–1000) under the Episode 1 policy, from
-/// `PTR_ShootTraverse` for a line with a nonzero special (p_map.c:907–908): a
+/// `PTR_ShootTraverse` for a line with a nonzero special (p_map.c:919–920): a
 /// non-player acts only on 46; 46 (GR) runs `EV_DoDoor(open)` and then
 /// `P_ChangeSwitchTexture(line, 1)` whatever the call returned, so every hit
 /// restarts the button when none holds the line (decision D3: nothing without an
@@ -399,20 +420,25 @@ pub(crate) fn shoot_lines<A: crate::lifecycle::ActorAccess>(
         }
         let listener = host.listener();
         let store = host.access.movers().ok_or(StoreError::UnsupportedThinker)?;
-        shoot_special_line(
-            &mut Starter {
-                world: host.world,
-                sectors: host.sectors,
-                store,
-                events: &mut *host.events,
-                specials: None,
-                player: None,
-                listener,
-            },
-            host.buttons.as_deref_mut(),
-            line,
-            special,
-        )?;
+        let mut starter = Starter {
+            world: host.world,
+            sectors: host.sectors,
+            store,
+            events: &mut *host.events,
+            specials: None,
+            player: None,
+            listener,
+        };
+        // Wire 30: a player's shot at the G1 gun line 24 (p_spec.c:982-986).
+        if special == crate::episode2_movers::LINE_GUN && starter.world.episode2_lines {
+            crate::episode2_movers::shoot_gun_line(
+                &mut starter,
+                host.buttons.as_deref_mut(),
+                line,
+            )?;
+            continue;
+        }
+        shoot_special_line(&mut starter, host.buttons.as_deref_mut(), line, special)?;
     }
     Ok(())
 }
@@ -459,7 +485,10 @@ pub(crate) fn use_lines<M: MoverAccess + ?Sized>(
         }
         let line = line as u16;
         let special = starter.sectors.line_special(line);
-        let continues = if special == 0 {
+        // The planted `minus1` fault reads a negative special as none (p_map.c:1099).
+        let none =
+            special == 0 || (special < 0 && crate::lines::planted(crate::lines::Fault::Minus1));
+        let continues = if none {
             // P_LineOpening: openrange 0 for a one-sided line.
             let range =
                 crate::multisector::opening(starter.world, starter.sectors, usize::from(line))

@@ -732,6 +732,7 @@ pub(crate) mod full {
                                 0,
                                 0,
                             ],
+                            T::Ceiling(_) => unreachable!("no movers case creates a ceiling"),
                         }
                     }
                 }

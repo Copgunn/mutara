@@ -54,6 +54,10 @@ pub enum DoorKind {
     /// `close30ThenOpen` (1): W1 16 and WR 76 (Episode 1 policy); speed 2, closes,
     /// waits `35*30` tics at the bottom, reopens to its old ceiling and is removed.
     Close30ThenOpen = 1,
+    /// `close` (2): W1 3 and WR 75 (wire 30); speed 2, down to the floor and
+    /// removed there; blocked, it retries (p_doors.c:155-157); sent up by a DR
+    /// use it stays a thinker at its top (p_doors.c:175-194, Q-p_doors-177).
+    Close = 2,
     /// `open` (3): W1 2, WR 86, S1 103, GR 46 and D1 31–34 (Episode 1 policy);
     /// speed 2, removed at the top.
     Open = 3,
@@ -77,7 +81,9 @@ pub struct Door {
 impl Door {
     fn speed(self) -> Fixed {
         Fixed::from_map_units(match self.kind {
-            DoorKind::Normal | DoorKind::Close30ThenOpen | DoorKind::Open => VDOORSPEED as i16,
+            DoorKind::Normal | DoorKind::Close30ThenOpen | DoorKind::Close | DoorKind::Open => {
+                VDOORSPEED as i16
+            }
             DoorKind::BlazeOpen => (VDOORSPEED * 4) as i16,
         })
     }
@@ -91,18 +97,29 @@ pub enum PlatStatus {
     Down = 1,
     /// `waiting` (2).
     Waiting = 2,
+    /// `in_stasis` (3): stopped by an 89 line (wire 30), its thinker function
+    /// NULL (p_plats.c:273-286).
+    InStasis = 3,
 }
 /// `plattype_e` (p_spec.h:274–281) of the admitted plats.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum PlatType {
-    /// `downWaitUpStay` (1): WR 88 and SR 62; speed 4, waits 105 tics.
+    /// `perpetualRaise` (0): WR 87 (wire 30); speed 1, waits 105 tics, never
+    /// removed (p_plats.c:89-103).
+    PerpetualRaise = 0,
+    /// `downWaitUpStay` (1): WR 88, SR 62 and (wire 30) W1 10, S1 21; speed 4,
+    /// waits 105 tics.
     DownWaitUpStay = 1,
+    /// `raiseAndChange` (2): S1 14 with `amount` 32 (wire 30); speed 1/2, no
+    /// wait, `low` never written (0, decision N6).
+    RaiseAndChange = 2,
     /// `raiseToNearestAndChange` (3): S1 20 and W1 22 (Episode 1 policy); speed
     /// 1/2, no wait, `low` never written (0, decision N6).
     RaiseToNearestAndChange = 3,
 }
-/// `plat_t` (p_spec.h:285); `speed`, `wait` (implied by the type), `crush`
-/// (false), `tag` and `oldstatus` (never written) are not kept.
+/// `plat_t` (p_spec.h:285); `speed`, `wait` (implied by the type) and `crush`
+/// (false) are not kept. `oldstatus`, `tag` and the `activeplats` slot are DSIM46
+/// state (wire 30) and kept, unencoded, under every policy.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct Plat {
     /// Sector index.
@@ -117,6 +134,14 @@ pub struct Plat {
     pub low: Fixed,
     /// `high` (16.16).
     pub high: Fixed,
+    /// `oldstatus`: written by `EV_StopPlat` only (p_plats.c:280-282); `Up` (0,
+    /// the zero fill, decision N6) until then.
+    pub oldstatus: PlatStatus,
+    /// `tag`: the line's tag (p_plats.c:181), which is the sector's.
+    pub tag: i16,
+    /// The `activeplats` index holding the plat (`P_AddActivePlat`, the first
+    /// free slot, p_plats.c:288-299).
+    pub active_slot: u8,
 }
 /// `floor_e` of the admitted floors.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -132,6 +157,18 @@ pub enum FloorKind {
     RaiseFloor = 3,
     /// `raiseFloorToNearest` (4): S1 18; speed 1.
     RaiseFloorToNearest = 4,
+    /// `raiseToTexture` (5): W1 30 (wire 30); speed 1.
+    RaiseToTexture = 5,
+    /// `lowerAndChange` (6): W1 37 (wire 30); speed 1, `texture` and
+    /// `newspecial` given to the sector at the end.
+    LowerAndChange = 6,
+    /// `raiseFloor24` (7): W1 58 (wire 30); speed 1.
+    RaiseFloor24 = 7,
+    /// `raiseFloor24AndChange` (8): W1 59 (wire 30); speed 1.
+    RaiseFloor24AndChange = 8,
+    /// `raiseFloorCrush` (9): W1 56 (wire 30); speed 1, `crush`, to the lowest
+    /// neighbouring ceiling (at most its own) minus 8.
+    RaiseFloorCrush = 9,
     /// `donutRaise` (11): the donut ring; speed 1/2.
     DonutRaise = 11,
 }
@@ -165,24 +202,39 @@ impl Plat {
     }
     fn speed(self) -> Fixed {
         match self.kind {
+            PlatType::PerpetualRaise => Fixed::ONE,
             PlatType::DownWaitUpStay => Fixed::from_map_units(PLAT_SPEED as i16),
-            PlatType::RaiseToNearestAndChange => Fixed::from_bits(RTNAC_SPEED),
+            PlatType::RaiseToNearestAndChange | PlatType::RaiseAndChange => {
+                Fixed::from_bits(RTNAC_SPEED)
+            }
         }
     }
     const fn wait(self) -> i32 {
         match self.kind {
-            PlatType::DownWaitUpStay => PLAT_WAIT,
-            PlatType::RaiseToNearestAndChange => 0,
+            PlatType::PerpetualRaise | PlatType::DownWaitUpStay => PLAT_WAIT,
+            PlatType::RaiseToNearestAndChange | PlatType::RaiseAndChange => 0,
         }
     }
 }
 impl FloorMove {
+    /// `crush`: `EV_DoFloor` sets it for `raiseFloorCrush` alone (p_floor.c:287,
+    /// 317-318); donuts and stairs never.
+    pub(crate) fn crush(self) -> bool {
+        self.kind == FloorKind::RaiseFloorCrush
+    }
     /// A `EV_DoFloor` floor of `kind` (`newspecial`, `texture` zero).
-    fn new(sector: u16, kind: FloorKind, floordestheight: Fixed) -> Self {
+    pub(crate) fn new(sector: u16, kind: FloorKind, floordestheight: Fixed) -> Self {
         let (direction, speed) = match kind {
-            FloorKind::LowerFloor | FloorKind::LowerFloorToLowest => (-1, FLOORSPEED),
+            FloorKind::LowerFloor | FloorKind::LowerFloorToLowest | FloorKind::LowerAndChange => {
+                (-1, FLOORSPEED)
+            }
             FloorKind::TurboLower => (-1, FLOORSPEED * 4),
-            FloorKind::RaiseFloor | FloorKind::RaiseFloorToNearest => (1, FLOORSPEED),
+            FloorKind::RaiseFloor
+            | FloorKind::RaiseFloorToNearest
+            | FloorKind::RaiseFloorCrush
+            | FloorKind::RaiseToTexture
+            | FloorKind::RaiseFloor24
+            | FloorKind::RaiseFloor24AndChange => (1, FLOORSPEED),
             FloorKind::DonutRaise => (1, 0),
         };
         Self {
@@ -233,9 +285,9 @@ impl MoverAccess for ThinkerContext<'_, Actor> {
     }
 }
 
-/// `sector->specialdata`: the live (not removed) door, plat or floor naming
-/// `sector`; lights never set it. At most one exists (the starters skip a sector
-/// that has one).
+/// `sector->specialdata`: the live (not removed) door, plat, floor or (wire 30)
+/// ceiling naming `sector`; lights never set it. At most one exists (the
+/// starters skip a sector that has one).
 pub(crate) fn special_data(store: &ThinkerStore<Actor>, sector: u16) -> Option<SectorThinkerId> {
     store.sector_slots.iter().enumerate().find_map(|(slot, s)| {
         let entry = s.entry.as_ref()?;
@@ -243,7 +295,19 @@ pub(crate) fn special_data(store: &ThinkerStore<Actor>, sector: u16) -> Option<S
             .then(|| SectorThinkerId::from_parts(slot as u32, s.generation))
     })
 }
-/// The live `downWaitUpStay` plats, the occupied `activeplats` slots.
+/// The first `activeplats` index no live plat holds (`MAX_PLATS` when all are).
+pub(crate) fn free_plat_slot(store: &ThinkerStore<Actor>) -> u8 {
+    let mut used = [false; mover_rules::MAX_PLATS + 1];
+    for e in store.sector_slots.iter().filter_map(|s| s.entry.as_ref()) {
+        if let (false, SectorThinker::Plat(p)) = (e.pending, &e.value) {
+            used[usize::from(p.active_slot).min(mover_rules::MAX_PLATS)] = true;
+        }
+    }
+    used.iter()
+        .position(|u| !u)
+        .unwrap_or(mover_rules::MAX_PLATS) as u8
+}
+/// The live plats, the occupied `activeplats` slots.
 pub(crate) fn active_plats(store: &ThinkerStore<Actor>) -> usize {
     store
         .sector_slots
@@ -254,7 +318,7 @@ pub(crate) fn active_plats(store: &ThinkerStore<Actor>) -> usize {
 }
 
 /// The `p_spec.c` neighbour searches over `getNextSector`, reading `sectors`.
-struct Surrounding<'a> {
+pub(crate) struct Surrounding<'a> {
     world: &'a StaticWorld,
     sectors: Sectors<'a>,
 }
@@ -272,7 +336,7 @@ impl Surrounding<'_> {
                 .and_then(|n| self.sectors.get(n).copied())
         }))
     }
-    fn own(&self, sector: u16) -> Result<SectorState, SimError> {
+    pub(crate) fn own(&self, sector: u16) -> Result<SectorState, SimError> {
         self.sectors
             .get(usize::from(sector))
             .copied()
@@ -280,7 +344,7 @@ impl Surrounding<'_> {
     }
     /// `P_FindLowestCeilingSurrounding` (starts at `MAXINT`; rule 3 guarantees a
     /// neighbour).
-    fn lowest_ceiling(&self, sector: u16) -> Result<Fixed, SimError> {
+    pub(crate) fn lowest_ceiling(&self, sector: u16) -> Result<Fixed, SimError> {
         self.neighbors(sector)?
             .map(|s| s.ceiling)
             .min()
@@ -295,7 +359,7 @@ impl Surrounding<'_> {
             .fold(Fixed::from_bits(i32::MAX), Fixed::min))
     }
     /// `P_FindLowestFloorSurrounding` (starts at the sector's own floor).
-    fn lowest_floor(&self, sector: u16) -> Result<Fixed, SimError> {
+    pub(crate) fn lowest_floor(&self, sector: u16) -> Result<Fixed, SimError> {
         let own = self.own(sector)?.floor;
         Ok(self
             .neighbors(sector)?
@@ -305,7 +369,7 @@ impl Surrounding<'_> {
     /// `P_FindHighestFloorSurrounding` (p_spec.c:297–316): the largest neighbour
     /// floor, folded from −500, so a sector whose neighbours all lie below −500 gets
     /// −500 (rule 3 guarantees a neighbour, not that one lies above −500).
-    fn highest_floor(&self, sector: u16) -> Result<Fixed, SimError> {
+    pub(crate) fn highest_floor(&self, sector: u16) -> Result<Fixed, SimError> {
         Ok(self
             .neighbors(sector)?
             .map(|s| s.floor)
@@ -354,7 +418,7 @@ pub(crate) struct Starter<'a, M: ?Sized> {
     pub listener: Option<crate::sound::Listener>,
 }
 impl<M: MoverAccess + ?Sized> Starter<'_, M> {
-    fn surrounding(&self) -> Surrounding<'_> {
+    pub(crate) fn surrounding(&self) -> Surrounding<'_> {
         Surrounding {
             world: self.world,
             sectors: self.sectors,
@@ -386,7 +450,7 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
             );
         }
     }
-    fn tagged(&self, line: u16) -> Result<impl Iterator<Item = u16> + '_, SimError> {
+    pub(crate) fn tagged(&self, line: u16) -> Result<impl Iterator<Item = u16> + '_, SimError> {
         let world = self.world;
         let map = world.map();
         let tag = map
@@ -404,27 +468,27 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
         }
         Ok(())
     }
-    fn specials(&mut self) -> Result<&mut [SectorSpecial], SimError> {
+    pub(crate) fn specials(&mut self) -> Result<&mut [SectorSpecial], SimError> {
         self.specials
             .as_deref_mut()
             .ok_or_else(|| crate::MapSpawnError::Context.into())
     }
     /// `sector->floorpic` at this point of the tic.
-    fn floorpic(&mut self, sector: usize) -> Result<[u8; 8], SimError> {
+    pub(crate) fn floorpic(&mut self, sector: usize) -> Result<[u8; 8], SimError> {
         self.specials()?
             .get(sector)
             .map(|s| s.floorpic)
             .ok_or_else(|| crate::GeometryError::InvalidReference.into())
     }
     /// Whether `sector` holds a live mover (`sector->specialdata`).
-    fn busy(&self, sector: u16) -> bool {
+    pub(crate) fn busy(&self, sector: u16) -> bool {
         special_data(self.store.mover_store(), sector).is_some()
     }
     /// Appends `mover` to the shared order (`P_AddThinker`).
-    fn spawn(&mut self, mover: SectorThinker) -> Result<SectorThinkerId, SimError> {
+    pub(crate) fn spawn(&mut self, mover: SectorThinker) -> Result<SectorThinkerId, SimError> {
         Ok(self.store.spawn_mover(mover)?)
     }
-    fn finish(
+    pub(crate) fn finish(
         &mut self,
         function: crate::planes::MoverFunction,
         line: u16,
@@ -581,7 +645,9 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
             // Rule 2 (or its per-tic witness): the cast of specialdata to a door
             // reads a door.
             let Some(SectorThinker::Door(door)) = self.store.mover_mut(id) else {
-                return Err(crate::MapScaleError::MoverFamily.into());
+                self.door_on_ceiling(id, player)?;
+                done(self, &[]);
+                return Ok(false);
             };
             if door.direction == -1 {
                 door.direction = 1;
@@ -611,6 +677,28 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
         Ok(open)
     }
 
+    /// Wire 30 (ruling K6, Q-p_doors-416): a DR use on a ceiling's sector. The
+    /// door's `direction` is the ceiling's `speed` on both layouts (p_spec.h), so
+    /// the reversal of p_doors.c:416-436 is followed there: -1 becomes 1, else a
+    /// player writes -1. The planted `drpun` fault returns instead of the
+    /// player's write (p_doors.c:433). Any other mover refuses ([`MoverFamily`]).
+    ///
+    /// [`MoverFamily`]: crate::MapScaleError::MoverFamily
+    fn door_on_ceiling(&mut self, id: SectorThinkerId, player: bool) -> Result<(), SimError> {
+        let wire30 = self.world.episode2_lines;
+        match self.store.mover_mut(id) {
+            Some(SectorThinker::Ceiling(c)) if wire30 => {
+                if c.speed.bits() == -1 {
+                    c.speed = Fixed::from_bits(1);
+                } else if player && !crate::lines::planted(crate::lines::Fault::Drpun) {
+                    c.speed = Fixed::from_bits(-1);
+                }
+                Ok(())
+            }
+            _ => Err(crate::MapScaleError::MoverFamily.into()),
+        }
+    }
+
     /// p_plats.c `EV_DoPlat` (150–260) for `downWaitUpStay` (WR 88, SR 62: down at
     /// speed 4 to `P_FindLowestFloorSurrounding`, at most its floor, `high` = its
     /// floor, `sfx_pstart`) and `raiseToNearestAndChange` (S1 20, W1 22: up at
@@ -618,7 +706,11 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
     /// the line's front sector and special 0, `sfx_stnmov`), for every tagged
     /// sector without a live mover; each takes an `activeplats` slot (rule 5 keeps
     /// one free).
+    /// The wire-30 types are `do_plat_wire30`'s.
     pub(crate) fn do_plat(&mut self, line: u16, kind: PlatType) -> Result<bool, SimError> {
+        if matches!(kind, PlatType::PerpetualRaise | PlatType::RaiseAndChange) {
+            return Err(crate::PursuitError::Specials.into());
+        }
         let front = if kind == PlatType::RaiseToNearestAndChange {
             self.episode1()?;
             let world = self.world;
@@ -633,12 +725,20 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
             None
         };
         let targets: Vec<u16> = self.tagged(line)?.collect();
+        let tag = self
+            .world
+            .map()
+            .linedefs()
+            .get(usize::from(line))
+            .ok_or(crate::GeometryError::InvalidReference)?
+            .tag;
         let mut created = Vec::new();
         for sector in targets {
             if self.busy(sector) {
                 continue;
             }
             let floor = self.surrounding().own(sector)?.floor;
+            let active_slot = free_plat_slot(self.store.mover_store());
             let plat = match front {
                 None => {
                     let low = self.surrounding().lowest_floor(sector)?.min(floor);
@@ -649,6 +749,9 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
                         count: 0,
                         low,
                         high: floor,
+                        oldstatus: PlatStatus::Up,
+                        tag,
+                        active_slot,
                     }
                 }
                 Some(front) => {
@@ -668,6 +771,9 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
                         count: 0,
                         low: Fixed::ZERO,
                         high,
+                        oldstatus: PlatStatus::Up,
+                        tag,
+                        active_slot,
                     }
                 }
             };
@@ -676,11 +782,12 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
             self.sector_sound(
                 sector,
                 match kind {
-                    PlatType::DownWaitUpStay => "sfx_pstart",
-                    PlatType::RaiseToNearestAndChange => "sfx_stnmov",
+                    PlatType::DownWaitUpStay | PlatType::PerpetualRaise => "sfx_pstart",
+                    PlatType::RaiseToNearestAndChange | PlatType::RaiseAndChange => "sfx_stnmov",
                 },
             );
-            // P_AddActivePlat: I_Error without a free slot, unreachable under rule 5.
+            // P_AddActivePlat: I_Error without a free slot, unreachable under rule 5
+            // before wire 30 (Q-p_plats-298: the tic is refused).
             if active_plats(self.store.mover_store()) > mover_rules::MAX_PLATS {
                 return Err(crate::MapScaleError::MoverCount.into());
             }
@@ -707,7 +814,15 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
         match kind {
             FloorKind::LowerFloorToLowest | FloorKind::TurboLower => {}
             FloorKind::RaiseFloor | FloorKind::RaiseFloorToNearest => self.episode1()?,
-            FloorKind::LowerFloor | FloorKind::DonutRaise => {
+            FloorKind::RaiseFloorCrush if self.world.episode2_lines => {}
+            // `crate::episode2_floors`' starter runs the wire-30 types.
+            FloorKind::RaiseFloorCrush
+            | FloorKind::LowerFloor
+            | FloorKind::DonutRaise
+            | FloorKind::RaiseToTexture
+            | FloorKind::LowerAndChange
+            | FloorKind::RaiseFloor24
+            | FloorKind::RaiseFloor24AndChange => {
                 return Err(crate::PursuitError::Specials.into());
             }
         }
@@ -758,6 +873,14 @@ impl<M: MoverAccess + ?Sized> Starter<'_, M> {
                     .surrounding()
                     .lowest_ceiling_from_maxint(sector)?
                     .min(own.ceiling),
+                // p_floor.c:317-328: raiseFloor's destination minus 8.
+                FloorKind::RaiseFloorCrush => crate::planes::height_sum(
+                    self.world,
+                    self.surrounding()
+                        .lowest_ceiling_from_maxint(sector)?
+                        .min(own.ceiling),
+                    Fixed::from_map_units(-8),
+                )?,
                 _ => self.surrounding().next_highest_floor(sector, own.floor)?,
             };
             let floor = SectorThinker::Floor(FloorMove::new(sector, kind, floordestheight));
@@ -984,6 +1107,10 @@ pub(crate) fn think(
         SectorThinker::Door(door) => vertical_door(host, door)?,
         SectorThinker::Plat(plat) => plat_raise(host, plat, leveltime)?,
         SectorThinker::Floor(floor) => move_floor(host, floor, leveltime)?,
+        SectorThinker::Ceiling(c) => (
+            SectorThinker::Ceiling(crate::ceilings::think(host, c, leveltime)?),
+            false,
+        ),
         _ => return Err(StoreError::UnsupportedThinker.into()),
     };
     *host
@@ -1005,7 +1132,7 @@ pub(crate) fn think(
 fn removed_sound(mover: SectorThinker, removed: bool) -> Option<&'static str> {
     (removed && matches!(mover, SectorThinker::Floor(_))).then_some("sfx_pstop")
 }
-fn sector_sound(host: &mut PlaneHost<'_, '_>, sector: u16, name: &str) {
+pub(crate) fn sector_sound(host: &mut PlaneHost<'_, '_>, sector: u16, name: &str) {
     let sound = sound(name);
     host.events
         .push(Event::Mover(crate::MoverEvent::SectorSound {
@@ -1059,7 +1186,7 @@ fn vertical_door(
                         door.direction = 1;
                         sector_sound(host, door.sector, "sfx_doropn");
                     }
-                    DoorKind::Open | DoorKind::BlazeOpen => {}
+                    DoorKind::Close | DoorKind::Open | DoorKind::BlazeOpen => {}
                 }
             }
         }
@@ -1070,14 +1197,19 @@ fn vertical_door(
                 // waits there; a reversed open or blazeOpen door has no case
                 // (default) and stays at the floor as a live thinker.
                 MoveResult::PastDest => match door.kind {
-                    DoorKind::Normal => removed = true,
+                    DoorKind::Normal | DoorKind::Close => removed = true,
                     DoorKind::Close30ThenOpen => {
                         door.direction = 0;
                         door.topcountdown = CLOSE30_WAIT;
                     }
                     DoorKind::Open | DoorKind::BlazeOpen => {}
                 },
-                // Every admitted door type reopens on an obstruction.
+                // A close door does not go back up (p_doors.c:155-157); the
+                // planted `close3` fault drops that case.
+                MoveResult::Crushed
+                    if door.kind == DoorKind::Close
+                        && !crate::lines::planted(crate::lines::Fault::Close3) => {}
+                // Every other admitted door type reopens on an obstruction.
                 MoveResult::Crushed => {
                     door.direction = 1;
                     sector_sound(host, door.sector, "sfx_doropn");
@@ -1097,6 +1229,12 @@ fn vertical_door(
                     DoorKind::Close30ThenOpen | DoorKind::Open | DoorKind::BlazeOpen => {
                         removed = true;
                     }
+                    // No case (p_doors.c:175-194): a close door sent up by a DR use
+                    // stays a thinker at its top (Q-p_doors-177); the planted
+                    // `close75` fault removes it.
+                    DoorKind::Close => {
+                        removed = crate::lines::planted(crate::lines::Fault::Close75);
+                    }
                 }
             }
         }
@@ -1110,7 +1248,9 @@ fn vertical_door(
 /// calls `P_RemoveActivePlat`. A `raiseToNearestAndChange` plat plays `sfx_stnmov`
 /// every eighth tic while rising, and a blocked rise of one refuses the tic
 /// ([`crate::MapScaleError::PlatBlocked`], decision H7: the source would turn it
-/// down to its never-written `low`).
+/// down to its never-written `low`). A blocked wire-30 `raiseAndChange` plat turns
+/// down as the source does (p_plats.c:73-79), and its first down step, the first
+/// read of that `low` (p_plats.c:109, Q-p_plats-197), refuses the tic instead.
 fn plat_raise(
     host: &mut PlaneHost<'_, '_>,
     mut plat: Plat,
@@ -1121,14 +1261,22 @@ fn plat_raise(
     match plat.status {
         PlatStatus::Up => {
             let result = host.move_plane(plat.sector, speed, plat.high, Plane::Floor, 1)?;
-            let change = plat.kind == PlatType::RaiseToNearestAndChange;
+            let change = matches!(
+                plat.kind,
+                PlatType::RaiseToNearestAndChange | PlatType::RaiseAndChange
+            );
             if change && leveltime & 7 == 0 {
                 sector_sound(host, plat.sector, "sfx_stnmov");
             }
             match result {
-                MoveResult::Crushed if change => {
+                MoveResult::Crushed if plat.kind == PlatType::RaiseToNearestAndChange => {
                     return Err(crate::MapScaleError::PlatBlocked.into());
                 }
+                // The planted `plat14up` fault keeps a blocked 14 going up.
+                #[cfg(test)]
+                MoveResult::Crushed
+                    if plat.kind == PlatType::RaiseAndChange
+                        && crate::lines::planted(crate::lines::Fault::Plat14up) => {}
                 MoveResult::Crushed => {
                     plat.count = plat.wait();
                     plat.status = PlatStatus::Down;
@@ -1138,12 +1286,16 @@ fn plat_raise(
                     plat.count = plat.wait();
                     plat.status = PlatStatus::Waiting;
                     sector_sound(host, plat.sector, "sfx_pstop");
-                    removed = true;
+                    // `perpetualRaise` has no case (p_plats.c:89-103).
+                    removed = plat.kind != PlatType::PerpetualRaise;
                 }
                 MoveResult::Ok => {}
             }
         }
         PlatStatus::Down => {
+            if plat.kind == PlatType::RaiseAndChange {
+                return Err(crate::MapScaleError::PlatBlocked.into());
+            }
             if host.move_plane(plat.sector, speed, plat.low, Plane::Floor, -1)?
                 == MoveResult::PastDest
             {
@@ -1152,6 +1304,8 @@ fn plat_raise(
                 sector_sound(host, plat.sector, "sfx_pstop");
             }
         }
+        // A NULL thinker function: `P_RunThinkers` does not call it.
+        PlatStatus::InStasis => {}
         PlatStatus::Waiting => {
             plat.count = plat.count.wrapping_sub(1);
             if plat.count == 0 {
@@ -1169,7 +1323,8 @@ fn plat_raise(
 
 /// p_floor.c `T_MoveFloor` (209–253): one plane step in the floor's direction,
 /// `sfx_stnmov` when `leveltime & 7 == 0`, and at `pastdest` a rising
-/// `donutRaise` floor gives its sector `newspecial` and `texture`, then the
+/// `donutRaise` floor (wire 30: and a lowering `lowerAndChange` floor,
+/// `crate::episode2_floors`) gives its sector `newspecial` and `texture`, then the
 /// removal is followed by `sfx_pstop`. A stair step whose plane step does not fit
 /// on its first `P_ChangeSector` refuses the tic
 /// ([`crate::MapScaleError::StairBlocked`], decision H7: `EV_BuildStairs` never
@@ -1179,16 +1334,27 @@ fn move_floor(
     floor: FloorMove,
     leveltime: u64,
 ) -> Result<(SectorThinker, bool), SimError> {
-    let result = host.move_plane_witnessed(
-        floor.sector,
-        floor.speed,
-        floor.floordestheight,
-        Plane::Floor,
-        floor.direction,
-        floor
-            .stair
-            .then_some(crate::MapScaleError::StairBlocked.into()),
-    )?;
+    let result = if floor.kind == FloorKind::RaiseFloorCrush {
+        host.move_plane_crushing(
+            floor.sector,
+            floor.speed,
+            floor.floordestheight,
+            Plane::Floor,
+            floor.direction,
+            leveltime,
+        )?
+    } else {
+        host.move_plane_witnessed(
+            floor.sector,
+            floor.speed,
+            floor.floordestheight,
+            Plane::Floor,
+            floor.direction,
+            floor
+                .stair
+                .then_some(crate::MapScaleError::StairBlocked.into()),
+        )?
+    };
     if leveltime & 7 == 0 {
         sector_sound(host, floor.sector, "sfx_stnmov");
     }
@@ -1202,6 +1368,8 @@ fn move_floor(
             .ok_or(crate::GeometryError::InvalidReference)?;
         s.special = floor.newspecial;
         s.floorpic = floor.texture;
+    } else if done && floor.direction == -1 && floor.kind == FloorKind::LowerAndChange {
+        crate::episode2_floors::lower_and_change_end(host, floor)?;
     }
     Ok((SectorThinker::Floor(floor), done))
 }

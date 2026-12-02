@@ -4,8 +4,9 @@
 //! Heights are written only through the plan's staged copy
 //! ([`StagedWrites::write_sector`]); every clip after a write reads the fresh view, so
 //! later thinkers of the same pass see the moved plane and a refused tic drops it.
-//! `crush` is false for every admitted mover, so the crush damage and blood branch of
-//! `PIT_ChangeSector` is unreachable and not implemented. No path draws `P_Random`.
+//! `crush` is false for every mover before wire 30; wire 30's crushers and crushing
+//! floor ([`PlaneHost::move_plane_crushing`]) reach the damage and blood branch of
+//! `PIT_ChangeSector`, the only path here that draws `P_Random`.
 use crate::{
     Actor, ActorId, Event, SectorState, SimError, Solidity, StaticWorld, StoreError,
     ThinkerContext,
@@ -174,6 +175,38 @@ impl<'b> PlaneHost<'_, 'b> {
         direction: i32,
         witness: Option<SimError>,
     ) -> Result<MoveResult, SimError> {
+        self.step::<false>(sector, speed, dest, plane, direction, witness, 0)
+    }
+    /// Wire 30: `T_MovePlane` with `crush`: every `P_ChangeSector` of the step
+    /// crushes on a `leveltime` multiple of 4, and an ordinary rising floor or
+    /// lowering ceiling step that does not fit is kept, returning `crushed`
+    /// (p_floor.c:112-123, 150-164); a lowering floor still undoes it
+    /// (p_floor.c:81-92) and a last step still restores and clips again,
+    /// crushing twice (p_floor.c:97-108, 135-147; Q-p_floor-139).
+    pub(crate) fn move_plane_crushing(
+        &mut self,
+        sector: u16,
+        speed: Fixed,
+        dest: Fixed,
+        plane: Plane,
+        direction: i32,
+        leveltime: u64,
+    ) -> Result<MoveResult, SimError> {
+        self.step::<true>(sector, speed, dest, plane, direction, None, leveltime)
+    }
+    /// `T_MovePlane`, `CRUSH` its `crush` (a constant, so the old policies'
+    /// steps carry no crush test).
+    #[allow(clippy::too_many_arguments)]
+    fn step<const CRUSH: bool>(
+        &mut self,
+        sector: u16,
+        speed: Fixed,
+        dest: Fixed,
+        plane: Plane,
+        direction: i32,
+        witness: Option<SimError>,
+        leveltime: u64,
+    ) -> Result<MoveResult, SimError> {
         let height = |s: SectorState| match plane {
             Plane::Floor => s.floor,
             Plane::Ceiling => s.ceiling,
@@ -197,25 +230,40 @@ impl<'b> PlaneHost<'_, 'b> {
                     self.set(sector, plane, dest)?;
                     #[cfg(test)]
                     injected_fault(FaultSite::PlaneStep)?;
-                    if self.change_sector(sector)? {
+                    if self.change_sector::<CRUSH>(sector, leveltime)? {
                         if let Some(error) = witness {
                             return Err(error);
                         }
                         self.set(sector, plane, before)?;
-                        self.change_sector(sector)?;
+                        // The planted `crush56` fault undoes a rising floor's
+                        // last step without crushing (p_floor.c:105).
+                        // The planted `undo77` fault does so for a lowering ceiling
+                        // (p_floor.c:144).
+                        if CRUSH
+                            && ((crate::lines::planted(crate::lines::Fault::Crush56)
+                                && (plane, direction) == (Plane::Floor, 1))
+                                || (crate::lines::planted(crate::lines::Fault::Undo77)
+                                    && (plane, direction) == (Plane::Ceiling, -1)))
+                        {
+                            self.change_sector::<false>(sector, leveltime)?;
+                        } else {
+                            self.change_sector::<CRUSH>(sector, leveltime)?;
+                        }
                     }
                     MoveResult::PastDest
                 } else {
                     self.set(sector, plane, next)?;
-                    let nofit = self.change_sector(sector)?;
+                    let nofit = self.change_sector::<CRUSH>(sector, leveltime)?;
                     #[cfg(test)]
                     injected_fault(FaultSite::PlaneStep)?;
                     if let (true, Some(error)) = (nofit, witness) {
                         return Err(error);
                     }
-                    if nofit && !(plane == Plane::Ceiling && direction == 1) {
+                    if CRUSH && nofit && (plane == Plane::Floor) == (direction == 1) {
+                        MoveResult::Crushed
+                    } else if nofit && !(plane == Plane::Ceiling && direction == 1) {
                         self.set(sector, plane, before)?;
-                        self.change_sector(sector)?;
+                        self.change_sector::<CRUSH>(sector, leveltime)?;
                         MoveResult::Crushed
                     } else {
                         MoveResult::Ok
@@ -238,12 +286,16 @@ impl<'b> PlaneHost<'_, 'b> {
         Ok(result)
     }
 
-    /// p_map.c `P_ChangeSector` with `crunch == false`: `PIT_ChangeSector` for every
+    /// p_map.c `P_ChangeSector`, `crunch` being `CRUSH`: `PIT_ChangeSector` for every
     /// BLOCKMAP-linked thing whose center lies in the sector's `blockbox` cells, `x`
     /// outer and `y` inner, each cell in link order (most recent first). A thing
     /// removed by an earlier clip of the same call is skipped, as the source's
     /// unlinked `bnext` chain does. Returns `nofit`.
-    pub(crate) fn change_sector(&mut self, sector: u16) -> Result<bool, SimError> {
+    fn change_sector<const CRUSH: bool>(
+        &mut self,
+        sector: u16,
+        leveltime: u64,
+    ) -> Result<bool, SimError> {
         let bbox = self
             .world
             .sector_block_boxes
@@ -269,7 +321,17 @@ impl<'b> PlaneHost<'_, 'b> {
             if self.access.store().is_pending(id) != Some(false) {
                 continue;
             }
-            if self.change_thing(id)? == ClipOutcome::NoFit {
+            // The planted `ownsec` fault clips the sector's own things only.
+            if crate::lines::planted(crate::lines::Fault::Ownsec)
+                && self
+                    .access
+                    .get(id)
+                    .and_then(|a| a.location)
+                    .is_none_or(|l| l.sector != sector)
+            {
+                continue;
+            }
+            if self.change_thing::<CRUSH>(id, leveltime)? == ClipOutcome::NoFit {
                 nofit = true;
             }
         }
@@ -281,8 +343,12 @@ impl<'b> PlaneHost<'_, 'b> {
         Ok(nofit)
     }
 
-    /// p_map.c `PIT_ChangeSector` (1257–1311) without the unreachable crush branch.
-    fn change_thing(&mut self, id: ActorId) -> Result<ClipOutcome, SimError> {
+    /// p_map.c `PIT_ChangeSector` (1257–1311); the crush branch is wire 30's.
+    fn change_thing<const CRUSH: bool>(
+        &mut self,
+        id: ActorId,
+        leveltime: u64,
+    ) -> Result<ClipOutcome, SimError> {
         let outcome = if self.height_clip(id)? {
             ClipOutcome::Fits
         } else {
@@ -308,6 +374,9 @@ impl<'b> PlaneHost<'_, 'b> {
             } else if life.flags & MF_SHOOTABLE == 0 {
                 ClipOutcome::LeftStuck
             } else {
+                if CRUSH && leveltime & 3 == 0 {
+                    self.crush(id)?;
+                }
                 ClipOutcome::NoFit
             }
         };
@@ -321,6 +390,43 @@ impl<'b> PlaneHost<'_, 'b> {
                 ceiling: actor.ceiling,
             }));
         Ok(outcome)
+    }
+
+    /// The crush of `PIT_ChangeSector` (p_map.c:1298-1309, wire 30): 10 damage
+    /// with no inflictor or source, then `MT_BLOOD` at the thing's centre and half
+    /// its height after the damage (a kill has quartered it), with `P_SpawnMobj`'s
+    /// draw and two draws per axis, the first of each pair the minuend in the
+    /// genuine build as for the puff's height (Q-p_map-1307). The thing need not
+    /// be in the moving sector, only linked in its block box (Q-p_map-1298-2).
+    fn crush(&mut self, id: ActorId) -> Result<(), SimError> {
+        let request = crate::DamageRequest {
+            target: id,
+            inflictor: None,
+            source: None,
+            amount: 10,
+        };
+        let plan = crate::combat::DamagePlan::current_original_in(&self.life(), request, None)?;
+        self.access
+            .reserve_spawns(plan.spawn_count() + 1)
+            .map_err(|_| crate::CombatError::WorkLimit)?;
+        let blood =
+            crate::lifecycle::source_type_id("MT_BLOOD").ok_or(crate::ActorError::InvalidType)?;
+        let mut life = self.life();
+        life.apply_damage(plan);
+        let thing = *life.access.get(id).ok_or(StoreError::InvalidHandle)?;
+        let z = thing.z + Fixed::from_bits(thing.spec.height.bits() / 2);
+        let mo = life.spawn(blood, thing.position(), crate::SpawnHeight::Absolute(z));
+        let mut momentum = [Fixed::ZERO; 2];
+        for m in &mut momentum {
+            let first = i32::from(life.draw(mo));
+            *m = Fixed::from_bits((first - i32::from(life.draw(mo))) << 12);
+        }
+        life.access
+            .get_mut(mo)
+            .ok_or(StoreError::InvalidHandle)?
+            .spec
+            .momentum = momentum;
+        Ok(())
     }
 
     /// p_map.c `P_ThingHeightClip` (530–557): a full `P_CheckPosition` at the
@@ -625,6 +731,8 @@ pub enum MoverFunction {
     BuildStairs = 5,
     /// 6: `EV_DoDonut` (Episode 1 policy).
     DoDonut = 6,
+    /// 7: `EV_DoCeiling` (wire 30).
+    DoCeiling = 7,
 }
 /// The origin of a sector sound request.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]

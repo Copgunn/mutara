@@ -354,7 +354,10 @@ pub fn check_specials(
                     SectorThinker::Flicker(t) => {
                         (4, [t.sector.into(), t.count, t.minlight, t.maxlight, 0, 0])
                     }
-                    SectorThinker::Door(_) | SectorThinker::Plat(_) | SectorThinker::Floor(_) => {
+                    SectorThinker::Door(_)
+                    | SectorThinker::Plat(_)
+                    | SectorThinker::Floor(_)
+                    | SectorThinker::Ceiling(_) => {
                         unreachable!("the specials policy creates no mover")
                     }
                 };

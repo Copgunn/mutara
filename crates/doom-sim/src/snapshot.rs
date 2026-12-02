@@ -815,7 +815,11 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
     // DSIM43 (wire 27) is the DSIM42 layout, field for field, under policy 27,
     // and DSIM44 (wire 28) the same layout under policy 28. DSIM45 (wire 29) is
     // DSIM44 under policy 29 plus `actors.parameters` and `level.gametic_lead`.
-    let schema = if sim.player_policy().has_nightmare() {
+    // DSIM46 (wire 30) is DSIM45 under policy 30 with the wire-30 mover records
+    // and `map.texture_heights` (`crate::lines`).
+    let schema = if sim.player_policy().has_lines() {
+        46
+    } else if sim.player_policy().has_nightmare() {
         45
     } else if sim.player_policy().has_easy_skills() {
         44
@@ -873,13 +877,18 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             ],
         );
     }
-    if schema == 45 {
+    if matches!(schema, 45 | 46) {
         let p = sim.world.parameters.unwrap_or_default();
         field(
             &mut fields,
             "actors.parameters",
             [u8::from(p.respawn), u8::from(p.fast)],
         );
+    }
+    if schema == 46 {
+        // DSIM46 (ruling R3): `GameMode_t`, 255 for none (the reader refuses it).
+        let mode = sim.world.game_mode.map_or(255, |m| m as u8);
+        field(&mut fields, "actors.game_mode", [mode]);
     }
     if let Some(stats) = sim.statistics {
         for (name, value) in [
@@ -1313,7 +1322,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             field(&mut fields, format!("{prefix}.{i}"), event_bytes(event));
         }
     }
-    if matches!(schema, 41..=45) {
+    if matches!(schema, 41..=46) {
         for (prefix, records) in [
             ("events.sounds.last", &sim.sounds),
             ("events.sounds.pending", &sim.pending_sounds),
@@ -1328,7 +1337,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             }
         }
     }
-    if matches!(schema, 42..=45) {
+    if matches!(schema, 42..=46) {
         // DSIM42's reader requires the start group, so a wire-26 simulation with
         // no recorded start is never written: no public constructor builds one
         // (`with_original_registry` refuses wire 26), and one built inside the
@@ -1340,7 +1349,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
         for (path, value) in crate::carried_start::start_fields(start) {
             field(&mut fields, path, value);
         }
-        if schema == 45 {
+        if matches!(schema, 45 | 46) {
             let lead = sim.gametic_lead.unwrap_or(start.gametic);
             field(&mut fields, "level.gametic_lead", lead.to_le_bytes());
         }
@@ -1385,7 +1394,7 @@ fn sector_thinker_fields(fields: &mut Vec<StateField>, sim: &Simulation, version
                 entry.pending,
                 sector,
                 &entry.value,
-                version,
+                (version, sim.player_policy().has_lines()),
             );
             continue;
         }
@@ -1407,7 +1416,9 @@ fn sector_thinker_fields(fields: &mut Vec<StateField>, sim: &Simulation, version
                 ),
                 T::Glow(t) => (3, t.sector, None, [t.minlight, t.maxlight], &[t.direction]),
                 T::Flicker(t) => (4, t.sector, Some(t.count), [t.minlight, t.maxlight], &[]),
-                T::Door(_) | T::Plat(_) | T::Floor(_) => unreachable!("movers encoded above"),
+                T::Door(_) | T::Plat(_) | T::Floor(_) | T::Ceiling(_) => {
+                    unreachable!("movers encoded above")
+                }
             };
         field(fields, format!("{prefix}.kind"), [kind]);
         field(fields, format!("{prefix}.sector"), sector.to_le_bytes());
@@ -1469,7 +1480,7 @@ fn mover_fields(
     removed: bool,
     sector: u16,
     mover: &crate::SectorThinker,
-    version: u32,
+    (version, lines): (u32, bool),
 ) {
     use crate::SectorThinker as T;
     let kind = if removed { 8 } else { mover.kind_code() };
@@ -1502,6 +1513,7 @@ fn mover_fields(
             f.kind as u8,
             vec![("floordestheight", f.floordestheight.bits())],
         ),
+        T::Ceiling(c) => return ceiling_fields(fields, prefix, c),
         _ => return,
     };
     field(fields, format!("{prefix}.{kind_name}"), [kind_value]);
@@ -1510,7 +1522,15 @@ fn mover_fields(
     }
     if matches!(version, 39 | 40) {
         match mover {
-            T::Plat(p) => field(fields, format!("{prefix}.type"), [p.plat_type()]),
+            T::Plat(p) => {
+                field(fields, format!("{prefix}.type"), [p.plat_type()]);
+                // DSIM46: `oldstatus`, `tag` and the `activeplats` slot.
+                if lines {
+                    field(fields, format!("{prefix}.oldstatus"), [p.oldstatus as u8]);
+                    field(fields, format!("{prefix}.tag"), p.tag.to_le_bytes());
+                    field(fields, format!("{prefix}.active_slot"), [p.active_slot]);
+                }
+            }
             T::Floor(f) => {
                 field(
                     fields,
@@ -1522,18 +1542,69 @@ fn mover_fields(
                     format!("{prefix}.speed"),
                     f.speed.bits().to_le_bytes(),
                 );
-                if f.kind == crate::FloorKind::DonutRaise {
+                // DSIM46: `crush`, then the change fields of the change types.
+                if lines {
+                    field(fields, format!("{prefix}.crush"), [u8::from(f.crush())]);
+                }
+                // DSIM46: `lowerAndChange` too, `newspecial` 0 where never
+                // written (`crate::episode2_floors::NO_MODEL`).
+                if f.kind == crate::FloorKind::DonutRaise
+                    || (lines && f.kind == crate::FloorKind::LowerAndChange)
+                {
+                    let special = if f.newspecial == crate::episode2_floors::NO_MODEL {
+                        0
+                    } else {
+                        f.newspecial
+                    };
                     field(fields, format!("{prefix}.texture"), f.texture);
                     field(
                         fields,
                         format!("{prefix}.newspecial"),
-                        f.newspecial.to_le_bytes(),
+                        special.to_le_bytes(),
                     );
                 }
             }
             _ => {}
         }
     }
+}
+
+/// A DSIM46 ceiling record after its kind (9) and sector: type, bottomheight,
+/// topheight, speed, crush, direction, tag, olddirection, stasis (direction 0)
+/// and the `activeceilings` slot.
+fn ceiling_fields(fields: &mut Vec<StateField>, prefix: &str, c: &crate::Ceiling) {
+    field(fields, format!("{prefix}.type"), [c.kind as u8]);
+    for (name, v) in [
+        ("bottomheight", c.bottomheight.bits()),
+        ("topheight", c.topheight.bits()),
+        ("speed", c.speed.bits()),
+    ] {
+        field(fields, format!("{prefix}.{name}"), v.to_le_bytes());
+    }
+    field(fields, format!("{prefix}.crush"), [u8::from(c.crush())]);
+    let direction = c.direction.to_le_bytes();
+    field(fields, format!("{prefix}.direction"), direction);
+    field(fields, format!("{prefix}.tag"), c.tag.to_le_bytes());
+    let old = c.olddirection.to_le_bytes();
+    field(fields, format!("{prefix}.olddirection"), old);
+    field(
+        fields,
+        format!("{prefix}.stasis"),
+        [u8::from(c.direction == 0)],
+    );
+    field(fields, format!("{prefix}.active_slot"), [c.active_slot]);
+}
+
+/// DSIM46 `map.texture_heights` (`crate::lines::texture_bytes`), after the other
+/// `map.*` fields.
+pub(crate) fn texture_field(table: &[([u8; 8], i16)]) -> StateField {
+    let mut fields = Vec::new();
+    field(
+        &mut fields,
+        "map.texture_heights",
+        crate::lines::texture_bytes(table),
+    );
+    fields.remove(0)
 }
 
 pub(crate) fn map_fields(map: &Map) -> Vec<StateField> {

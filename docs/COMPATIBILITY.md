@@ -95,6 +95,7 @@ number in brackets is the policy's identifier in saved test snapshots; the earli
 | `PlayerMonstersEpisode1V5` (27) | Episode 1, part 5: wire 26 with `P_InterceptVector`'s `int` wrap reproduced for the caller and wrap-class pairs a genuine item takes, and refused for every other; sight stays checked; the real E1M8 skill 2 sessions that wire 26 refuses. M6a part 2's finale-and-melt session, which `doom-play` played until wire 28, ran on this wire (no new wire for the finale and the melt; pull request #80) | [Wire 27](#wire-27-the-wrapping-p_interceptvector) |
 | `PlayerMonstersEpisode1V6` (28) | Episode 1, part 6: wire 27 plus skills 0 and 1 (double ammunition and halved damage at skill 0), the Demon bite taking the sector-11 cap, and E1M7 on skill 3 (spawn rule S'' with the monster escape witness); `DSIM` 44. The session configuration on this wire, which `doom-play` plays for every skill; nightmare stays refused | [Wire 28](#wire-28-the-easy-skills-and-e1m7-on-skill-3) |
 | `PlayerMonstersEpisode1V7` (29) | Episode 1, part 7 (M6b): wire 28 plus skill 4 (Nightmare), the `-respawn` and `-fast` options, the corpse respawn, kills above the level total, the original's pause (a command byte with bit 7, the paused tic, the turbo message against the session's `gametic`) and the block-walk's wrapping step sum; `DSIM` 45, `DSES` 4, `DDSP` 5, `DSND` 4, demo version 4. The session configuration on this wire, which `doom-play` plays for every skill, with the Pause key sending the original's command | [Wire 29](#wire-29-nightmare-respawn-fast-and-the-originals-pause) |
+| `PlayerMonstersEpisode2V1` (30) | Episode 2, part 1 (M7a): wire 29 plus the 23 line specials of Episode 2 that no wire admitted (crushers 73, 74, 77 and the crushing floor 56; close doors 3 and 75 and switch doors 29 and 61; plats 10, 21, 14, 87 and the stop line 89; floors 19, 102, 37, 30, 58, 59; lights 13 and 104; the gun line 24; the -1 line), the three load rules of K8, and the game mode (registered or retail) as an input with the switch list of `P_InitSwitchList`; `DSIM` 46. No Episode 2 map loads yet: things are wire 31, monsters wire 32, the session pull request 5 | [Wire 30](#wire-30-episode-2s-line-specials-and-movers) |
 
 ## Versioned gameplay profiles
 
@@ -2361,6 +2362,8 @@ inputs of the evidence record.
 
 ### Admitted line specials
 
+Wire 30 adds 23 specials: see [Wire 30](#wire-30-episode-2s-line-specials-and-movers).
+
 Wire 22's eight specials (1, 11, 36, 38, 48, 63, 88, 109, with the behaviour of the
 [wire-19 table](#original-monsters-with-doors-lifts-floors-switches-and-the-exit)) are kept.
 Wire 23 adds these 29 (`mover_rules::validate_movers_with`, `use_lines.rs`, `line_triggers.rs`,
@@ -2443,6 +2446,8 @@ Heights above 512 now load under wire 23 and wire 22 still refuses them.
 
 ### Load rules
 
+Under wire 30 three of these change (flag bits, the switch-line count, the landing's fit) and rule 9 refuses no switch texture: see [Wire 30](#wire-30-episode-2s-line-specials-and-movers).
+
 The mover rules of the wire-19 section apply as follows
 (`mover_rules::validate_episode1`). **Kept:** a DR or D1 line needs a back side
 (`MapScaleError::DoorLine`), `MapScaleError::MoverNeighbor`, `SelfReferencingDoor`, the
@@ -2461,6 +2466,8 @@ and the arithmetic certificate's clauses (i), (ii) and (vii). Rule 8, sky movers
 the heights movers actually write are bounded by the `Arithmetic` witness.
 
 ### Runtime witnesses
+
+Wire 30 adds typed refusals of its own and reuses `MoverCount` and `PlatBlocked`: see [Wire 30](#wire-30-episode-2s-line-specials-and-movers).
 
 Each refuses the tic and preserves the complete canonical state (the whole-tic rollback
 of earlier wires); the next tic can be attempted. All but the store-full one are
@@ -4070,6 +4077,37 @@ skipped the cap (p_inter.c:836-842) in `strike_player`, where the genuine engine
   hand test (six recordings) equal the genuine engine at every capture and, for the pause replays and the hand test, at every session tic's G columns, with no refusal; frames and sound are not compared on real maps (counts and limits in [record §8](validation/WIRE29.md#8-real-maps-and-the-session)).
   Not covered: the finale on a real map with a pause, Cacodemons, `MT_SPAWNCEILING`, a reused zone block, the original's music while paused, other table histories.
   Mutation testing of the diff is done and its six survivors are each answered in [record §12](validation/WIRE29.md#12-mutation-testing). An independent read of the diff was made once and its eight findings are answered in [record §17](validation/WIRE29.md#17-the-independent-read-eight-findings).
+
+## Wire 30: Episode 2's line specials and movers
+
+**Status: implemented on [PR #98](https://github.com/Copgunn/mutara/pull/98) (draft, 2026-12-01, not merged).**
+`PlayerMonstersEpisode2V1` (30, `DSIM` 46, constructor `original_player_episode2_v1_level_at`, reader `Diagnostic::decode_episode2_v1`) is wire 29
+in every respect except the rules below. Wires 1 to 29 and `DSIM` 42 to 45 are unchanged; the existing files that gained a match arm for the new
+`SectorThinker::Ceiling` (no assertion changed) and the old-wire edits are listed in the [wire 30 record](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts). It carries the owner's rulings K1 to K12, D1 to D3, R1 to R6, D7 and the closing rulings of 2026-12-01
+([note](M7A_REFERENCE_INVESTIGATION.md#rulings)); the choices taken without a ruling are J1 to J23 in the
+[note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23), each with the owner's sign-off of 2026-12-01, which also holds the
+[`gamemode` census](M7A_REFERENCE_INVESTIGATION.md#the-gamemode-census-ruling-r3). The C facts are in the [M7a note](M7A_REFERENCE_INVESTIGATION.md).
+
+| Rule | What wire 30 does | Source |
+| --- | --- | --- |
+| Crushers 73, 77 (WR), stop line 74 | A ceiling is a `SectorThinker::Ceiling` in the ordinary sector slots (30 `activeceilings`; a 31st moves and is never registered, Q-p_ceilng-251); crushing in `PIT_ChangeSector`: 10 damage every 4th tic, `MT_BLOOD`, the last step's double hit | p_ceilng.c:52-335; p_map.c:1257-1334; p_floor.c:97-147 |
+| Crushing floor 56 (W1) | rises at speed 1 with crush to the lowest neighbouring ceiling (at most its own) minus 8 | p_floor.c:317-329 |
+| Close doors 3 (W1), 75 (WR); switch doors 29 (S1), 61 (SR) | top = lowest neighbouring ceiling minus 4, speed 2, `sfx_dorcls` even when shut; a close door sent up by a use stays a thinker (Q-p_doors-177); a DR use on a crusher writes -1 into its speed (Q-p_doors-416) | p_doors.c:264-347; p_switch.c:401-405, 538-542 |
+| Plats 10 (W1), 21 (S1), 14 (S1), 87 (WR), stop line 89 | 10 clears for any non-missile crosser; 14 takes the front sector's flat at once; 87 restarts stopped plats then starts perpetual ones with `P_Random()&1`; 89 stops every plat with the tag, only 87 restarts; 30 `activeplats` | p_plats.c:138-299; p_spec.c:520-534, 579-583 |
+| Floors 19, 102, 37, 30, 58, 59 | with texture heights from the WAD (`map.texture_heights`): 30 reads the shortest lower texture (texture 0 counted); 37 follows the search as written (Q-p_floor-411); 59 copies the front sector's flat and special; 19 and 102 raise a floor beside a higher neighbour | p_floor.c:259-444; p_spec.c:297-316 |
+| Lights 13, 104; gun line 24; the -1 line | 104 darkens in sector order; 24 raises the floor and changes the switch whatever `EV_DoFloor` returned and is spent by the first pellet; -1 swallows a use | p_lights.c:236-264; p_spec.c:959-1000; p_map.c:1099-1122 |
+| The game mode | registered or retail only, a constructor input saved as `actors.game_mode`; the switch list is `P_InitSwitchList`'s (retail falls through to the shareware list), for every switch press and for floor 30's check | p_switch.c:107-148 |
+| Load rules of K8 | linedef flag bits 9 to 15 ignored (the state keeps the word as read); no count of reusable switch lines (a 17th button refuses the tic); a teleport landing exempt from the spawn fit while `floor <= ceiling`; rule 9 refuses no switch texture; rule 3 skipped for the new floors | p_setup.c:375; p_switch.c:155-190; p_telept.c:94-124 |
+
+- **Admitted:** the 23 specials above in every trigger the C allows (a player, and a monster for 10, which the non-player list admits), registered and retail, skills 0 to 4. Moving crush blood is admitted by the player-body preflight under this wire only (J7).
+  Sector specials 4 and 5 are compared in the whole-engine harness.
+- **Refused with a typed error, the state of the tic before kept (never a silent difference):** `Wire30Stop::NoModel` (a floor 37 reaches the read of `newspecial` with no model sector, Q-p_floor-242b), `LineBuffer` (the 37's search would read past `P_GroupLines`' buffer),
+  `SwitchTexture` (a floor 30 whose pressed switch's pair has another height, or is missing; ruling D2), `UnknownTexture` (a sidedef or switch-list texture missing from the table, at construction as the original's `R_TextureNumForName` stops at load, or a floor 30's bottom name),
+  `GameMode` (shareware, commercial, indetermined: at construction), `MapScaleError::MoverCount` (the 31st plat; the 17th button), `PlatBlocked` (a raise-and-change plat 14 at the first read of its never-written `low`, J13; 20 and 22 at the blocked step, decision H7, J14), `Arithmetic` (a floor 30 above 0, or a height past the +-1,024-unit domain, J11, J17), `MoverFamily` (a DR use on a plat or floor mover). Nothing else of wire 30 refuses a map at load (the load probe of the nine maps). Some load rules, of this wire and of older ones, refuse a map the original would play: they are [listed in the roadmap](ROADMAP.md#load-rules-stricter-than-the-original) (decisions J8 (b), J10 and J15).
+- **Followed beyond the old limits (not refusals):** a map with linedef flag bits 9 to 15; a map with more than 16 reusable switch lines; a teleport onto a landing in a sector that does not fit; a switch texture only in Episode 2's list.
+- **Not admitted:** no Episode 2 map loads (the thing types of wire 31 and the monsters of wire 32); the Rust renderer and the session refuse episode 2 (pull request 5). The simulation has a map number and no episode (J12): the harness plays maps 1 to 7 and 9.
+- **Formats:** [DSIM46](STATE_FORMAT.md#dsim-v46--wire-30-episode-2s-line-specials-and-movers). The independent encoder is `tools/reference/level_snapshot_wire30.py`; the reader is fuzzed (`wire30_dsim46`).
+- **Evidence and its limits:** genuine-engine items, planted faults, the load probe, fuzzing and the independent review are in the [wire 30 record](validation/WIRE30.md); every item is synthetic. Rust-only: the 31st plat and ceiling, `LineBuffer`, a floor 30 at the height domain. Not covered: shareware and commercial, a real Episode 2 map's play, the Episode 2 session, the sky.
 
 ## Known gap: THING loading stops at the first Doom II type outside commercial mode
 

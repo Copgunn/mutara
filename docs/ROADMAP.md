@@ -406,12 +406,14 @@ commits and CI belong to GitHub. See
 ## Current milestone
 
 The current milestone is **M7a: Episode 2, The Shores of Hell** (E2M1 to E2M9, played as exactly as Episode 1 is
-now). The name is proposed and waits for the owner (decision K1). **Phase 1**, the investigation, is written
-(2026-11-29): a census of the nine maps as counts, the C facts of everything Episode 2 adds, 55 synthetic items run in
-the genuine engine with a CI step that checks them, and decisions K1 to K12 for the owner, in the
-[investigation note](M7A_REFERENCE_INVESTIGATION.md). No Rust behaviour changed. Today's build refuses all nine maps at
-load: they need 38 thing types and 23 line specials it does not have. Phase 2 starts after the owner's rulings; the note
-proposes wires 30 to 32 and four pull requests.
+now). The owner ruled on its name and plan on 2026-11-29 (K1 to K12, in the
+[investigation note](M7A_REFERENCE_INVESTIGATION.md#rulings)). **Phase 1**, the investigation (merged as PR #97), is
+written. **Wire 30**, lines and movers, is built on the draft [PR #98](https://github.com/Copgunn/mutara/pull/98) and is not
+merged: the 23 line specials Episode 2 uses that no earlier wire admitted, the three load rules of K8 and the game mode as
+a simulation input, compared with the genuine engine on synthetic items ([support](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers), [evidence](validation/WIRE30.md);
+the owner ruled on the choices it took without a ruling, J1 to J23 in the note, on 2026-12-01).
+The load rules that are stricter than the original are [listed below](#load-rules-stricter-than-the-original). No Episode 2 map loads yet:
+the thing types and the monsters are wires 31 and 32, and the session is a fifth pull request.
 
 Before it: M6a (Episode 1 as one session, with the finale, the easy skills and E1M7 on skill 3, wires 26 to 28) and M6b
 (Nightmare, `-fast`, `-respawn` and the original's pause, wire 29) are merged; both are described under
@@ -493,6 +495,77 @@ Acceptance for that future milestone:
 
 This plan does not authorize commercial-asset access, new map formats or broader
 monster/player behavior. Further stages require separate owner direction.
+
+### Load rules stricter than the original
+
+The owner asked for this list on 2026-12-01 (the ruling on decision J15 of the
+[M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23)), for the later work on other people's
+maps. A row is a rule that refuses, **when a map is loaded**, a map that linuxdoom-1.10 loads and plays with a defined result. None
+is a silent difference: each is a typed refusal. None refuses a map of Episode 1, and the wire 30 rules refuse nothing on the nine
+Episode 2 maps (the [load probe](validation/WIRE30.md#5-the-load-rules-and-the-load-probe)). What each rule admits and its limits
+stay in [COMPATIBILITY](COMPATIBILITY.md); this list only says where the port is stricter than the C and what the C does instead.
+
+How it was made: by reading the load rules in `crates/doom-sim` and the C on 2026-12-01, one rule at a time. "Read" means the C was
+read and not run; "run" names a recorded genuine-engine run. The C citations are `linuxdoom-1.10/file:line`. Rule numbers are the
+[M3h8 note's](M3H8_REFERENCE_INVESTIGATION.md#7-mover-load-rules-refining-m3h7-44); "wires" says which profiles apply the rule (a
+frozen wire keeps a rule that a later wire lifted). The list is as complete as that read could make it, and what the read left
+open is named under the table.
+
+| Rule (error) | Wires | What it refuses at load | What the C does | Recorded in |
+| --- | --- | --- | --- | --- |
+| Rule 3, `MapScaleError::MoverNeighbor`, on special 24's sectors | 30 | a sector tagged by a G1 24 line that has no two-sided neighbour | `raiseFloor` aims at `P_FindLowestCeilingSurrounding`, which starts from `MAXINT` (p_spec.c:382-400), clamped to the sector's own ceiling (p_floor.c:317-329): the floor rises to its own ceiling. Read | J8 (b) |
+| Rule 3, `MoverNeighbor`, on special 56's sectors | 30 | a sector moved only by W1 56 that has no neighbour | `raiseFloorCrush`: the same, minus 8 units (p_floor.c:317-328; p_spec.c:382-400). Read | J15 |
+| Rule 5, `MapScaleError::MoverCount`, the plat count | 19 to 22: sectors of 88; 23 to 29: 88, 62, 20, 22; 30: the same four (not 10, 21, 14, 87) | more than 30 such sectors | `P_AddActivePlat` stops with `I_Error` only when a 31st plat is active at once (p_plats.c:288-299, called at 251; `MAXPLATS` 30, p_spec.h:306); defined until then. Read; the 31st plat was not run (J1) | J15, J1; rule 5 |
+| Rules 3 and 4c (`MoverNeighbor`, `MapScaleError::SelfReferencingDoor`) on the door sectors of 3, 75, 29 and 61 | 30 | a close or switch door sector with no neighbour, or with a two-sided line that has the sector on both sides | a close door's top is `MAXINT` minus 4 units (p_doors.c:305-307; p_spec.c:387); the door goes down to its floor and the top is read only if it is later sent up. With a self-referencing line `getNextSector` returns the sector itself (p_spec.c:258-259). Read | J10 |
+| Rule 3 on the plat sectors of 10, 21, 14 and 87 | 30 | a plat sector with no neighbour | 10 and 21: `low` and `high` are both the sector's own floor (p_spec.c:275; p_plats.c:207-214), so it does not move; 14 reads no neighbour (p_plats.c:197-205); 87: both end at the own floor (p_plats.c:235-243; p_spec.c:302). Read | J10 |
+| Rule 3 on door sectors reached by tag | 19 to 30 (19 to 22: 63 and 109; 23 to 30 add 2, 46, 86, 103, 90, 16, 76) | a tagged door sector with no neighbour | normal and open doors: top is `MAXINT` minus 4 units (p_doors.c:331-335) and the door rises towards it; close-then-open reads no neighbour (p_doors.c:313-314). Read. A blazing door (109) is not in this list: see below | rule 3 |
+| Rule 3 on plat sectors | 19 to 30 (19 to 22: 88; 23 to 30 add 62, 20, 22) | a plat sector with no neighbour | 88 and 62: `low` and `high` are the own floor (p_plats.c:207-214; p_spec.c:275); 20 and 22: `high` is the own floor (p_plats.c:188; p_spec.c:364-365). Read | rule 3 |
+| Rule 3 on floor sectors | 19 to 30 (19 to 22: 36, 38; 23 to 30 add 70, 98, 23, 82, 5, 91, 18; under 30 also a sector of 19, 102, 37, 30, 58 or 59 that another kind moves too, where J4's exemption does not apply) | a floor sector with no neighbour | turbo lowering: -500 + 8 = -492 units (p_spec.c:302; p_floor.c:311-314); lowest floor: the own floor (p_floor.c:303-304; p_spec.c:275); raise: the own ceiling (p_floor.c:323-326); next floor: the own floor (p_spec.c:364-365). Read | rule 3 |
+| Rule 4c, `SelfReferencingDoor`, the older door specials | 19 to 30 | a door sector with a line that has it on both sides | `getNextSector` returns the sector (p_spec.c:258-259); if the top is below the ceiling the upward move sets the ceiling to it at once (p_floor.c:169-180). Read | rule 4c |
+| Rule 2, `MapScaleError::MoverFamily`, where no door use is involved | 19 to 22 | a sector in two mover families (door, plat, floor) | each starter skips a busy sector (p_doors.c:278-279; p_plats.c:168-169; p_floor.c:277-278). Run: E1M4 has such a sector and is compared with the genuine engine under wire 23 | rule 2; M4a decision H3 |
+| Rule 4, `MapScaleError::MoverHeights` | 19 to 22 | a height a mover can reach beyond +-512 units | heights are full `fixed_t` values (p_setup.c:247-248). Run: E1M3 under wire 23 | rule 4 |
+| Rule 4b, `MapScaleError::InvertingDoor` | 19 to 22 | a door whose smallest top is below its floor | the ceiling is set to that destination (p_floor.c:169-180). Read | rule 4b |
+| Rule 5, `MoverCount`, reusable switch lines | 19 to 22: 63; 23 to 29: 46, 62, 63, 70; lifted under 30 (ruling K8) | more than 16 such lines | `P_StartButton` stops only when 17 buttons count down at once (p_switch.c:164-189; `BUTTONTIME` 35, p_spec.h:247). Run: wire 30's BUTTONS (20 lines) plays whole, BUTTON17 stops | rule 5; J9 (a) |
+| Rule 8, `MapScaleError::SkyMover` | 19 to 22 | a mover sector with a sky ceiling | movers never read `ceilingpic`; the sky is read only for missiles and puffs (p_mobj.c:177-178; p_map.c:963). Run: E1M3 and E1M6 under wire 23 | rule 8, decision N4 |
+| Rule 9, `MapScaleError::SwitchTexture` | 19 to 22: an 11 or 63 line with no Episode 1 switch texture; 23 to 29: a switch line whose front matches only a later episode's name; lifted under 30 (J5) | those lines | the search finds nothing: no picture change, no sound, no button, and the line still acts (p_switch.c:211-212, 224-262); registered does list the later names (p_switch.c:113-119, 130). Run: wire 30's SWBLUER | rule 9, decision N9a; M4a D3; J5 |
+| `MapScaleError::Geometry`, linedef flag bits 9 to 15 | 15 to 29; lifted under 30 (ruling K8) | any linedef that carries them | the word is kept (p_setup.c:375) and nothing reads those bits. Run: wire 30's FLAGS | K8 |
+| `Geometry`, a back side on a line without the two-sided flag | 15 to 30 | that line | defined: movement uses the back sector (p_map.c:211; p_maputl.c:305, 313) while sight, shots, sliding and sound treat the line as one-sided (p_sight.c:198; p_map.c:645, 829, 922; p_enemy.c:128). Read | M3h5 note §4.1 |
+| `MapScaleError::Boundary` | 16 to 22 (optional on 23 to 30) | one-sided walls that do not form a closed boundary facing its room | the C has no such rule. Run: E1M3 fails it and is compared under wire 23 | M3h5 note §4.1 |
+| The spawn position (`MonsterError::Arithmetic`) | 16 to 30 (the wall margin from 21; dropped for monsters under 28 to 30) | a thing whose centre is outside the vertex rectangle or the boundary's region, or a moving thing nearer a wall than the margin | `P_SpawnMapThing` places any thing with no test (p_mobj.c:776-784); one off the grid is left unlinked (p_maputl.c:431-447). Read | M3h9b decision F3 |
+| `MapScaleError::Fit` | 15 to 28: every spawn; 29: all but a monster in a sector with `floor <= ceiling`; 30: the same, landings exempt too | a thing taller than its sector's opening | `P_SpawnMobj` sets `z` from the floor or the ceiling with no test (p_mobj.c:519-527). Run: GIB4 (wire 29), LANDC and LANDM (wire 30) | wire 29; K8, J9 (b) |
+| A second player 1 start (`PlayerBodyError::Binding`) | 22 to 30 | a map with two type 1 things | `P_SpawnPlayer` points the player at the new body and the first keeps its `player` pointer (p_mobj.c:672-675): a "voodoo doll". Read | M4b note |
+| The actor store (`StoreError::Capacity`) | 23 to 30 | more placed things, drops counted, than 1,024 slots hold | the only limit is zone memory: 6 MB (i_system.c:51), `Z_Malloc` stops when it is full (z_zone.c:220). Read | M4a decision H4 |
+| Sector heights beyond +-1,024 units (`GeometryError::CoordinateOverflow`) | 17 to 30 | any such height | any `short` loads (p_setup.c:247-248). Read; play near +-32,767 units was not traced | M4a decision H3 |
+| Sector heights beyond +-512 units | 14 to 22 | any such height | as above. Run: E1M3 (528 units) under wire 23 | M3h6 note §4.2 |
+| `MapScaleError::Light` | 18 to 30 | a sector light outside +-32,704 | loaded as a `short` (p_setup.c:251); only the light thinkers do arithmetic on it (p_lights.c:320, 330). Read | M3h7 note §4.2 |
+| The arithmetic certificate's 8,192-unit clause (`MapScaleError::Arithmetic`) | 17 to 30 | a map spanning 8,192 units or more on an axis, or a line that long | `SlopeDiv` takes unsigned arguments, so its shift wraps with a defined result (tables.c:50-61). Read | M3h6 note §4.2 |
+| BLOCKMAP coverage (`MapScaleError::Blockmap`, the certificate's grid clause) | 17 to 30 | a vertex outside the BLOCKMAP grid, or a line missing from a cell it crosses | a cell outside the grid holds no lines (p_maputl.c:481-487); a missing line is simply not tested there. Read | M3h6 note §4.2, §4.5 |
+| A BLOCKMAP above 32,768 words whose offsets all fit (`GeometryError::WorkLimit`) | 17 to 30 | that BLOCKMAP | the lists are read in bounds (p_maputl.c:478, 491-495). Read | M3h6 note §2.1 |
+| Work and memory budgets (`GeometryError::WorkLimit`) | 17 to 30 | a map above them | no loader in the C counts anything. Read | [limits inventory](COMPATIBILITY.md#map-size-and-processing-limits) |
+| A line special value no C `switch` names (`PursuitError::Specials`) | every wire with specials | such a line | ignored: `P_CrossSpecialLine` has no default case (p_spec.c:539-950) and `P_UseSpecialLine` does nothing for it (p_switch.c:323-652). Read | rule 1 |
+| A sector special value the C does not name (`PursuitError::Specials`) | 18 to 30 | such a sector | ignored at load (p_spec.c:1276-1331); the game stops with `I_Error` only when a player stands on that floor (p_spec.c:1016-1017, 1065-1068), a defined stop. Read | M3h7 note §4.2 |
+| The donut whose outer sector is its inner one (`DonutGeometry`) | 23 to 30 | a special 9 sector whose first line has it on both sides | both floors are started on the one sector and the second replaces the first; defined when the ring line found is two-sided (p_spec.c:1184-1217). Read | M4a decision H8 |
+| `Wire30Stop::GameMode` for shareware | 30 | a shareware game | shareware keeps the Episode 1 switch list, as retail does (p_switch.c:113-119, 130). Read | J6 |
+| The single-room rules of the first wires (`Walls`, `Lines`, axis-aligned `Geometry`, one sector) | 2 to 16 | any map that is not that kind of room | `P_SetupLevel` loads every lump with no such test (p_setup.c:649-664). Read | the M3h3 to M3h5 notes |
+
+**Not in the list, because the original is undefined or stops there too** (the load refusal only moves the stop earlier; for most of
+them the C misbehaves only if play reaches the state, so these too can refuse a map that happens to play): a DR door line with no
+back side (rule 1, `DoorLine`: `sides[-1]`, p_doors.c:413); a DR door's sector that also takes a plat or a floor (rule 2:
+p_doors.c:416-436, layout-dependent); a blazing door 109 with no neighbour (rule 3: `ceilingheight + speed` can overflow near
+`MAXINT`, p_doors.c:320-325, p_floor.c:169); more than 64 scrolling lines (p_spec.c:1235, 1343-1344); more than eight special lines
+in one window (rule 6, wires 19 to 22: p_map.c:242-243); a mover sector whose box arithmetic overflows (rule 10: p_setup.c:560-572);
+the donut's null sectors (p_spec.c:1184-1190, 1202); a two-sided flag with no back side (p_setup.c:189-190) and a line with no front
+side (p_setup.c:526); more than 128 lines in a slide window (p_maputl.c:544, 603-606); the certificate's overflow clauses
+(p_maputl.c:56-57, 240, 246-248; p_map.c:155-158, 1034-1035, 1076-1077, 1144-1145); a BLOCKMAP offset above 32,767 (p_maputl.c:491,
+493); a short REJECT (p_sight.c:315-320); an unknown thing number (`I_Error`, p_mobj.c:758-761); no player 1 start (p_mobj.c:675 is
+never reached); a texture name missing from the table (`I_Error`, r_data.c:718-728).
+
+**Not a rule but work not yet built:** thing types, line specials and sector specials that a later wire admits, skills and options
+before their wires, and commercial mode.
+
+**Not established by this read** (so in neither group): a zero-length linedef; the certificate's side-test and node-origin clauses;
+heights near +-32,767 units; `Wire30Stop::GameMode` for the indetermined mode; a donut whose inner sector has no lines; the map
+parser's own checks other than REJECT (reference ranges, BSP cycles, budgets).
 
 ## Later
 
@@ -716,13 +789,24 @@ The entries marked merged below are done; they keep their place here because thi
   freed respawned corpse (four readers: the dead player's turn, a monster's chase, a barrel's explosion, a missile's contact) is a refuse-the-tic stop (`FreedRead`), not the original's behaviour, and a non-vanilla option to play on is decision D50, for a later milestone; the other fast-table histories wait for menus, saves and cheats;
   mutation testing of the diff is done, six survivors answered ([record §12](validation/WIRE29.md#12-mutation-testing)); cheats are not in
   this milestone, and no Nightmare lockout exists; the independent read's eight findings are answered in [record §17](validation/WIRE29.md#17-the-independent-read-eight-findings).
-- **M7a, Episode 2 (current; phase 1 written 2026-11-29, decisions K1 to K12 wait for the owner; see the
+- **M7a, Episode 2 (current; phase 1 merged as PR #97 on 2026-11-29 and K1 to K12 ruled that day; see the
   [investigation note](M7A_REFERENCE_INVESTIGATION.md)).** The Cacodemon, the Lost Soul and the Cyberdemon; the plasma
   rifle, cells, skull keys, berserk and invulnerability; crushers, stop lines, perpetual lifts, close doors and the
   other line specials Episode 2 uses; a game started on episode 2, the secret route through E2M9, the boss death on
-  E2M8, the Episode 2 intermission, sky and finale; both game modes. Proposed split (decision K2): wire 30 lines and
-  movers, wire 31 things, wire 32 monsters, then the episode in the session, one pull request each. Nothing of it is
-  built in Rust yet.
+  E2M8, the Episode 2 intermission, sky and finale; both game modes. Split (ruling K2): wire 30 lines and
+  movers, wire 31 things, wire 32 monsters, then the episode in the session, one pull request each.
+  **Wire 30** (`PlayerMonstersEpisode2V1`, `DSIM` 46; draft [PR #98](https://github.com/Copgunn/mutara/pull/98), not merged):
+  crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor
+  types with texture heights, two light types, the gun line and the -1 line; the three load rules of K8; registered and
+  retail as a simulation input. Built and compared with the genuine engine on synthetic items, with planted faults, a load
+  probe of the nine maps, a fuzz target and an independent review ([rule](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers), [evidence](validation/WIRE30.md)).
+  Not done, by design: no Episode 2 map loads (things and monsters are wires 31 and 32); states the original leaves
+  undefined are refuse-the-tic stops, not its behaviour (the 31st plat, the 17th button, a floor 37 with no model, a floor 30
+  whose pressed switch changes the destination, a blocked plat 14); the runtime sidedef textures a switch changes are not in
+  the state (they belong to the saving milestone, ruling D2); shareware, commercial and indetermined modes are refused. The
+  owner ruled on the choices taken without a ruling (J1 to J23) on 2026-12-01: plats 20 and 22 move to the read under
+  wire 31 (J14), and the instruction-count gate is to measure one codegen unit in a pull request of its own (J22, not done
+  yet). Wires 31 and 32 and the session are not built.
 - **Simulation follow-up (decided: the THING-loading truncation is closed under wire 25 only).** `P_LoadThings` ends the
   whole THINGS loop at the first Doom II type (doomednums 64-69, 71, 84, 88, 89) when `gamemode != commercial`
   (p_setup.c:317-337). Wire 25 (decision T4, confirmed 2026-11-18) stops loading there, with a synthetic map and
@@ -768,7 +852,9 @@ and in [COMPATIBILITY](COMPATIBILITY.md) on 2026-11-21:
   ([PR #65](https://github.com/Copgunn/DOOM/pull/65), merged 2026-11-23) is marked "(M6a part 1)". Two broader directions under Later are
   also named where they apply: "M4 — Demo compatibility" and the M3e direction for moving sectors.
 - **in M7a**: Episode 2 ([Current milestone](#current-milestone)); "phase 1 investigated" means read in the source and, where the
-  row says so, run in the genuine engine on synthetic items, with nothing built in Rust yet (rows updated 2026-11-29).
+  row says so, run in the genuine engine on synthetic items, with nothing built in Rust yet (rows updated 2026-11-29); "built in
+  wire 30" means built on the draft [PR #98](https://github.com/Copgunn/mutara/pull/98) and compared with the genuine engine (rows
+  updated 2026-12-01).
 - **in a later milestone, to be named by the owner**: ruled in on 2026-11-21, no milestone named yet.
 - **not started**: no milestone is named for it yet. It is not optional; it waits for the owner to name one.
 - **declined by the owner's ruling (2026-11-21)**: code in the source that is a separate DOS program, a separate
@@ -923,7 +1009,7 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | What | C files | Status |
 | --- | --- | --- |
 | Saving a game: six slots, a description, a version string, the 0x2c000-byte buffer limit | `g_game.c:74-75`, `g_game.c:1261-1320` | not started |
-| What a save holds: players, the world, thinkers and specials | `p_saveg.c:47-586` | not started |
+| What a save holds: players, the world, thinkers and specials, **and the runtime sidedef textures** (a switch press writes one, `p_switch.c:229, 241, 253`; wire 30's `DSIM` 46 does not carry them, ruling D2 of M7a, so a floor 30 whose destination depends on a pressed switch is refused there) | `p_saveg.c:47-586` | not started |
 | Loading a game, with the version check | `g_game.c:1192-1252` | not started |
 | Saving through the game command, so a network game saves on every machine | `g_game.c:435`, `g_game.c:714-720` | not started |
 
@@ -980,8 +1066,8 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | The plasma rifle and the BFG 9000 | `p_pspr.c:564`, `p_pspr.c:578`, `p_pspr.c:781`, `p_pspr.c:818` | the plasma rifle is in M7a (phase 1 investigated; not built); the BFG is not placed in Episode 2 and is not started |
 | Items wire 24 does not admit: berserk, invulnerability, skull keys, cells | `p_inter.c:339` (`P_TouchSpecialThing`) | in M7a (phase 1 investigated; not built) |
 | The skies of episodes 2-4, and the level load that replaces them in retail | `g_game.c:1464-1479`, `g_game.c:458-468` | episode 2's is in M7a (phase 1 investigated; not built); the rest not started |
-| Switch textures by game mode (registered: episodes 1-2; retail: episode 1 only; commercial: all) | `p_switch.c:107-131` | partly done (M4a): the episode 1 list; a texture only in another list is refused (decision D3); the episode 2 list by mode is in M7a (phase 1 investigated; not built) |
-| Episode 2's line specials that Episode 1 does not use: crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor types, two light types, a gun line | `p_ceilng.c:172`, `p_plats.c:139`, `p_doors.c:264`, `p_floor.c:260`, `p_lights.c:236` | in M7a (phase 1 investigated and run in the genuine engine; not built) |
+| Switch textures by game mode (registered: episodes 1-2; retail: episode 1 only; commercial: all) | `p_switch.c:107-131` | partly done (M4a, M7a wire 30): the episode 1 list, and under wire 30 the list of the game mode (registered 29 pairs, retail 19), proven in both modes on synthetic items; a texture only in another list is still refused on wires 23 to 29 (decision D3); commercial is refused |
+| Episode 2's line specials that Episode 1 does not use: crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor types, two light types, a gun line | `p_ceilng.c:172`, `p_plats.c:139`, `p_doors.c:264`, `p_floor.c:260`, `p_lights.c:236` | built in wire 30 (draft PR #98): all 23, compared with the genuine engine on synthetic items; no Episode 2 map loads yet |
 | Episode 2 as a game: the start on episode 2, the secret route through E2M9, the Episode 2 intermission and finale | `g_game.c:1386-1481`, `g_game.c:1097-1099`, `wi_stuff.c:240-251`, `f_finale.c:122-124` | in M7a (phase 1 investigated and run in the genuine engine; not built) |
 | Episode 4 (retail only) and the shareware limit of one episode | `g_game.c:1389-1403`, `m_menu.c:919-948` | not started |
 
@@ -1025,12 +1111,12 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | The monsters of Episode 1: Zombieman, Shotgun Guy, Imp, Demon, Spectre, Baron of Hell (with E1M8's boss death) | `p_enemy.c:802`, `p_enemy.c:821`, `p_enemy.c:913`, `p_enemy.c:935`, `p_enemy.c:979`, `p_enemy.c:1609`, `info.c` | done (M3g6, M3h1, M3h2, M4a, M4b) |
 | Pickups, damage, death and drops for Episode 1 | `p_inter.c:74-918` | done (M3g9-M4a) for what wire 24 admits |
 | Exploding barrels | `p_enemy.c:1598` (`A_Explode`), `p_map.c:1164` | done (M3h9b) |
-| Doors | `p_doors.c:63-499` | partly done (M3h8, M4a): every Episode 1 kind; the rest not started |
-| Floors, stairs and the donut | `p_floor.c:209-555`, `p_spec.c:1163` | partly done (M3h8, M4a): every Episode 1 kind; the rest not started |
-| Lifts and platforms | `p_plats.c:52-314` | partly done (M3h8, M4a): the three Episode 1 kinds; the rest not started |
-| Ceilings and crushers | `p_ceilng.c:52-335` | not started (listed under [Later](#later) as part of the M3e direction, which has no milestone yet) |
-| Lights | `p_lights.c:46-357` | partly done (M3h7, M4a): every sector light and line 35; the other light lines not started |
-| Switches and buttons | `p_switch.c:155-654` | partly done (M3h8, M4a): Episode 1's switches; the rest not started |
+| Doors | `p_doors.c:63-499` | partly done (M3h8, M4a, M7a wire 30): every Episode 1 kind, and under wire 30 the close doors and the switch doors; the others not started |
+| Floors, stairs and the donut | `p_floor.c:209-555`, `p_spec.c:1163` | partly done (M3h8, M4a, M7a wire 30): every Episode 1 kind, and under wire 30 the floors 19, 102, 37, 30, 58, 59 and 56 and the gun line 24; the others not started |
+| Lifts and platforms | `p_plats.c:52-314` | partly done (M3h8, M4a, M7a wire 30): the three Episode 1 kinds, and under wire 30 the perpetual and raise-and-change lifts and their stop line; the others not started |
+| Ceilings and crushers | `p_ceilng.c:52-335` | partly done (M7a wire 30): the crush-and-raise types 3 and 4 (specials 73, 74 and 77), their 30 slots and the stop line; the other ceiling types (lower to floor, raise to highest, silent crushers) are not started |
+| Lights | `p_lights.c:46-357` | partly done (M3h7, M4a, M7a wire 30): every sector light and the line specials 35, 13 and 104; the other light lines not started |
+| Switches and buttons | `p_switch.c:155-654` | partly done (M3h8, M4a, M7a wire 30): Episode 1's switches and Episode 2's (registered and retail lists); the rest not started |
 | Teleporters | `p_telept.c:48` (`EV_Teleport`) | done (M4b) |
 | Line specials by crossing, use and shot | `p_spec.c:492`, `p_switch.c:276`, `p_spec.c:959` | partly done (M3h8-M4b): the 38 specials Episode 1 uses; the rest not started |
 | Sector specials | `p_spec.c:1009`, `p_spec.c:1239` | partly done (M3h7, M4a): all but 10 (a door that closes after 30 seconds) and 14 (one that opens after 5 minutes) |
@@ -1058,7 +1144,7 @@ it is not claimed to be complete. The rows below are the checklist of what this 
 | A Baron fireball that passes through a thin wall | `p_map.c:191-195` | partly done (M4b): refused ([COMPATIBILITY](COMPATIBILITY.md#the-baron-fireball-wall-tunnel-wire-24)) |
 | 128 visplanes, 20,480 openings, 32 solid segments | `r_plane.c:52`, `r_plane.c:59`, `r_bsp.c:88` | partly done (M5a): refused with a named witness |
 | 256 drawsegs and 128 vissprites, dropped silently | `r_defs.h:55`, `r_things.h:31` | done (M5a) |
-| Tables that stop the original when full: 30 lifts, 30 ceilings, 16 buttons | `p_spec.h:244`, `p_spec.h:306`, `p_spec.h:518` | partly done (M3h8): more than 30 lifts or 16 switches are refused at load; ceilings not started |
+| Tables that stop the original when full: 30 lifts, 30 ceilings, 16 buttons | `p_spec.h:244`, `p_spec.h:306`, `p_spec.h:518` | partly done (M3h8, M7a wire 30): wires 19 to 29 refuse more than 30 lifts or 16 switch lines at load; wire 30 stops at the tic that needs a 31st plat or a 17th button, and follows the 31st ceiling's silent drop (Q-p_ceilng-251) |
 
 ### Zone-dependent behaviour
 

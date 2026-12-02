@@ -667,6 +667,16 @@ fn raw(p: [i64; 2]) -> [i64; 2] {
 /// lines reject. The line norm, heights, specials, sky and the vertex envelope are
 /// checked by the shared expanded-map admission; the boundary by `Boundary::derive`.
 pub(crate) fn validate_diagonal_geometry(map: &Map) -> Result<(), SimError> {
+    validate_diagonal_geometry_with(map, 0)
+}
+/// Wire 30 (M7a ruling K8): linedef flag bits 9 to 15, which `P_LoadLineDefs`
+/// keeps (p_setup.c:375) and no compiled read tests: every read masks a bit of
+/// 0 to 8 (doomdata.h:101-135), p_spec.c:1187's `!flags & ML_TWOSIDED` is 0 for
+/// any word, and the one whole-word write is under `#if 0` (p_doors.c:557-764).
+/// DSIM46 `map.linedefs` keeps the word as read.
+pub(crate) const INERT_LINE_FLAGS: u16 = 0xfe00;
+/// [`validate_diagonal_geometry`] with the flag bits `inert` admitted as well.
+pub(crate) fn validate_diagonal_geometry_with(map: &Map, inert: u16) -> Result<(), SimError> {
     for line in map.linedefs() {
         let [a, b] = line.vertices.map(usize::from);
         let from = map.vertices().get(a).ok_or(MapScaleError::Geometry)?;
@@ -674,7 +684,7 @@ pub(crate) fn validate_diagonal_geometry(map: &Map) -> Result<(), SimError> {
         let two_sided = line.flags & ML_TWOSIDED != 0;
         if line.sides[0].is_none()
             || line.sides[1].is_some() != two_sided
-            || line.flags & !(HEIGHTS_LINE_FLAGS | ML_TWOSIDED) != 0
+            || line.flags & !(HEIGHTS_LINE_FLAGS | ML_TWOSIDED | inert) != 0
             || (from.x == to.x && from.y == to.y)
         {
             return Err(MapScaleError::Geometry.into());

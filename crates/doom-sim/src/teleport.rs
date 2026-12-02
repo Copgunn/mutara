@@ -301,6 +301,13 @@ fn find_landing<A: ActorAccess>(
         return Ok(None);
     }
     for i in crate::mover_rules::tagged(map, tag) {
+        // The planted `landfit` fault skips a landing taller than its sector.
+        #[cfg(test)]
+        if crate::lines::planted(crate::lines::Fault::Landfit)
+            && h.sectors[i].ceiling - h.sectors[i].floor < Fixed::from_map_units(16)
+        {
+            continue;
+        }
         if let Some(&(id, _)) = landings.iter().find(|(_, s)| usize::from(*s) == i) {
             return Ok(Some(id));
         }
@@ -515,7 +522,8 @@ impl crate::movement::MotionAccess for Motion<'_, '_, '_> {
                     body,
                     held: (body == id).then(|| (actor.position(), actor.angle())),
                 });
-            crate::line_triggers::cross(
+            // Wire 30: the crossing of 87 draws from the tic's RNG.
+            crate::episode2_movers::cross(
                 &mut crate::movers::Starter {
                     world: self.world,
                     sectors,
@@ -525,6 +533,7 @@ impl crate::movement::MotionAccess for Motion<'_, '_, '_> {
                     player: None,
                     listener,
                 },
+                &mut *self.rng,
                 id,
                 crosser,
                 crossing,

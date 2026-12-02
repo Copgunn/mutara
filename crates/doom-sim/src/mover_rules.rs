@@ -69,16 +69,58 @@ struct Kinds {
     nearest: bool,
     /// `raiseToNearestAndChange` plat (S1 20, W1 22).
     change: bool,
+    /// Wire 30: a crusher (WR 73, 77), a ceiling between its floor plus 8 and
+    /// its ceiling.
+    crusher: bool,
+    /// Wire 30: `raiseFloorCrush` (W1 56).
+    raise_crush: bool,
+    /// Wire 30: `close` door (W1 3, WR 75).
+    close: bool,
+    /// Wire 30: `downWaitUpStay` by W1 10 or S1 21 (not counted by rule 5:
+    /// the 31st plat is a per-tic witness, ruling K6).
+    lift30: bool,
+    /// Wire 30: `raiseAndChange` 32 (S1 14), not counted by rule 5.
+    raise_change: bool,
+    /// Wire 30: `perpetualRaise` (WR 87), not counted by rule 5.
+    perpetual: bool,
+    /// Wire 30: `lowerFloor` (W1 19, S1 102).
+    lower: bool,
+    /// Wire 30: `lowerAndChange` (W1 37).
+    lac: bool,
+    /// Wire 30: `raiseFloor24` (W1 58, 59) and `raiseToTexture` (W1 30).
+    raise_by: bool,
 }
 impl Kinds {
+    /// Wire 30: only the floors of step 6, which read no neighbour through a
+    /// search that starts from nothing (`P_FindHighestFloorSurrounding` folds
+    /// from -500 and `P_FindLowestFloorSurrounding` from the own floor), and
+    /// `raiseToTexture` with no two-sided line is Q-p_floor-374's case: rule 3
+    /// does not refuse them.
+    fn neighbourless(self) -> bool {
+        Self {
+            lower: false,
+            lac: false,
+            raise_by: false,
+            ..self
+        } == Self::default()
+    }
     fn door(self) -> bool {
-        self.dr || self.sr || self.blaze || self.open || self.close30
+        self.dr || self.sr || self.blaze || self.open || self.close30 || self.close
     }
     fn families(self) -> impl Iterator<Item = Family> {
         [
             self.door().then_some(Family::Door),
-            (self.lift || self.change).then_some(Family::Plat),
-            (self.turbo || self.lowest || self.raise || self.nearest).then_some(Family::Floor),
+            (self.lift || self.change || self.lift30 || self.raise_change || self.perpetual)
+                .then_some(Family::Plat),
+            (self.turbo
+                || self.lowest
+                || self.raise
+                || self.nearest
+                || self.raise_crush
+                || self.lower
+                || self.lac
+                || self.raise_by)
+                .then_some(Family::Floor),
         ]
         .into_iter()
         .flatten()
@@ -390,6 +432,19 @@ pub(crate) fn validate_episode1_teleport(map: &Map) -> Result<MoverAdmission, Si
 pub(crate) fn validate_episode1_walk_exits(map: &Map) -> Result<MoverAdmission, SimError> {
     validate_movers_with(map, Rules::Episode1WalkExits)
 }
+/// Wire 30's load rules (M7a ruling K2, pull request 2): those of
+/// [`validate_episode1_walk_exits`] plus the 23 Episode 2 line specials
+/// (`crate::lines::admitted`). The built ones join the mover families and the
+/// reachable heights: the crushers (no family), the crushing floor (floor), the
+/// close and switch doors (door), the plats 10, 21, 14 and 87 (plat, not
+/// counted by rule 5: a 31st plat is a per-tic witness, ruling K6) and the floors
+/// 19, 102, 37, 30, 58 and 59 (floor; rule 3 does not apply to a sector only they
+/// move) and the gun line 24 (floor, as `raiseFloor`'s 5). The lights 13 and
+/// 104, the stop lines and the -1 line move no plane. Rule 9 refuses no front texture: the game mode's
+/// switch list decides at the press (ruling R3, `crate::lines::switch_found`).
+pub(crate) fn validate_episode2_lines(map: &Map) -> Result<MoverAdmission, SimError> {
+    validate_movers_with(map, Rules::Episode2Lines)
+}
 /// Which policy's load rules [`validate_movers_with`] runs.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 enum Rules {
@@ -403,6 +458,8 @@ enum Rules {
     Episode1Teleport,
     /// Wire 26: wire 24's rules plus line specials 52 and 124.
     Episode1WalkExits,
+    /// Wire 30: wire 26's rules plus the 23 Episode 2 line specials.
+    Episode2Lines,
 }
 /// The donut load rule of decision H8 for every sector `s1` tagged by a line with
 /// special 9: `EV_DoDonut` (p_spec.c:1163–1221) reads `s1->lines[0]` through
@@ -447,10 +504,14 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
     let two_sided_scrollers = rules != Rules::Movers;
     let episode1 = matches!(
         rules,
-        Rules::Episode1 | Rules::Episode1Teleport | Rules::Episode1WalkExits
+        Rules::Episode1 | Rules::Episode1Teleport | Rules::Episode1WalkExits | Rules::Episode2Lines
     );
-    let teleport = matches!(rules, Rules::Episode1Teleport | Rules::Episode1WalkExits);
-    let walk_exits = rules == Rules::Episode1WalkExits;
+    let teleport = matches!(
+        rules,
+        Rules::Episode1Teleport | Rules::Episode1WalkExits | Rules::Episode2Lines
+    );
+    let walk_exits = matches!(rules, Rules::Episode1WalkExits | Rules::Episode2Lines);
+    let lines = rules == Rules::Episode2Lines;
     crate::demon_expanded_map::validate_sector_specials_for(map, episode1)?;
     let sectors = map.sectors().len();
     let mut kinds = vec![Kinds::default(); sectors];
@@ -459,8 +520,10 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
         let back = line.sides[1].map(|s| usize::from(map.sidedefs()[usize::from(s)].sector));
         // Rule 9: every switch line finds its front texture in `switchlist`;
         // under the Episode 1 policy, no front texture is a later-episode switch
-        // without being an episode-1 one (decision D3).
-        if episode1 && EPISODE1_SWITCH_SPECIALS.contains(&line.special) {
+        // without being an episode-1 one (decision D3); wire 30 searches the
+        // game mode's list at the press instead (ruling R3), so it refuses none
+        // (neither branch: an 11 or 63 line too, P_InitSwitchList p_switch.c:113-119).
+        if episode1 && !lines && EPISODE1_SWITCH_SPECIALS.contains(&line.special) {
             let front = line.sides[0].ok_or(MapScaleError::SwitchTexture)?;
             let side = map
                 .sidedefs()
@@ -469,7 +532,7 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
             if switch_match(&side.textures).is_none() && later_episode_switch(&side.textures) {
                 return Err(MapScaleError::SwitchTexture.into());
             }
-        } else if matches!(line.special, LINE_EXIT | LINE_DOOR_SR) {
+        } else if !lines && matches!(line.special, LINE_EXIT | LINE_DOOR_SR) {
             let front = line.sides[0].ok_or(MapScaleError::SwitchTexture)?;
             let side = map
                 .sidedefs()
@@ -489,6 +552,47 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
             crate::teleport::LINE_TELEPORT if teleport => {}
             // Wire 26: the walk exits move no sector (p_spec.c:677-680, 760-763).
             LINE_WALK_EXIT | LINE_WALK_SECRET_EXIT if walk_exits => {}
+            // Wire 30: the crushers and the crushing floor (the stop lines 74
+            // and 89 move nothing), then the specials not built yet (no family).
+            special @ (56 | 73 | 77) if lines => {
+                for i in tagged(map, line.tag) {
+                    if special == 56 {
+                        kinds[i].raise_crush = true;
+                    } else {
+                        kinds[i].crusher = true;
+                    }
+                }
+            }
+            // Wire 30: the doors and plats of steps 4 and 5.
+            special @ (3 | 10 | 14 | 21 | 29 | 61 | 75 | 87) if lines => {
+                if special == 61 {
+                    switches += 1;
+                }
+                for i in tagged(map, line.tag) {
+                    let k = &mut kinds[i];
+                    match special {
+                        3 | 75 => k.close = true,
+                        29 => k.sr = true,
+                        61 => k.open = true,
+                        10 | 21 => k.lift30 = true,
+                        14 => k.raise_change = true,
+                        _ => k.perpetual = true,
+                    }
+                }
+            }
+            // Wire 30: the floors of step 6 and the gun line 24 (`raiseFloor`).
+            special @ (19 | 24 | 30 | 37 | 58 | 59 | 102) if lines => {
+                for i in tagged(map, line.tag) {
+                    let k = &mut kinds[i];
+                    match special {
+                        19 | 102 => k.lower = true,
+                        24 => k.raise = true,
+                        37 => k.lac = true,
+                        _ => k.raise_by = true,
+                    }
+                }
+            }
+            special if lines && crate::lines::admitted(special) => {}
             SCROLLING_WALL if back.is_none() || two_sided_scrollers => scrollers += 1,
             LINE_DOOR_DR => kinds[back.ok_or(MapScaleError::DoorLine)?].dr = true,
             26..=28 if episode1 => kinds[back.ok_or(MapScaleError::DoorLine)?].dr = true,
@@ -560,7 +664,7 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
         if !episode1 && crate::demon_expanded_map::is_sky_flat(&map.sectors()[i].flats[1]) {
             return Err(MapScaleError::SkyMover.into());
         }
-        if neighbors(i).next().is_none() {
+        if neighbors(i).next().is_none() && !kinds[i].neighbourless() {
             return Err(MapScaleError::MoverNeighbor.into());
         }
         if *f == Family::Door && neighbors(i).any(|n| n == i) {
@@ -579,7 +683,10 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
         return Err(MapScaleError::MoverBlockBox.into());
     }
     let plats = kinds.iter().filter(|k| k.lift || k.change).count();
-    if plats > MAX_PLATS || switches > MAX_BUTTONS {
+    // Wire 30 (ruling K8): no load count of reusable switch lines; the tic a
+    // 17th button is needed (`P_StartButton`'s `I_Error`, p_switch.c:189) is
+    // refused by `use_lines::start_button`.
+    if plats > MAX_PLATS || (switches > MAX_BUTTONS && !lines) {
         return Err(MapScaleError::MoverCount.into());
     }
     let stairs = if episode1 {
@@ -755,17 +862,24 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
                 let t = top(&c, i);
                 changed |= widen(&mut c[i], t[0], t[1]);
             }
-            if k.close30 {
-                // Closes to its floor and reopens to the ceiling it had.
+            if k.close30 || k.close {
+                // Closes to its floor and reopens to the ceiling it had (a close
+                // door goes up only by a DR use, whose `dr` covers its top).
                 let lo = f[i][0].min(c[i][0]);
                 let hi = c[i][1];
                 changed |= widen(&mut c[i], lo, hi);
             }
-            if k.raise {
-                // P_FindLowestCeilingSurrounding, at most the own ceiling.
+            if k.raise || k.raise_crush {
+                // P_FindLowestCeilingSurrounding, at most the own ceiling (minus 8
+                // for raiseFloorCrush).
                 let hi = c[i][1];
                 let lo = f[i][0];
                 changed |= widen(&mut f[i], lo, hi);
+            }
+            if k.crusher {
+                // Down to the floor plus 8 (a step past a lower ceiling raises it
+                // there) and back to the ceiling it had.
+                changed |= widen(&mut c[i], f[i][0] + 8, f[i][1] + 8);
             }
             if k.nearest || k.change {
                 // P_FindNextHighestFloor: a neighbour floor (or the own floor).
@@ -773,7 +887,28 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
                 let lo = f[i][0];
                 changed |= widen(&mut f[i], lo, hi);
             }
-            if k.lift || k.lowest {
+            if k.raise_change || k.raise_by {
+                // Wire 30 (saturating): S1 14 adds 32, 58 and 59 add 24 and 30 a
+                // texture height (or `MAXINT`) to the floor it finds, so no bound
+                // below the clamp is derived.
+                let lo = f[i][0];
+                changed |= widen(&mut f[i], lo, SATURATED_UNITS);
+            }
+            if k.perpetual {
+                // Between P_FindLowestFloorSurrounding (from its own floor) and
+                // P_FindHighestFloorSurrounding (from -500, at least its floor).
+                let lo = neighbors(i).fold(f[i][0], |lo, m| lo.min(f[m][0]));
+                let hi = highest_floor(&f, i)[1].max(f[i][1]);
+                changed |= widen(&mut f[i], lo, hi);
+            }
+            if k.lower {
+                // P_FindHighestFloorSurrounding from -500, below or above the
+                // floor (a higher neighbour raises it, Q-p_floor-295).
+                let h = highest_floor(&f, i);
+                let (lo, hi) = (f[i][0].min(h[0]), f[i][1].max(h[1]));
+                changed |= widen(&mut f[i], lo, hi);
+            }
+            if k.lift || k.lift30 || k.lowest || k.lac {
                 // P_FindLowestFloorSurrounding starts at the sector's own floor.
                 let lo = neighbors(i).fold(f[i][0], |lo, m| lo.min(f[m][0]));
                 let hi = f[i][1];
@@ -822,14 +957,27 @@ fn reachable<'m, I: Iterator<Item = usize> + 'm>(
         if k.dr || k.sr {
             delta = delta.max(2);
         }
-        if k.lift {
+        if k.lift || k.lift30 {
             delta = delta.max(4);
         }
-        if k.open || k.close30 {
+        if k.open || k.close30 || k.close {
             delta = delta.max(2);
         }
-        if k.raise || k.nearest || k.change {
+        if k.raise
+            || k.nearest
+            || k.change
+            || k.raise_crush
+            || k.raise_change
+            || k.perpetual
+            || k.lower
+            || k.lac
+            || k.raise_by
+        {
             delta = delta.max(1);
+        }
+        if k.crusher {
+            // A fitting thing pushed down under a crusher's step (speed 2 at most).
+            delta = delta.max(2);
         }
         if k.close30 {
             delta = delta.max(c[i][1].saturating_sub(f[i][0]));

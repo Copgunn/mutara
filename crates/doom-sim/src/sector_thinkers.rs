@@ -121,6 +121,8 @@ pub enum SectorThinker {
     Plat(crate::Plat),
     /// `T_MoveFloor`.
     Floor(crate::FloorMove),
+    /// `T_MoveCeiling` (wire 30).
+    Ceiling(crate::Ceiling),
 }
 impl SectorThinker {
     /// The sector this thinker changes.
@@ -133,17 +135,21 @@ impl SectorThinker {
             Self::Door(t) => t.sector,
             Self::Plat(t) => t.sector,
             Self::Floor(t) => t.sector,
+            Self::Ceiling(t) => t.sector,
         }
     }
     /// The sector of a mover (the thinkers that set `specialdata`); `None` for a
     /// light.
     pub const fn mover_sector(&self) -> Option<u16> {
         match self {
-            Self::Door(_) | Self::Plat(_) | Self::Floor(_) => Some(self.sector()),
+            Self::Door(_) | Self::Plat(_) | Self::Floor(_) | Self::Ceiling(_) => {
+                Some(self.sector())
+            }
             _ => None,
         }
     }
-    /// The DSIM kind: 1 flash, 2 strobe, 3 glow, 4 flicker, 5 door, 6 plat, 7 floor.
+    /// The DSIM kind: 1 flash, 2 strobe, 3 glow, 4 flicker, 5 door, 6 plat, 7 floor,
+    /// 9 ceiling (DSIM46).
     pub const fn kind_code(&self) -> u8 {
         match self {
             Self::Flash(_) => 1,
@@ -153,6 +159,7 @@ impl SectorThinker {
             Self::Door(_) => 5,
             Self::Plat(_) => 6,
             Self::Floor(_) => 7,
+            Self::Ceiling(_) => 9,
         }
     }
 }
@@ -261,7 +268,10 @@ pub(crate) fn think(
             f.count = 4;
         }
         // Movers run through `movers::think`, never as a light.
-        SectorThinker::Door(_) | SectorThinker::Plat(_) | SectorThinker::Floor(_) => {
+        SectorThinker::Door(_)
+        | SectorThinker::Plat(_)
+        | SectorThinker::Floor(_)
+        | SectorThinker::Ceiling(_) => {
             return Err(StoreError::UnsupportedThinker.into());
         }
     }
@@ -525,7 +535,13 @@ pub(crate) fn player_in_special_sector<A: crate::lifecycle::ActorAccess>(
     let episode1 = player.policy.has_episode1();
     let gate = leveltime & 0x1f == 0;
     let damage = match special {
-        5 => (!ironfeet(player) && gate).then_some(10),
+        5 => (!ironfeet(player) && gate).then_some(
+            if crate::lines::planted(crate::lines::Fault::Slime5) {
+                5
+            } else {
+                10
+            },
+        ),
         7 => (!ironfeet(player) && gate).then_some(5),
         4 | 16 => {
             // Without the suit the draw is short-circuited away; with it the

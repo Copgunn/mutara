@@ -6,7 +6,7 @@ The behavioural authority is the original id Software Linux DOOM 1.10 at `a77dfb
 
 Each fact is labelled. **(run)**: seen in the genuine engine, built from the original source by the Episode 2 runner ([§8.1](#81-the-genuine-side-built-in-this-phase)), in a committed synthetic item whose golden is checked in CI. **(run, local)**: seen in the genuine engine or by a local tool on the owner's IWAD, counts only; it cannot be reproduced from the repository alone, except where the sentence names a committed tool. **(run, Rust)**: seen in the Rust load example `episode2_admission` or the load probe of [§1.3](#13-what-todays-wire-29-load-does-with-each-map), on the owner's IWAD. **(census)**: a count taken locally from the owner's IWAD; counts only are committed. **(read)**: read in the C or Rust source and not run. **(inferred)**: reasoned from cited lines.
 
-**Status (2026-11-29, America/Los_Angeles).** Phase 1 is written and the genuine-engine side is built: 55 synthetic items, each run in the strict, overflow and address builds and 9 also rendered, 62 planted-fault variants (66 rows), an observer and two scrub builds for the freed read, and 2 self-tests, all in CI's M6a genuine session job ([§8.1](#81-the-genuine-side-built-in-this-phase)). Decisions K1 to K12 in [§9](#9-decisions-for-the-owner) wait for the owner; the Rulings table is empty. Not built in Phase 1: everything in the Rust crates, and the state digests of the new wires, which wait on K2.
+**Status (2026-11-29, America/Los_Angeles).** Phase 1 is written and the genuine-engine side is built: 55 synthetic items, each run in the strict, overflow and address builds and 9 also rendered, 62 planted-fault variants (66 rows), an observer and two scrub builds for the freed read, and 2 self-tests, all in CI's M6a genuine session job ([§8.1](#81-the-genuine-side-built-in-this-phase)). Decisions K1 to K12 in [§9](#9-decisions-for-the-owner) were ruled by the owner on 2026-11-29; the Rulings table records them. Not built in Phase 1: everything in the Rust crates, and the state digests of the new wires, which wait on K2. **Wire 30 (pull request 2, a draft pull request, 2026-12-01):** built and compared with the genuine engine on synthetic items; the choices it took without a ruling are J1 to J23 in [§9](#wire-30-choices-taken-without-a-ruling-j1-to-j23), followed by the `gamemode` census; the evidence is the [wire 30 record](validation/WIRE30.md).
 
 ## Summary
 
@@ -560,14 +560,14 @@ Not nearer in Episode 2 in these runs (Episode 1, Episode 2, limit): visplanes 5
 
 **Left out, and what it waits on.** The Cyberdemon's overlap at its edge (the fault would be in p_local.h, which the variant build does not recompile); a Lost Soul under Nightmare respawn (it leaves no corpse); the locks 27, 28, 32 and 33; running the rifle out of cells; damage of 1000 or more; crusher blood crossing a line; a monster's shot at a 46 line; shooting the -1 line and the line in a monster's `spechit`; the `MAXINT` case of 30 (undefined in C for a floor above 0: it needs a declared adapter or a refusal, which waits on K6); floor 37's search bound (Q-p_floor-411: no item pins it in this phase and `LAC37` does not reach it; it waits on pull request 2, where the item is built before the special is admitted). **State digests** over the new wires' schemas are not built: their shape waits on K2; the dumps they will be projected from are pinned now by digest, so Phase 2 adds encoders and no new genuine run.
 
-**CI.** One step in CI's existing "M6a genuine session" job runs `e2_wad.py --check`, `e2_build.py --check` and `e2_goldens.py --work DIR --check --selftest`. Wall time on this 12-core machine, binaries built and run on ext4: 104 s and 121 s, with other agents' jobs running (load average about 1.5 before each run), and 1 min 43.8 s in the independent reviewer's run (load average about 0.4 to 1.2). None is a performance measurement in the sense of AGENTS, which asks for an idle machine; they are figures for the CI job's budget only. It was not measured on the GitHub runner.
+**CI.** One step in CI's existing "M6a genuine session" job runs `e2_wad.py --check`, `e2_build.py --check` and `e2_goldens.py --work DIR --check --selftest`. Wall time on this 12-core machine, binaries built and run on ext4: 104 s and 121 s, with other agents' jobs running (load average about 1.5 before each run), and 1 min 43.8 s in the independent reviewer's run (load average about 0.4 to 1.2). None is a performance measurement in the sense of AGENTS, which asks for an idle machine; they are figures for the CI job's budget only. On the GitHub runner the step took 39 s (05:33:56 to 05:34:35 UTC on 2026-11-30, step 16 of the "M6a genuine session" job of run 46359288058, read from the job's step timestamps on 2026-11-29).
 
 ### 8.2 Phase 2 evidence
 
 1. **Synthetic items against the genuine engine, in CI.** The items of §8.1 through an independent `DSIM` encoder for each new wire, state for state; the session, sound and frame streams as they are; each planted fault as a Rust test that a port behaving like the variant is caught at the recorded place. The state digests are not built now: their shape depends on K2 (which wire carries what).
 2. **Scripted runs of the nine maps, local only.** Recordings in the manner of the Episode 1 scripts (`tests/reference/e1m*_scripts`): for each of E2M1 to E2M9 an idle run, a walk to the exit and a fight, on skill 3, with our own commands and no IWAD data in the files; then the routes that matter to the episode: the secret exit of E2M5 to E2M9 and back to E2M6, each crusher, perpetual lift and stop line of E2M2 and E2M4, the skull-key doors of E2M6 and E2M9, an invulnerability and a berserk pickup, the Cyberdemon on E2M8 killed (the finale) and E2M8 with the player dead when the boss dies. About 45 recordings. Each is then replayed on skills 0 to 4, with `-fast`, `-respawn` and inserted pauses, as wire 29's 61 were, **in both game modes** (K4). Counts and digests only.
 3. **The IWAD's `DEMO2`** (E2M2, skill 3), with its version byte patched in scratch as decision I5 did for `DEMO1`, in both modes, at the simulation level and as a session.
-4. **The real-map replay tool** is one new local tool for the whole milestone, `tools/local/m7a_real.py`. It reuses the kept genuine digests through `tools/local/wire29_genuine.py` itself, imported first as that module requires and **not copied or edited**: an edit would change its own source, which is in every kept entry's key, and so discard the entries. What Episode 2 needs differently (the projection reads `E1M{map}` at six places in the frozen tools, and the demo writer sets episode byte 1) goes into a new projection module that takes the episode from the session's `L` row; the module is loaded before a run and so enters the key by the audit hook, with no list kept by hand. The new tool passes the episode and the mode as key fields. **One fixed `--work` folder for the milestone**, `~/scratch/m7a/real`, used by every pull request of it, so the genuine side of a recording is run once. By the owner's ruling of 2026-11-29, every figure quoted in an evidence record comes from a `--no-cache` run at that record's final head; warm passes are for the work in between.
+4. **The real-map replay tool** is one new local tool, `tools/local/episode_real.py`, named for no milestone and taking the episode as a parameter (`--episode`), so that Episodes 3 and 4 reuse it (the owner's added ruling of 2026-11-29; the file name is this note's choice). It reuses the kept genuine digests through `tools/local/wire29_genuine.py` itself, imported first as that module requires and **not copied or edited**: an edit would change its own source, which is in every kept entry's key, and so discard the entries. What Episode 2 needs differently (the projection reads `E1M{map}` at six places in the frozen tools, and the demo writer sets episode byte 1) goes into a new projection module that takes the episode from the session's `L` row; the module is loaded before a run and so enters the key by the audit hook, with no list kept by hand. The new tool passes the episode and the mode as key fields. **One fixed `--work` folder for the milestone**, `~/scratch/m7a/real`, used by every pull request of it, so the genuine side of a recording is run once. By the owner's ruling of 2026-11-29, every figure quoted in an evidence record comes from a `--no-cache` run at that record's final head; warm passes are for the work in between.
 5. **The job cap trial.** On the first warm full pass the tool is run once with `--jobs 8`, alone on the machine, with the peak memory of the whole process tree measured and reported next to the same pass at 5. The committed cap stays 5 until the owner rules.
 6. **Restore and continue**: save and restore during a charge, on the tic of a slam, between a Lost Soul's death and its removal, with a crusher parked by its stop line, with a perpetual lift stopped, during invulnerability's blink, and across the load into E2M9 and back.
 7. **Fuzz targets** for every new reader (each new `DSIM` version, `DSES`, `DDSP`, `DSND` and the demo reader), seeded from the goldens, with a coverage-guided campaign and a sanitizer campaign each, and a planted leak that must fail.
@@ -582,22 +582,69 @@ Each has the facts, the options with their cost, and one recommendation. Nothing
 
 ### Rulings
 
-(empty: for the owner's answers)
+The owner's rulings of 2026-11-29 (America/Los_Angeles).
 
 | Decision | Ruling |
 | --- | --- |
-| K1 | |
-| K2 | |
-| K3 | |
-| K4 | |
-| K5 | |
-| K6 | |
-| K7 | |
-| K8 | |
-| K9 | |
-| K10 | |
-| K11 | |
-| K12 | |
+| K1 | M7a. |
+| K2 | Option (a): the five pull requests as written. |
+| K3 | Option (a): follow the source in both modes and keep the existing probe. The launch line must say plainly which mode is running and that retail shows the Episode 1 sky and unchanging switch pictures on Episode 2. |
+| K4 | Option (a): registered is an evidence target beside retail. |
+| K5 | Keep wire 29's rule: stop at the first read after the free. Wire 32 counts the freed reads on the real recordings and reports them. D50 stays open until the owner sees those counts. |
+| K6 | Option (a): the table as written. |
+| K7 | Option (a), follow, on one condition: wire 32 must include a genuine-engine item that shows a thing overlapping the Cyberdemon's edge, with a planted fault. If the variant build cannot recompile a header fault, it is extended so that it can. |
+| K8 | Option (a) for all three load rules. |
+| K9 | `doom-play --episode 2`, and option (i): the session ends at the finale. |
+| K10 | Option (a): one hand test, in pull request 5. |
+| K11 | Option (a): `DEMO2`'s version byte is patched in scratch. |
+| K12 | Ceilings of 13,200, 9,000, 13,800 and 11,400 lines for pull requests 2 to 5. |
+| Added | The real-map replay tool planned for wire 32 gets an episode-neutral name and takes the episode as a parameter, so that Episodes 3 and 4 reuse it. It is not named for M7a ([§8.2](#82-phase-2-evidence) item 4). |
+
+The owner's rulings of 2026-11-30 (America/Los_Angeles), on three decisions that wire 30's first steps raised. They are numbered D1 to D3 as in the pull request's reports.
+
+| Decision | Ruling |
+| --- | --- |
+| D1 | Ceilings are a real `SectorThinker::Ceiling` variant. No overlay beside the thinker store, no placeholder value and no wrapper that exists only for one. The rule is: no existing fixture, golden or frozen format is modified, and no existing test's assertions change. Adding the new variant to an existing exhaustive match arm in a test (`player_specials_tests.rs` and `movers_replay.rs`) is a compile-only change and is allowed; every such edit is listed in the pull request's report. If the variant changes the enum's size and the instruction-count gate then fails on old wires, the measured numbers and the options are reported before anything works around it. |
+| D2 | Option (c). Special 30 (raise floor to shortest texture, p_floor.c:383-391) is followed when every switch-list bottom texture on the tagged sectors' two-sided lines has the same height as its pair, and refused with a typed witness otherwise. Two genuine synthetic items: equal heights with the switch pressed before the 30 fires, and unequal heights showing that the result depends on the switch. The quirk rows are added. Runtime sidedef textures in the state belong to the saving milestone ([roadmap](ROADMAP.md)); `DSIM` 46 is finalised without them. |
+| D3 | Option (a). A genuine item for crusher blood crossing a line: a player crushed to death in a small crusher sector bounded by lift lines, which also covers damage outside the sector (Q-p_map-1298-2) and the crusher's bottom-step double hit (Q-p_floor-139) in the same room. Quirk row Q-p_map-1307-2 is corrected from what the genuine engine does. |
+
+The owner's second rulings of 2026-11-30 (America/Los_Angeles), given after wire 30's steps 2 to 6. R is this note's prefix for them.
+
+| Ruling | Text |
+| --- | --- |
+| R1 | Go ahead after the failed CI run on `f5bcab43` (the warnings-denied rustdoc step: a public doc comment linked a private item). The fix and steps 4 to 6 reach the pull request's branch in one push, and work continues only when that head's CI is green. |
+| R2 | Compile-only edits, widening D1: adding the new variant to an existing exhaustive match arm is allowed in any existing file the compiler forces, `tests/support/m3h7.rs` and `fuzz/fuzz_targets/player_specials.rs` included. No assertion changes. Every such edit is listed. |
+| R3 | The game mode, option (b): it becomes a simulation input in `DSIM` 46 before the format is finalised. `P_InitSwitchList` (p_switch.c:113-119) is followed exactly, including that retail falls through to the shareware switch list. Genuine items in both registered and retail modes for a switch line with an Episode 2 switch texture. D2's check uses the switch list of the actual mode. Every read of `gamemode` in the original's play code (`p_*.c` and `g_game.c`) is listed with what the simulation does for it; anything not handled is a typed refusal or a numbered decision, never a silent difference. The quirk rows are added, with the retail switch behaviour and what a player sees. |
+| R4 | The four choices taken without a ruling in steps 4 to 6 (the 31st plat, D2's switch list, a 37 with no model, the load rule skipped for a sector moved only by the new floors) are written in this note as numbered decisions, each with its C citation, what the original does and why the choice was made, for the owner's sign-off at the final report. |
+| R5 | The instruction-count gate: if it fails and it can be shown that no new work runs on old-wire paths, code is not reshaped to get under it; the work stops and the measured numbers and the evidence are reported. |
+| R6 | Warnings-denied rustdoc is in the gate list of every step. |
+
+The owner's third rulings of 2026-11-30 (America/Los_Angeles), given when steps 8 and 9 failed the instruction-count gate (`BVB1_wire24` +3.07%, `M4a_corpse_continuation` +3.45%).
+
+| Ruling | Text |
+| --- | --- |
+| D7 | Option 1: the three planted-fault checks added with the K8 load-rule tests, written as `cfg!(test) && …` inside release code, become `#[cfg(test)]` statements. The principle, for this and later wires: test-only fault code must not be compiled into a release build where that can be avoided. Only those three sites used `cfg!(test) &&`; the other fault hooks call `planted(..)` directly, which already returns false outside tests. Every gate is re-run, and steps 8 and 9 with the switch-line load fix reach the pull request's branch only when all pass. |
+| Measurement | One measurement, not committed: the two `planted` helpers marked `#[inline(always)]`, the instruction counts taken and all nine rows reported beside step 7's, then reverted, to learn whether the existing `planted(..)` call sites contribute to the drift on old wires. |
+| Gate policy | The instruction-count gate's policy becomes a numbered decision in the final report, with data: what the baseline is and when it was set, each wire's measured drift, how much is placement and inlining and how much is new work, and the options (for example re-baselining when a wire merges, or measuring with one codegen unit) with what each would hide or cost. The gate and its threshold are not changed without a ruling. |
+| History | From this ruling on every commit builds and passes its own tests, so that the history can be bisected. Existing commits are not rewritten. |
+| Documents owed | The choices taken without a ruling (the four of R4 and the five since) as numbered decisions with C citations, the `gamemode` census table, and the quirk rows (D2, the corrected Q-p_map-1307-2, the retail switch behaviour, the inert flag bits). |
+
+The owner's fourth rulings of 2026-12-01 (America/Los_Angeles), given on wire 30's final report, after the first CI run of the finished pull request failed in one job. They close decisions J1 to J23 below; each decision's "Sign-off" line carries its ruling.
+
+| Ruling | Text |
+| --- | --- |
+| CI | The failed job ("Minimum Rust / 1.85.0", cancelled at its 20-minute limit while every other job passed) is not re-run. The job's limit in `.github/workflows/rust.yml` goes from 20 to 30 minutes. The job's test step is measured locally with 1.85.0 at `1ca0a062` and at the current head and both times go in the [record](validation/WIRE30.md#13-after-the-owners-rulings-of-2026-12-01), so that the share that is new tests is known. |
+| Mutation | The 24 kills by an accepting row or a value row are approved: a mutant that makes a rule stricter or changes a value is killed by an input that must be accepted, or by the value. The rule is now **"a test in the direction that tells the mutant apart"** (it replaces "a rejecting case" for a survivor in `mover_rules.rs` or `diagnostic.rs`). The 11 equivalents and the 2 capacity mutants are accepted as recorded ([record §8](validation/WIRE30.md#8-mutation-testing)). |
+| Sign-offs | J1 to J13, J16, J17 and J19 to J21 are signed as written, including J8 (a) and (b) and J9 (a) and (b). |
+| J14 | Signed for this wire. Moving plats 20 and 22 to refuse at the read under the next wire (two lines and one genuine item) goes on wire 31's list ([§10](#10-step-plan-and-size)). |
+| J15 | Signed as recorded, not aligned. The [roadmap](ROADMAP.md#load-rules-stricter-than-the-original) carries one list of every load rule that is stricter than the C (J8 (b), J10, J15 and the older ones that can be cited), each with its rule name and C citation, for the later work on other people's maps. |
+| J18 | The doc comment is fixed now. |
+| J22 | Option 3 is chosen in principle: measure with one codegen unit, keep the 3.0% threshold, no re-baselining per wire. It is **not done in this pull request**; it is its own pull request after this one merges. The gate, its baseline and its threshold are not changed here. |
+| J23 | The citation in `crates/doom-sim/src/use_lines.rs` is corrected now. It is a comment-only edit to an existing file and is listed with the compile-only edits ([record §10](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts)). |
+| Fuzz | The campaigns ran at `a8aa44a3`, before the `DSIM` 46 reader was tightened. Both are run again on the final code (coverage-guided, then AddressSanitizer with leak detection, the same durations as before) and the record names the head they ran at and the results. |
+| README | "Where it stands" is not changed: wire 30 makes nothing new playable. A number under "Parity evidence" is updated only if it is now out of date. |
+| Quirk rows | Rows must exist for both retail behaviours a player will see: the switch list (p_switch.c:113-119) and the sky chosen by the pack test (g_game.c:458-468), each saying what a player sees. |
+| Limits | No existing fixture, golden or frozen format is modified; wires 1 to 29 stay frozen; nothing derived from an IWAD is committed; the closing push changes no behaviour beyond what these rulings name. If the instruction-count gate fails and it can be shown that no new work runs on old-wire paths, code is not reshaped (ruling R5 stands). |
 
 **K1. The milestone's name.** Facts: the roadmap names milestones M*n* with a letter per part; M6a was Episode 1 as one session and M6b Nightmare and the pause. Options: (a) **M7a**, Episode 2, leaving M7b for Episode 3 and M7c for Episode 4; (b) M6c, as a third part of M6. **Recommendation: (a).** M6 was "Episode 1, complete"; a new episode is a new number, and its parts (the wires of K2) are named by wire, as wires 27 to 29 were. This note, the roadmap and the quirk rows say M7a; a different ruling is a rename of one file and a search.
 
@@ -663,13 +710,325 @@ Options: (a) the table as recommended; (b) refuse more widely (every row marked 
 
 **K12. Line ceilings.** Counted as N11 counted. **Recommendation:** 10,000 for this pull request (the brief's limit, counted in full, goldens included); for pull requests 2 to 5 the estimates of K2 plus a fifth: 13,200, 9,000, 13,800 and 11,400.
 
+### Wire 30: choices taken without a ruling (J1 to J23)
+
+These are the choices the building and review steps of pull request 2 (wire 30) took where no owner ruling covered the point, each with the C it follows, what the original does, what the port does and why, **for the owner's sign-off at the pull request's final report (given on 2026-12-01)**. They carry one continuous numbering with the prefix J (K is this note's, D and R are the rulings'; the fact sheet's own D numbers are not used here). Nothing here is a silent difference: each is a reproduction, a typed refusal that keeps the state of the tic before, or a load-time refusal of something the original does not refuse (said so where it applies). The "Sign-off" line of each carries the owner's ruling of 2026-12-01 (the fourth rulings, [above](#rulings)). Evidence is in the [wire 30 record](validation/WIRE30.md); a citation of the form `file:line` without a directory is in `linuxdoom-1.10/`.
+
+| # | Choice | Origin |
+| ---: | --- | --- |
+| J1 | The 31st plat: a per-tic witness, and no load count for 10, 21, 14 and 87 | ruling R4 (1) |
+| J2 | Ruling D2's check uses the game mode's switch list (first the registered superset) | ruling R4 (2), R3 |
+| J3 | A floor 37 with no model sector: refuse at the read of `newspecial`, not at the 37 | ruling R4 (3) |
+| J4 | Load rule 3 is skipped for a sector moved only by 19, 102, 37, 30, 58 and 59 | ruling R4 (4) |
+| J5 | Rule 9 no longer refuses a later-episode switch texture under wire 30 (11 and 63 lines too) | the five since (1) |
+| J6 | The constructor admits only registered and retail, and only a texture table that names every texture | the five since (2) |
+| J7 | Crush blood that moves is admitted by the player-body preflight under wire 30 | the five since (3) |
+| J8 | Special 24: the clear is staged from the tic's events, and its sectors join the floor family | the five since (4) |
+| J9 | The 17th button reuses `MoverCount`; the teleport landing exemption keeps `floor <= ceiling` | the five since (5) |
+| J10 | Rules 3 and 4c apply at load to the new door and plat sectors | found in the fact sheet |
+| J11 | A floor 30 at or below 0 is followed, but stops at the +-1,024-unit height domain | found in the fact sheet |
+| J12 | The harness plays Episode 2 maps through the Episode 1 simulation: no episode in the state | found in the fact sheet |
+| J13 | A blocked S1 14 plat plays its defined crushed tic and is refused at the first read of `low` | review finding 1 (F1a) |
+| J14 | Plats 20 and 22 keep decision H7 (refuse at the blocked step) | review finding 1 (F1b) |
+| J15 | Two load rules stay stricter than the C (a lone 56 sector; rule 5's static count): recorded, not aligned | review note 8 |
+| J16 | `(P_Random()-P_Random())<<12` left-shifts a negative `int`: followed | review question 2 |
+| J17 | A crusher whose speed a door use made 1 or -1: followed, refused only at the domain rules | review question 1 |
+| J18 | The `moving_blood` doc comment was narrower than the gate: fixed on the owner's ruling of 2026-12-01 | review question 3 |
+| J19 | The reader's refusal for a texture table missing a needed name is `Identity` | review finding 4 |
+| J20 | P14B ends at 83 tics, while the plat is still going down | review fix step |
+| J21 | The restart case of a blocked 14 plat is a genuine item (P14R), not a Rust-only test | review fix step |
+| J22 | The instruction-count gate's policy (data and options below): option 3 chosen in principle on 2026-12-01, to be done in its own pull request | third rulings, "Gate policy" |
+| J23 | A wrong C citation in a file on master: corrected on the owner's ruling of 2026-12-01 | review finding 2 |
+
+How the choices were counted. Ruling R4 names four choices (J1 to J4). The third rulings' "Documents owed" row names "the five since": the fact sheet records seven "choices taken" bullets in the steps that followed, which the orchestrator's brief grouped as five: two of one step (J5, J6), three of the next as two (the blood J7; the 24 clear with its family J8) and two of the last as one (J9, whose two parts are signed off separately as J9a and J9b). Three further choices appear in the fact sheet's other steps and in no list (J10 to J12). J13 to J21 are the points the independent review of the pull request and the step that fixed its findings raised (the facts sheet's D8 to D11 are J19, J20, J21 and the second half of J14).
+
+**J1. The 31st plat.**
+- *C:* `P_AddActivePlat` puts a plat in the first free one of the 30 `activeplats` slots and calls `I_Error ("P_AddActivePlat: no more plats!")` when all 30 are taken (p_plats.c:288-299, the call at 251; `MAXPLATS` 30, p_spec.h:306). It is the game's own stop, at the moment the 31st plat is registered, whatever the map's tags say.
+- *Original:* a map with more than 30 tagged plat sectors plays until a 31st plat would run at once.
+- *Port:* both plat starters (`do_plat`, movers.rs; `do_plat_wire30`, episode2_movers.rs,) return `MapScaleError::MoverCount` at the activation that would need a 31st slot: the whole tic is refused and the state of the tic before kept (K6 row "The 31st plat, the 17th button", Q-p_plats-298). Load rule 5 (mover_rules.rs) still counts the sectors of 62, 88, 20 and 22 (`k.lift || k.change`) but does not count the sectors of 10, 21, 14 and 87 under wire 30, so a map with more than 30 of those still loads.
+- *Why:* K6 says to stop where the original stops, and the original stops at a registration, not at a count of lines. A static count would refuse maps the original plays. The slot rule is the same as the 30 ceilings' and the 16 buttons' (K8 (ii)).
+- *Evidence:* Rust-only (no genuine item: the genuine engine exits by `I_Error` and the 31st plat was not authored): 30 parked plats, then PLATS1's 62 press refused at the same tic as the clean run's press with `MoverCount`, state kept, and the 87 and 14 starts refused too. Load probe (local, counts): no Episode 2 map exceeds 15 plat-family sectors (E2M2) or 5 of 62, 88, 20, 22 (E2M4).
+- *Not claimed:* that the original's partly done tic matches the port's kept state: the original has exited.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J2. D2's switch list.**
+- *C:* `raiseToTexture` (floor 30) reads `textureheight[side->bottomtexture]` of both sides of every two-sided line of the sector (p_floor.c:380-397). A switch pressed earlier writes `sides[line->sidenum[0]].bottomtexture = switchlist[i^1]` (p_switch.c:250-253). `switchlist` is built by `P_InitSwitchList` from the game mode: episode 1 always, episode 2 added in registered, episode 3 in commercial, so retail keeps the 19 shareware pairs (p_switch.c:113-119, 130, 144-145).
+- *Original:* the destination of a 30 depends on which switches were pressed, and which textures are switches depends on the mode.
+- *Port:* ruling D2 (c): the 30 is followed when every switch-list bottom texture on the tagged sectors' two-sided lines has the same height as its pair, else `Wire30Stop::SwitchTexture` at the 30's tic (never at load); a name missing from the table is `Wire30Stop::UnknownTexture` (the C stops at load, r_data.c:718-728); "-" is texture 0 (r_data.c:701-702). **The choice taken:** which list. Step C used the registered superset (episode 1 plus the ten episode 2 pairs) because the mode was not yet an input, so in retail it could refuse a case retail defines (a refusal, not a divergence). Ruling R3 (step D) replaced it: `lines::switch_pairs(mode)` is `P_InitSwitchList` exactly, and the check uses the actual mode's list.
+- *Why:* the state holds no runtime sidedef textures (ruling D2: they belong to the saving milestone), so "has a switch changed this texture" can only be answered through the list.
+- *Evidence:* genuine D2EQ (equal pair, pressed: destination 72, Rust whole, `side1` caught at capture 25), D2NEP (SW2COMM 64, pressed: 64; Rust refuses at session tic 24), D2NEU (not pressed: 72; refuses at 24), and the mode pair D2BLUE (registered: 64; Rust refuses at 24) and D2BLUER (retail: 72; Rust whole, 158 of 158); `swbot` and `swmode` caught. Local census (counts only): E2M2's one line 30 tags 3 sectors and the check finds a destination for all 3, in both modes on all skills; 0 of the 29 pairs of the IWAD's lists differ in height. The refusal tic 24 of D2NEP, D2NEU and D2BLUE is pinned from the genuine dumps (T rows of the golden: the first dump on which the 30's line reads 0).
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J3. A floor 37 with no model sector.**
+- *C:* `lowerAndChange` sets `floor->texture` to the sector's own flat and `newspecial` only when a neighbour at the destination height is found (p_floor.c:403-438; `texture` at 409, `newspecial` at 422 and 433). When none is, the end of the move copies `newspecial`, uninitialised memory, into the sector's special (p_floor.c:241-243): Q-p_floor-242b. The search's bound is a neighbour's line count (p_floor.c:411, 417, 428) and may read past `P_GroupLines`' buffer: Q-p_floor-411.
+- *Original:* the floor lowers, then takes a special from the zone's fill (0 in the genuine runner's declared `ZeroFill`).
+- *Port:* `Wire30Stop::NoModel` at the tic `T_MoveFloor` reaches `pastdest` and would read `newspecial` (the read), not at the tic of the 37; `Wire30Stop::LineBuffer` at the 37's tic when the loop would read past the buffer (K6: stop at an undefined read). The model is stored as `NO_MODEL = i16::MIN` in `FloorMove.newspecial` (no field added: `FloorMove` literals in existing tests), and DSIM46 writes 0 for it, as the runner's `ZeroFill` projects.
+- *Why:* K6 says stop at that tic where the original reads a field never written. The "tic" is the tic that reads: until it, every capture equals the genuine engine's (LACEARLY: 90 of 121 captures equal), and refusing at the 37 would give up 64 defined tics.
+- *Evidence:* genuine LACEARLY (refusal at session tic 89), LACFAR (a foreign donor from the next sector's lines: followed whole, 41 of 41), `lacbound` caught (LACEARLY capture 26; LACFAR as a refusal at tic 25); Rust-only `LineBuffer` test. LACEARLY's tic 89 is pinned from the genuine dump (a T row: the first dump with no live floor mover on the sector).
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J4. Rule 3 skipped for the new floors.**
+- *C:* `lowerFloor` (19, 102) aims at `P_FindHighestFloorSurrounding`, which folds from -500 units and is defined with no neighbour (p_spec.c:297-316; p_floor.c:291-297); `lowerAndChange` with no neighbour finds no model (J3); `raiseToTexture` with no two-sided line adds `MAXINT` (Q-p_floor-374, p_floor.c:374, 398-399); `raiseFloor24` and `raiseFloor24AndChange` (58, 59) look at no neighbour at all (p_floor.c:347-353, 362-370).
+- *Original:* none of these needs a neighbouring sector to be defined (or stops at a later, specific witness).
+- *Port:* rule 3 (`MapScaleError::MoverNeighbor`, mover_rules.rs) is skipped for a sector whose only mover kinds are lower, lac and raise_by (`Kinds::neighbourless`, mover_rules.rs). Not skipped for 56 and 24: see J15 and J8.
+- *Why:* refusing at load a state the original plays or stops at precisely is the kind of rule K8 removed for the three E2 maps; the per-tic witnesses (J3, Q-p_floor-374's `Arithmetic`) keep every undefined read refused.
+- *Evidence:* load probe: the exemption is used by 0 sectors on all nine maps (counts), so it changes no Episode 2 load; Rust-only tests of the arithmetic domain. Read, not run: lowerFloor and lowerAndChange on a sector with no neighbour.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J5. Rule 9 under wire 30 (the switch textures at load).**
+- *C:* a press searches the mode's `switchlist` for the front side's top, middle, then bottom texture; when none is found it changes no texture, plays no sound and starts no button, and the special's effect still happens (p_switch.c:211-212, 224-262; Q-p_switch-224b). The list is the mode's (J2).
+- *Original:* a switch line works whether or not its texture is in the list.
+- *Port:* wires 23 to 29 refuse at load a front side that is a later-episode switch only (decision D3 of M4a; mover_rules.rs under `episode1 && !lines`) and an 11 or 63 line with no match (535-542). Wire 30 gates both branches with `!lines`, so it refuses neither; the press follows the mode's list (`lines::switch_found`, lines.rs). The first version of this change (6998f442) gated only the Episode 1 branch, so an S1 11 or SR 63 line whose front side carries only an Episode 2 switch texture was refused at load (`MapScale(SwitchTexture)`) on E2M1, E2M4 and E2M5 in both modes; the load probe of step F found it; d8dceecc fixed it.
+- *Why:* ruling R3 makes the mode an input and says to follow `P_InitSwitchList` exactly; a load refusal of what the mode makes work is a refusal of something the original plays.
+- *Evidence:* genuine SWBLUE/SWBLUER, SWE2/SWE2R, D2BLUE/D2BLUER, SW63/SW63R (S1 11 and SR 63 with SW1BLUE in both modes; whole, 64 of 64 each), `swmode` and `swmode63` caught (capture 3 on all eight).
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J6. The constructor's texture and mode admission.**
+- *C:* `P_InitSwitchList` looks up every name of the kept entries with `R_TextureNumForName` (p_switch.c:144-145) and `P_LoadSideDefs` every sidedef's three textures (p_setup.c:456-458); a missing name is `I_Error` (r_data.c:718-728). Retail never looks up Episode 2's names (the episode filter, p_switch.c:130). `gamemode` takes five values (doomdef.h:38-47).
+- *Original:* a load with a missing texture stops; a mode other than registered or retail plays other rules.
+- *Port:* `Simulation::original_player_episode2_v1_level_at` refuses at construction with `LevelStartError::Setup(Wire30Stop::GameMode)` for shareware, commercial and indetermined, and with `Wire30Stop::UnknownTexture` for a sidedef texture or a name of the mode's switch list that is not in the table (`lines::admit_mode`, lines.rs). A retail table without Episode 2's names loads.
+- *Why:* the genuine runner plays registered and retail only (`m6a_session.c:99-120` refuses other IWAD names; rulings K4 and U4), so no other mode is proven by a run; shareware would behave as retail in every simulation read of the census (read, not run) and is refused all the same. A missing texture stops the original at the same moment, at the load.
+- *Evidence:* constructor test (retail without Episode 2's names loads; registered without SW1BLUE is refused); load probe: `UnknownTexture` 0 in either mode on all 90 pairs.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J7. Moving crush blood.**
+- *C:* a crushed shootable thing is damaged for 10 and a `MT_BLOOD` spawns at its centre height with two momentum draws per axis (p_map.c:1296-1309); blood has `MF_NOBLOCKMAP` only (info.c:2118), is no missile, so its moves reach `P_CrossSpecialLine` (the filter excludes six missile types, p_spec.c:506-518; the non-player list, 520-534). Only the blood of a crush that kills a player moves (Q-p_map-1307-2, below).
+- *Original:* such blood lowers a W1 10 lift, crosses 88 lines, and so on.
+- *Port:* the player-body preflight refuses a moving non-monster, non-barrel thing on every earlier wire; under wire 30 `lines::moving_blood(policy, type)` lets moving `MT_BLOOD` pass (original_player.rs, on the refusal path only). K6's row says follow; ruling D3 (a) asked for the genuine item.
+- *Why:* otherwise the lethal blood of the CRUSHB item would end the run at the tic after the player dies.
+- *Evidence:* genuine CRUSHB (192 of 192 captures equal): the lethal blood used up a W1 10 and lowered an 88 lift; `bloodx` (p_spec.c:508) caught at 147, `ownsec` at 41, `undo77` at 81. Review question 3: the gate admits every moving `MT_BLOOD`; only two sites spawn it (P_SpawnBlood, momz only, p_mobj.c:848-849; the crush, p_map.c:1305), so nothing depends on the narrower wording; the wording of the doc comment is decision J18.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J8. Special 24 (the gun line).**
+- *C:* `P_ShootSpecialLine` runs `EV_DoFloor(line, raiseFloor)` and then `P_ChangeSwitchTexture(line, 0)` whatever `EV_DoFloor` returned (p_spec.c:982-986), and only a player shoots a 24 (p_spec.c:966-978). The switch call clears a G1's special (p_switch.c:211-212), so later pellets of the same blast read 0. `raiseFloor` aims at the lowest neighbouring ceiling clamped to the sector's own and defined with no neighbour (p_floor.c:317-329; p_spec.c:382-400).
+- *Original:* one blast through two adjacent 24 lines uses both up, plays two switch sounds and starts one mover (the second `EV_DoFloor` finds the sector busy).
+- *Port:* (a) the shot reads the players phase's read-only line view, so the clear is **staged after the players phase from the tic's events** (`stage_gun_clears`, no new event variant, so no DSIM or event format change), and a later pellet in the same tic finds the line spent when the tic's events already hold the 24's `Call`; (b) 24's tagged sectors **join the floor family** as `raise`, so rule 3 applies to them and a 24 sector with no neighbour is refused at load where the C would raise it to its own ceiling (a load refusal of a defined state, not a divergence).
+- *Why:* (a) the C's result is fixed by state and the staged clear reproduces it without a new format; (b) the same treatment as Episode 1's special 5.
+- *Evidence:* genuine GUN24 (whole) and GUN24B (two lines, one shotgun blast: both cleared at tic 49, two switch sounds, one mover; `gun24` caught at 50). Load probe: E2M4's one 24 sector passes rule 3. Read, not run: a monster's shot at a 24 line.
+- *Sign-off:* (a) signed as written; (b) signed as written (owner, 2026-12-01). (b) is a load rule stricter than the C and is a row of the [roadmap's list](ROADMAP.md#load-rules-stricter-than-the-original).
+
+**J9. The 17th button and the teleport landing.**
+- *(a) The 17th button.* *C:* `P_StartButton` holds one of `MAXBUTTONS` 16 slots (p_spec.h:244) for each press of a reusable switch for `BUTTONTIME` 35 tics (p_spec.h:247), skips a line already counting (p_switch.c:164-172), takes the first free slot (176-187) and calls `I_Error ("P_StartButton: no button slots left!")` when none is free (189). *Port:* under wire 30 the load rule that counted reusable switch lines is not tested (K8 (ii), mover_rules.rs `&& !lines`); the tic that needs a 17th slot is refused by `use_lines::start_button` with the **existing** `MapScaleError::MoverCount` (the variant J1 also uses), state kept. Wires 23 to 29 keep the load rule. *Why:* ruling K8 (ii) (a); the reuse avoids a second variant for the same kind of stop. *Evidence:* genuine BUTTON17: the strict, overflow and address builds stop with that message after 53 captures (dumps and streams identical, three `U` rows); Rust refuses session tic 52 with `MapScale(MoverCount)`, captures 0 to 52 equal; BUTTONS (20 lines, slots 0 to 9 reused) whole, `slot1` caught at 25. Load probe: E2M5's 34 reusable switch lines load. *Sign-off:* signed as written (owner, 2026-12-01).
+- *(b) The landing exemption.* *C:* `EV_Teleport` finds the landing thing by sector (p_telept.c:94-97), calls `P_TeleportMove`, which takes the centre sector's floor and ceiling with no line pass and no fit test (p_map.c:141-149, 169-170), then sets `z = floorz` (p_telept.c:103-106). *Port:* wire 29's unfit-sector exemption in spawning.rs is extended to a landing under wire 30 (K8 (iii)) **with the same condition `floor <= ceiling`**: a landing in a sector whose floor is above its ceiling is still refused (`Fit`). *Why:* the ruling says a landing is exempt from the spawn fit; it does not say what an inverted sector does, and the C accepts it; the kept condition is the more cautious reading, not proven by a run. *Evidence:* genuine LANDC (player, closed sector) and LANDM (a zombieman), whole, 91 of 91 and 161 of 161; no Rust witness stopped either teleport; `landfit` caught at 33 and 101; wire 29 still refuses both maps. Read, not run: an inverted landing sector. Load probe: E2M1's two landings load. *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J10. Rules 3 and 4c for the new door and plat sectors.**
+- *C:* `EV_DoDoor(close)` takes `P_FindLowestCeilingSurrounding(sec)`, which folds from `MAXINT` (p_doors.c:305-311; p_spec.c:382-400); plats take their `low` and `high` from neighbouring floors (p_plats.c:207-249). With no neighbour these are defined (huge heights) though useless.
+- *Port:* the sectors of 3, 75, 10, 21, 14 and 87 join the door and plat families, so rule 3 (`MoverNeighbor`) and, for doors, rule 4c (`SelfReferencingDoor`) apply at load as they do to Episode 1's door and plat specials. The sectors of the new floors are the exception (J4).
+- *Why:* uniform with Episode 1; the Rust starters take their heights from a neighbour (`Surrounding::lowest_ceiling`) and rule 3 guarantees one.
+- *Evidence:* load probe (counts): MoverNeighbor, SelfReferencingDoor, MoverBlockBox and the plat count refuse nothing on any of the nine maps. Same class as J15 (a load rule stricter than the C).
+- *Sign-off:* signed as written (owner, 2026-12-01). A row of the [roadmap's list](ROADMAP.md#load-rules-stricter-than-the-original).
+- *Corrections found on 2026-12-01 while the roadmap's list was compiled (after the sign-off; they change no code and no choice, and are reported to the owner):* (1) special 14 (`raiseAndChange`, p_plats.c:197-205) reads no neighbour at all, and is outside the range p_plats.c:207-249 cited above; (2) "huge heights" is true of the doors only: with no neighbour a plat 10 or 21 has `low` and `high` at its own floor (p_spec.c:275; p_plats.c:207-214) and an 87 clamps both to its own floor (p_plats.c:235-243), so none of them moves; (3) the sectors of the switch doors 29 and 61 join the door family too and get rules 3 and 4c, though this decision names only 3 and 75.
+
+**J11. A floor 30 at or below 0, and the height domain.**
+- *C:* a tagged sector with no two-sided line adds `MAXINT` to its floor (p_floor.c:374, 398-399): for a floor above 0 a signed overflow, for a floor at or below 0 a defined sum, after which the floor rises one unit a tic toward about 32,767 units (`T_MovePlane`, p_floor.c:48-200) and a later `floor + speed` near `MAXINT` would overflow.
+- *Original:* K6 says follow for a floor at or below 0, stop for a floor above 0.
+- *Port:* the sum is checked (`planes::height_sum`, `Arithmetic` at the 30's tic, state kept) so floors above 0 stop; a floor at or below 0 is followed, but the simulation's sector-height domain of +-1,024 units (decision H3, planes.rs `set`) refuses the step past it with `Arithmetic`, long before the C's `floor + speed` overflow. The K6 "later overflow" stop is therefore unreachable in Rust.
+- *Why:* H3 is older and applies to every mover; the genuine run to 32,767 units would take 32,767 tics.
+- *Evidence:* genuine RAISE30Z (floor -16, 221 captures, whole; `maxint30` caught at 26) and RAISE30P (floor 16: the strict build wraps to about -32,752 units at tic 25; the overflow and address builds stop at p_floor.c:399 after 26 captures, `U` rows; Rust refuses `Arithmetic` at tic 25); Rust-only: from 1,020 units the tic that sets the floor past 1,024 refuses at the fifth tic. Read, not run: the floor to `MAXINT`.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J12. The episode is not simulation state.**
+- *C:* `gameepisode` is read in the simulation only by `A_BossDeath` (p_enemy.c:1627-1643, 1729) and by `P_SetupLevel`'s lump name (p_setup.c:628, 638).
+- *Port:* wire 30 has a map number and no episode; the Rust harness loads `E2M<map>` from the item's first WAD, asserts the demo header's episode byte is 2 and the map is not 8, and reads commands with the wire 29 reader from a copy whose byte 2 is 1. Maps 1 to 7 and 9 are in scope; on map 8 a wire 30 simulation follows Episode 1's boss rule (right for E1M8, wrong for E2M8), which is why the harness refuses it. The episode is wire 32's (K2).
+- *Why:* K2 puts the episode number in wire 32; the simulation reads nothing else of it. No simulation or demo-reader change; no episode claim.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J13. S1 14 blocked on its way up.**
+- *C:* special 14 is `raiseAndChange`: it writes `speed`, `high`, `wait` 0 and `status` up and **never `low`** (p_plats.c:197-205). A rise a thing blocks is undone by `T_MovePlane` and the plat sets `count = wait`, `status = down` and plays `sfx_pstart` (p_plats.c:73-79): that tic is defined. The uninitialised `low` is first read by the **next** tic's down step (p_plats.c:108-109). A player's WR 89 crossing in that next tic (the player's thinker comes before the plat's) parks the plat before it thinks (p_plats.c:273-286) and `low` is never read; an 87 line with the same tag restarts it (p_plats.c:153-158, 258-271) and the read happens in the restart tic.
+- *Original:* defined for the blocked tic, undefined from the next down step.
+- *Port:* the first version refused the **blocked tic**, one defined tic early and without the 89 case (the independent review's finding 1). Now the blocked step of a raiseAndChange plat follows the C (`count`, `status` down, sound) and the first down step of a plat whose `low` was never written is refused with `PlatBlocked`, the read. K6's row ("stop at that tic ... the same as today's `PlatBlocked` witness") is read as "the tic that reads", as for 37's `NoModel` (J3). Option 2, keeping the early refusal, loses one defined tic and the 89 case; it was not taken.
+- *Why:* K6: stop at the read of a field never written, not before it.
+- *Evidence:* genuine P14B (no 89: the C runs on with the zero-filled `low`; the blocked step is session tic 46 and the read 47; Rust refuses at 47, captures 0 to 47 equal), P14S (the player crosses a WR 89 in tic 47: the plat is parked and the Rust run is whole, 90 of 90) and P14R (the same with a WR 87 afterwards: restart and read in tic 76; Rust refuses at 76); the three builds' dumps and streams are identical; variant `plat14up` is caught at capture 47 on all three. The refusal tics 47 and 76 are pinned from the genuine dumps (T rows). One Rust-only test that this pull request added (not on master) had its second half changed to the new rule.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J14. Plats 20 and 22 keep decision H7.**
+- *C:* `raiseToNearestAndChange` (20, 22) never writes `low` either (p_plats.c:185-195; Q-p_plats-185), so the same defined blocked tic and the same 89 case exist.
+- *Port:* they keep decision H7 (owner-confirmed 2026-11-05, wires 23 and later): refuse at the blocked step (`PlatBlocked`), as on master. Only 14, which exists under wire 30 alone, moves to the read (J13). The refusal in the down arm therefore names raiseAndChange only; 20 and 22 never reach it.
+- *Why:* changing 20 and 22 would depart from H7's text and touch wires 23 to 29 for a state the maps do not reach. Option (2), moving them under wire 30 only, costs two lines and one more genuine item and stays open if the owner wants it.
+- *Sign-off:* signed for this wire (owner, 2026-12-01). Option (2), moving plats 20 and 22 to refuse at the read under the next wire (two lines and one genuine item), is on wire 31's list ([§10](#10-step-plan-and-size)).
+
+**J15. Two load rules stay stricter than the C (review note 8: recorded, not aligned).**
+- *C:* a sector moved only by `raiseFloorCrush` (56) with no neighbour is defined: `P_FindLowestCeilingSurrounding` folds from `MAXINT`, the result is clamped to the sector's own ceiling and 8 units are taken off (p_floor.c:317-328; p_spec.c:382-400). More than 30 sectors tagged by 62, 88, 20 or 22 are defined until a 31st plat runs (J1).
+- *Port:* rule 3 still refuses a lone 56 sector with no neighbour (`raise_crush` is not among the neighbourless kinds), and rule 5's static count still covers the sectors of 62, 88, 20 and 22 although both plat starters now refuse the 31st active plat per tic. Both are **refusals of a state the original plays, not divergences**.
+- *Why recorded and not aligned:* neither refuses any Episode 2 map (load probe, counts); aligning changes load admission, was not asked for, costs about 70 lines and more mutation surface, and changes no format. The review step's recommendation was to align, on the precedent of J4 and K8 (ii); the owner chooses. The same class as J10.
+- *Sign-off:* signed as recorded, not aligned (owner, 2026-12-01). The owner asked for one list of every load rule that is stricter than the C, for the later work on other people's maps: it is in the [roadmap](ROADMAP.md#load-rules-stricter-than-the-original), and these two rules are rows of it.
+
+**J16. A left shift of a negative `int` in the crush blood's momentum.**
+- *C:* `(P_Random() - P_Random ())<<12` for x and again for y (p_map.c:1307-1308); the difference is -255 to 255, so the shift of a negative value is undefined in C99, as the puff's `(P_Random()-P_Random())<<10` already is (p_mobj.c:819, 847).
+- *Port:* followed, as declared behaviour: the value is the two's-complement product, which fits an `int` (|d| <= 255, shifted by 12), and the draw order is the genuine build's (x's two draws, then y's, Q-p_map-1307).
+- *Why:* the strict genuine build (`-fwrapv`, `-std=gnu89`, `tools/reference/m3h9c_build.py:53`) defines it that way; the CRUSHB runs gave identical dumps and streams in all three builds. Whether the address build's `-fsanitize=undefined` (line 60) would report a negative shift under `-std=gnu89` was not established (read, not run); the build did not stop on CRUSHB. K6 says to stop at a signed overflow; a shift that cannot overflow `int` is read as the puff's precedent, not as an overflow.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J17. A crusher whose speed a door use made 1 or -1.**
+- *C:* a player's DR use on a crusher's sector writes -1 into the ceiling's `speed` through `vldoor_t.direction` (p_doors.c:416-436; both structures put the field at the same offset on the 32-bit and LP64 layouts, p_spec.h:340-360 and 493-510), and a second use writes 1 (p_doors.c:426-427). At speed -1 a ceiling going down (direction -1) *rises* a 65,536th of a unit a tic past its top, and one going up *descends* below the floor, with no `pastdest` (p_floor.c:133-197); the drift ends only at `int` overflow, about 2^31 tics.
+- *Port:* the same heights tic by tic for both signs, directions and types, shown by genuine DRCRUSHU (use at tic 96 while rising writes -1, at 107 writes 1; whole, 139 of 139; variant `upabs` caught at capture 97) and Rust-only tests. Where the C is defined and the Rust cannot go on, it refuses, typed, state kept, and only after at least 524,288 tics: the +-1,024-unit domain (`Arithmetic`, decision H3), an actor left with its own floor above its ceiling (`MapSpawn(Ownership)`) and the vertical invariant (`MapScale(Vertical)`). No unchecked path was found (the review's question 1, traced and then run).
+- *Why:* K6's row "A door use on a crusher's sector" says follow; the refusals are the existing domain rules, not new ones. Not run: a type 3 crusher crushed with speed -1 (DRCRUSH covers type 3 with -1 on the down path).
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J18. The wording of the `moving_blood` doc comment (review question 3; fixed).**
+- *C:* only two sites spawn `MT_BLOOD`: `P_SpawnBlood`, which gives `momz` only (p_mobj.c:848-849), and the crush (p_map.c:1303-1305), whose horizontal momentum is J16's.
+- *Port:* the gate under wire 30 admits every moving `MT_BLOOD`; the comment said crush blood moves only after a crush that kills a player. Nothing depended on the narrower wording, so no behaviour differed; the comment was the only thing that was too narrow.
+- *Choice (as put to the owner):* leave the comment as it is in this pull request and fix it when the file is next edited, or fix it now. **Recommendation:** fix it at the owner's word; it is one comment.
+- *Sign-off:* fix it now (owner, 2026-12-01). Done: the doc comment of `lines::moving_blood` now says that the gate admits every moving `MT_BLOOD` and names the two sites that spawn blood. A comment only; no behaviour changed.
+
+**J19. The reader's refusal for a texture table missing a needed name.**
+- *C:* a missing texture name stops the original at load (r_data.c:718-728; p_setup.c:456-458; p_switch.c:144-145).
+- *Port:* the `DSIM` 46 reader refuses a state whose `map.texture_heights` lacks a sidedef texture or a name of the mode's switch list. The error is `Identity` (a cross-field inconsistency), not `Structure` (kept for length and game-mode errors). The writer, the encoder and the bytes are unchanged.
+- *Why:* the same rule as the constructor's `UnknownTexture` (J6), shared in one function, so the reader and the constructor cannot disagree. Option (b), `Structure`, would also be defensible. **Recommendation:** `Identity`.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J20. P14B ends while the plat is still going down.**
+- *C:* after the read of `low` (J13) the genuine run goes on: the plat descends to 0 and waits with `count = wait = 0`, then `if (!--plat->count)` takes the count to -1, -2, ... (p_plats.c:113-120; no wrap within any run).
+- *Port:* the item is 83 tics, not 103, so that every captured state is one the reader accepts (the reader refuses a negative plat count, as before). Option (c), letting the reader accept a negative count for this plat type, widens the reader for a state the port never reaches (it refuses at the read). A fuzz seed found it.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J21. P14R is a genuine item.**
+- The plan was a Rust-only test of "an 89, then an 87" on a blocked 14 plat. The genuine item P14R (the same room, one more demo) replaced it: genuine data instead of a hand-derived expectation. It adds the restart-and-read case (p_plats.c:153-158, 258-271). **Recommendation:** keep.
+- *Sign-off:* signed as written (owner, 2026-12-01).
+
+**J22. The instruction-count gate's policy (option 3 chosen in principle on 2026-12-01; not done in this pull request).**
+
+*Ruling (owner, 2026-12-01):* option (3) below is chosen in principle: the gate measures a build with one codegen unit, the 3.0% threshold stays, and the baseline is not re-recorded per wire. It is its own pull request after this one merges. **Nothing of it is done here:** the gate, its baseline file and its threshold are as they were on master, and what follows is the data and the options as they were put to the owner.
+
+**What the gate is** (read from `tools/bench_advance.py`, `tests/reference/m4p_ir_baseline.json`, `.github/workflows/rust.yml`,
+docs/TESTING.md). `python3 -I tools/bench_advance.py ir --check` runs nine fixed workloads under Callgrind
+(`--toggle-collect` on `Simulation::advance`) and fails when, for any workload, the instructions inside `advance` outside libc,
+ld.so, libm, libgcc_s and unknown objects, or the `malloc`, `realloc` or `memcpy` call counts, are more than **3.0%** above the
+committed baseline `tests/reference/m4p_ir_baseline.json`, or a final-state digest or outcome differs, or a gated count falls to 0.
+CI runs it in the Linux job "Simulation instruction counts" (`simulation-ir`) with Rust 1.85.0 and the runner's Valgrind. TESTING says it
+is **not a required check unless the owner makes it one** (whether the owner has made it one is a GitHub setting, not read for this note). A decrease of more than the threshold is a notice ("lower the baseline"), not a failure.
+
+**The baseline.** Schema `DOOM-M4P-IR-BASELINE-v1`, `rustc 1.85.0 (4d91de4e4 2025-02-17)`, `valgrind-3.26.0`, `threshold_percent` 3.0.
+First committed in `ea507c4b` (2026-11-14 12:32 PST, M4p step 1, "the master Ir baseline"); **re-recorded once**, in `0b675800`
+(2026-11-15 14:09 PST, M4p step 3, P6, "baseline re-recorded after O10", which also made `--update-baseline` refuse another
+toolchain's build); `git log` on the file and on the tool lists those two commits for the file and, for the tool, `ea507c4b`,
+`debb09f8` (2026-11-14, idle gate), `9775d194` (2026-11-14, timing evidence flag), `0b675800` and `c2ae2ac8` (2026-11-15, a vanished count
+fails). The baseline was set on the code of M4p's merge (PR #60, merged 2026-11-15, `82e22075`), that is wire 24's code with M4p's
+optimisations; it has not been rewritten since. Wires 25 (PR #63, 2026-11-19), 26 (#65, 2026-11-23), 27 (#82, 2026-11-24),
+28 (#86, 2026-11-26) and 29 (#89, merged 2026-11-28) and M5a to M5d, M6a part 2 have all been measured against it; none
+re-recorded it. The nine workloads and their baseline instruction counts (`ir_advance_excl_libc`) and the number each may reach before 3.0% is exceeded:
+
+| Workload | Baseline Ir | At +3.0% |
+| --- | ---: | ---: |
+| SYNCHAOS_wire22 | 1,235,898,000 | 1,272,974,940 |
+| SCALE2_episode1v2 | 282,363,537 | 290,834,443 |
+| MTELE1_wire24 | 4,237,630 | 4,364,759 |
+| TFRAG1_wire24 | 7,402,979 | 7,625,068 |
+| BVB1_wire24 | 15,143,665 | 15,597,975 |
+| M4a_dense64_lift | 1,420,342,299 | 1,462,952,568 |
+| M4a_dense64_fight | 930,057,873 | 957,959,609 |
+| M4a_gallery_patrol | 144,716,218 | 149,057,705 |
+| M4a_corpse_continuation | 3,333,796 | 3,433,810 |
+
+The four smallest workloads run a few million instructions; 3% of the corpse case is 100,014 instructions. Counts are deterministic: the same
+build gives the same numbers (step B ran its final head twice: identical).
+
+**What the data says** ("step A" to "step H" are the building steps of wire 30, one row each in the [record's](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts) measurement table) (the record's section 10 has the tables).
+1. The drift of wire 30 is **code placement, not executed work**. A function no wire-30 path touches changed its instruction count because new code in the crate moved rustc's
+   code-generation-unit partition or LLVM's inlining decisions: step A (callgrind per function: out-lined `decoration_states`
+   +4.7M, `decoration_tics` +1.5M, `IntoIter::drop` +8.9M, `LifeHost::tick_at` +7.2M against `thinkers::run` -7.7M and
+   `validate_decoration_at` -3.0M on SYNCHAOS, a wire 22 run that executes no mover code); step F (callgrind per function, base `e51a10b2` against
+   head `73be0c63`: every function identical except `thinkers::run` 313,615 to 46,400 and a new out-of-line
+   `ThinkerStore<T,S>::run` 0 to 316,706 on `corpse_continuation`, net +49,491 = the whole delta; 1,001,763 to 85,260 and 0 to 1,045,820 on `BVB1`, net +129,311;
+   `check_move_from_things`, where the new check sat, 153,959 on both sides). With one codegen unit the drift vanishes (step A: the final code is
+   cheaper than the variant-only commit on every row).
+2. **Some new work does run on old workloads** but it is small: step B's experiment (the per-actor staging flag in `thinkers.rs`) is worth
+   0.10 to 0.25 percentage points per row when removed, and even that mixes executed work with placement (hoisting the flag moved the
+   rows up, not down).
+3. **A fix by reshaping is not predictable.** Step C's rows went down while code was added (gallery +2.86% to +1.23%); step F's failure was cured by turning
+   three `cfg!(test) && ..` expressions into `#[cfg(test)]` statements (ruling D7), which is also the right design, but it was found by bisect, not by reading;
+   `#[inline(always)]` on the two `planted` helpers changed nothing (all nine rows identical to the instruction); `#[inline(never)]` on the new functions changed nothing.
+4. **The drift accumulates against a baseline that is sixteen days and five wires old (2026-11-15 to 2026-12-01).** The last passing head of wire 29 was at most +2.12%
+   (WIRE29 §13), wire 30's step-1 head at most +1.92%, its later heads (the final head's rows are in the [wire 30 record](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts)) and the tightest margin
+   in wire 30's history was 0.39 percentage points on `gallery_patrol` (step A) and 0 (a failure) at `73be0c63`. Whether master `6cab0a3f` itself
+   sits near wire 30's first rows was **not measured** (the baseline's own head differs); one release build of `6cab0a3f` and one `ir --check` would show it.
+
+**Options.** Each says what it would hide or cost. None was adopted when this was written; the owner then chose (3) in principle (the ruling above), and the gate and its threshold stay as they are until that pull request.
+
+| Option | What it does | What it would hide | What it costs |
+| --- | --- | --- | --- |
+| (1) Keep as is | the 3.0% threshold against the 2026-11-15 baseline, every wire measured against it | nothing; but the whole history's drift consumes one budget, so each later wire (31, 32, the session) starts with wire 30's margin, and a failing row (as `73be0c63`) is decided by reading code placement | when a row crosses 3%, either reshape code by bisect until it passes (found by experiment, as in M5c, wire 29, wire 30) or a ruling; AGENTS R5 says stop and report |
+| (2) Re-baseline when a wire merges | `ir --update-baseline` from the pinned 1.85.0 build in the merge pull request (TESTING already prescribes it after a reviewed change that lowers counts) | a drift of 2.9% in each of several wires: no single wire fails and the sum is never seen; the baseline's meaning ("master at M4p") is lost, so a regression in one wire can be absorbed by the next re-record | a commit per wire that edits `tests/reference/m4p_ir_baseline.json` (a reference file, which every wire's brief freezes: it needs a standing ruling); a line in each record naming the old and new baseline |
+| (3) Measure with one codegen unit | build the gate's examples with `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1` in CI and the local gate, and record a baseline for it | placement drift (step A's experiment shows the final code cheaper than variant-only on all rows); does not hide executed work | a new baseline (in step A's experiment the CGU=1 builds are themselves +0.58% to +3.59% above the committed baseline on the four rows it reports, so they cannot be compared with the old file); a different binary from the shipped one (no `[profile.release]` in `Cargo.toml`: default 16 units); a longer build (**not measured**); inlining differences with the shipped build are not seen |
+| (4) Differential gate | CI builds the merge base and the head in one job and compares them, no baseline file | placement noise between two builds still shows (it is not removed); slow cumulative drift over several pull requests is not seen (as option 2) | a workflow change ("Simulation instruction counts" job: a ruling, since the job's steps and name are preserved), a second build of about a minute (M5d recorded 57 s for the build and 13 s for the check, M5b 65 s for both; the job's limit is 40 minutes) |
+| (5) A larger threshold | for example 5% | real regressions up to the new threshold, including executed work on old wires | one line; no baseline change |
+| (6) Pin inlining by attributes | `#[inline(always)]` or `(never)` on the functions whose inlining flipped (`ThinkerStore::run` into `thinkers::run`) | nothing; but only the flips seen are cured and the next partition change moves another | attributes in old-wire code (frozen files); step A and the 14:15 PST measurement found no effect from the attributes tried |
+
+Not examined here: a gate on Callgrind's per-function counts of the functions each wire executes (keeps executed-work regressions, ignores out-lining), which would need a new tool.
+
+**J23. A wrong citation in a file on master (corrected).**
+- `crates/doom-sim/src/use_lines.rs` (the doc comment of `shoot_special_line`) cited `p_map.c:907-908` for the `P_ShootSpecialLine` call in `PTR_ShootTraverse`. The call is at p_map.c:919-920 (`if (li->special) P_ShootSpecialLine (shootthing, li);`). The wire 30 file `tools/reference/wire30_wad.py` copied the error and now cites 919-920. The file is on master and the comment is not a behaviour, so the pull request did not edit it before the ruling. **Choice put to the owner:** correct the comment in this pull request (one line, a master file), or leave it for the next edit of the file.
+- *Sign-off:* correct it now (owner, 2026-12-01). Done: the comment cites p_map.c:919-920. It is a comment-only edit to an existing file and is listed with the compile-only edits in the [record](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts).
+
+**Minor choices that need no sign-off but are recorded here so that nothing is silent** (Rust-only or presentation details): plat 14's reachable top is the saturation clamp 32,767 because "S1 14 adds 32 to whatever floor it finds" has no tighter static bound; a monster's crossing of a W1 10 is cleared by staging the tic's `Crossed` events after the actor's turn (`stage_clears`), so later thinkers of the pass read 0, as the C does (p_spec.c:528, 579-583); the golden's `I` rows gained a `game_mode` column and the schema name stays `DOOM-WIRE30-STATE-v1` (the file is new in this pull request); `wire30_state.txt` has `T` rows for the pinned refusal tics; the load-probe example `episode2_wire30_admission` prints counts and refusal names only; a crusher is a real `SectorThinker::Ceiling` (ruling D1) and the compile-only edits to existing files are listed in the [wire 30 record](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts) (rulings D1, R2).
+
+### The `gamemode` census (ruling R3)
+
+**Command** (in `linuxdoom-1.10/`; run again on 2026-12-01 America/Los_Angeles, the same 34 hits):
+
+```sh
+grep -n 'gamemode\|gamemission\|\bshareware\b\|\bregistered\b\|\bcommercial\b\|\bretail\b\|pack_tnt\|pack_plut\|indetermined' p_*.c g_game.c
+```
+
+**What it finds.** 34 hits in these files: 5 are comments (p_switch.c:50 and 71, p_user.c:310, p_setup.c:317, g_game.c:1397)
+and 29 are lines that read `gamemode` or a mode name, listed below as 26 rows (g_game.c:458-460 is one condition; p_switch.c:115
+and 118 are one `if`/`else`). No file among them reads `gamemission` (a pack's name is tested only through `pack_tnt` and `pack_plut` at
+g_game.c:459-460). The ruling's scope is `p_*.c` and `g_game.c`. The other files that read `gamemode` (lines matching
+`gamemode` by `grep -c`: d_main.c 23, wi_stuff.c 16, m_menu.c 8, st_stuff.c 6, f_finale.c 4, hu_stuff.c 2, and one each in
+doomstat.c, i_sound.c, r_draw.c and s_sound.c: 63 in all) are start-up, the intermission, the menus, the status bar, the finale, the
+HUD, the sound and the drawing, not play code, and are the session's and the renderer's to list.
+
+**Wire 30 admits registered and retail only** (the constructor refuses the other three modes, `Wire30Stop::GameMode`, J6).
+`GameMode_t` is shareware 0, registered 1, commercial 2, retail 3, indetermined 4 (doomdef.h:38-47); the pack enumeration is
+doom 0, doom2 1, `pack_tnt` 2, `pack_plut` 3 (doomdef.h:49-57), so `gamemode == pack_plut` is true for retail (Q-g_game-458's
+reading: `pack_plut` has the same value as `retail`). "Both" below means the two admitted modes. The mode is a simulation input
+(`actors.game_mode` in DSIM46, ruling R3).
+
+| Site | What the C does | Registered under wire 30 | Retail under wire 30 | Status |
+| --- | --- | --- | --- | --- |
+| p_switch.c:113-119 (`P_InitSwitchList`) | `episode` 1; 2 if registered; 3 if commercial; keeps `alphSwitchList` entries with `episode <=` it (p_switch.c:130, 144-145); retail falls through to episode 1 | 29 pairs: episode 1 plus `SW1BLUE` to `SW1WOOD` (`lines::switch_pairs`) | 19 pairs: the shareware list | handled: genuine SWBLUE/SWBLUER, SWE2/SWE2R, D2BLUE/D2BLUER and SW63/SW63R equal to Rust at every capture; `swmode` and `swmode63` caught on all eight |
+| p_doors.c:575 (`P_InitSlidingDoorFrames`) | Doom II sliding doors only | - | - | not reachable: inside `#if 0` (p_doors.c:557-764, "abandoned to the mists of time"), not compiled; its one call, p_spec.c:1361, is commented out |
+| p_doors.c:721 (`EV_SlidingDoor`) | Doom II only | - | - | not reachable: the same `#if 0`; its call, p_switch.c:343, is commented out |
+| p_user.c:298 (weapon change) | key 3 selects the super shotgun in commercial | false: no substitution | same | handled (same in both): the simulation takes the selection as made (weapons.rs:627-630 is the comment; the code is the `owned(w)` test at 637-639) |
+| p_user.c:314 (weapon change) | plasma and BFG cannot be selected in shareware | true (not shareware); plasma and BFG are never owned under wire 30 (no pickup admitted: doomednums 2004 and 2006 are refused at load, spawning.rs:597; a carried start refuses weapons beyond Episode 1's, carried_start.rs:173-175), so the selection is ignored as `weaponowned` is false | same | handled, and not reachable with proof; wire 31 (the plasma rifle) owns the owned case |
+| p_inter.c:410 (`P_TouchSpecialThing`, `SPR_MEGA`) | the megasphere does nothing outside commercial | - | - | not reachable: `MT_MEGA` (doomednum 83) is not an admitted type and is refused at load (spawning.rs:597; episode1.rs:27-32) |
+| p_enemy.c:1616 (`A_BossDeath` entry) | commercial: map 7, Mancubus and Arachnotron; otherwise by `gameepisode` | false: the non-commercial branch (boss.rs:8-19) | same | handled for the mode (same in both); the episode 2 branch (Cyberdemon, E2M8) is wire 32's (K2): no Cyberdemon is admitted under wire 30 and the simulation has no episode (J12) |
+| p_enemy.c:1708 (`A_BossDeath` victory) | commercial: tags 666 and 667; otherwise by episode | false (boss.rs) | same | handled (same in both); episode 2 is wire 32 |
+| p_enemy.c:1999 (`A_PlayerScream`) | `sfx_pdiehi` in commercial below -50 health | false: always `sfx_pldeth` (lifecycle.rs:1730-1745; wire 25 and later) | same | handled (same in both) |
+| p_setup.c:318 (`P_LoadThings`) | outside commercial the loop ends at the first of ten Doom II types (p_setup.c:318-337) | true: truncation (spawning.rs:23-30, 507-512; wire 25 and later) | same | handled (same in both) |
+| p_setup.c:628 (`P_SetupLevel` lump name) | commercial `MAPxx`, otherwise `E<episode>M<map>` | `ExMy`: the caller parses the map (the simulation takes a `Map`); the harness loads `E2M<map>` (wire30_genuine_tests.rs, `level`) | same | handled by the caller; the session's episode is pull request 5's |
+| p_pspr.c:187 (`P_CheckAmmo`) | plasma preferred unless shareware | plasma never owned (weapons.rs:413-415 is the comment; the Episode 1 policy gives neither plasma, BFG nor the super shotgun) | same | not reachable with proof; wire 31 owns it |
+| p_pspr.c:193 (`P_CheckAmmo`) | super shotgun in commercial | false; never owned | same | handled (same in both) |
+| p_pspr.c:222 (`P_CheckAmmo`) | BFG unless shareware | BFG never owned | same | not reachable with proof |
+| g_game.c:458-468 (`G_DoLoadLevel`; the test is at 458-460) | commercial, `pack_tnt` or `pack_plut` (= 3 = `retail`): `SKY3`, `SKY1` or `SKY2` by map | `skytexture` stays `SKY2` (set by `G_InitNew`, line 1464 on) | `SKY1` (Q-g_game-458) | not reachable in the simulation: `skytexture` is read only by r_data.c, r_plane.c, r_sky.c and g_game.c (grep: no `p_*.c` file), never by play code; owned by pull request 5 (the sky by mode, K2, section 10 step 3); the Rust renderer refuses episode 2 (doom-render lib.rs:323-330) |
+| g_game.c:1012 (`G_SecretExitLevel`) | commercial without MAP31: no secret exit | `secretexit = true` (line_triggers.rs:268-276; use_lines special 51) | same | handled (same in both) |
+| g_game.c:1033 (`G_DoCompleted`) | outside commercial: map 8 -> victory, map 9 -> `didsecret` | - | - | not reachable in the simulation: `G_DoCompleted` is the session's (doom-game); the simulation emits the exit event only; same in both modes; pull request 5 owns Episode 2's chain |
+| g_game.c:1047 (`G_DoCompleted`) | the same test again (victory on map 8) | - | - | as above |
+| g_game.c:1055 (`G_DoCompleted`) | the same again (`didsecret` on map 9) | - | - | as above |
+| g_game.c:1069 (`G_DoCompleted`) | commercial next-map table, otherwise Doom 1's (E2M9 -> E2M6) | - | - | as above (same in both) |
+| g_game.c:1116 (`G_DoCompleted`) | `cpars` in commercial, otherwise `pars[episode][map]` | - | - | as above (same in both) |
+| g_game.c:1154 (`G_WorldDone`) | commercial finales after maps 6, 11, 20, 30, 15, 31 | - | - | as above (session; non-commercial in both) |
+| g_game.c:1389 (`G_InitNew`) | retail: `episode` at most 4 | - | - | not reachable in the simulation (no episode): episode 2 passes in both modes; pull request 5 (`--episode`, K9) |
+| g_game.c:1394 (`G_InitNew`) | shareware: episode 1 only | - | - | as above (shareware is refused at construction anyway) |
+| g_game.c:1411 (`G_InitNew`) | outside commercial the map is clamped to 9 | the constructor refuses a map number outside 1 to 9 (player_monsters.rs:52 and 367, reached through `episode1_v2_with`; read) | same | handled: a refusal where the C would clamp a value the session never gives |
+| g_game.c:1455 (`G_InitNew`) | commercial sky by map, otherwise by episode (`SKY2` for episode 2) | - | - | not reachable in the simulation (renderer only); pull request 5 |
+
+**What the table shows.** No row is a silent difference. Every read either takes the same branch in both admitted modes and the
+simulation follows that branch (handled), or cannot be reached from the simulation (code that is not compiled, a thing or weapon the
+profile does not admit, the session's or the renderer's code), or is the switch list, which the simulation follows per mode and
+proves with genuine items in both. Three rows stand on a refusal of the profile and are re-read when their wire lands: the plasma and BFG rows
+(wire 31), the `A_BossDeath` rows (wire 32), and the level chain and sky rows (pull request 5). Noted although it is not a
+`gamemode` read: the boss death on map 8 reads `gameepisode` (p_enemy.c:1627-1643, 1729); a wire 30 simulation on map 8 follows
+episode 1's rule (boss.rs), which is right for E1M8 and wrong for E2M8 only if a caller loads E2M8 under wire 30; the harness
+asserts map is not 8 (J12).
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.
 
 **Pull request 2, wire 30.** (1) The profile, the `DSIM` version and its independent encoder; (2) ceilings, crushing in `PIT_ChangeSector`, the 30 slots; (3) the stop lines and stasis for plats and ceilings; (4) close and switch doors; (5) plats 10, 21, 14 and 87; (6) floors 19, 102, 37, 58, 59 and 30 with texture heights; (7) lights 13 and 104, the gun line, the -1 line; (8) the load rules of K8; (9) the load probe on the nine maps, as counts; (10) fuzz, mutation, the independent read, documents.
 
-**Pull request 3, wire 31.** (1) Profile and encoder; (2) cells, the plasma rifle, `P_CheckAmmo`; (3) skull keys in the state and the reader; (4) berserk and invulnerability, with the colour map and palette in play; (5) decorations: lists, thing 23, hanging things and their fit; (6) sprites, messages, the status bar; (7) as (10) above.
+**Pull request 3, wire 31.** (1) Profile and encoder; (2) cells, the plasma rifle, `P_CheckAmmo`; (3) skull keys in the state and the reader; (4) berserk and invulnerability, with the colour map and palette in play; (5) decorations: lists, thing 23, hanging things and their fit; (6) sprites, messages, the status bar; (7) as (10) above. **Carried over from wire 30 by the owner's ruling of 2026-12-01 (decision J14):** under wire 31, plats 20 and 22 (`raiseToNearestAndChange`) move from refusing at the blocked step (decision H7) to refusing at the first read of the never-written `low`, as special 14 does under wire 30 (J13): two lines and one genuine item with its planted fault. Wires 23 to 30 keep H7 for them.
 
 **Pull request 4, wire 32.** (1) Profile and encoder, the episode number; (2) floating; (3) the Cacodemon; (4) the Lost Soul: the charge, the slam, the removal, K5's rule; (5) the Cyberdemon, K7, monster rockets; (6) `A_BossDeath`; (7) the nine maps load: the scripts are recorded and compared at the simulation level, the freed-read counts taken, the limits of §7 counted again; (8) as (10) above.
 
