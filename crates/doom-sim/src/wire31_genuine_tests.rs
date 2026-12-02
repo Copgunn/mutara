@@ -752,8 +752,9 @@ fn every_expected_refusal_tic_is_pinned_by_the_genuine_dumps() {
 
 /// `plat20up` (`wire31_goldens.NEW_VARIANTS`, p_plats.c:73, a blocked
 /// `raiseToNearestAndChange` plat kept going up) is caught at its variant's
-/// capture of P20B, P20R and P22B, the capture of the read: the port then runs
-/// whole.
+/// capture, the one after the blocked step: 47 of P20B and 58 of P22B (the
+/// capture kept when the port refuses the read, their `T` rows), 47 of P20R
+/// (refused at 76): the port then runs whole.
 #[test]
 #[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
 fn the_plat20up_fault_is_caught_at_its_variants_captures() {

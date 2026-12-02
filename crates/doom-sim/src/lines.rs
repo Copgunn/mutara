@@ -426,7 +426,8 @@ pub(crate) enum Fault {
     #[cfg(test)]
     Plat20up,
     /// `diedrifle`: the `Died` event names `S_PISTOLDOWN` for the plasma rifle
-    /// (the port before the review fix; P_DropWeapon, p_pspr.c:268-270).
+    /// (the port before the review fix; P_DropWeapon, p_pspr.c:265-270, its
+    /// P_SetPsprite call 267-269).
     #[cfg(test)]
     Diedrifle,
     /// `plasdown`: the plasma rifle's downstate is the pistol's (d_items.c:98).
