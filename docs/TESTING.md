@@ -3837,6 +3837,72 @@ outside the name filters (two expressions matched six mutants in M5a), so report
 mutant that runs a loop forever (`+=` to `*=` on its counter) ends as `TIMEOUT`, which counts as killed
 once the loop is explained.
 
+### Mutation totals
+
+Every cargo-mutants run that an evidence record under `validation/` reports with figures, as of 2026-12-01 (the wire 30 record is the latest). The figures
+are the records' own; nothing was run again for this table.
+
+**The counting rule.** A mutant counts once, and only if it was built and tested (generated minus unviable). For each pull request the table counts one
+run per set of changed lines, the widest complete one; a second pass, a re-run after a fix, a second judge, a CI run repeating a local one and a targeted
+survivor re-run add nothing. Where a record does not say how far two of its runs overlap, only one of them is counted. Faults planted by hand are not counted.
+
+"Caught", "Missed" and "Timed out" are what that run itself reported, before any survivor got a test or a disposition; what happened to each survivor
+is in the record. "Counted" is the part of "Tested" that enters the total.
+
+| Record | Run | Date in the record | Generated | Unviable | Tested | Caught | Missed | Timed out | Counted |
+| --- | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| [M4a](validation/M4A.md#mutation-testing) | run 1, shard 1 (behaviour) | recorded 2026-11-08 | 1,336 | 124 | 1,212 | 1,026 | 182 | 4 | 1,212 |
+| M4a | run 1, shard 2 (reader and encoder) | recorded 2026-11-08 | 444 | 5 | 439 | 330 | 109 | 0 | 439 |
+| M4a | run 1, first attempt, stopped after 22 of the same 1,780 | not stated | - | - | 22 at most | - | - | - | 0 |
+| M4a | run 2 (refusal functions), unique mutations | 2026-11-07 for its first part | 693 | 12 | 681 | 626 | 48 | 7 | 0: it overlaps run 1 and the record does not say by how much |
+| M4a | survivor and timeout re-runs (30, 1 and 7 mutants) | 2026-11-08 | 38 | 0 | 38 | 31 | 0 | 7 | 0 |
+| [M4b](validation/M4B.md#mutation-testing-step-11) | CI, `ce00f06` | 2026-11-13 to 2026-11-14 | 711 | 50 | 661 | 598 | 63 | 0 | 661 |
+| [M4p](validation/M4P.md#mutation-testing) | CI, `c2ae2ac` | not stated | 124 | 26 | 98 | 78 | 20 | 0 | 98 |
+| M4p | CI again, `e1c8c15` | not stated | 124 | 26 | 98 | 87 | 11 | 0 | 0 |
+| [M5a](validation/M5A.md#mutation-testing) | CI, `d69f62f`, shards 1 to 7 | 2026-11-16 to 2026-11-17 | 6,926 | 13 | 6,913 | 6,790 | 117 | 6 | 6,913 |
+| M5a | shard 0, local (the CI shard lost its runner) | 2026-11-16 to 2026-11-17 | 990 | 26 | 964 | 819 | 135 | 10 | 964 |
+| M5a | verification of the survivors, and the 6 and 13 named re-runs | 2026-11-17 | 272, 6, 13 | 0 | 272, 6, 13 | 193, 6, 13 | 64, 0, 0 | 15, 0, 0 | 0 |
+| [M5b](validation/M5B.md#step-11-mutation-testing) | run 1, `334cd4b` (15 CI shards, shard 3 local) | 2026-11-17 | 1,109 | 67 | 1,042 | 850 | 185 | 7 | 0 |
+| M5b | run 2, `3e8865b` | 2026-11-17 | 1,237 | 75 | 1,162 | 1,140 | 22 | 0 (8 hidden) | 0 |
+| M5b | run 3, `8d167c9` | 2026-11-17 | 1,237 | 75 | 1,162 | 1,152 | 10 | 0 (8 hidden) | 0 |
+| M5b | run 4, `d5a4c4a` | 2026-11-17 | 1,246 | 76 | 1,170 | 1,154 | 10 | 6 | 1,170 |
+| [M5c](validation/M5C.md#step-10-mutation-testing) | first run, `216f976` (two shards cut off) | not stated | 899 outcomes | 99 | 800 | 723 | 74 | 3 | 0 |
+| M5c | final run, `a8abf0c` | not stated | 999 | 103 | 896 | 865 | 28 | 3 | 896 |
+| M5c | confirming run, `937cf9d` | not stated | 999 | 103 | 896 | 879 | 14 | 3 | 0 |
+| [M5d](validation/M5D.md#mutation-runs) | CI, `e25388d` and `cdb11cc` (counts not read) | not stated | - | - | - | - | - | - | 0 |
+| M5d | local, `doom-play` and `doom-game`, run 1, `e25388d` | not stated | 327 | 13 | 314 | 194 | 118 | 2 | 0 |
+| M5d | the same, run 2, `cdb11cc` (test harness excluded) | not stated | 206 | 12 | 194 | 182 | 12 | 0 | 0 |
+| M5d | CI, `47cdd02` (`doom-game`) | not stated | 37 | 0 | 37 | 36 | 1 | 0 | 37 |
+| [M5d](validation/M5D.md#the-local-mutation-run-on-doom-play) | local, `doom-play`, first run, `c9f54ee` | 2026-11-20 | 561 | 30 | 531 | 463 | 61 | 7 | 0 |
+| M5d | local, `doom-play`, second run, `3868b2c` | 2026-11-20 | 591 | 32 | 559 | 521 | 31 | 7 | 559 |
+| M5d | `closing.rs` alone, `08946d5` | not stated | 47 | 1 | 46 | 46 | 0 | 0 | 0 |
+| [M6a part 2](validation/M6A.md#11-mutation-testing-of-part-2s-changed-lines-cargo-mutants-2710) | CI, `9e3734ae` | not stated | 706 | 83 | 623 | 496 | 119 | 8 | 0 |
+| M6a part 2 | the 93 `doom-render` and `doom-sound` misses with `doom-game`'s tests | not stated | 97 | 0 | 97 | 72 | 25 | 0 | 0 |
+| M6a part 2 | local, `doom-play`, `9e3734ae` | 2026-11-24 | 114 | 1 | 113 | 94 | 19 | 0 | 0 |
+| M6a part 2 | the final code, four crates (section 11.1) | 2026-11-25 | 826 | 84 | 742 | 717 | 19 | 6 | 742 |
+| M6a part 2 | one file again, `15722ee7` | 2026-11-25 | 47 | 14 | 33 | 32 | 1 | 0 | 0 |
+| [Wire 27](validation/WIRE27.md#9-mutation-testing-cargo-mutants-2710-nextest--j-1) | scope 1, all of `intercept_vector.rs` | recorded 2026-11-24 | 63 | 1 | 62 | 61 | 1 | 0 | 62 |
+| Wire 27 | scope 2, the other changed lines of `doom-sim` | recorded 2026-11-24 | 101 | 21 | 80 | 79 | 1 | 0 | 80 |
+| Wire 27 | scope 3, the lines of ruling S1 | recorded 2026-11-24 | 7 | 1 | 6 | 6 | 0 | 0 | 0: part of it is in the file of scope 1 |
+| [Wire 28](validation/WIRE28.md#9-mutation-testing) | `doom-sim`, `doom-game` and `doom-play`, each with its own tests | 2026-11-25 and 2026-11-26 | 256 | 40 | 216 | 201 | 15 | 0 | 216 |
+| Wire 28 | the 11 and 4 survivors again; 3 named mutants again | 2026-11-25 and 2026-11-26 | 18 | 0 | 18 | 10 | 8 | 0 | 0 |
+| Wire 28 | the lines changed by the rulings (`doom-sim` 2, `doom-game` 4) | 2026-11-26 | 6 | 0 | 6 | 6 | 0 | 0 | 6 |
+| [Audit 1](validation/AUDIT1.md#9-cross-crate-mutation-testing-in-ci) | the workflow's self-test, the same 2 mutants judged two ways | recorded 2026-11-26 | 2 | 0 | 2 | 1, then 2 | 1, then 0 | 0 | 0: existing lines, and the self-test repeats on every labelled run |
+| [Wire 29](validation/WIRE29.md#12-mutation-testing) | all five crates and their increments, each with its own tests | final runs 2026-11-28 | 873 | 110 | 763 | 607 | 146 | 10 | 763 |
+| Wire 29 | the second judge (`doom-game`'s tests) and the survivor re-runs | final runs 2026-11-28 | - | - | - | - | - | - | 0 |
+| [Wire 30](validation/WIRE30.md#8-mutation-testing) | pass 1, the wire 30 diff | recorded 2026-11-30 to 2026-12-01 | 721 | 36 | 685 | 542 | 143 | 0 | 685 |
+| Wire 30 | pass 2, CI's judging set, re-run V1, run R2 | recorded 2026-11-30 to 2026-12-01 | 143, 104, 105, 2 | 0 | 143, 104, 105, 2 | 39, 16, 69, 0 | 104, 88, 36, 2 | 0 | 0 |
+| Wire 30 | run R1, the review-fix diff | recorded 2026-11-30 to 2026-12-01 | 54 | 3 | 51 | 49 | 2 | 0 | 51 |
+| **Total counted** | | | **16,304** | **750** | **15,554** | | | | **15,554** |
+
+The total row sums the counted rows only: 16,304 generated, 750 unviable, **15,554 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
+(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736.
+
+**What the total is and is not.** It is a floor from the records, not a census. Left out although tested: M4a's run 2 where it reaches past run 1, the
+test-harness mutants of M5d's first local run, wire 27's scope 3 and the two CI runs of M5d whose counts were never read. In the other direction,
+`--in-diff` can pick up an unchanged line beside a changed one, so a later pull request may have tested a few mutants that an earlier one already had; the
+records do not say how many. The README therefore says "more than 15,000", which leaves 554 for that. No two records gave figures that contradict each other.
+
 ## Whole-level simulation-only timing
 
 The M4a H12 developer caller `player_level_advance` uses the same public setup
