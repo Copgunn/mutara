@@ -1089,7 +1089,15 @@ Written on 2026-12-02 (America/Los_Angeles) at the start of pull request 3 (wire
 | 7 | Carried over (J14): under wire 31 plats 20 and 22 refuse at the first read of the never-written `low` | one new genuine item with its planted fault; wires 23 to 30 keep H7 |
 | 8 | Fuzz for the new reader, mutation testing in two passes, the independent read, the documents (the quirk rows, the roadmap's stricter-rule list, the `gamemode` census rows that wire 31 owns) and the record `docs/validation/WIRE31.md` | the record's figures from a fresh work folder at the final code |
 
-**Choices taken (L).** None yet.
+**Choices taken (L).**
+
+**L1. What the `DSIM` 47 reader checks of a wire 31 thing before its step.**
+- *C:* each of the 35 new thing types is spawned by `P_SpawnMapThing` with its `mobjinfo` record (p_mobj.c:708-797, 480-534): a pickup at its floor in its spawn state, a hanging decoration (`MF_SPAWNCEILING`, info.c) at `ceilingz - height` (p_mobj.c:778-781, 524-525), thing 23 removed at its first state change (S_NULL, p_mobj.c:62-66), and the plasma ball (`MT_PLASMA`, info.c) is fired by `A_FirePlasma` (p_pspr.c:578-589).
+- *Original:* every field of these actors follows from those rules.
+- *Port:* at step 1 the reader admits such an actor by its type and by a state on its spawn or death chain (`things::reader_admits`), counts the eight pickups and the 27 decorations in the frame's bounds (`Episode1Bounds::from_thing_records_wire31`) and invulnerability and berserk among the counted items, but does not yet apply a pickup's or a decoration's field rules (height, flags, tics, `z`) to them: the existing rules name the Episode 1 types only. Steps 2 to 5 add those rules with each thing's role, without changing the format.
+- *Why:* the field rules belong with the behaviour that sets the fields (the pickup, the hanging thing's `P_ZMovement`); written now they would be guesses the steps rewrite. The simulation refuses every such thing at load meanwhile (`Wire31Pending::Thing`), so no capture of the port carries one; only genuine-encoded captures do.
+- *Evidence:* run, local (not committed): all 2,648 genuine-encoded `DSIM` 47 captures of the 13 items are read; Rust-only `wire31_tests` cover the reader's own rules.
+- *Sign-off:* pending.
 
 ## 10. Step plan and size
 
