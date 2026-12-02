@@ -410,7 +410,7 @@ now). The owner ruled on its name and plan on 2026-11-29 (K1 to K12, in the
 [investigation note](M7A_REFERENCE_INVESTIGATION.md#rulings)). **Phase 1**, the investigation (merged as PR #97), is
 written. **Wire 30**, lines and movers, is built on the draft [PR #98](https://github.com/Copgunn/mutara/pull/98) and is not
 merged: the 23 line specials Episode 2 uses that no earlier wire admitted, the three load rules of K8 and the game mode as
-a simulation input, compared with the genuine engine on synthetic items ([support](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers);
+a simulation input, compared with the genuine engine on synthetic items ([support](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers), [evidence](validation/WIRE30.md);
 the choices it took without a ruling wait for the owner's sign-off, J1 to J23 in the note). No Episode 2 map loads yet:
 the thing types and the monsters are wires 31 and 32, and the session is a fifth pull request.
 
@@ -727,7 +727,7 @@ The entries marked merged below are done; they keep their place here because thi
   crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor
   types with texture heights, two light types, the gun line and the -1 line; the three load rules of K8; registered and
   retail as a simulation input. Built and compared with the genuine engine on synthetic items, with planted faults, a load
-  probe of the nine maps, a fuzz target and an independent review ([rule](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers)).
+  probe of the nine maps, a fuzz target and an independent review ([rule](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers), [evidence](validation/WIRE30.md)).
   Not done, by design: no Episode 2 map loads (things and monsters are wires 31 and 32); states the original leaves
   undefined are refuse-the-tic stops, not its behaviour (the 31st plat, the 17th button, a floor 37 with no model, a floor 30
   whose pressed switch changes the destination, a blocked plat 14); the runtime sidedef textures a switch changes are not in

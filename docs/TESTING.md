@@ -3634,7 +3634,7 @@ python3 -I tools/local/episode2_census.py --iwad IWAD --admission target/release
 
 ### Wire 30: Episode 2's line specials against the genuine engine
 
-The genuine-engine tools and Rust tests of wire 30 ([draft PR #98](https://github.com/Copgunn/mutara/pull/98)). Each tool writes its goldens without
+The genuine-engine tools and Rust tests of wire 30 ([draft PR #98](https://github.com/Copgunn/mutara/pull/98); the figures are in the [wire 30 record](validation/WIRE30.md)). Each tool writes its goldens without
 `--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers.
 
 ```sh
@@ -3669,7 +3669,7 @@ WIRE30_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-sim --locked wire30_genuine 
 - **Mutation** (local, one heavy job): a worktree on the Linux disk, `git diff 6cab0a3f HEAD -- crates/doom-sim > MUTANTS.patch`, then
   `cargo mutants --test-tool nextest -p doom-sim --in-place --in-diff ../MUTANTS.patch --timeout 400 --build-timeout 900 --output OUT -- --lib --run-ignored all`
   (do not pass `-j`; `WIRE30_INPUTS` set; `CARGO_PROFILE_DEV_DEBUG=0`; a filter after `--`, `-E 'test(/wire30|episode2|wire_30/)'`, makes a first, cheaper pass).
-  The tiers and results of the run are in the wire 30 record.
+  The tiers and results of the run are in the [wire 30 record](validation/WIRE30.md#8-mutation-testing).
 - **The animation** (`docs/media/wire30-crushb-side-by-side.svg`, item CRUSHB, genuine engine beside Rust, state numbers only): `python3 tools/media/wire30_readme_recording.py --work DIR`
   writes it and `--check` regenerates it under `--work` (outside the repository) and compares; it needs a C compiler and builds the example `wire30_item_run`.
 - **Instruction counts**: unchanged ([Advance benchmarks](#advance-benchmarks-m4p)); the data on wire 30's drift and the open question of the gate's policy are decision J22 in the

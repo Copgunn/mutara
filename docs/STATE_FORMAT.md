@@ -2620,7 +2620,8 @@ built only by the wire 29 level-start constructor (`original_player_episode1_v7_
 
 ## DSIM v46 — wire 30: Episode 2's line specials and movers
 
-`PlayerMonstersEpisode2V1` captures are version 46 (wire 30, [rule](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers)).
+`PlayerMonstersEpisode2V1` captures are version 46 (wire 30, [rule](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers),
+[evidence](validation/WIRE30.md)).
 **The layout is the DSIM45 layout field for field, plus the fields below; nothing is removed or reordered.** The field count is N plus 2
 (`actors.game_mode`, `map.texture_heights`) plus the new fields of each plat, floor and ceiling record, so every offset after the first new
 field moves. The independent encoder's header (`tools/reference/level_snapshot_wire30.py`) is the line-by-line account.

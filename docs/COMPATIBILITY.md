@@ -4083,7 +4083,7 @@ skipped the cap (p_inter.c:836-842) in `strike_player`, where the genuine engine
 **Status: implemented on [PR #98](https://github.com/Copgunn/mutara/pull/98) (draft, 2026-12-01, not merged).**
 `PlayerMonstersEpisode2V1` (30, `DSIM` 46, constructor `original_player_episode2_v1_level_at`, reader `Diagnostic::decode_episode2_v1`) is wire 29
 in every respect except the rules below. Wires 1 to 29 and `DSIM` 42 to 45 are unchanged; the existing files that gained a match arm for the new
-`SectorThinker::Ceiling` (no assertion changed) and the old-wire edits are listed in the wire 30 record. It carries the owner's rulings K1 to K12, D1 to D3, R1 to R6 and D7
+`SectorThinker::Ceiling` (no assertion changed) and the old-wire edits are listed in the [wire 30 record](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts). It carries the owner's rulings K1 to K12, D1 to D3, R1 to R6 and D7
 ([note](M7A_REFERENCE_INVESTIGATION.md#rulings)); the choices taken without a ruling, for sign-off, are J1 to J23 in the
 [note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23), which also holds the
 [`gamemode` census](M7A_REFERENCE_INVESTIGATION.md#the-gamemode-census-ruling-r3). The C facts are in the [M7a note](M7A_REFERENCE_INVESTIGATION.md).
@@ -4107,7 +4107,7 @@ in every respect except the rules below. Wires 1 to 29 and `DSIM` 42 to 45 are u
 - **Followed beyond the old limits (not refusals):** a map with linedef flag bits 9 to 15; a map with more than 16 reusable switch lines; a teleport onto a landing in a sector that does not fit; a switch texture only in Episode 2's list.
 - **Not admitted:** no Episode 2 map loads (the thing types of wire 31 and the monsters of wire 32); the Rust renderer and the session refuse episode 2 (pull request 5). The simulation has a map number and no episode (J12): the harness plays maps 1 to 7 and 9.
 - **Formats:** [DSIM46](STATE_FORMAT.md#dsim-v46--wire-30-episode-2s-line-specials-and-movers). The independent encoder is `tools/reference/level_snapshot_wire30.py`; the reader is fuzzed (`wire30_dsim46`).
-- **Evidence and its limits:** genuine-engine items, planted faults, the load probe, fuzzing and the independent review are in the wire 30 record; every item is synthetic. Rust-only: the 31st plat and ceiling, `LineBuffer`, a floor 30 at the height domain. Not covered: shareware and commercial, a real Episode 2 map's play, the Episode 2 session, the sky.
+- **Evidence and its limits:** genuine-engine items, planted faults, the load probe, fuzzing and the independent review are in the [wire 30 record](validation/WIRE30.md); every item is synthetic. Rust-only: the 31st plat and ceiling, `LineBuffer`, a floor 30 at the height domain. Not covered: shareware and commercial, a real Episode 2 map's play, the Episode 2 session, the sky.
 
 ## Known gap: THING loading stops at the first Doom II type outside commercial mode
 
