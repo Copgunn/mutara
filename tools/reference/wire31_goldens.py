@@ -95,7 +95,7 @@ NEW_VARIANTS = {
     'nopush': G.v('p_map.c', 550, 'if (thing->z+thing->height > thing->ceilingz)', 'if (0)', ['HANGFALL', 'HANGCRSH'],
                   'P_ThingHeightClip never pushes a thing off the floor down under the ceiling'),
     'spawnfit': G.v('p_mobj.c', 525, 'mobj->z = mobj->ceilingz - mobj->info->height;',
-                    'mobj->z = mobj->ceilingz - mobj->info->height; if (mobj->z < mobj->floorz) mobj->z = mobj->floorz;',
+                    '{ mobj->z = mobj->ceilingz - mobj->info->height; if (mobj->z < mobj->floorz) mobj->z = mobj->floorz; }',
                     ['HANGLOW'], 'a ceiling spawn is kept above the floor'),
     'misspass': G.v('p_map.c', 319, 'return !(thing->flags & MF_SOLID);', 'return true;', ['HANGSHOT'],
                     'a missile passes every thing that is not shootable'),
