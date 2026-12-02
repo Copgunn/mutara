@@ -25,7 +25,9 @@ and the evil grin under the inverse colour map, with a hanging and an animated f
 view (st_stuff.c:772-910, r_things.c:578-592, 716-736, r_plane.c:398-404); the berserk tint over its palette steps
 with a damage flash on top, a bonus hidden under it and shown after it, and the radiation suit (st_stuff.c:1000-1040);
 the eight pickup messages in one walk (p_inter.c:447-635). Step 7 (decision J14): an S1 20 and a W1 22 plat blocked on
-its way up, the 20 also parked by a WR 89 and restarted by a WR 87 (p_plats.c:52-129, 185-195, 258-286). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
+its way up, the 20 also parked by a WR 89 and restarted by a WR 87 (p_plats.c:52-129, 185-195, 258-286). Review fixes:
+a player killed on a 20-damage floor with the plasma rifle ready (P_DropWeapon sets its downstate, p_inter.c:707,
+p_pspr.c:265-270, d_items.c:98). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
 721 are Doom II's sliding doors), so every step 5 item is registered.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
@@ -138,6 +140,12 @@ def inv_hit():
 def ber_die():
     """BERDIE: berserk at x 32, the light visor at 64, then a 20-damage strip (special 16) from x 96."""
     return WAD.corridor('berdie', [(32, 0, WAD.E, WAD.BERSERK), (64, 0, WAD.E, LIGHTAMP)],
+                        extra=lambda p, s: WAD.hall(p, 'PIT', 96, 256, -64, 64, special=16, fpic='NUKAGE1'), length=96)
+
+
+def plas_die():
+    """PLASDIE: BERDIE's corridor with the plasma rifle at x 32 and nothing else."""
+    return WAD.corridor('plasdie', [(32, 0, WAD.E, WAD.PLASMA)],
                         extra=lambda p, s: WAD.hall(p, 'PIT', 96, 256, -64, 64, special=16, fpic='NUKAGE1'), length=96)
 
 
@@ -314,7 +322,8 @@ ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}, 'w31k': {'E2M1': key_lock
                   'E2M6': all_27},
          'w31v': {'E2M1': god_vis, 'E2M2': ber_vis, 'E2M3': msg_vis, 'E2M4': plas_vis},
          'w31j': {'E2M1': lambda: plat20('plat20', True), 'E2M2': lambda: plat20('plat22', False)},
-         'w31c': {'E2M1': carry1, 'E2M2': lambda: WAD.corridor('carry2', [], length=256)}}
+         'w31c': {'E2M1': carry1, 'E2M2': lambda: WAD.corridor('carry2', [], length=256)},
+         'w31f': {'E2M1': plas_die}}
 # The rifle picked up and raised; fire held past the 40th shot (40 x 3 tics); the pistol up; the cell; fire held past
 # the 20th; the pistol up; the second rifle; key 2, key 6.
 DRY = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
@@ -391,6 +400,8 @@ ITEMS = {
                      'a WR 87: its down step reads low; registered'),
     'P22B': WAD.item('w31j', 2, ['cmd 10 -25 0 0 0', 'idle 80'], 'a W1 22 plat blocked by a barrel turns down toward its '
                      'never-written low; retail', mode='retail'),
+    'PLASDIE': WAD.item('w31f', 1, DIE, 'a player killed on a 20-damage floor with the plasma rifle ready: the psprite '
+                        'at S_PLASMADOWN; registered'),
 }
 
 # Step 6's rendered items (tools/reference/wire31_frames.py), kept out of ITEMS so that wire31_goldens.py's items are
