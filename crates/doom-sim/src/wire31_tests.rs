@@ -180,7 +180,8 @@ fn dsim47_is_dsim46_with_the_fixed_colormap() {
 }
 
 /// The DSIM47 reader's own rules: `fixed_colormap` is present, one byte, 0, 1 or
-/// 32, 32 only with invulnerability and 1 only with the light visor; the
+/// 32, 32 only with invulnerability and 1 only with the light visor (the exact
+/// rule: `the_colour_map_is_the_function_of_the_powers_the_think_saw`); the
 /// invulnerability counter is at most INVULNTICS and strength any nonnegative
 /// count; a skull key may be owned; the messages 31 to 38 exist and 39 does not;
 /// and the plasma rifle needs its ownership bit when ready. A DSIM46 frame
@@ -321,6 +322,102 @@ fn the_colormap_follows_the_powers_after_the_countdown() {
             assert_eq!(read47(&f), Ok(47));
         }
     }
+}
+
+/// The DSIM47 reader's colour map rule (decision L6, finding 3 of the review):
+/// the map is `things::fixed_colormap` of the counters the last live think saw
+/// (p_user.c:362-383). Refused: 32 with invulnerability 100 (unlit), 1 with
+/// invulnerability 500 (32), 1 with the visor at 100 (unlit) and 0 with
+/// invulnerability 500. Read: a counter at `INVULNTICS` or `INFRATICS` is a
+/// pickup after the think (p_tick.c:150-152, p_inter.c:294-298, 307-311), the map
+/// that of any smaller count. A dead player (a visor, then a 20-damage floor)
+/// keeps the map of its last live think (p_user.c:258-262) and holds no
+/// invulnerability.
+#[test]
+fn the_colour_map_is_the_function_of_the_powers_the_think_saw() {
+    let (s, _) = level(true, &[]);
+    let f = fields(&s.expect("wire 31 loads"));
+    let set = |f: &Fields, fixed: u8, pw0: i32, pw5: i32| {
+        let f = with(f, FIXED, vec![fixed]);
+        let f = with(&f, "original_player.0.powers.0", pw0.to_le_bytes().to_vec());
+        read47(&with(
+            &f,
+            "original_player.0.powers.5",
+            pw5.to_le_bytes().to_vec(),
+        ))
+    };
+    let refused = Err(DiagnosticError::Identity);
+    for (fixed, pw0, pw5, want) in [
+        (32, 100, 0, refused),
+        (1, 500, 0, refused),
+        (1, 0, 100, refused),
+        (0, 500, 0, refused),
+        (32, 8, 0, Ok(47)),
+        (0, 8, 0, refused),
+        (0, 7, 0, Ok(47)),
+        (0, 1050, 0, Ok(47)),
+        (32, 1050, 0, Ok(47)),
+        (1, 1050, 4000, Ok(47)),
+        (1, 1050, 0, refused),
+        (0, 0, 4200, Ok(47)),
+        (1, 0, 4200, Ok(47)),
+        (32, 0, 4200, refused),
+        (32, 1050, 4200, Ok(47)),
+    ] {
+        assert_eq!(set(&f, fixed, pw0, pw5), want, "{fixed} {pw0} {pw5}");
+    }
+    let (x, y) = start();
+    let lmp = reference("m4a_scripts/PLATS1.lmp");
+    let (h, _) = demo::parse_demo_episode1_v4(&lmp, 1).expect("PLATS1");
+    let mut s = Simulation::original_player_episode2_v2_level_at(
+        map_special(&[[x, y, 0, 2045, 7]], Some(16)),
+        1,
+        Skill::Medium,
+        h.parameters,
+        textures(),
+        GameMode::Registered,
+        MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
+    )
+    .expect("loads");
+    let nudge = TicCommand {
+        forward: 1,
+        ..TicCommand::default()
+    };
+    s.advance([
+        nudge,
+        TicCommand::default(),
+        TicCommand::default(),
+        TicCommand::default(),
+    ])
+    .expect("the pickup tic");
+    let f = fields(&s);
+    assert_eq!(
+        (value(&f, FIXED), int(&f, "original_player.0.powers.5")),
+        (&[0][..], 4200)
+    );
+    assert_eq!(read47(&f), Ok(47), "the pickup tic: the think saw no visor");
+    let mut dead = 0;
+    for _ in 0..300 {
+        s.advance([TicCommand::default(); 4]).expect("a tic");
+        let f = fields(&s);
+        assert_eq!(read47(&f), Ok(47), "tic {}", s.tic());
+        if value(&f, "original_player.0.state") == [1] {
+            let pw5 = int(&f, "original_player.0.powers.5");
+            assert_eq!(value(&f, FIXED), [1], "the visor lit at death");
+            assert_eq!(set(&f, 0, 0, pw5), refused, "a dead player's map changed");
+            assert_eq!(set(&f, 1, 1, pw5), refused, "a dead invulnerable player");
+            assert_eq!(
+                set(&f, 32, 1050, pw5),
+                refused,
+                "a dead invulnerable player"
+            );
+            assert_eq!(set(&f, 0, 0, 4200), Ok(47), "a visor taken before death");
+            dead += 1;
+        }
+    }
+    assert!(dead > 100, "{dead} dead captures");
 }
 
 /// Every wire 31 thing loads under wire 31 since step 5 (the 27 decorations
