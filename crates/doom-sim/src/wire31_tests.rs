@@ -497,3 +497,53 @@ fn the_dsim47_reader_holds_the_cells_the_rifle_and_the_ball() {
     );
     assert!(Diagnostic::decode_episode2_v1(&as46(&f), DiagnosticLimits::default()).is_err());
 }
+
+/// Step 3's DSIM47 rules (decisions L1, L3): the skull keys 40, 39 and 38
+/// (`MF_SPECIAL|MF_NOTDMATCH`, info.c:2408-2482) are read under the pickup rules
+/// of their roles: the keycards' spawn loop of two 10-tic states (info.c:970-975),
+/// seen on every capture of 25 idle tics; another state or the flags without
+/// `MF_NOTDMATCH` are refused, and the DSIM46 reader refuses the frame.
+#[test]
+fn the_dsim47_reader_holds_the_skull_keys() {
+    let at = |kind: i16, x: i16| [x, 0, 0, kind, 7];
+    let (s, _) = level(true, &[at(40, 64), at(39, 96), at(38, 128)]);
+    let mut s = s.expect("the skull keys load");
+    let state = |s: OriginalState| s.ordinal().to_le_bytes().to_vec();
+    let f = fields(&s);
+    assert_eq!(read47(&f), Ok(47));
+    for (ty, other) in [
+        (OriginalActorType::MT_MISC9, OriginalState::S_YSKULL),
+        (OriginalActorType::MT_MISC7, OriginalState::S_RSKULL),
+        (OriginalActorType::MT_MISC8, OriginalState::S_BKEY),
+    ] {
+        let prefix = actor_of(&f, ty).expect("placed");
+        assert!(read47(&with(&f, &format!("{prefix}.state"), state(other))).is_err());
+        let flags = format!("{prefix}.flags");
+        assert!(
+            read47(&with(&f, &flags, 1_u32.to_le_bytes().to_vec())).is_err(),
+            "{ty:?} without MF_NOTDMATCH"
+        );
+    }
+    assert!(Diagnostic::decode_episode2_v1(&as46(&f), DiagnosticLimits::default()).is_err());
+    let mut seen = Vec::new();
+    for _ in 0..25 {
+        s.advance([TicCommand::default(); 4]).expect("a tic");
+        let f = fields(&s);
+        assert_eq!(read47(&f), Ok(47), "tic {}", s.tic());
+        for ty in [
+            OriginalActorType::MT_MISC9,
+            OriginalActorType::MT_MISC7,
+            OriginalActorType::MT_MISC8,
+        ] {
+            let path = format!("{}.state", actor_of(&f, ty).expect("placed"));
+            seen.push(f.iter().find(|(p, _)| *p == path).expect("state").1.clone());
+        }
+    }
+    for second in [
+        OriginalState::S_BSKULL2,
+        OriginalState::S_YSKULL2,
+        OriginalState::S_RSKULL2,
+    ] {
+        assert!(seen.contains(&state(second)), "{second:?}");
+    }
+}

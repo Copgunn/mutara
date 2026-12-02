@@ -435,3 +435,24 @@ fn the_dry_rifle_faults_are_caught_at_their_variants_captures() {
         (Fault::Packcell, "packcell", "PLASPACK"),
     ]);
 }
+
+/// Step 3's skull-key variants (`e2_goldens.py`, `wire31_goldens.py`): `skulldoor`
+/// on KEYSKULL (p_doors.c:376, the blue lock tests the card twice: the skull
+/// does not open the DR 26 door), `skull27` on KEYLOCK (p_doors.c:390, the
+/// yellow lock likewise), `skull28` on KEYLOCK and KEYRED (p_doors.c:403, the red
+/// lock likewise: DR 28 and D1 33) and `heldskull` on both (p_inter.c:446, 462: a
+/// blue or red skull already held assigns its message). KEYBOTH's `keybox`
+/// (st_stuff.c:957) differs in the frames only and is step 6's.
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn the_skull_key_faults_are_caught_at_their_variants_captures() {
+    use crate::lines::Fault;
+    faults_caught(&[
+        (Fault::Skulldoor, "skulldoor", "KEYSKULL"),
+        (Fault::Skull27, "skull27", "KEYLOCK"),
+        (Fault::Skull28, "skull28", "KEYLOCK"),
+        (Fault::Skull28, "skull28", "KEYRED"),
+        (Fault::Heldskull, "heldskull", "KEYLOCK"),
+        (Fault::Heldskull, "heldskull", "KEYRED"),
+    ]);
+}
