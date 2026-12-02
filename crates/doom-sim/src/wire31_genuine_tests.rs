@@ -24,7 +24,9 @@
 //!
 //! **This step.** Step 2 built the cells and the plasma rifle: PLASFIRE,
 //! PLASOUT, PLASKEY, CELLS2, CELLS4, CELLS0, PLASDRY and PLASDRYR run whole and
-//! equal the genuine engine at every capture. Every other item's map places a thing a later step
+//! equal the genuine engine at every capture, and each of their variants'
+//! faults, planted in the port (`lines::Fault`, test builds only), is caught at
+//! the variant's capture. Every other item's map places a thing a later step
 //! builds, so its load is refused ([`Wire31Pending::Thing`], lump order);
 //! [`EXPECTED`] pins each item's end, and the later steps of the wire move each
 //! end forward.
@@ -362,3 +364,60 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
     );
 }
 
+/// With each planted fault of `faults` (fault, variant, item), the port first
+/// differs from the genuine engine at the variant's `V` row capture of its item,
+/// runs whole, and there equals the variant's DSIM47 capture.
+fn faults_caught(faults: &[(crate::lines::Fault, &str, &str)]) {
+    let (items, variants) = golden();
+    for &(fault, name, item) in faults {
+        let (_, _, _, k, d) = variants
+            .iter()
+            .find(|v| v.0 == name && v.1 == item)
+            .unwrap_or_else(|| panic!("the {name} row of {item}"));
+        let k = k.expect("a differing capture");
+        let it = items.iter().find(|i| i.name == item).expect(item);
+        let (end, digests, difference) = crate::lines::with_fault(fault, || play(it));
+        assert_eq!(end, End::Whole, "{name}: no refusal");
+        assert_eq!(difference, Some(k), "{name}: first differing capture");
+        assert_eq!(digests[k], *d, "{name}: the variant's capture");
+        eprintln!("planted {name}: {item} caught at capture {k}");
+    }
+}
+
+/// The Phase 1 variants of the plasma rifle and the cells (`e2_goldens.py`):
+/// `plasflash` (p_pspr.c:586, no flash draw), `plasdmg` (info.c:2012, damage 4),
+/// `plasfirst` (p_pspr.c:187, `P_CheckAmmo` never chooses the rifle), `key6`
+/// (p_user.c:314, key 6 ignored), `cellclip` (p_inter.c:59, a cell clip of 10),
+/// `celldbl` (p_inter.c:96, Nightmare not doubling) and `babydbl` (p_inter.c:95,
+/// skill 0 not doubling).
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn the_plasma_and_cell_faults_are_caught_at_their_variants_captures() {
+    use crate::lines::Fault;
+    faults_caught(&[
+        (Fault::Plasflash, "plasflash", "PLASFIRE"),
+        (Fault::Plasdmg, "plasdmg", "PLASFIRE"),
+        (Fault::Plasfirst, "plasfirst", "PLASOUT"),
+        (Fault::Key6, "key6", "PLASKEY"),
+        (Fault::Cellclip, "cellclip", "CELLS2"),
+        (Fault::Celldbl, "celldbl", "CELLS4"),
+        (Fault::Babydbl, "babydbl", "CELLS0"),
+    ]);
+}
+
+/// Step 2's variants on PLASDRY (`wire31_goldens.py`): `nodown` (p_pspr.c:235,
+/// `P_CheckAmmo` without the down state: the dry rifle is not lowered at once),
+/// `cellsw` (p_inter.c:142, the cell switch from the fist only: no switch to the
+/// rifle on the cell picked up with the pistol ready) and `gaveammo`
+/// (p_inter.c:219, a rifle already owned refused although it gave cells: the
+/// second rifle stays on the floor and gives no switch).
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn the_dry_rifle_faults_are_caught_at_their_variants_captures() {
+    use crate::lines::Fault;
+    faults_caught(&[
+        (Fault::Nodown, "nodown", "PLASDRY"),
+        (Fault::Cellsw, "cellsw", "PLASDRY"),
+        (Fault::Gaveammo, "gaveammo", "PLASDRY"),
+    ]);
+}
