@@ -619,6 +619,9 @@ jobs:
     # gated metrics (instructions outside libc and ld.so, malloc/realloc/memcpy call
     # counts) do not depend on the runner's CPU. Not a required check unless the owner
     # makes it one; see docs/TESTING.md#advance-benchmarks-m4p.
+    # Decision J22 (2026-12-01): the examples are built with one codegen unit, so that where
+    # rustc places code is not measured; the tool refuses any other build. This is the gate's
+    # binary, not the shipped one (the release profile's default is 16 units).
     name: Simulation instruction counts
     runs-on: ubuntu-latest
     timeout-minutes: 40
@@ -639,6 +642,8 @@ jobs:
           valgrind --version
       - name: Build the release examples with the pinned Rust
         if: env.DOCS_ONLY != 'true'
+        env:
+          CARGO_PROFILE_RELEASE_CODEGEN_UNITS: "1"
         run: cargo +1.85.0 build -p doom-sim --examples --release --locked
       - name: Callgrind instruction counts against the committed baseline
         if: env.DOCS_ONLY != 'true'

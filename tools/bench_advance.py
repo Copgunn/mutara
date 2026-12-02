@@ -7,6 +7,10 @@ Both modes use release examples built by
 
     cargo build -p doom-sim --examples --release --locked
 
+and `ir` only accepts a build made with one code-generation unit (decision J22):
+
+    CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1 cargo +1.85.0 build -p doom-sim --examples --release --locked
+
 Build into a target directory on the Linux disk (ext4, for example ~/scratch)
 and never run from /mnt/* (decision P7).  Output is counts, timings,
 instruction counts and digests only: no IWAD content is read except DEMO1's
@@ -17,14 +21,16 @@ timing  Local, needs an IWAD copy.  Runs `player_level_advance --policy episode1
         rotated order, N repetitions, behind an idle gate; every final digest and
         admitted-tic count must equal the recorded one.
 ir      CI-safe, no IWAD.  Callgrind instruction counts for a fixed workload set,
-        compared with tests/reference/m4p_ir_baseline.json.
+        compared with tests/reference/m7a_ir_baseline_cgu1.json (one codegen unit, J22;
+        m4p_ir_baseline.json is the 16-unit baseline it replaced, kept as history).
 
 Commands and the meaning of the metrics: docs/TESTING.md (benchmarks) and
-docs/M4P_REFERENCE_INVESTIGATION.md (P6, P7).
+docs/M4P_REFERENCE_INVESTIGATION.md (P6, P7); J22 is in docs/M7A_REFERENCE_INVESTIGATION.md.
 """
 
 import argparse
 import collections
+import glob
 import concurrent.futures
 import hashlib
 import json
@@ -42,8 +48,10 @@ import time
 REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 REF = os.path.join(REPO, "tests", "reference")
 REAL_RESULTS = os.path.join(REF, "m4b_real_results.json")
-BASELINE = os.path.join(REF, "m4p_ir_baseline.json")
-SCHEMA = "DOOM-M4P-IR-BASELINE-v1"
+BASELINE = os.path.join(REF, "m7a_ir_baseline_cgu1.json")
+SCHEMA = "DOOM-IR-BASELINE-CGU1-v1"
+CODEGEN_UNITS = 1  # decision J22: the gate's build, so that code placement is not measured
+UNITS_ENV = "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1"
 GOOD_FS = {"ext4", "ext3", "ext2", "xfs", "btrfs", "f2fs"}
 MAP_ORDER = ["E1M1", "E1M2", "E1M3", "E1M4", "E1M5", "E1M6", "E1M7", "E1M8", "E1M9", "DEMO1"]
 
@@ -138,6 +146,44 @@ def rustc_of_binary(path):
         data = handle.read()
     match = re.search(rb"rustc version (\d+\.\d+\.\d+[^\x00]*?\([0-9a-f]+ [0-9-]+\))", data)
     return match.group(1).decode() if match else "unknown"
+
+
+def rlib_units(path):
+    """How many code-generation units rustc compiled a crate into: the *.rcgu.o members of
+    its rlib (a GNU ar archive, one object per unit)."""
+    with open(path, "rb") as handle:
+        data = handle.read()
+    if data[:8] != b"!<arch>\n":
+        die(f"not an ar archive: {path}")
+    position, long_names, count = 8, b"", 0
+    while position + 60 <= len(data):
+        name = data[position:position + 16].rstrip(b" ")
+        size = int(data[position + 48:position + 58])
+        body = position + 60
+        if name == b"//":
+            long_names = data[body:body + size]
+        elif name[:1] == b"/" and name[1:].isdigit():
+            name = long_names[int(name[1:]):].split(b"\n", 1)[0]
+        if name.rstrip(b"/").endswith(b".rcgu.o"):
+            count += 1
+        position = body + size + (size & 1)
+    return count
+
+
+def split_crates(examples):
+    """Workspace crates of the build beside `examples` that were compiled into more than one unit.
+
+    Cargo keeps every crate the examples link in <target>/release/deps. Only the workspace's own
+    crates (libdoom_*) are read: build-script and proc-macro crates are compiled for the host under
+    another profile and are not in the examples. A target directory that also holds an earlier
+    build with another setting is refused with it: which rlib an example linked cannot be read
+    back, so the gate wants a directory whose release builds were all made with one unit."""
+    deps = os.path.join(os.path.dirname(examples), "deps")
+    units = {os.path.basename(p): rlib_units(p) for p in sorted(glob.glob(os.path.join(deps, "libdoom_*.rlib")))}
+    if not any(name.startswith("libdoom_sim-") for name in units):
+        die(f"cannot tell how the examples were built: no libdoom_sim rlib in {deps} "
+            "(--examples-dir must be cargo's own <target>/release/examples)")
+    return {name: count for name, count in units.items() if count != CODEGEN_UNITS}
 
 
 # ---------------------------------------------------------------- idle gate
@@ -555,7 +601,7 @@ def ir_mode(args):
         die("no workload selected")
     for w in selected:
         if not os.path.isfile(w[3][0]):
-            die(f"example not built: {w[3][0]} (cargo build -p doom-sim --examples --release --locked)")
+            die(f"example not built: {w[3][0]} ({UNITS_ENV} cargo +1.85.0 build -p doom-sim --examples --release --locked)")
     rustc = rustc_of_binary(os.path.join(examples, "player_level_advance"))
     baseline = json.load(open(args.baseline)) if os.path.isfile(args.baseline) else None
     # Also on --update-baseline: rewriting the baseline from another toolchain's build
@@ -563,6 +609,18 @@ def ir_mode(args):
     if baseline and baseline.get("rustc") != rustc and not args.allow_toolchain_mismatch:
         die(f"examples built by rustc '{rustc}', baseline recorded with '{baseline.get('rustc')}': "
             "build with the pinned toolchain (cargo +1.85.0 ...) or pass --allow-toolchain-mismatch")
+    # J22: the gate measures one codegen unit. Any other build is measured only for information:
+    # it is never checked against a baseline and never recorded as one.
+    split = split_crates(examples)
+    if split or (baseline and baseline.get("codegen_units") != CODEGEN_UNITS):
+        what = (f"{len(split)} crate(s) in more than one codegen unit (for example {next(iter(split))}: "
+                f"{next(iter(split.values()))} units)" if split
+                else f"the baseline {os.path.basename(args.baseline)} was not recorded with one codegen unit")
+        if args.check or args.update_baseline or not args.allow_codegen_units_mismatch:
+            die(f"{what}: the gate only checks and records builds made with {UNITS_ENV} in a target "
+                "directory that held no other build (decision J22); --allow-codegen-units-mismatch "
+                "prints the counts without --check or --update-baseline")
+        print(f"note: {what}; counts are information only, not the gate")
     work = tempfile.mkdtemp(prefix="bench_ir_")
     try:
         with concurrent.futures.ThreadPoolExecutor(args.jobs) as pool:
@@ -583,6 +641,7 @@ def ir_mode(args):
         document = {
             "schema": SCHEMA,
             "rustc": rustc,
+            "codegen_units": CODEGEN_UNITS,
             "valgrind": run_text(["valgrind", "--version"]),
             "threshold_percent": args.threshold,
             "metrics": "Ir inside Simulation::advance (toggle-collect) outside libc, ld.so, libm, libgcc_s and "
@@ -642,6 +701,8 @@ def main():
     i.add_argument("--check", action="store_true", help="exit non-zero on a regression or an outcome change")
     i.add_argument("--update-baseline", action="store_true")
     i.add_argument("--allow-toolchain-mismatch", action="store_true")
+    i.add_argument("--allow-codegen-units-mismatch", action="store_true",
+                   help="print the counts of a build not made with one codegen unit; never with --check or --update-baseline")
     i.add_argument("--only", action="append", help="measure only this workload (repeatable)")
     i.add_argument("--jobs", type=int, default=2)
     i.add_argument("--keep", action="store_true", help="keep the Callgrind output files")

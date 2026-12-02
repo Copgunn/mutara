@@ -123,6 +123,9 @@
 - Run every timing, benchmark and Callgrind measurement from binaries built on and run from
   the Linux filesystem (ext4, for example `~/scratch`), never from `/mnt/*`; record the path
   in the evidence.
+- The instruction-count gate measures builds made with `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`
+  and Rust 1.85.0 in a target directory of their own (ruling J22). Its threshold is 3.0%; its
+  baseline is not re-recorded per wire. It is not the shipped binary: never quote it as speed.
 - Keep scratch builds, baseline checkouts and fuzz corpora outside the working tree;
   delete them at the end of a milestone after their results are recorded.
 - Subagent models follow [model routing](#model-routing-for-subagents).
