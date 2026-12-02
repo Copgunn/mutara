@@ -1769,3 +1769,7 @@ mod wire30_reader_ceilings_tests;
 mod wire30_reader_rejections_tests;
 #[cfg(test)]
 mod wire30_tests;
+#[cfg(test)]
+mod wire31_genuine_tests;
+#[cfg(test)]
+mod wire31_tests;
