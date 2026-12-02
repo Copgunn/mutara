@@ -137,9 +137,9 @@ pub(crate) fn colormap_tick(player: Option<&mut crate::original_player::PlayerRu
 /// `P_DamageMobj`'s player test `damage < 1000 && invulnerability` (p_inter.c:
 /// 847-852; the god cheat is not modelled) under wire 31: `amount` is the damage
 /// after the `sk_baby` halving and the sector-11 cap (799-800, 837-842). Wire 31
-/// admits no damage above 1,000 (`CombatError::Damage`), and 1,000 itself
-/// reaches the player only from a telefrag, which a monster makes on map 30
-/// alone (p_map.c:102-105): the test is the C's either way.
+/// admits no damage above 1,000 (`CombatError::Damage`, decision L5); in the C
+/// only a telefrag deals more (10,000, p_map.c:105), which a monster makes on
+/// map 30 alone (102-103) and wire 31 refuses for a player: the test is the C's.
 pub(crate) fn invulnerable(p: &crate::original_player::PlayerRuntime, amount: i32) -> bool {
     let below = amount < 1000;
     // `inv1000`: invulnerability ignores damage below 1 only (p_inter.c:847).

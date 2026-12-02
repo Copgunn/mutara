@@ -783,10 +783,11 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode2V2
         )
     }
-    /// Wire 30 alone (M7a ruling K2): the Episode 2 line specials and movers on top
-    /// of wire 29, DSIM46 and the `PLAYER-MONSTERS-EPISODE2-1-v1` context; a site
-    /// that selects a schema tests this before [`Self::has_nightmare`]. Every older
-    /// policy keeps its specials, schema and refusals byte for byte.
+    /// Wires 30 and 31 (M7a ruling K2; wire 31 is wire 30 plus the things): the
+    /// Episode 2 line specials and movers on top of wire 29; for wire 30 DSIM46 and
+    /// the `PLAYER-MONSTERS-EPISODE2-1-v1` context. A site that selects a schema
+    /// tests [`Self::has_things`], then this, before [`Self::has_nightmare`]. Every
+    /// older policy keeps its specials, schema and refusals byte for byte.
     pub(crate) const fn has_lines(self) -> bool {
         matches!(
             self,
