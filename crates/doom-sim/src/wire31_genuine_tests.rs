@@ -3,8 +3,8 @@
 //! CELLS2, CELLS4, CELLS0, KEYSKULL, KEYBOTH, INVUL, BERSERK, HANGING, HANGDOOR
 //! and DEADSOUL (M7a investigation §8.2, the e2 runner's items), then step 2's
 //! PLASDRY, PLASDRYR and PLASPACK, step 3's KEYLOCK and KEYRED, step 4's
-//! BERTOGL, BERMID, BERMIDR, INVHIT and BERDIE and step 5's decoration items
-//! (`tools/reference/wire31_wad.py`). The goldens,
+//! BERTOGL, BERMID, BERMIDR, INVHIT and BERDIE, step 5's decoration items and
+//! step 7's blocked plats P20B, P20R and P22B (`tools/reference/wire31_wad.py`). The goldens,
 //! `tests/reference/wire31_state.txt`, come from the genuine Episode 2 runner
 //! (strict build; its dump sets are those pinned in
 //! `tests/reference/e2_genuine.txt`) and the independent DSIM47 encoder
@@ -269,7 +269,9 @@ const fn blocked(tic: usize) -> End {
     End::Tic(tic, SimError::MapScale(MapScaleError::PlatBlocked))
 }
 /// Each item's end: every item runs whole but the blocked plats 20 and 22,
-/// refused at the blocked step (decision H7).
+/// refused at the first read of their never-written `low` (decision J14,
+/// p_plats.c:109): P20B and P22B the tic after the blocked step, P20R the tic
+/// its 87 restarts it after an 89 parked it.
 const EXPECTED: [(&str, End); 32] = [
     ("PLASFIRE", End::Whole),
     ("PLASOUT", End::Whole),
@@ -300,9 +302,9 @@ const EXPECTED: [(&str, End); 32] = [
     ("HANGSHOT", End::Whole),
     ("TELEHANG", End::Whole),
     ("ALL27", End::Whole),
-    ("P20B", blocked(46)),
-    ("P20R", blocked(46)),
-    ("P22B", blocked(57)),
+    ("P20B", blocked(47)),
+    ("P20R", blocked(76)),
+    ("P22B", blocked(58)),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this

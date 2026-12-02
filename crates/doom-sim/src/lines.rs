@@ -421,6 +421,10 @@ pub(crate) enum Fault {
     /// `twitch`: `S_BLOODYTWITCH2` lasts 14 tics (info.c:1025).
     #[cfg(test)]
     Twitch,
+    /// `plat20up`: a blocked `raiseToNearestAndChange` plat keeps going up
+    /// (p_plats.c:73).
+    #[cfg(test)]
+    Plat20up,
 }
 #[cfg(test)]
 thread_local! {
