@@ -3672,7 +3672,7 @@ WIRE30_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-sim --locked wire30_genuine 
   The tiers and results of the run are in the [wire 30 record](validation/WIRE30.md#8-mutation-testing).
 - **The animation** (`docs/media/wire30-crushb-side-by-side.svg`, item CRUSHB, genuine engine beside Rust, state numbers only): `python3 tools/media/wire30_readme_recording.py --work DIR`
   writes it and `--check` regenerates it under `--work` (outside the repository) and compares; it needs a C compiler and builds the example `wire30_item_run`.
-- **Instruction counts**: unchanged ([Advance benchmarks](#advance-benchmarks-m4p)); the data on wire 30's drift and the open question of the gate's policy are decision J22 in the
+- **Instruction counts**: unchanged ([Advance benchmarks](#advance-benchmarks-m4p)); the data on wire 30's drift and the gate's policy (the owner chose measuring with one codegen unit, in a later pull request; nothing of the gate changed in wire 30) are decision J22 in the
   [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).
 
 ## Mutation testing

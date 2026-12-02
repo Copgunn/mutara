@@ -4083,9 +4083,9 @@ skipped the cap (p_inter.c:836-842) in `strike_player`, where the genuine engine
 **Status: implemented on [PR #98](https://github.com/Copgunn/mutara/pull/98) (draft, 2026-12-01, not merged).**
 `PlayerMonstersEpisode2V1` (30, `DSIM` 46, constructor `original_player_episode2_v1_level_at`, reader `Diagnostic::decode_episode2_v1`) is wire 29
 in every respect except the rules below. Wires 1 to 29 and `DSIM` 42 to 45 are unchanged; the existing files that gained a match arm for the new
-`SectorThinker::Ceiling` (no assertion changed) and the old-wire edits are listed in the [wire 30 record](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts). It carries the owner's rulings K1 to K12, D1 to D3, R1 to R6 and D7
-([note](M7A_REFERENCE_INVESTIGATION.md#rulings)); the choices taken without a ruling, for sign-off, are J1 to J23 in the
-[note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23), which also holds the
+`SectorThinker::Ceiling` (no assertion changed) and the old-wire edits are listed in the [wire 30 record](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts). It carries the owner's rulings K1 to K12, D1 to D3, R1 to R6, D7 and the closing rulings of 2026-12-01
+([note](M7A_REFERENCE_INVESTIGATION.md#rulings)); the choices taken without a ruling are J1 to J23 in the
+[note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23), each with the owner's sign-off of 2026-12-01, which also holds the
 [`gamemode` census](M7A_REFERENCE_INVESTIGATION.md#the-gamemode-census-ruling-r3). The C facts are in the [M7a note](M7A_REFERENCE_INVESTIGATION.md).
 
 | Rule | What wire 30 does | Source |
@@ -4103,7 +4103,7 @@ in every respect except the rules below. Wires 1 to 29 and `DSIM` 42 to 45 are u
   Sector specials 4 and 5 are compared in the whole-engine harness.
 - **Refused with a typed error, the state of the tic before kept (never a silent difference):** `Wire30Stop::NoModel` (a floor 37 reaches the read of `newspecial` with no model sector, Q-p_floor-242b), `LineBuffer` (the 37's search would read past `P_GroupLines`' buffer),
   `SwitchTexture` (a floor 30 whose pressed switch's pair has another height, or is missing; ruling D2), `UnknownTexture` (a sidedef or switch-list texture missing from the table, at construction as the original's `R_TextureNumForName` stops at load, or a floor 30's bottom name),
-  `GameMode` (shareware, commercial, indetermined: at construction), `MapScaleError::MoverCount` (the 31st plat; the 17th button), `PlatBlocked` (a raise-and-change plat 14 at the first read of its never-written `low`, J13; 20 and 22 at the blocked step, decision H7, J14), `Arithmetic` (a floor 30 above 0, or a height past the +-1,024-unit domain, J11, J17), `MoverFamily` (a DR use on a plat or floor mover). Nothing else of wire 30 refuses a map at load (the load probe of the nine maps).
+  `GameMode` (shareware, commercial, indetermined: at construction), `MapScaleError::MoverCount` (the 31st plat; the 17th button), `PlatBlocked` (a raise-and-change plat 14 at the first read of its never-written `low`, J13; 20 and 22 at the blocked step, decision H7, J14), `Arithmetic` (a floor 30 above 0, or a height past the +-1,024-unit domain, J11, J17), `MoverFamily` (a DR use on a plat or floor mover). Nothing else of wire 30 refuses a map at load (the load probe of the nine maps). Some load rules, of this wire and of older ones, refuse a map the original would play: they are [listed in the roadmap](ROADMAP.md#load-rules-stricter-than-the-original) (decisions J8 (b), J10 and J15).
 - **Followed beyond the old limits (not refusals):** a map with linedef flag bits 9 to 15; a map with more than 16 reusable switch lines; a teleport onto a landing in a sector that does not fit; a switch texture only in Episode 2's list.
 - **Not admitted:** no Episode 2 map loads (the thing types of wire 31 and the monsters of wire 32); the Rust renderer and the session refuse episode 2 (pull request 5). The simulation has a map number and no episode (J12): the harness plays maps 1 to 7 and 9.
 - **Formats:** [DSIM46](STATE_FORMAT.md#dsim-v46--wire-30-episode-2s-line-specials-and-movers). The independent encoder is `tools/reference/level_snapshot_wire30.py`; the reader is fuzzed (`wire30_dsim46`).

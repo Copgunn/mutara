@@ -205,7 +205,7 @@ original evidence and former guide contents with exact-byte copies and digests.
 - [M7a Episode 2 investigation](M7A_REFERENCE_INVESTIGATION.md) (phase 1: a census of the nine maps as counts, the C facts of
   every monster, weapon, item and special Episode 2 adds and of the episode itself, the genuine-engine items that ran them,
   what the Rust code lacks, and decisions K1–K12 for the owner). Wire 30 adds decisions J1–J23 (choices taken without a
-  ruling, for sign-off), the options for the instruction-count gate and the `gamemode` census.
+  ruling, each with the owner's sign-off of 2026-12-01), the options for the instruction-count gate and the `gamemode` census.
 - Wire 30, Episode 2's line specials and movers (draft PR #98): [observations](validation/WIRE30.md), [support](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers)
   and [DSIM46](STATE_FORMAT.md#dsim-v46--wire-30-episode-2s-line-specials-and-movers); the decisions and the census are in the
   [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).

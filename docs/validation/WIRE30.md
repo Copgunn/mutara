@@ -35,8 +35,8 @@ refusals are listed in [COMPATIBILITY](../COMPATIBILITY.md#wire-30-episode-2s-li
 ## 2. Decisions and rulings
 
 The owner's rulings are the table in the [note's Rulings](../M7A_REFERENCE_INVESTIGATION.md#rulings). **J1 to J23 are the choices taken without a ruling, for the owner's
-sign-off** ([note](../M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23)); this record does not repeat them. No sign-off had been given when this
-record was written.
+sign-off** ([note](../M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23)); this record does not repeat them. The owner signed them off on 2026-12-01 (the fourth rulings in the note); what those rulings changed and the
+runs they asked for are in [§13](#13-after-the-owners-rulings-of-2026-12-01).
 
 ## 3. The genuine items against the Rust simulation
 
@@ -121,14 +121,24 @@ The items SWBLUE and SWBLUER, SWE2 and SWE2R, D2BLUE and D2BLUER, SW63 and SW63R
 
 One new target, `wire30_dsim46` (`Diagnostic::decode_episode2_v1` on arbitrary bytes; an accepted capture is version 46 and the DSIM45 reader refuses it), and the seed tool `tools/reference/wire30_fuzz_seeds.py OUT_DIR WORK_DIR` (the independent encoder's first, middle and last capture of each item; synthetic only; not committed). The workspace forbids `unsafe`, so the AddressSanitizer run covers only the reader.
 
+**The campaigns on the final code, at `5201976d`** (the owner's ruling of 2026-12-01; 2026-12-01 20:54 to 21:17 PST, from a worktree of that commit under `~/scratch/m7a/final` on the Linux disk; cargo-fuzz 0.13.2, `cargo 1.101.0-nightly (31d3246e0 2026-10-27)`; no source file differs between `5201976d` and the final head, whose later commits are documents). Seeds: `wire30_fuzz_seeds.py` wrote 46 items, 138 seeds, exit 0; each campaign's corpus started as a copy of them. Options for both: `-max_total_time=601 -max_len=131072 -seed=1 -timeout=20 -rss_limit_mb=2048`.
+
+| Run | Sanitizer | Runs | Result |
+| --- | --- | ---: | --- |
+| Seed replay (`-runs=0`) | AddressSanitizer, leak detection on | 139 | exit 0; cov 2022, ft 3919; no crash |
+| Campaign 1, coverage-guided | none (`--sanitizer none`) | 13,132,345 in 602 s | exit 0; cov 1970, ft 4019; corpus 935 entries; no crash, no artifact file |
+| Campaign 2 | AddressSanitizer, leak detection on (`ASAN_OPTIONS` and `LSAN_OPTIONS` unset) | 4,093,972 in 602 s | exit 0; cov 2792, ft 6157; corpus 879 entries; no crash, no leak report, no artifact file |
+
+Findings: none. Limits: one campaign of 601 s per mode with one seed; the planted-leak check of the leak detection was made at `a8aa44a3` (below) and not repeated; the workspace forbids `unsafe`, so the sanitizer covers only the reader.
+
 **At `7c7e666d`** (after the reader tightening; cargo-fuzz 0.13.2, `cargo 1.101.0-nightly (31d3246e0 2026-10-27)`): `python3 tools/reference/wire30_fuzz_seeds.py ~/scratch/m7a/stepW/seeds ~/scratch/m7a/stepW/work_final` wrote 46 items, 138 seeds, exit 0; `cargo +nightly fuzz build --sanitizer address wire30_dsim46` exit 0; seed replay `cargo +nightly fuzz run wire30_dsim46 SEEDS --sanitizer address -- -runs=0 -max_len=131072` (leak detection on, `ASAN_OPTIONS` and `LSAN_OPTIONS` unset): "Done 139 runs" (the 138 seeds and the empty input), cov 2022, ft 3919, exit 0, no crash. A seed replay is not a campaign. An earlier scratch decode of the 138 seeds (step R) found all 138 accepted by the reader.
 
-**Recorded at `a8aa44a3`** (step H, before the reader was tightened; 126 seeds of the then 42 items, cargo-fuzz nightly, `-max_len=131072`): seed replay with ASan and leak detection on, 126 files, exit 0; campaign 1, coverage-guided, no sanitizer, 601 s, `-seed=1 -timeout=20 -rss_limit_mb=2048`, 14,088,515 runs in 602 s, no crash or artifact; campaign 2, AddressSanitizer, same options, leak detection on, 4,384,461 runs in 602 s, no crash, leak report or artifact; a planted leak (`std::mem::forget` after acceptance, in a scratch copy) made the seed replay exit 77 with a leak report, and with `ASAN_OPTIONS=detect_leaks=0` exit 0, so the leak detection was shown able to fail. **Not run after the reader tightening (review finding 4):** a coverage-guided campaign and an ASan campaign; only the seed replay above was repeated. Findings of the campaigns: none.
+**Recorded at `a8aa44a3`** (step H, before the reader was tightened; 126 seeds of the then 42 items, cargo-fuzz nightly, `-max_len=131072`): seed replay with ASan and leak detection on, 126 files, exit 0; campaign 1, coverage-guided, no sanitizer, 601 s, `-seed=1 -timeout=20 -rss_limit_mb=2048`, 14,088,515 runs in 602 s, no crash or artifact; campaign 2, AddressSanitizer, same options, leak detection on, 4,384,461 runs in 602 s, no crash, leak report or artifact; a planted leak (`std::mem::forget` after acceptance, in a scratch copy) made the seed replay exit 77 with a leak report, and with `ASAN_OPTIONS=detect_leaks=0` exit 0, so the leak detection was shown able to fail. When this record was first written no campaign had run after the reader tightening (review finding 4); both were run again at `5201976d` (the table above). Findings of the campaigns: none.
 
 ## 8. Mutation testing
 
 **Method.** cargo-mutants 27.1.0 with cargo-nextest 0.9.151 on `git diff 6cab0a3f a8aa44a3 -- crates/doom-sim` (the wire 30 diff: **721 mutants**) in a worktree on the Linux disk, `--in-place`, no `-j`,
-`CARGO_PROFILE_DEV_DEBUG=0`, `--timeout 400 --build-timeout 900`. Owner's requirements: the table accounts for all 721; each survivor by `file:line` with the new test that kills it (re-run: caught) or the specific reason it is equivalent; a survivor expected to be closed by a review fix is listed separately with the closing commit; survivors in `mover_rules.rs` and `diagnostic.rs` are killed by a rejecting case (see §8.2). The per-mutant record is kept outside the repository (`~/scratch/m7a/stepI/ALL_RESULTS_FINAL.tsv`, one row per mutant; the survivors are in full below).
+`CARGO_PROFILE_DEV_DEBUG=0`, `--timeout 400 --build-timeout 900`. Owner's requirements: the table accounts for all 721; each survivor by `file:line` with the new test that kills it (re-run: caught) or the specific reason it is equivalent; a survivor expected to be closed by a review fix is listed separately with the closing commit; survivors in `mover_rules.rs` and `diagnostic.rs` are killed by a rejecting case (see §8.2; the owner's ruling of 2026-12-01 replaced that rule by "a test in the direction that tells the mutant apart"). The per-mutant record is kept outside the repository (`~/scratch/m7a/stepI/ALL_RESULTS_FINAL.tsv`, one row per mutant; the survivors are in full below).
 
 **Accounting of all 721** (the earlier reports' "22 unviable, 707 accounted" were a misreading: unviable is 14 + 22):
 
@@ -140,7 +150,7 @@ One new target, `wire30_dsim46` (`Diagnostic::decode_episode2_v1` on arbitrary b
 
 The 88 real survivors were then judged: **27** killed by a rejecting case, **24** by an accepting or value row, **13** by a state or value assertion, **11** equivalent, **13** closed by review fix 4. Re-run V1 (at `3cd385e2`, the 104 plus one `delete field` mutant of `Kinds::neighbourless` that cargo-mutants 27.1.0 always re-selects whatever the filter, counted once, against only the four new test modules): 69 caught, 36 missed; the 36 are the 13 fix-4 rows, the 11 equivalents and 12 of the 16 mutants CI's set already catches (no test owed). Every one of the 64 rows of §8.1 to §8.3 was caught on that re-run (checked in the per-mutant record).
 
-**Mutation of the review-fix diff** (run R1, `git diff 3cd385e2 b3444211` of the source files, 54 mutants, the full library tests incl. ignored): 49 caught, 3 unviable (`ceilings.rs:242:5`, `movers.rs:1259:5` twice), 2 missed, 0 timeout. The 2 missed are `diagnostic.rs:2077:48` `/` to `%` and `/` to `*` in `validate_wire30`: `reserve(textures.len() / 10)` only sets the starting capacity of the table (`reserve` is `try_reserve_exact`, diagnostic.rs:130-135; `extend` fills it either way), so every reader result is the same unless the allocation itself fails. They were judged again with CI's set (run R2, two mutants, `--test-package doom-sim --test-package doom-game`): 0 caught, 2 missed. **Equivalent in result, with that caveat**: they are not covered by a test, and none is owed. All 13 ceiling and slot mutants of §8.5 were caught in R1.
+**Mutation of the review-fix diff** (run R1, `git diff 3cd385e2 b3444211` of the source files, 54 mutants, the full library tests incl. ignored): 49 caught, 3 unviable (`ceilings.rs:242:5`, `movers.rs:1259:5` twice), 2 missed, 0 timeout. The 2 missed are `diagnostic.rs:2077:48` `/` to `%` and `/` to `*` in `validate_wire30`: `reserve(textures.len() / 10)` only sets the starting capacity of the table (`reserve` is `try_reserve_exact`, diagnostic.rs:130-135; `extend` fills it either way), so every reader result is the same unless the allocation itself fails. They were judged again with CI's set (run R2, two mutants, `--test-package doom-sim --test-package doom-game`): 0 caught, 2 missed. **Equivalent in result, with that caveat**: they are not covered by a test, and none is owed. The owner accepted these two capacity mutants as recorded (2026-12-01). All 13 ceiling and slot mutants of §8.5 were caught in R1.
 
 **Time per mutant** (seconds, means from each run's `outcomes.json`). Only the machine states recorded by the orchestrator are stated; "shared" means other jobs ran, or no record says otherwise.
 
@@ -191,9 +201,9 @@ A caught mutant stops at its first failing test, so the mean test time is below 
 | movers.rs:691:38 | delete - in Starter<'_, M>::door_on_ceiling | episode2_service_tests.rs::a_door_use_on_a_ceiling_follows_p_doors_416 | caught |
 | movers.rs:817:43 | replace match guard self.world.episode2_lines with true in Starter<'_, M>::do_floor | episode2_service_tests.rs::raise_floor_crush_is_refused_outside_wire_30 | caught |
 
-#### 8.2 Killed by an accepting or value row (24), for the owner's ruling
+#### 8.2 Killed by an accepting or value row (24), approved by the owner
 
-The owner's rule asks for a rejecting case for a `mover_rules.rs` or `diagnostic.rs` survivor. These 24 mutants only make a rule stricter or change a value, so no input the rule must refuse tells them from the original: the test that kills each admits an input (or checks a value) that the mutant gets wrong, and is paired with the nearest rejecting case that already exists. The owner rules whether that satisfies the rule.
+The owner's rule asked for a rejecting case for a `mover_rules.rs` or `diagnostic.rs` survivor. These 24 mutants only make a rule stricter or change a value, so no input the rule must refuse tells them from the original: the test that kills each admits an input (or checks a value) that the mutant gets wrong, and is paired with the nearest rejecting case that already exists. **Ruling (owner, 2026-12-01): approved.** A mutant that makes a rule stricter or changes a value is killed by an input that must be accepted, or by the value; the rule is now "a test in the direction that tells the mutant apart".
 
 | File:line:col | Mutation | Killing test or reason | Re-run |
 | --- | --- | --- | --- |
@@ -242,7 +252,7 @@ The owner's rule asks for a rejecting case for a `mover_rules.rs` or `diagnostic
 
 #### 8.4 Equivalent (11)
 
-Each reason is read from the source (not run); no test can tell these from the original.
+Each reason is read from the source (not run); no test can tell these from the original. The owner accepted the 11 as recorded (2026-12-01).
 
 | File:line:col | Mutation | Killing test or reason | Re-run |
 | --- | --- | --- | --- |
@@ -285,7 +295,7 @@ A fresh reviewer that wrote none of the code read `git diff 6cab0a3f 1ca0a062` a
 | # | Finding, note or question | Disposition |
 | --- | --- | --- |
 | 1 | a blocked S1 14 plat refused the tic before the undefined read of `low` | fixed: `5720fef0` refuses at the first down step (`PlatBlocked`, the read); genuine P14B, P14S, P14R (`dabf8309`); variant `plat14up` and its Rust fault (`3f0a6497`); decisions J13, J14 |
-| 2 | wrong or off-by-one C citations in `level_snapshot_wire30.py`, `movers.rs`, `wire30_goldens.py`, `wire30_wad.py`, `lines.rs`, `wire30_genuine_tests.rs`, `spawning.rs`, `ceilings.rs` | corrected in `22ee9e92`, each verified in the source; the one in `use_lines.rs` is a comment on master and is not edited (J23) |
+| 2 | wrong or off-by-one C citations in `level_snapshot_wire30.py`, `movers.rs`, `wire30_goldens.py`, `wire30_wad.py`, `lines.rs`, `wire30_genuine_tests.rs`, `spawning.rs`, `ceilings.rs` | corrected in `22ee9e92`, each verified in the source; the one in `use_lines.rs`, a comment in a file on master, was left until the owner ruled and corrected in `69432b1d` (J23, §10) |
 | 3 | four expected refusal tics not pinned by genuine data | `T` rows and a test, `65f3ddd2` (§3) |
 | 4 | the DSIM46 reader accepted states the C cannot produce | tightened in `b728dc6e` (five refusals, [STATE_FORMAT](../STATE_FORMAT.md#dsim-v46--wire-30-episode-2s-line-specials-and-movers)); rejecting tests `2879074d` (§8.5); decision J19 |
 | 5 | `map.texture_heights` never compared with the encoder | the `I` row's map digest is compared with the port's capture 0, all items, `8cf44d85` |
@@ -295,7 +305,7 @@ A fresh reviewer that wrote none of the code read `git diff 6cab0a3f 1ca0a062` a
 | 9 | a comment says staged crossings "keep their special" | comment corrected in `22ee9e92` |
 | Q1 | a crusher whose speed a door use made 1 or -1 | traced, then run: genuine DRCRUSHU, Rust-only tests `ceilings_alias_tests.rs`, variant `upabs` (`9bbf9db8`, `ed860e72`); decision J17 |
 | Q2 | `(P_Random()-P_Random())<<12` shifts a negative `int` | followed, decision J16 |
-| Q3 | the `moving_blood` doc is narrower than the gate | no edit; decision J18 |
+| Q3 | the `moving_blood` doc is narrower than the gate | the doc comment was fixed in `69432b1d` on the owner's ruling (decision J18); the gate is unchanged |
 
 A seed check after the fixes found one more thing, fixed in `b3444211`: P14B's genuine run past the read made the plat count negative, which the reader refuses, so the item was shortened (decision J20).
 
@@ -309,6 +319,8 @@ A seed check after the fixes found one more thing, fixed in `b3444211`: P14B's g
 3. `crates/doom-sim/src/movers_replay.rs:735`, one new arm `T::Ceiling(_) => unreachable!("no movers case creates a ceiling"),`;
 4. `tests/support/m3h7.rs:357`, the same edit as 1 (not named by D1; covered by R2);
 5. `fuzz/fuzz_targets/player_specials.rs:194`, the same edit as 1 (not named by D1; covered by R2).
+
+**One comment-only edit to an existing file** (the owner's ruling of 2026-12-01 on decision J23, commit `69432b1d`): `crates/doom-sim/src/use_lines.rs:379`, in the doc comment of `shoot_special_line`, `(p_map.c:907–908)` became `(p_map.c:919–920)`, the lines of the `P_ShootSpecialLine` call in `PTR_ShootTraverse`. No code, test, fixture or golden changed with it. The same commit rewrote the doc comment of `lines::moving_blood` (decision J18), in a file this pull request added.
 
 Other edits to files that are on master: `crates/doom-sim/src/lib.rs` (`#[cfg(test)] mod` lines and the wire 30 module declarations), `movers.rs` (`plat_raise`, review finding 1), `diagnostic.rs` and `spawning.rs` and the other source files the building steps gated on wire 30. Edits to test files that this pull request itself added (not on master): `episode2_movers_tests.rs`, the second half of `plat_14_changes_the_flat_at_once_and_a_blocked_rise_refuses_the_tic` (finding 1: the blocked tic is played, the next is refused).
 
@@ -371,7 +383,7 @@ replay, +63,970,818 instructions on 1,282,466,608 (+4.99%) with the cause per fu
 **Not admitted, by design:** shareware, commercial and indetermined modes (`Wire30Stop::GameMode`); a texture missing from the table (`UnknownTexture`, at construction); map 8 in the harness (the episode is not in the simulation, J12); no Episode 2 map loads (things and monsters: wires 31 and 32; the nine maps are refused first by `UnsupportedType`, §5); the Rust renderer refuses episode 2, so wire 30 has no game picture and no session (the picture at the top shows state numbers only); the session on episode 2 is pull request 5. The runtime sidedef textures a switch changes are not in the state (ruling D2).
 **Rust-only (no genuine run):** the 31st plat; the 31st ceiling; `P_ActivateInStasis` for plats; S1 21; a perpetual plat crushed on its way up; the `LineBuffer` refusal; floor 30's `Arithmetic` at the 1,024-unit domain; the reader's rejections; the crusher-speed domain refusals of J17 (the C side of J17 is genuine, DRCRUSHU).
 **Read, not run:** a 59 copy of a light special onto a floor a player stands on; floor 30 to `MAXINT` (32,767 tics); a 102 on a busy sector; texture 0 being a switch name; lowerFloor and lowerAndChange on a sector with no neighbour; a 24 sector with no neighbour (a load refusal); a monster's shot at a 24 line; a monster crossing 13 or 104; crush blood teleported by 97; a 73 slowed from its first step by an outside thing; shareware or commercial behaviour; a GR 46 17th button by a monster; a landing in an inverted sector; whether the address build's `-fsanitize=undefined` reports J16's shift; the type 3 crusher crushed with speed -1.
-**Not run for this record:** a coverage-guided or ASan fuzz campaign after the reader was tightened (§7); the instruction-count gate at any head after `f4dcf08f` (§10; later commits change this record only); `cargo-mutants` on anything but the diffs of §8; any real-map replay (no Episode 2 map loads); the CI of the final head and the Windows and macOS behaviour of the new tool steps (GitHub holds them); the load probe's private "types dropped" patch (§5). The `T`-row and map-digest tests, the reader tightening and the review fixes are covered by the figures of §3 and by §8's R1.
+**Not run for this record:** a fuzz campaign longer than 601 s or with a second seed (§7); the planted-leak check after `a8aa44a3` (§7); `cargo-mutants` on anything but the diffs of §8; any real-map replay (no Episode 2 map loads); the CI of the final head and the Windows and macOS behaviour of the new tool steps (GitHub holds them); the load probe's private "types dropped" patch (§5). The `T`-row and map-digest tests, the reader tightening and the review fixes are covered by the figures of §3 and by §8's R1.
 
 ## 12. Process facts and nonzero exits
 
@@ -382,3 +394,28 @@ replay, +63,970,818 instructions on 1,282,466,608 (+4.99%) with the cause per fu
 - Gate failure under ruling R5: `bench_advance.py ir --check` exit 1 at `73be0c63` (BVB1 +3.07%, corpse +3.45%); the cause was `cfg!(test) && planted(..)` leaving constant-false code in release builds; ruling D7 turned three checks into `#[cfg(test)]` statements and every row passed again.
 - Compile errors, clippy `type_complexity`, test failures on purpose (a mutant, a planted fault, a perturbed digest, a planted leak with exit 77) and shell trouble of each building step are in the fact sheet of the pull request's steps and are not each repeated here; every one was fixed or expected before its commit.
 - This record's steps: see the commands and figures of §3, §5 and §7 above.
+- CI on `28a53882` (run 46801018950, the first run of the finished pull request): every job passed except "Minimum Rust / 1.85.0", which was cancelled at its 20-minute limit; its `cargo +1.85.0 test --workspace --locked` step had taken 18m36s against 10m44s on the green run at `1ca0a062` (both read from GitHub's step times). The work stopped there for the owner; the ruling and the local measurement are in §13.
+
+## 13. After the owner's rulings of 2026-12-01
+
+The owner's fourth rulings are in the [note](../M7A_REFERENCE_INVESTIGATION.md#rulings). This section records what they changed and the runs they asked for.
+
+**What changed after `28a53882`.** Two commits that are not documents: `69432b1d` (two comments: the `moving_blood` doc comment, decision J18, and the citation in `use_lines.rs`, decision J23, §10) and `5201976d` (`.github/workflows/rust.yml`: the limit of the job "Minimum Rust / 1.85.0" from 20 to 30 minutes; its steps, name and commands unchanged). No behaviour, test, fixture, golden or format changed. The instruction-count gate, its baseline and its threshold are untouched (decision J22 is a later pull request). The rest is documents: the rulings and sign-offs in the note, the [roadmap's list of load rules stricter than the original](../ROADMAP.md#load-rules-stricter-than-the-original), this record, and one figure in the README (below).
+
+**The Minimum Rust job's test step, measured locally.** CI's step is `cargo +1.85.0 test --workspace --locked`. Each head was measured from a fresh worktree under `~/scratch/m7a/final` (ext4) with its own empty target directory, toolchain 1.85.0, as two commands whose sum is the step (`... --no-run`, then the same command without `--no-run`), one head after the other, on 2026-12-01 from 20:16 to 20:54 PST, on the 12-thread WSL machine, with no other build, test or fuzz run going. Not strictly alone: a read-only agent (file reads and `grep`) and document edits ran during the `1ca0a062` run, and document edits during the `5201976d` run.
+
+| Head | Build (`--no-run`) | Tests | The step | Tests passed / ignored |
+| --- | ---: | ---: | ---: | --- |
+| `1ca0a062` (CI green, its step 10m44s) | 223.2 s | 936.0 s | 1,159.2 s | 2,360 / 28 (181 result lines) |
+| `5201976d` (same sources as `28a53882`, whose CI step took 18m36s, but for two comments and the workflow line) | 206.4 s | 923.7 s | 1,130.2 s | 2,394 / 31 (181 result lines) |
+
+Both exit 0. **What this shows:** on this machine the step is not longer at the new head (29 s shorter, within what one run each can tell apart); the new head runs 34 more tests in this command and ignores 3 more (the genuine comparisons, which need `WIRE30_INPUTS`). So the local measurement attributes none of CI's growth from 10m44s to 18m36s to the new tests. What made the CI step slower on `28a53882` was not established; the fact sheet's reading of the two CI logs was that every test binary ran about 1.5 to 1.9 times slower there. One run per head; no repeat was made.
+
+**Fuzz campaigns on the final code:** §7 (at `5201976d`; no finding).
+
+**Quirk rows for the two retail behaviours a player sees** (confirmed present, not edited): Q-p_switch-113c on the [p_switch.c page](../quirks/p_switch.c.md) (the switch list, p_switch.c:113-119: in retail an Episode 2 switch works but its picture does not change and it makes no switch sound) and Q-g_game-458 on the [g_game.c page](../quirks/g_game.c.md) (the sky chosen by the pack test, g_game.c:458-468: retail shows the Episode 1 sky over episodes 2 to 4; `not yet ported`, the sky is pull request 5's).
+
+**README.** "Where it stands" is unchanged. One figure under "Parity evidence" was out of date: "more than 750 deliberately planted bugs for the last change alone" pointed at wire 29's mutation table; the last change is now wire 30, whose table (§8) has 721 + 54 = 775 mutants of which 36 + 3 were unviable, so 736 were built and tested: the figure is now "more than 700" and links to §8. The other figures (sessions, tics, register entries, the count of animations) were checked and are not out of date.
+
+**While compiling the roadmap's list** three inaccuracies were found in decision J10's text (special 14 reads no neighbour; the "huge heights" are the doors' only; 29 and 61 are in the door family too); they are noted under J10 in the note and change no code and no choice.
+
