@@ -199,6 +199,10 @@ fn checked(s: &Simulation) -> String {
             s.tic()
         );
     }
+    digest(&snap)
+}
+/// The state digest of a DSIM47 capture (the golden's `#state` rule).
+fn digest(snap: &Snapshot) -> String {
     let kept = |f: &&StateField| !f.path().starts_with("map.") && !f.path().starts_with("events.");
     let mut body = b"DSIM".to_vec();
     body.extend(47_u32.to_le_bytes());
@@ -226,6 +230,12 @@ enum End {
 /// One play: its end, the digests of the captures taken and the first differing
 /// from the golden.
 fn play(item: &Item) -> (End, Vec<String>, Option<usize>) {
+    play_with(item, checked)
+}
+/// [`play`] with the digest `take` (the reader-checked [`checked`], or the bare
+/// digest for a planted fault whose state the reader refuses).
+fn play_with(item: &Item, take: fn(&Simulation) -> String) -> (End, Vec<String>, Option<usize>) {
+    let checked = take;
     let (s, commands) = level(item);
     let mut s = match s {
         Ok(s) => s,
@@ -471,4 +481,55 @@ fn the_skull_key_faults_are_caught_at_their_variants_captures() {
         (Fault::Heldskull, "heldskull", "KEYLOCK"),
         (Fault::Heldskull, "heldskull", "KEYRED"),
     ]);
+}
+
+/// Step 4's variants: the Phase 1 three (`e2_goldens.py`) `berserkx` on BERSERK
+/// (p_pspr.c:479, the punch x2), `inv1000` on INVUL (p_inter.c:847, damage
+/// ignored below 1 only) and `invblink` on INVUL (p_user.c:365, the blink from
+/// `4*16`); and `wire31_goldens.py`'s `strtoggle` on BERTOGL (p_user.c:293, key
+/// 1 ignores strength), `berfist` on BERMID and BERMIDR (p_inter.c:499, the fist
+/// made pending though ready), `bermid` on both (the same line, a change under
+/// way left alone), `invthrust` on INVHIT (p_inter.c:806, no thrust for an
+/// invulnerable player), `deadstr` and `deadmap` on BERDIE (p_user.c:187,
+/// strength counting and the colour map cleared while dead).
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn the_power_faults_are_caught_at_their_variants_captures() {
+    use crate::lines::Fault;
+    faults_caught(&[
+        (Fault::Inv1000, "inv1000", "INVUL"),
+        (Fault::Invblink, "invblink", "INVUL"),
+        (Fault::Strtoggle, "strtoggle", "BERTOGL"),
+        (Fault::Berfist, "berfist", "BERMID"),
+        (Fault::Berfist, "berfist", "BERMIDR"),
+        (Fault::Bermid, "bermid", "BERMID"),
+        (Fault::Bermid, "bermid", "BERMIDR"),
+        (Fault::Invthrust, "invthrust", "INVHIT"),
+        (Fault::Deadstr, "deadstr", "BERDIE"),
+        (Fault::Deadmap, "deadmap", "BERDIE"),
+    ]);
+    // `berserkx`'s punch of 4 to 40 by 4 is no damage the original deals (2 to
+    // 20 by 2, or x10 with strength): the DSIM47 reader refuses its first shot
+    // with strength, and the bare digests equal the variant's at its capture.
+    let (items, variants) = golden();
+    let it = items.iter().find(|i| i.name == "BERSERK").expect("BERSERK");
+    let (_, _, _, k, d) = variants
+        .iter()
+        .find(|v| v.0 == "berserkx")
+        .expect("the berserkx row");
+    let k = k.expect("a differing capture");
+    let bare = |s: &Simulation| digest(&s.snapshot());
+    let (end, digests, difference) =
+        crate::lines::with_fault(Fault::Berserkx, || play_with(it, bare));
+    assert_eq!(end, End::Whole, "berserkx: no refusal");
+    assert_eq!(difference, Some(k), "berserkx: first differing capture");
+    assert_eq!(digests[k], *d, "berserkx: the variant's capture");
+    let refused = crate::lines::with_fault(Fault::Berserkx, || {
+        std::panic::catch_unwind(|| play_with(it, checked))
+    });
+    assert!(
+        refused.is_err(),
+        "berserkx: the DSIM47 reader refuses a capture"
+    );
+    eprintln!("planted berserkx: BERSERK caught at capture {k}");
 }

@@ -1,8 +1,10 @@
 //! Wire 31 (`PlayerMonstersEpisode2V2`, DSIM47): Rust-only tests of the DSIM47
 //! writer and reader against DSIM46 on the same play, of the player's
 //! `fixedcolormap` (p_user.c:362-383), of the temporary load refusal
-//! ([`Wire31Pending`]) and of step 2's reader rules for the cells, the rifle
-//! and the plasma ball. No genuine engine runs here (`wire31_genuine_tests`
+//! ([`Wire31Pending`]), of the reader rules of steps 2 to 4 (the cells, the
+//! rifle and the plasma ball; the skull keys; invulnerability and berserk), and
+//! of step 4's refusal of strength at `INT_MAX`, the invulnerability test's
+//! bound and the powers at a level's end. No genuine engine runs here (`wire31_genuine_tests`
 //! compares with it); the map is the M4a plats room of `wire30_tests`.
 use crate::identity::{OriginalActorType, OriginalState};
 use crate::*;
@@ -546,4 +548,177 @@ fn the_dsim47_reader_holds_the_skull_keys() {
     ] {
         assert!(seen.contains(&state(second)), "{second:?}");
     }
+}
+
+/// The value of the field `path` of `f`.
+fn value<'a>(f: &'a Fields, path: &str) -> &'a [u8] {
+    &f.iter().find(|(p, _)| p == path).expect(path).1
+}
+fn int(f: &Fields, path: &str) -> i32 {
+    i32::from_le_bytes(value(f, path).try_into().expect(path))
+}
+/// The plats room's player start.
+fn start() -> (i16, i16) {
+    let m = map(&[]);
+    let t = m.things().iter().find(|t| t.kind == 1).expect("player 1");
+    (t.position.x, t.position.y)
+}
+
+/// Step 4's pickups through the DSIM47 reader (decisions L1, L4): invulnerability
+/// (2022, `MF_SPECIAL|MF_COUNTITEM`, the loop of four 6-tic states, info.c:
+/// 984-987) and berserk (2023, the same flags, one state with no end, info.c:
+/// 988) are read under their pickup roles; another type's state or the flags
+/// without `MF_COUNTITEM` are refused, and the DSIM46 reader refuses the frame.
+/// Both taken in one nudge from the pistol: `P_GivePower` gives `INVULNTICS` and
+/// strength 1 (p_inter.c:294-298, 319-323), berserk makes the fist pending
+/// (495-502); the pickup tic's colour map is 0 (the think ran before the touch,
+/// p_tick.c:150-152) and the next is `INVERSECOLORMAP`; every capture, the
+/// pickup events included, is read.
+#[test]
+fn the_dsim47_reader_holds_invulnerability_and_berserk() {
+    let at = |kind: i16, x: i16| [x, 0, 0, kind, 7];
+    let (s, _) = level(true, &[at(2022, 64), at(2023, 96)]);
+    let mut s = s.expect("invulnerability and berserk load");
+    let state = |s: OriginalState| s.ordinal().to_le_bytes().to_vec();
+    let f = fields(&s);
+    assert_eq!(read47(&f), Ok(47));
+    for (ty, other) in [
+        (OriginalActorType::MT_INV, OriginalState::S_PSTR),
+        (OriginalActorType::MT_MISC13, OriginalState::S_PINV),
+    ] {
+        let prefix = actor_of(&f, ty).expect("placed");
+        assert!(read47(&with(&f, &format!("{prefix}.state"), state(other))).is_err());
+        let flags = format!("{prefix}.flags");
+        assert!(
+            read47(&with(&f, &flags, 1_u32.to_le_bytes().to_vec())).is_err(),
+            "{ty:?} without MF_COUNTITEM"
+        );
+    }
+    assert!(Diagnostic::decode_episode2_v1(&as46(&f), DiagnosticLimits::default()).is_err());
+    let mut seen = Vec::new();
+    for _ in 0..25 {
+        s.advance([TicCommand::default(); 4]).expect("a tic");
+        let f = fields(&s);
+        assert_eq!(read47(&f), Ok(47), "tic {}", s.tic());
+        for ty in [OriginalActorType::MT_INV, OriginalActorType::MT_MISC13] {
+            let path = format!("{}.state", actor_of(&f, ty).expect("placed"));
+            seen.push(value(&f, &path).to_vec());
+        }
+    }
+    for st in [
+        OriginalState::S_PINV2,
+        OriginalState::S_PINV3,
+        OriginalState::S_PINV4,
+        OriginalState::S_PSTR,
+    ] {
+        assert!(seen.contains(&state(st)), "{st:?}");
+    }
+
+    let (x, y) = start();
+    let (s, _) = level(true, &[[x, y, 0, 2022, 7], [x, y, 0, 2023, 7]]);
+    let mut s = s.expect("loads");
+    let nudge = TicCommand {
+        forward: 1,
+        ..TicCommand::default()
+    };
+    let none = TicCommand::default();
+    s.advance([nudge, none, none, none])
+        .expect("the pickup tic");
+    let f = fields(&s);
+    assert_eq!(read47(&f), Ok(47), "the pickup capture");
+    assert_eq!(int(&f, "original_player.0.powers.0"), 1050);
+    assert_eq!(int(&f, "original_player.0.powers.1"), 1);
+    assert_eq!(value(&f, "original_player.0.weapons.pending"), [0]);
+    assert_eq!(value(&f, FIXED), [0]);
+    assert_eq!(int(&f, "original_player.0.pickups.item_count"), 2);
+    // The block list holds the later spawn first (P_SetThingPosition links at
+    // the head, p_maputl.c:435-441; P_BlockThingsIterator walks from the head,
+    // 529-535): berserk is touched first, GOTINVUL last.
+    assert_eq!(value(&f, "original_player.0.pickups.message"), [37]);
+    s.advance([none; 4]).expect("the next tic");
+    let f = fields(&s);
+    assert_eq!(read47(&f), Ok(47));
+    assert_eq!(int(&f, "original_player.0.powers.0"), 1049);
+    assert_eq!(int(&f, "original_player.0.powers.1"), 2);
+    assert_eq!(value(&f, FIXED), [32]);
+}
+
+/// Strength counts up each live tic without a bound (p_user.c:339-340): from
+/// `INT_MAX - 1` it reaches `INT_MAX`; from `INT_MAX` the `++` would overflow a
+/// signed `int` (undefined in C), so the tic is refused
+/// ([`Wire31Stop::StrengthOverflow`], decision L4) with the state before kept.
+#[test]
+fn strength_at_int_max_refuses_the_tic() {
+    let none = [TicCommand::default(); 4];
+    let (s, _) = level(true, &[]);
+    let mut s = s.expect("loads");
+    let set = |s: &mut Simulation, v: i32| {
+        let p = s.original_player.as_mut().expect("player");
+        p.powers.as_mut().expect("powers").powers[1] = v;
+    };
+    set(&mut s, i32::MAX - 1);
+    s.advance(none).expect("a tic");
+    assert_eq!(int(&fields(&s), "original_player.0.powers.1"), i32::MAX);
+    assert_eq!(read47(&fields(&s)), Ok(47));
+    let before = s.snapshot().canonical_bytes();
+    assert_eq!(
+        s.advance(none),
+        Err(SimError::Wire31Stop(Wire31Stop::StrengthOverflow))
+    );
+    assert_eq!(s.snapshot().canonical_bytes(), before, "the state kept");
+}
+
+/// `P_DamageMobj`'s test `damage < 1000 && invulnerability` (p_inter.c:847-852)
+/// as the port reads it: below 1000 with any invulnerability left, never at
+/// 1000 (a telefrag, which wire 31 refuses for a player: decision L5), never
+/// without the power, and never under wire 30, whose players hold none.
+#[test]
+fn invulnerability_ignores_damage_below_1000_only() {
+    use crate::things::invulnerable;
+    for (things, power, amount, want) in [
+        (true, 1, 0, true),
+        (true, 1, 999, true),
+        (true, 1050, 1, true),
+        (true, 1, 1000, false),
+        (true, 0, 1, false),
+        (false, 1, 1, false),
+    ] {
+        let (s, _) = level(things, &[]);
+        let mut s = s.expect("loads");
+        let p = s.original_player.as_mut().expect("player");
+        p.powers.as_mut().expect("powers").powers[0] = power;
+        assert_eq!(
+            invulnerable(p, amount),
+            want,
+            "wire 31 {things}, power {power}, damage {amount}"
+        );
+    }
+}
+
+/// `G_PlayerFinishLevel` clears the powers and the colour map (g_game.c:779-792):
+/// a player finishing a wire 31 level with invulnerability, strength and the
+/// light visor carries none of them ([`CarriedStart`] has no such field), and
+/// the next level starts with every power 0 and colour map 0, read by DSIM47.
+#[test]
+fn powers_and_the_colour_map_do_not_carry_into_the_next_level() {
+    let (s, _) = level(true, &[]);
+    let mut s = s.expect("loads");
+    let p = s.original_player.as_mut().expect("player");
+    p.powers.as_mut().expect("powers").powers = [700, 300, 0, 0, 0, 2000];
+    s.advance([TicCommand::default(); 4]).expect("a tic");
+    let f = fields(&s);
+    assert_eq!(int(&f, "original_player.0.powers.1"), 301);
+    assert_eq!(value(&f, FIXED), [32]);
+    let carried = s
+        .level_finish()
+        .expect("a finish")
+        .carried
+        .expect("a living player");
+    let (next, _) = level_from(true, &[], LevelStart::Carried(carried));
+    let f = fields(&next.expect("the next level loads"));
+    assert_eq!(read47(&f), Ok(47));
+    for i in 0..6 {
+        assert_eq!(int(&f, &format!("original_player.0.powers.{i}")), 0, "{i}");
+    }
+    assert_eq!(value(&f, FIXED), [0]);
 }
