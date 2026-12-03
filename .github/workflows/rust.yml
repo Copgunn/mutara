@@ -163,7 +163,7 @@ jobs:
           python3 tools/reference/wire32_wad.py --check
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire32_inputs"
           python3 tools/reference/wire32_wad.py --out "$RUNNER_TEMP/wire32_inputs"
-          WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +stable test -p doom-sim --release --locked --lib wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv -- --ignored
+          WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +stable test -p doom-sim --release --locked --lib wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv wire32_genuine_tests::the_bite -- --ignored
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams, and the planted presentation faults caught (inputs generated and checked by digest)
         if: env.DOCS_ONLY != 'true'
         shell: bash
@@ -494,7 +494,7 @@ jobs:
         run: |
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire32_inputs"
           python3 tools/reference/wire32_wad.py --out "$RUNNER_TEMP/wire32_inputs"
-          WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +1.85.0 test -p doom-sim --locked --lib wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv -- --ignored
+          WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +1.85.0 test -p doom-sim --locked --lib wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv wire32_genuine_tests::the_bite -- --ignored
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams (minimum supported Rust)
         if: env.DOCS_ONLY != 'true'
         run: WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +1.85.0 test -p doom-render --locked --lib wire31_frames -- --ignored
