@@ -197,7 +197,7 @@ fn the_constructor_admits_episodes_1_and_2() {
 /// (3005) and the Lost Soul (3006), built, load. The Episode 2 things policy
 /// refuses all three as before (`MapSpawnError::UnsupportedType`).
 #[test]
-fn the_three_monsters_refuse_the_load_until_built() {
+fn only_the_unbuilt_cyberdemon_refuses_the_load() {
     let refusal = |episode: Option<u8>, extra: &[[i16; 5]]| match level(episode, extra).0 {
         Ok(_) => None,
         Err(LevelStartError::Setup(e)) => Some(e),
