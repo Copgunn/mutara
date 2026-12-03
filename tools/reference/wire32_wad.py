@@ -26,6 +26,9 @@ loop's second half starts from the destination); a dying soul crushed into gible
 reaches S_NULL; and a player killed by a soul that a crusher then kills and its removal frees, whose P_DeathThink reads
 it (p_user.c:200-205; the T row attacker_freed). Nothing in these paths reads the game mode, so every item is registered.
 
+The group w32e (SOULCLIP): a slam inside a moving sector's P_ThingHeightClip (p_map.c:530-557, 274-287), the soul having
+started its charge over a stimpack.
+
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
 committed: `files()` returns them, wire32_goldens.py writes them beside e2_wad.py's into its work directory, and
@@ -368,12 +371,34 @@ def soul_attacker():
     return p
 
 
+def soul_clip():
+    """SOULCLIP: SOULATK's two sectors under a slow crusher 1,024 high (WR 73, tag 1, started by the player at once) with
+    a grid of stimpacks 64 apart over the hall, so that a Lost Soul anywhere in it overlaps one (radius 20 and 16): a
+    monster without MF_PICKUP walks over them (p_map.c:331-339). When the soul's A_SkullAttack sets MF_SKULLFLY
+    (p_enemy.c:1429), the crusher's thinker, later in the list, moves the ceiling that same tic and P_ChangeSector clips
+    every thing in the sector's blocks (p_map.c:1257-1263, 1330-1342): P_ThingHeightClip's P_CheckPosition at the soul's
+    own position (p_map.c:536) slams the stimpack (p_map.c:274-287). The slam's spawn state runs A_Look, which sees the
+    player and enters the see state, whose A_Chase, MF_JUSTATTACKED still set, calls P_NewChaseDir (p_enemy.c:716-722)
+    and moves the soul inside the clip; the clip then stores the last P_CheckPosition's tmfloorz and tmceilingz
+    (p_map.c:538-539). The player has full health, so he picks up no stimpack (P_GiveBody, p_inter.c:233-234)."""
+    p = WAD.Room('soulclip', wall='M5WALLA')
+    a = WAD.hall(p, 'START', -128, 0, -64, 64, ceil=1024, tag=1)
+    b = WAD.hall(p, 'HALL', 0, 512, -128, 128, ceil=1024, tag=1, fpic='M5FLAT3')
+    p.special(a, b, (0, 0), 73, 1)
+    p.thing(-8, 0, WAD.E, WAD.PLAYER)
+    for x in range(32, 481, 64):
+        for y in range(-96, 97, 64): p.thing(x, y, WAD.E, WAD.STIM)
+    p.thing(384, 0, WAD.WE, WAD.SKULL)
+    return p
+
+
 ROOMS = {
     'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
             'E2M6': bite_high},
     'w32b': {'E2M1': float_free, 'E2M2': float_keep, 'E2M3': float_crush, 'E2M4': caco_face, 'E2M5': caco_sky},
     'w32c': {'E2M1': float_rise},
     'w32d': {'E2M1': soul_split, 'E2M2': soul_saw, 'E2M3': soul_teleport, 'E2M4': soul_gibs, 'E2M5': soul_attacker},
+    'w32e': {'E2M1': soul_clip},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -426,6 +451,9 @@ ITEMS = {
     'SOULATK': WAD.item('w32d', 5, ['cmd 4 25 0 0 0', 'idle 1150'],
                         'a Lost Soul kills the player; a crusher kills it and its removal frees it, and P_DeathThink reads '
                         'the freed attacker; registered'),
+    'SOULCLIP': WAD.item('w32e', 1, ['cmd 4 25 0 0 0', 'idle 260'],
+                         'a Lost Soul starts a charge over a stimpack and a crusher\'s P_ThingHeightClip slams it there in the '
+                         'same tic, with the nested look and chase step; registered'),
 }
 
 
