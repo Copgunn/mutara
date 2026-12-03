@@ -646,6 +646,19 @@ The owner's fourth rulings of 2026-12-01 (America/Los_Angeles), given on wire 30
 | Quirk rows | Rows must exist for both retail behaviours a player will see: the switch list (p_switch.c:113-119) and the sky chosen by the pack test (g_game.c:458-468), each saying what a player sees. |
 | Limits | No existing fixture, golden or frozen format is modified; wires 1 to 29 stay frozen; nothing derived from an IWAD is committed; the closing push changes no behaviour beyond what these rulings name. If the instruction-count gate fails and it can be shown that no new work runs on old-wire paths, code is not reshaped (ruling R5 stands). |
 
+The owner's rulings of 2026-12-02 (America/Los_Angeles), given during pull request 3's mutation testing (wire 31) and on its second independent read. Q is this note's prefix for them (M, N, O and P already appear here with numbers: the map columns and older notes' N11, O10 and P6). They leave decisions L1 to L13 below pending.
+
+| Ruling | Text |
+| --- | --- |
+| Q1 | The pull request's line ceiling goes from 9,000 to 11,000 (counted as before); the extra 2,000 lines are for tests that kill mutation survivors, and only for them (the interim cap of 7,500 lines on the tests step is lifted). Every real survivor gets a killing test that was re-run and caught it, or a specific reason it is equivalent; "the test that would kill it" is not accepted. If 11,000 is not enough, the work stops and reports the count; the table is not cut. |
+| Q2 | Mutants in test-only fault hooks are a group of their own in the survivor table, each with proof that the hook is not in a release build. They are not real survivors and need no killing test. A hook that reaches a release build is a finding. |
+| Q3 | The second read's finding 9: the `DSIM` 47 reader's event check must not accept a lowering state that does not belong to the ready weapon. It is tightened, with a rejecting row for another weapon's state, and mutation testing is run again on that diff. |
+| Q4 | The second read's finding 11: `tools/reference/wire31_carry.py` gets a self-test, a planted fault in `CARRY` that its check catches, as the other wire 31 tools have. |
+| Q5 | `CARRY` in retail: it is run in the genuine engine in retail as well as registered and the two are compared; where the level exit's `gamemode` reads make them differ, each mode has its own golden. |
+| Q6 | The formatting commit `beee2ac9` and the cancelled CI run on `00991d4d` are noted. History is not rewritten; from now on every commit passes on its own. |
+
+Unchanged by these rulings: one writer at a time; the gates pass before anything reaches the pull request's branch; the work branch is pushed after every commit; L1 to L13 wait for sign-off; the pull request stays a draft.
+
 **K1. The milestone's name.** Facts: the roadmap names milestones M*n* with a letter per part; M6a was Episode 1 as one session and M6b Nightmare and the pause. Options: (a) **M7a**, Episode 2, leaving M7b for Episode 3 and M7c for Episode 4; (b) M6c, as a third part of M6. **Recommendation: (a).** M6 was "Episode 1, complete"; a new episode is a new number, and its parts (the wires of K2) are named by wire, as wires 27 to 29 were. This note, the roadmap and the quirk rows say M7a; a different ruling is a rename of one file and a search.
 
 **K2. How the work splits into wires and pull requests.** Facts: everything in [§6](#6-what-must-be-new) is in scope and nothing is cut. A wire is frozen when its pull request merges. No Episode 2 map loads until the specials, the things and the monsters are all in ([§1.3](#13-what-todays-wire-29-load-does-with-each-map)), so real maps can be compared only from the third wire on; until then each wire is proven on the synthetic items of §8.1. Estimates are hand-written added lines, counted as N11 counted them (`git diff --numstat` from the merge base, without `tests/reference` and `Cargo.lock`), inferred from the sizes of wires 23, 24 and 29.
