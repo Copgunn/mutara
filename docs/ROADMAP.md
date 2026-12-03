@@ -415,7 +415,7 @@ the owner ruled on the choices it took without a ruling, J1 to J23 in the note, 
 **Wire 31**, the things, is built on the draft [PR #101](https://github.com/Copgunn/mutara/pull/101) and is not merged: the plasma rifle and cells,
 the three skull keys, berserk and invulnerability with the colour map in play, the 27 decorations with thing 23 and the hanging things, and plats 20 and
 22 refusing at the read of the never-written `low` (J14), compared with the genuine engine on synthetic items in both game modes
-([support](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md); the choices it took without a ruling, L1 to L14 in the note,
+([support](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md); the choices it took without a ruling, L1 to L15 in the note,
 wait for the owner's sign-off). The load rules that are stricter than the original are [listed below](#load-rules-stricter-than-the-original). Whether an
 Episode 2 map loads was not probed for wire 31; the monsters are wire 32 and the session is a fifth pull request.
 
@@ -825,7 +825,7 @@ The entries marked merged below are done; they keep their place here because thi
   items, two two-level items (registered and retail) and nine rendered items, with planted faults, a fuzz target, mutation testing in two passes, three independent
   reads and the owner's rulings of 2026-12-02 ([rule](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md)). Not done, by design: the
   BFG and the super shotgun, the monsters (wire 32), the episode number and the session (pull request 5); a strength past `INT_MAX` and a damage request above 1,000 are
-  refuse-the-tic stops; the choices L1 to L14 wait for the owner's sign-off. Wire 32 and the session are not built.
+  refuse-the-tic stops; the choices L1 to L15 wait for the owner's sign-off. Wire 32 and the session are not built.
 - **Simulation follow-up (decided: the THING-loading truncation is closed under wire 25 only).** `P_LoadThings` ends the
   whole THINGS loop at the first Doom II type (doomednums 64-69, 71, 84, 88, 89) when `gamemode != commercial`
   (p_setup.c:317-337). Wire 25 (decision T4, confirmed 2026-11-18) stops loading there, with a synthetic map and

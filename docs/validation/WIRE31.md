@@ -3,16 +3,15 @@
 Observed results of wire 31 (`PlayerMonstersEpisode2V2`, captures `DSIM` 47, context `PLAYER-MONSTERS-EPISODE2-2-v1`), recorded 2026-12-02
 (America/Los_Angeles) on branch `feat/m7a-wire31` and its working branch `wip/m7a-wire31`, [draft PR #101](https://github.com/Copgunn/mutara/pull/101).
 The rule and what is admitted are in [COMPATIBILITY](../COMPATIBILITY.md#wire-31-the-episode-2-things), the format in
-[STATE_FORMAT](../STATE_FORMAT.md#dsim-v47--wire-31-the-episode-2-things), the C facts, the owner's rulings, the decisions L1 to L14 and the `gamemode` census
+[STATE_FORMAT](../STATE_FORMAT.md#dsim-v47--wire-31-the-episode-2-things), the C facts, the owner's rulings, the decisions L1 to L15 and the `gamemode` census
 in the [M7a note](../M7A_REFERENCE_INVESTIGATION.md), the commands in
 [TESTING](../TESTING.md#wire-31-the-episode-2-things-against-the-genuine-engine) and the quirk rows in the [register](../QUIRKS.md). Exact review commits and CI
 belong to GitHub. Only counts, pass/fail facts and digest prefixes appear here; nothing from the commercial IWAD. Every genuine item is synthetic: our own maps
 and art, generated at check time and pinned by digest (`tests/reference/wire31_inputs.txt`).
 
-**Where the figures come from.** Each figure says its command, head and work folder. The goldens, mutation, fuzz and instruction-count figures were recorded by the
-building steps at the heads named in each section and are labelled "recorded" where this record did not re-run them. The figures that must come from the final code (the
-final fuzz campaigns, the fresh-folder run, the instruction counts, the third read's dispositions, the final test counts) are not in this record yet: each has its
-heading and a sentence saying the closing step records it, and §13 lists them. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it.
+**Where the figures come from.** Each figure says its command, head and work folder. The figures of the final code, `cbe6a447`, are: the fresh-folder run of the gates, goldens and genuine comparisons (§13, taken by the
+closing documents step in new work folders), the final fuzz campaigns (§7, the orchestrator's script), the instruction counts (§10.1) and the closing mutation run (§9.4), the last two taken alone by the
+closing-fixes step and quoted. The other figures were recorded by the building steps at the heads named in each section and are labelled "recorded" where this record did not re-run them. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it.
 
 **Tic convention (as in [WIRE30](WIRE30.md)).** A session tic is the 0-based index of a `G_Ticker`; capture j is the state after j session tics. No Episode 2 map
 loads at the end of this wire, which is expected (the monsters are wire 32, the session pull request 5), so no real-map replay was run and none is quoted.
@@ -34,7 +33,7 @@ at the blocked step (decision H7) to refusing at the first read of the never-wri
 
 ## 2. Decisions and rulings
 
-Decisions L1 to L14 are in the [note](../M7A_REFERENCE_INVESTIGATION.md#wire-31-step-plan-and-choices-taken-without-a-ruling-l1-onward), each with its C citation,
+Decisions L1 to L15 are in the [note](../M7A_REFERENCE_INVESTIGATION.md#wire-31-step-plan-and-choices-taken-without-a-ruling-l1-onward), each with its C citation,
 what the original does, the port, why and the evidence. **Sign-off: pending for every one.**
 
 | Decision | Subject |
@@ -53,6 +52,7 @@ what the original does, the port, why and the evidence. **Sign-off: pending for 
 | L12 | Leaving a level with powers, a key and the rifle: the two-level item `CARRY` |
 | L13 | The `DSIM` 47 reader's colour map rule (review finding 3) |
 | L14 | The older `DSIM` readers read the colour map field as at master |
+| L15 | The `DSIM` 47 reader reads a death event only when its frags equal the capture's (the third read's finding 2; one step past ruling Q3) |
 
 The owner's rulings of 2026-12-02 are Q1 to Q6 in the note's [Rulings](../M7A_REFERENCE_INVESTIGATION.md#rulings): Q1 the line ceiling 9,000 to 11,000 for
 survivor-killing tests only, with a killing test or a specific equivalence reason for every real survivor; Q2 mutants in test-only fault hooks are a group of their
@@ -62,11 +62,11 @@ Decision J14 and the quirk rows that carry it are in §3.
 
 ## 3. The genuine items against the Rust simulation
 
-34 items, each run in the strict, overflow and address builds of the genuine engine (identical and clean, recorded), their states encoded by the independent
+35 items, each run in the strict, overflow and address builds of the genuine engine (identical and clean, recorded), their states encoded by the independent
 `DSIM` 47 encoder (`tools/reference/level_snapshot_wire31.py`) and compared with the Rust capture at every tic, then the Rust capture read by the `DSIM` 47 reader.
-The first 13 are `tools/reference/e2_wad.py`'s (Phase 1), the other 21 are `tools/reference/wire31_wad.py`'s. The golden is `tests/reference/wire31_state.txt`: 34 `I`
-rows, 8,536 `C` rows (the sum of the captures column below), 47 `V` rows, 3 `T` rows. The comparison is `wire31_genuine_tests::wire_31_equals_the_genuine_engine_up_to_each_items_end`
-(ignored; CI's command in [TESTING](../TESTING.md#wire-31-the-episode-2-things-against-the-genuine-engine)). The goldens' check figures (items, captures, self-test) are recorded by the closing step at the final code (§13).
+The first 13 are `tools/reference/e2_wad.py`'s (Phase 1), the other 22 are `tools/reference/wire31_wad.py`'s. The golden is `tests/reference/wire31_state.txt`: 35 `I`
+rows, 8,801 `C` rows (the sum of the captures column below), 48 `V` rows, 3 `T` rows. The comparison is `wire31_genuine_tests::wire_31_equals_the_genuine_engine_up_to_each_items_end`
+(ignored; CI's command in [TESTING](../TESTING.md#wire-31-the-episode-2-things-against-the-genuine-engine)). The goldens' check figures at the final code, from a fresh work folder, are in §13.
 
 | Item | Mode, map, skill | What it does | Tics | Captures | Planted faults (first differing capture) |
 | --- | --- | --- | ---: | ---: | --- |
@@ -104,6 +104,7 @@ rows, 8,536 `C` rows (the sum of the captures column below), 47 `V` rows, 3 `T` 
 | P22B | retail, E2M2, 3 | a W1 22 plat blocked by a barrel turns down toward its never-written low; retail | 90 | 91 | `plat20up` 58 |
 | PLASDIE | registered, E2M1, 3 | a player killed on a 20-damage floor with the plasma rifle ready: the psprite at S_PLASMADOWN; registered | 264 | 265 | `plasdown` 161 |
 | VISDIE | registered, E2M1, 3 | the light visor taken and the player killed by his own rocket in one tic's thinkers: the visor at 4200 and the colour map 0 for good (p_user.c:258-262); registered | 100 | 101 | `deadcmap` 61 |
+| CHGDIE | registered, E2M1, 3 | a player killed on a 20-damage floor in the middle of a change from the rifle to the pistol: the psprite lowers the old ready weapon, `S_PLASMADOWN`, though the pistol is pending (p_pspr.c:265-270); registered | 264 | 265 | `chgdown` 161 |
 
 **Plats 20 and 22 (decision J14).** The `T` rows give the session tic at which a wire 31 port must refuse, read from the strict run's dumps: `P20B` (S1 20, a plat
 blocked by a barrel) 47, `P20R` (the same, a WR 89 crossed in the tic after the blocked step parks the plat, a WR 87 restarts it) 76, `P22B` (W1 22, retail) 58, each
@@ -114,8 +115,14 @@ not load there. Rows: Q-p_plats-185 and Q-p_plats-197.
 
 **Reading the table.** "Planted faults" are the `V` rows of the golden: for each, the genuine engine was run with the C changed by one line, and the first capture
 at which its `DSIM` 47 digest differs from the unchanged run is given; the Rust test plants the same fault in the port (a `#[cfg(test)]` hook) and requires its
-first difference at the same capture (`faults_caught`, which cannot pass vacuously: it requires a difference). `keybox` is a frames-only variant (§8). The 47 rows are
-the whole table above plus `CARRY`'s four (§5).
+first difference at the same capture (`faults_caught`, which cannot pass vacuously: it requires a difference). `keybox` is a frames-only variant (§8). The 48 rows are
+the planted faults of the table above (`CARRY`'s four are in its own golden, §5).
+
+**`plasdown` and `chgdown` (the weapon definition refuses the tic before).** Both plant the wrong lowering state for a player killed with the rifle ready: `plasdown` the
+pistol's, `chgdown` (item CHGDIE, added by the closing fixes) the pending weapon's, which is the pistol there. The planted port does not get as far as a digest: the weapon definition check
+refuses tic 160, the tic of the death (`WeaponError::Definition`), with every capture before it equal, and the genuine variant's first differing capture is 161. Both tests require that
+refusal and that capture number. `chgdown` was caught at capture 161 as `plasdown` is; the C is `P_DropWeapon` setting the ready weapon's down state whatever is pending (p_pspr.c:265-270), and in CHGDIE
+the rifle stays ready, the pistol pending and the psprite at `S_PLASMADOWN` from the death to the end. No quirk row: the ready weapon being the one lowered on death is `P_DropWeapon` doing what its name says, and no difference a player can see between it and the variant was found (the evidence is the state, not a picture). Rust-only check that the hook can fail: with the hook neutered the CHGDIE test failed (recorded by the closing-fixes step).
 
 **Quirk rows these items reproduce:** Q-p_pspr-343, -582, -584, Q-p_inter-140, -198, -421b, -499, -806b, Q-p_user-290, -258 (with VISDIE, its mirror case), -362,
 Q-info-736-2, Q-p_map-85, -550, -554, Q-p_mobj-524, Q-p_plats-185 and Q-st_stuff-1010; the full list with its counts is the Wire 31 bullet of the [register index](../QUIRKS.md).
@@ -185,7 +192,18 @@ Findings: none. **The planted-leak check** (the leak detection shown able to fai
 replay with leak detection on printed LeakSanitizer's "detected memory leaks", "8080 byte(s) leaked in 2 allocation(s)", libFuzzer exit status 77, `cargo fuzz` exit 1;
 the same with `ASAN_OPTIONS=detect_leaks=0` exited 0 ("Done 257 runs"). The edit was reverted (byte-equal to the committed file) and a clean rebuild replayed "Done 129 runs", exit 0.
 
-**The campaigns on the final code.** Recorded by the closing step at the final code.
+**The campaigns on the final code** (head `cbe6a447`, 2026-12-03, run by the orchestrator's script, `cargo-fuzz 0.13.2`, `cargo 1.101.0-nightly (31d3246e0 2026-10-27)`, a fresh worktree, target directory and corpora, one campaign at a time, the figures from the
+script's log and the two fuzzer logs). The seed tool exited 0 and wrote 136 seeds (every case reached). Options of both campaigns: `-max_total_time=601 -max_len=131072 -seed=1 -timeout=20 -rss_limit_mb=2048`, the corpus started as a copy of the 136 seeds.
+
+| Run | Sanitizer | Started to ended (PST) | Runs | Result |
+| --- | --- | --- | --- | --- |
+| Seed replay (`-runs=0`) | AddressSanitizer, leak detection on | - | 137 | exit 0; cov 2330, ft 5432 |
+| Coverage-guided campaign | AddressSanitizer, leak detection on (the script sets neither `ASAN_OPTIONS` nor `LSAN_OPTIONS`) | 00:35:18 to 00:45:21 | 3,273,958 in 602 s | exit 0; cov 3188, ft 8186; final corpus 1,014 files; no crash, no leak report |
+| Coverage-guided campaign | none (`--sanitizer none`) | 00:46:10 to 00:56:12 | 9,825,133 in 602 s | exit 0; cov 2162, ft 5037; final corpus 1,096 files; no crash |
+
+Artifacts in `fuzz/artifacts/wire31_dsim47`: 0. Findings: none. The "runs in 602 seconds" are each log's own "Done N runs in S second(s)" line; the start and end clock times are the script's stamps (the second pair's gap is the rebuild with `--sanitizer none`).
+An earlier pair at `577bd28e` (seeds 132; replay exit 0; AddressSanitizer 601 s, exit 0, corpus 1,036; coverage exit 0, 9,241,510 runs in 602 s, corpus 1,087; artifacts 0) ran before the last reader change and is superseded by this one.
+The planted-leak check (above) was run at `c1542949` only and not repeated.
 
 Limits: the workspace forbids `unsafe`, so the sanitizer covers only the reader; seed replays and short smoke runs are not the long campaigns.
 
@@ -265,6 +283,17 @@ hooks of this branch are all statements under `#[cfg(test)]`, which the expansio
 (`diagnostic.rs:3777:58` `<` to `==` and to `<=`, the frags bound of the new arm), 1 unviable (3236:13, delete match arm `[1]`: does not compile). The rows added in `98269c37` (a death event's frags 0
 read, -1 refused) were run again (`--iterate`, at `98269c37`): 2 of 2 caught. Not mutated by `cargo-mutants`: the `_ => 1` default (a capture with no weapons block) of `died_down_state`, a constant.
 
+With the two rows of `98269c37` the run over ruling Q3's diff is 17 mutants: 16 caught, 1 unviable, none missed.
+
+### 9.4 The diff of the closing fixes
+
+`git diff 9e8b9c17 cbe6a447 -- crates/doom-sim/src/diagnostic.rs crates/doom-sim/src/weapons.rs crates/doom-sim/src/lines.rs` (110 lines: the reader's frags rule and its helper, the `Drop` arm's `cfg(test)` hook, the `chgdown` variant),
+mutated in a clone at `cbe6a447`; `cargo-mutants 27.1.0` with `cargo-nextest`, `-p doom-sim --in-diff`, `-j 1`, `--timeout 400 --build-timeout 900`, `--cargo-arg=--lib`, `CARGO_PROFILE_DEV_DEBUG=0`, tests `wire31_tests::`, 2026-12-03
+00:13 to 00:15 PST, the machine otherwise idle (recorded by the closing-fixes step, whose output folder is kept in scratch): **16 mutants, 15 caught, 1 unviable, 0 missed, 0 timeouts**. The unviable one is `weapons.rs:795:5`
+(`original_player` replaced by `Ok(Default::default())`; `WeaponPlayer` has no `Default`, so it does not compile). Timings as measured by that run: 2 minutes in all; baseline build 30.7 s and test 2.0 s; a caught
+mutant took a mean 5.14 s to build (4.31 to 7.22) and 0.94 s to test (0.45 to 2.06); the unviable one 2.9 s. With no miss there was nothing for a pass of the whole library or of the ignored genuine comparisons to judge, so neither was run.
+Group T (decision Q2): `cargo-mutants` listed no mutant in the new hooks (the `Drop` arm's `cfg(test)` statement and the `Chgdown` variant), so this run has none.
+
 ## 10. Frozen wires and compile-only edits
 
 **What was compared for "wires 1 to 30 change nothing".** `git diff --name-status 27cfea84 HEAD` (at `577bd28e`): 26 files added and 35 modified, and no modified file is a `*_tests.rs`, `*_replay.rs`, `tests/support`,
@@ -277,8 +306,15 @@ runs unchanged for older versions. `SimError` gained a variant, `Wire31Stop`. Th
 ### 10.1 The instruction counts
 
 The gate is `python3 -I tools/bench_advance.py ir --check` (threshold 3.0%, one codegen unit, Rust 1.85.0, a target directory of its own; decision J22). Its nine rows, the baseline's workloads in order, are
-SYNCHAOS_wire22, SCALE2_episode1v2, MTELE1, TFRAG1, BVB1, lift, fight, gallery and corpse. **The final rows are recorded by the closing step at the final code.** The code changed after the closing step's rows are taken
-only in tests, so the nine rows are expected to be unchanged; that is a prediction, not an observation.
+SYNCHAOS_wire22, SCALE2_episode1v2, MTELE1, TFRAG1, BVB1, lift, fight, gallery and corpse. **Run alone at `cbe6a447` by the closing-fixes step** (2026-12-03, 00:14 to 00:31 PST, no other job running; this documents step did not run it
+again and quotes that record): the build exited 0 (56 s) and `ir --check` exited 0, "threshold 3.0% ok", with the rows
+
+| SYNCHAOS_wire22 | SCALE2_episode1v2 | MTELE1 | TFRAG1 | BVB1 | lift | fight | gallery | corpse |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| -0.15% | +0.12% | +0.86% | +0.87% | +1.11% | -0.08% | -0.17% | +0.16% | -0.06% |
+
+The same nine figures were taken at `577bd28e`; the only production lines on old-wire paths that changed after it are the reader's caller match, one parameter type of `validate_player_event` (used by the `DSIM` 47 arm only) and the `Drop` arm in `weapons.rs` (equal in value outside `cfg(test)`).
+The figures are instruction counts of a measurement build, not the speed of the shipped binary.
 
 ## 11. The independent reads
 
@@ -288,30 +324,76 @@ Three fresh read-only reviewers, none of which wrote the code, read the diff wit
 1. Fix: the `Died` event named `S_PISTOLDOWN` for a ready rifle; fixed in `f1422f70` with tests (`53afed04`); the C is `weaponinfo[readyweapon].downstate` (p_inter.c:707, p_pspr.c:265-270).
 2. Blocker by the old-wire rule: the `DSIM` 20 to 46 readers refused a frame carrying `original_player.0.fixed_colormap`; removed in `fd4b040c`, recorded as L14.
 3. Small: the reader accepted colour map and power pairs the C cannot produce; replaced by the exact rule (`5d104e67`, L13); the reviewer's four inputs are refused.
-4. Small: the roadmap listed the removed `Wire31Pending` rows; corrected in this documents step.
+4. Small: the roadmap listed the removed `Wire31Pending` rows; corrected in the first documents step (`9e8b9c17`).
 5, 6. Small: three citations off by lines (`p_map.c:110-112` for `PIT_StompThing`, which is 85-86; `p_mobj.c:777` for the `MF_SPAWNCEILING` test, which is 779-782); corrected in `d4013f1e`.
 7, 8. Notes: a doc comment saying "wire 30 alone"; a comment saying 1,000 reaches the player only from a telefrag (it is 10,000, p_map.c:105): corrected in `6f13f01e`.
-9. Note: the documents owed; this documents step. 10. Question: whether the refusal table's wires column extends to 31: traced in this documents step (rows extended to 31 where the rule applies; ROADMAP).
+9. Note: the documents owed; the first documents step. 10. Question: whether the refusal table's wires column extends to 31: traced in the first documents step (rows extended to 31 where the rule applies; ROADMAP). The closing documents step spot-checked four rows of that table against the code gates (read, not re-traced): the neighbour rule on special 24's sectors (`mover_rules.rs:667-669`, applies), the family rule (`:651`, `!episode1`, so wires 19 to 22 only), the reusable-switch count (`:689`, `!lines`, lifted) and the switch-texture rule (`:526`, `!lines`, lifted): the wires column is right for all four.
 Decisions L1 to L11: the C supports each; L7's citation corrected (327-335) and L8's wording narrowed (a floor that steps past `z` at 4 or 8 units a tic leaves the body hanging; the code follows the general rule).
 
 **Second read** (`00991d4d..852ac7ac`): 0 blockers, 1 fix, 5 small, 5 notes. Small: rows for the colour rule's candidate 1 and for a dead player (added in `9b04fd45`); the 0..`INVULNTICS` bound rows (`9b04fd45`);
 "decision L6" corrected to L13; the `plat20up` comment ("caught at the capture of the read" was wrong for `P20R`); `G_DoCompleted` has five `gamemode` reads, not four (`852ac7ac`). Fix owed to the documents: the J14 text in
-the quirk pages, `PlatBlocked`, the note and a record of the evidence (this documents step, §3). Notes: the reader's colour map rule called the simulation's own function (it now has a reader-local transcription of p_user.c:362-383, `03b8c1e0`); the
+the quirk pages, `PlatBlocked`, the note and a record of the evidence (the first documents step, §3). Notes: the reader's colour map rule called the simulation's own function (it now has a reader-local transcription of p_user.c:362-383, `03b8c1e0`); the
 event check accepted another weapon's lowering state (ruling Q3, `08faddae`); `wire31_carry.py` had no self-test (ruling Q4, `ab83297c`).
 
-**Third read** (`64cf2a7a..577bd28e`, the owner-rulings step): 0 blockers, 3 small, 6 notes had arrived when this record was written. Their dispositions are recorded by the closing step at the final code.
+**Third read** (`64cf2a7a..577bd28e`, the owner-rulings step; nothing run; no genuine-reachable state was found that the new `Died` rule refuses): 0 blockers, 3 small, 6 notes. The closing fixes (heads `6b2f30bb` to `cbe6a447`) answered each:
+
+| # | Finding | Disposition |
+| ---: | --- | --- |
+| 1 | Small: the citation p_user.c:256-260 should be 258-262 (five places in code and this record's VISDIE row) | fixed in `6b2f30bb`; one unrelated mention of "256-260" remains in the M5b note, a Rust line range, not this wire's |
+| 2 | Small: a test pinned a missing reader check, accepting event frags 0 on a special-16 death where the C gives 1 | a rule, decision L15 (`5fea89ef`): the `DSIM` 47 reader reads a death event only when its frags equal the capture's; rows in `aabadf1e` (equal read, unequal refused both ways, the old accepted row now refused) |
+| 3 | Small: the `Died` rows ran on a live player's frame, so the dead-player check refused them before their named rule | relabelled, and run on death frames (`aabadf1e`), with a ready-state row |
+| 4 | Note: docs owed (Q-p_user-258 VISDIE, `STATE_FORMAT`) | done by the documents step (`9e8b9c17`), the frags sentence by `37b06b79` |
+| 5 | Note: a malformed length gave `Identity` not `Structure` for a live player | the down state is computed only for a death event of 8 bytes (`5fea89ef`); rows for 7 and 9 bytes give `Structure` (`aabadf1e`) |
+| 6 | Note: events are left out of the goldens' digests (L2), so the genuine `Died` payload is never compared | kept, as a limit: the rule rests on reading the C and on the older psprite rule the digests cover (§4); the new item CHGDIE compares the psprite and the weapon fields, not the event |
+| 7 | Note: no test of (a) a capture with no weapons block, (b) a death during a weapon change | (a) tested on the nine death frames (`aabadf1e`); the simulation cannot make such a capture (every policy 31 load sets the pack) but the reader accepts it, so the branch is reader-reachable and kept; (b) the genuine item CHGDIE with the planted `chgdown` (`cbe6a447`, §3) |
+| 8 | Note: the carry golden reader's item filter ran before its unknown-row-kind panic | row kind checked first (`f077b644`); with an appended `Z,NOTANITEM,0` row it panicked as it should, then the file was restored |
+| 9 | Note: a doc comment did not say the reader refuses `diedrifle` | corrected (`f077b644`) |
+
+The review's "not checked" list is answered in part: the port against the C on a death during a weapon change is now CHGDIE, and the question whether `weapons.present` 0 can occur under policy 31 is answered in finding 7a.
 
 ## 12. Commits that fail a gate alone, and CI
 
 Not rewritten (ruling Q6; no history was rewritten): `beee2ac9` (invulnerability and berserk) fails `cargo fmt --check` alone and was fixed by `202fdf91`; `656ecdd5` and `e103fc1b` fail Clippy alone (`cloned_ref_to_slice_refs` in
 `wire31_tests.rs`), fixed in `0215d48a`; `6ce53ffb` fails Clippy alone (`duplicate_mod`), fixed in `744bb9c8`. From the rulings step every commit passes on its own. CI run 46938230003 on `00991d4d` was cancelled by a push of the next commit during an outage
-of the orchestrator's session; no job of it failed. CI on the other heads of the branch, by GitHub's record at the time of writing: success on `360f594c`, `812d7bad`, `dcc4e163`, `fa8d6107` and `64cf2a7a`; the run on `577bd28e` was in progress.
+of the orchestrator's session; no job of it failed. CI on the other heads of the branch, by GitHub's record at the time of writing: success on `360f594c`, `812d7bad`, `dcc4e163`, `fa8d6107` and `64cf2a7a`; the run on `577bd28e` is described below.
 
-## 13. What the closing step records, and what was not run
+**The run on `577bd28e`** (47056770555, started 2026-12-02 23:17 PST): every job succeeded except "Stable / macos-latest", which was cancelled in its Test step after 27 minutes 38 seconds (23:45:46 PST)
+with the annotation "The operation was canceled." and no log; the run's own conclusion, by `gh run list`, is "cancelled". No push was made to the branch during the run, and the annotation is not GitHub's
+"runner lost communication" message. It was not re-run. The next head, `cbe6a447`, got its own run (47067599747, created 00:33 PST by GitHub's clock); its result is GitHub's to show, and is not recorded here. A cancelled macOS job on one head is not evidence about that job on another, and this record claims none.
 
-**Recorded by the closing step at the final code** (the code changes once more after this record, following the third read): (a) the final fuzz campaigns (§7); (b) the fresh-folder gate and golden figures of the final head (formatting,
-Clippy, rustdoc, the test counts, the three goldens' checks, the genuine comparisons in CI's commands, the fuzz build); (c) the instruction counts (§10.1); (d) the third read's dispositions (§11), among them a rule that a `Died` event's frags equal the capture's, which
-the reader does not yet apply; (e) the final test counts. No figure of these is in this record.
+## 13. The fresh-folder run at the final code, and what was not run
 
-**Not run for this record.** No gate, test, tool check or campaign was run by this step except `python3 tools/check_docs.py`, the `-Zunpretty=expanded` expansion of §9.2 and the arithmetic of the documents; every other figure is labelled recorded
-by the step that took it. Not run by anyone, by design or by limit: a real Episode 2 map (none loads), the monsters, the BFG and the super shotgun, the session and the intermission, the Windows and macOS CI jobs beyond what GitHub shows, doom-game tests against the sim mutants (§9), a MSRV run of the fuzz workspace, the god-mode cheat, and a hand test of the animation by the owner.
+**What was run.** `cbe6a447`, the clean tree of `feat/m7a-wire31`, 2026-12-03 00:58:47 to 01:16:46 PST, after the final fuzz campaigns (§7) had ended. Two heavy jobs at once, at most: the Python tools and the C
+builds in one, the generated inputs and the cargo commands in the other; nothing else ran. Every golden tool wrote to a new empty work folder under a scratch directory, and the inputs were generated into new
+folders as CI does (the shared `e2_wad.py` first, then the wire's tool, `--out` into one folder); no digest or work folder was reused. Cargo used the checkout's existing target directory, so the Clippy and rustdoc
+runs, which took a second each, were up-to-date checks of the same head and not rebuilds (the closing-fixes step built them). Every command exited 0.
+
+| Command (as CI runs it where CI does) | Exit | What it printed | Clock (PST) |
+| --- | ---: | --- | --- |
+| `e2_wad.py --check` | 0 | 68 generated files match their digests (55 items, 12 IWADs) | 00:58:47 |
+| `wire31_wad.py --check` | 0 | 37 files match (28 items) | 00:58:47 |
+| `wire30_wad.py --check` | 0 | 32 files match (25 items) | 00:58:47 to 00:58:48 |
+| `e2_build.py --check` | 0 | the runner contract matches (4 driver patches, 0 new sanitizer adapters, 1 new wrapped symbol, 3 row kinds) | 00:58:48 |
+| `wire31_goldens.py --work NEW --check --selftest` | 0 | `wire31_state.txt` matches: 35 items, 8,801 captures, 48 variant rows; self-test pass | 00:58:48 to 00:59:39 |
+| `wire31_carry.py --work NEW --check --selftest` | 0 | `wire31_carry.txt` matches: 2 items, 284 captures, 4 variant rows; 142 of 142 captures differ by mode; self-test pass | 00:59:39 to 00:59:53 |
+| `wire31_frames.py --work NEW --check --selftest` | 0 | 9 items, 2,567 frames, 13 variant rows, 1 self-test | 00:59:53 to 01:00:26 |
+| `wire30_goldens.py --work NEW --check --selftest` | 0 | `wire30_state.txt` matches: 46 items, 6,977 captures, 46 variant rows; self-test pass | 01:00:26 to 01:01:58 |
+| inputs: `e2_wad.py --out` then `wire31_wad.py --out`; the same for wire 30 | 0, 0, 0, 0 | 105 files for wire 31 (68 + 37), 100 files for wire 30 (68 + 32) | 00:58:47 to 00:58:48 |
+| `cargo +stable test -p doom-sim --release --locked wire31_genuine -- --ignored` | 0 | 12 passed, 0 failed | 00:58:48 to 00:58:54 |
+| `cargo +stable test -p doom-render --release --locked --lib wire31_frames -- --ignored` | 0 | 2 passed, 0 failed | 00:58:54 to 00:58:56 |
+| `cargo +stable test -p doom-sim --release --locked wire30_genuine -- --ignored` | 0 | 14 passed, 0 failed | 00:58:56 to 00:58:58 |
+| the same three with `cargo +1.85.0 test` in debug | 0, 0, 0 | 12, 2 and 14 passed, 0 failed | 00:58:58 to 00:59:39 |
+| `cargo fmt --all --check`; `cargo fmt --manifest-path fuzz/Cargo.toml --all --check` | 0, 0 | no output | 00:59:39 to 00:59:49 |
+| `cargo clippy --workspace --all-targets --locked -- -D warnings` | 0 | no warnings | 00:59:49 to 00:59:50 |
+| `RUSTDOCFLAGS="-D warnings" cargo doc --workspace --no-deps --locked` | 0 | no warnings | 00:59:50 to 00:59:51 |
+| `cargo test --workspace --locked` | 0 | 181 result lines: 2,440 passed, 0 failed, 45 ignored (doc-tests included) | 00:59:51 to 01:15:28 |
+| `cargo test -p doom-sim -p doom-types --release --locked` | 0 | 91 result lines: 1,590 passed, 0 failed, 29 ignored | 01:15:28 to 01:16:46 |
+| `python3 tools/check_docs.py` | 0 | 220 Markdown files, 5,678 relative links, 2,935 anchors, 20 exact archives verified (run on the final text of this step, before its commit) | after 01:19 |
+
+The `wire31_genuine` and `wire30_genuine` counts equal the closing-fixes step's (12 and 14; frames 2). The goldens' own address builds run with
+`detect_leaks=0`, so leak detection is disabled there and that is not LeakSanitizer coverage; the fuzz campaigns of §7 are the leak-detecting runs.
+
+**Not run for this record.** The instruction-count gate (§10.1: the closing-fixes step's rows are quoted), the fuzz-workspace build (the closing-fixes step: 78 of 78 targets built, recorded in its notes, not here), the debug
+`cargo test -p doom-sim` (the closing-fixes step ran it), the expansion of §9.2 at the final head (it ran at `577bd28e`; the `Chgdown` variant and its hook came later, both under `cfg(test)`), the planted-leak check at the final head, a MSRV run of the
+fuzz workspace, any sanitizer campaign other than §7's, CI's Windows and macOS jobs (GitHub shows them), a real Episode 2 map (none loads), the monsters, the BFG and the super shotgun, the session and the intermission, doom-game tests against the sim mutants (§9),
+the god-mode cheat, and a hand test of the animation by the owner.

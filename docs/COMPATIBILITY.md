@@ -4116,7 +4116,7 @@ in every respect except the rules below. Wires 1 to 29 and `DSIM` 42 to 45 are u
 `PlayerMonstersEpisode2V2` (31, `DSIM` 47, constructor `original_player_episode2_v2_level_at`, reader `Diagnostic::decode_episode2_v2`) is wire 30
 in every respect except the rules below. Wires 1 to 30 and `DSIM` 42 to 46 are unchanged; the edits to files that exist on master are listed in the
 [wire 31 record](validation/WIRE31.md#10-frozen-wires-and-compile-only-edits). It carries the owner's rulings K1 to K12, D1 to D3, R1 to R6, D7, J14 and the rulings of 2026-12-02 (Q1 to Q6, [note](M7A_REFERENCE_INVESTIGATION.md#rulings)).
-The choices taken without a ruling are L1 to L14 in the [note](M7A_REFERENCE_INVESTIGATION.md#wire-31-step-plan-and-choices-taken-without-a-ruling-l1-onward); **every one of them is still waiting for the owner's sign-off**. The C facts are in the
+The choices taken without a ruling are L1 to L15 in the [note](M7A_REFERENCE_INVESTIGATION.md#wire-31-step-plan-and-choices-taken-without-a-ruling-l1-onward); **every one of them is still waiting for the owner's sign-off**. The C facts are in the
 [M7a note](M7A_REFERENCE_INVESTIGATION.md), and the `gamemode` rows this wire owns in its [census](M7A_REFERENCE_INVESTIGATION.md#the-gamemode-census-ruling-r3).
 
 | Rule | What wire 31 does | Source |
