@@ -437,6 +437,10 @@ pub(crate) enum Fault {
     /// (p_user.c:371-381 run after P_DeathThink's P_MovePsprites, 187).
     #[cfg(test)]
     Deadcmap,
+    /// `chgdown`: `P_DropWeapon` lowers the pending weapon of a change under
+    /// way (p_pspr.c:269 reads `readyweapon`).
+    #[cfg(test)]
+    Chgdown,
 }
 #[cfg(test)]
 thread_local! {

@@ -808,7 +808,15 @@ pub(crate) fn original_player<H: Host>(
         PlayerWeaponOperation::WeaponChange => machine.weapon_change(command)?,
         PlayerWeaponOperation::MovePsprites => machine.move_psprites()?,
         PlayerWeaponOperation::DeadAdvance => machine.move_psprites()?,
-        PlayerWeaponOperation::Drop => machine.enter(0, machine.player.ready.states()[1])?,
+        PlayerWeaponOperation::Drop => {
+            let weapon = machine.player.ready;
+            #[cfg(test)]
+            let weapon = match crate::lines::planted(crate::lines::Fault::Chgdown) {
+                true => machine.player.pending.unwrap_or(weapon),
+                false => weapon,
+            };
+            machine.enter(0, weapon.states()[1])?
+        }
     }
     Ok(machine.player)
 }

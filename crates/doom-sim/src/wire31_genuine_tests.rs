@@ -282,7 +282,7 @@ const fn blocked(tic: usize) -> End {
 /// refused at the first read of their never-written `low` (decision J14,
 /// p_plats.c:109): P20B and P22B the tic after the blocked step, P20R the tic
 /// its 87 restarts it after an 89 parked it.
-const EXPECTED: [(&str, End); 34] = [
+const EXPECTED: [(&str, End); 35] = [
     ("PLASFIRE", End::Whole),
     ("PLASOUT", End::Whole),
     ("PLASKEY", End::Whole),
@@ -317,6 +317,7 @@ const EXPECTED: [(&str, End); 34] = [
     ("P22B", blocked(58)),
     ("PLASDIE", End::Whole),
     ("VISDIE", End::Whole),
+    ("CHGDIE", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -359,7 +360,7 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 8536);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 8801);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -391,6 +392,7 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
             "cellclip",
             "celldbl",
             "cellsw",
+            "chgdown",
             "deadcmap",
             "deadmap",
             "deadstr",
@@ -736,6 +738,64 @@ fn the_rifle_death_event_names_the_genuine_psprite_state() {
         "plasdown"
     );
     assert_eq!((digests.len(), difference), (161, None), "plasdown");
+}
+
+/// CHGDIE (the third read's 7b): PLASDIE with key 2 at tic 152, so the floor kills the
+/// player in `P_PlayerInSpecialSector` (p_user.c:274-275) while `A_Lower` takes the rifle
+/// down toward the pistol. `P_DropWeapon` reads `readyweapon`, still the rifle
+/// (p_pspr.c:264-269), and the dead `A_Lower` keeps it (p_pspr.c:396-402): from the death
+/// capture to the end the rifle is ready, the pistol pending and the psprite, like the
+/// `Died` event, at `S_PLASMADOWN` (every capture equal to the genuine one and read, in
+/// [`wire_31_equals_the_genuine_engine_up_to_each_items_end`]). With `chgdown` planted
+/// (the pending weapon's down state) the port's weapon definition check refuses the tic
+/// of the variant's first differing capture, every capture before it equal (as `plasdown`).
+#[test]
+#[ignore = "needs WIRE31_INPUTS from tools/reference/e2_wad.py and wire31_wad.py --out DIR"]
+fn a_death_during_a_weapon_change_lowers_the_old_ready_weapon() {
+    use crate::identity::OriginalState as S;
+    let (items, variants) = golden();
+    let it = items.iter().find(|i| i.name == "CHGDIE").expect("CHGDIE");
+    let pack = |s: &Simulation| {
+        let snap = s.snapshot();
+        let get = |k: &str| {
+            let path = format!("original_player.0.weapons.{k}");
+            snap.fields()
+                .find(|f| f.path() == path)
+                .map(|f| f.value().to_vec())
+        };
+        [get("ready"), get("pending"), get("psprite.0.state")]
+    };
+    let rifle = [
+        vec![5],
+        vec![1],
+        S::S_PLASMADOWN.ordinal().to_le_bytes().to_vec(),
+    ]
+    .map(Some);
+    let (s, commands) = level(it);
+    let mut s = s.expect("CHGDIE loads");
+    let mut died = None;
+    for (tic, c) in commands.iter().enumerate() {
+        let none = TicCommand::default();
+        s.advance([*c, none, none, none]).expect("a CHGDIE tic");
+        died = died.or(s.events().iter().find_map(|e| match e {
+            Event::PlayerBody(PlayerBodyEvent::Died { weapon_down, .. }) => {
+                Some((tic + 1, *weapon_down, pack(&s)))
+            }
+            _ => None,
+        }));
+    }
+    assert_eq!(died, Some((161, S::S_PLASMADOWN, rifle.clone())));
+    assert_eq!(pack(&s), rifle, "the last capture");
+    let k = variants.iter().find(|v| v.0 == "chgdown").and_then(|v| v.3);
+    let (end, digests, difference) =
+        crate::lines::with_fault(crate::lines::Fault::Chgdown, || play(it));
+    assert_eq!(k, Some(161), "the chgdown row");
+    let refused = End::Tic(160, WeaponError::Definition.into());
+    assert_eq!(
+        (end, digests.len(), difference),
+        (refused, 161, None),
+        "chgdown"
+    );
 }
 
 /// The golden's `T` rows: (item, the session tic at which the port must refuse).

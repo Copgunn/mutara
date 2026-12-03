@@ -14,7 +14,8 @@ dry, a cell and a second rifle from 0 cells, keys 2 and 6, in registered and ret
 memory (wire31_wad.install); step 3 adds KEYLOCK and KEYRED (the skull keys at the locks), step 4 BERTOGL, BERMID,
 BERMIDR, INVHIT and BERDIE (berserk and invulnerability), step 5 HANGFALL, HANGLOW, HANGCRSH, HANGSHOT, TELEHANG and
 ALL27 (the decorations), step 7 P20B, P20R and P22B (plats 20 and 22 blocked, decision J14, with T rows), the review fixes PLASDIE
-(a death with the plasma rifle ready), the mutation step VISDIE (the light visor taken in the tic of death). A NEW item
+(a death with the plasma rifle ready), the mutation step VISDIE (the light visor taken in the tic of death), the closing
+fixes CHGDIE (that rifle death during a change to the pistol). A NEW item
 has no e2_genuine.txt row: it runs in the strict, overflow and address builds
 (each with wire 30's observer), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS
 (place `w31`), each of which must differ over DSIM47. Each run's captures (the load dump and every session tic) are projected
@@ -113,6 +114,9 @@ NEW_VARIANTS = {
                     'a blocked raiseToNearestAndChange plat keeps going up'),
     'plasdown': G.v('d_items.c', 98, 'S_PLASMADOWN,', 'S_PISTOLDOWN,', ['PLASDIE'],
                     'the plasma rifle\'s downstate is the pistol\'s (P_DropWeapon at death)'),
+    'chgdown': G.v('p_pspr.c', 269, 'weaponinfo[player->readyweapon].downstate);',
+                   'weaponinfo[player->pendingweapon == wp_nochange ? player->readyweapon : player->pendingweapon]'
+                   '.downstate);', ['CHGDIE'], 'P_DropWeapon lowers the pending weapon of a change under way'),
 }
 # The session tic at which a wire 31 port must refuse (T rows), read from the strict run's dumps by wire30_goldens.pin
 # (read-only): plat_lowered:S, the first dump whose plat lowers sector S's floor (the down step reading low,

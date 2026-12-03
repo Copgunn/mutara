@@ -28,7 +28,9 @@ the eight pickup messages in one walk (p_inter.c:447-635). Step 7 (decision J14)
 its way up, the 20 also parked by a WR 89 and restarted by a WR 87 (p_plats.c:52-129, 185-195, 258-286). Review fixes:
 a player killed on a 20-damage floor with the plasma rifle ready (P_DropWeapon sets its downstate, p_inter.c:707,
 p_pspr.c:265-270, d_items.c:98). Mutation: the light visor taken and the player killed by his own rocket in one tic's
-thinkers (p_tick.c:150-152), the colour map 0 for good (p_user.c:258-262). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
+thinkers (p_tick.c:150-152), the colour map 0 for good (p_user.c:258-262). Closing fixes: that rifle death in the
+middle of a change to the pistol (P_DropWeapon reads readyweapon, the rifle, p_pspr.c:269; A_Lower leaves it while dead,
+p_pspr.c:396-402). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
 721 are Doom II's sliding doors), so every step 5 item is registered.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
@@ -362,6 +364,8 @@ MID = ['cmd 1 25 0 0 0', 'idle 35', 'cmd 1 50 0 0 CHANGE|W1', 'cmd 10 50 0 0 0',
 # wakes the demon and the imp); then the second barrel's blast, the demon's bites and the imp's fireballs.
 HIT = ['idle 97', 'cmd 1 1 0 0 0', 'cmd 30 0 0 0 ATTACK', 'idle 430']
 DIE = ['cmd 14 25 0 0 0', 'idle 250']
+# DIE with key 2 eight tics before the death: the rifle is lowering toward the pistol when the floor kills.
+CHG = ['cmd 14 25 0 0 0', 'idle 138', 'cmd 1 0 0 0 CHANGE|W1', 'idle 111']
 # Across the close line, then each later line once the mover before it has finished.
 FALL = ['cmd 12 25 0 0 0', 'idle 80', 'cmd 8 25 0 0 0', 'idle 80', 'cmd 8 25 0 0 0', 'idle 50', 'cmd 8 25 0 0 0',
         'idle 200']
@@ -418,6 +422,8 @@ ITEMS = {
                                    'idle 40'],
                        'the light visor taken and the player killed by his own rocket in one tic\'s thinkers: the visor '
                        'at 4200 and the colour map 0 for good (p_user.c:258-262); registered'),
+    'CHGDIE': WAD.item('w31f', 1, CHG, 'PLASDIE killed in a change to the pistol: the rifle stays ready with the pistol '
+                       'pending, the psprite at S_PLASMADOWN; registered'),
 }
 
 # Step 6's rendered items (tools/reference/wire31_frames.py), kept out of ITEMS so that wire31_goldens.py's items are
