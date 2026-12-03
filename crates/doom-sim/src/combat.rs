@@ -1214,7 +1214,12 @@ impl<A: ActorAccess> LifeHost<'_, A> {
             let a = self.access.get_mut(id).unwrap();
             let life = a.life.as_mut().unwrap();
             life.flags &= !(MF_SHOOTABLE | MF_FLOAT | MF_SKULLFLY);
-            if !lifecycle::source_type_is(life.actor_type, "MT_SKULL") {
+            #[cfg(test)]
+            let keep = crate::floating::planted(crate::floating::Fault::Cacograv)
+                && lifecycle::source_type_is(life.actor_type, "MT_HEAD");
+            #[cfg(not(test))]
+            let keep = false;
+            if !lifecycle::source_type_is(life.actor_type, "MT_SKULL") && !keep {
                 life.flags &= !MF_NOGRAVITY;
             }
             life.flags |= MF_CORPSE | MF_DROPOFF;

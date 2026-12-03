@@ -475,7 +475,9 @@ pub(crate) fn check_move_from_things(
             MoveFailure::Headroom
         } else if result.floor - actor.z > Fixed::from_map_units(24) {
             MoveFailure::Step
-        } else if !actor.allow_dropoff && result.floor - result.dropoff > Fixed::from_map_units(24)
+        } else if !actor.allow_dropoff
+            && result.floor - result.dropoff > Fixed::from_map_units(24)
+            && !floats_over_dropoff(actor)
         {
             MoveFailure::Dropoff
         } else {
@@ -483,6 +485,16 @@ pub(crate) fn check_move_from_things(
         }
     };
     result
+}
+/// `P_TryMove`'s dropoff test passes `MF_FLOAT` as it passes `MF_DROPOFF`
+/// (p_map.c:481); only the Episode 2 monster policy builds a floater.
+#[cold]
+fn floats_over_dropoff(actor: &Actor) -> bool {
+    #[cfg(test)]
+    if crate::floating::planted(crate::floating::Fault::Dropfloat) {
+        return false;
+    }
+    crate::floating::floats(actor)
 }
 pub(crate) fn slide_blocks(
     world: &StaticWorld,
@@ -499,6 +511,15 @@ pub(crate) fn slide_blocks(
     }
 }
 pub(crate) fn move_z(actor: &mut Actor) -> Option<VerticalEvent> {
+    move_z_with(actor, |_| {})
+}
+/// [`move_z`] with `float` run between the momentum step and the clips, where
+/// `P_ZMovement` applies its float rule (p_mobj.c:263-279).
+#[inline(always)]
+pub(crate) fn move_z_with(
+    actor: &mut Actor,
+    float: impl FnOnce(&mut Actor),
+) -> Option<VerticalEvent> {
     if actor.z == actor.floor && actor.momz == Fixed::ZERO {
         return None;
     }
@@ -520,6 +541,7 @@ pub(crate) fn move_z(actor: &mut Actor) -> Option<VerticalEvent> {
         gravity_applied: false,
     };
     actor.z = actor.z + actor.momz;
+    float(actor);
     if actor.z <= actor.floor {
         event.floor_contact = true;
         if actor.momz < Fixed::ZERO {

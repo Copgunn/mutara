@@ -196,7 +196,13 @@ pub(crate) fn ev_teleport<A: ActorAccess>(
         a.ceiling = sector.ceiling;
         a.location = Some(location);
         // p_telept.c:106: `thing->z = thing->floorz`.
-        a.z = a.floor;
+        #[cfg(test)]
+        let keep = crate::floating::planted(crate::floating::Fault::Teleflr);
+        #[cfg(not(test))]
+        let keep = false;
+        if !keep {
+            a.z = a.floor;
+        }
     }
     // P_SetThingPosition (p_map.c:174): the head of the cell and sector lists.
     h.spatial.link(id);

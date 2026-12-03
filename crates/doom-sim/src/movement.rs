@@ -1025,7 +1025,12 @@ fn move_xy_profile<F: MotionAccess>(
             break;
         }
     }
-    if mover.profile.sectors.is_some() && mover.actor.z > mover.actor.floor {
+    #[cfg(test)]
+    let airborne = mover.actor.z > mover.actor.floor
+        && !crate::floating::planted(crate::floating::Fault::Airfrict);
+    #[cfg(not(test))]
+    let airborne = mover.actor.z > mover.actor.floor;
+    if mover.profile.sectors.is_some() && airborne {
         return Ok(mover.events);
     }
     if mover

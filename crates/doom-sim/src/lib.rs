@@ -57,6 +57,7 @@ pub use lines::{GameMode, TextureHeights, Wire30Stop};
 mod things;
 pub use things::Wire31Stop;
 mod episode2_monsters;
+mod floating;
 pub use episode2_monsters::MonsterPending;
 mod ceilings;
 mod episode2_floors;

@@ -189,6 +189,9 @@ pub(crate) fn move_actor<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -
         return false;
     };
     let allowed = attempt.allowed();
+    if !allowed && attempt.float_ok && floating::floats(&actor) {
+        return float_move(h, id, attempt);
+    }
     if allowed {
         let a = h.access.get_mut(id).unwrap();
         a.spec.position = target;
@@ -203,16 +206,25 @@ pub(crate) fn move_actor<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -
     }
     if allowed {
         // p_enemy.c:319–328, after P_TryMove has returned, so after its crossing
-        // loop (p_map.c:500–514): `MF_INFLOAT` cleared and `z = floorz` (no admitted
-        // floater). `EV_Teleport` inside that loop reads the pre-move z for fog 1
+        // loop (p_map.c:500–514): `MF_INFLOAT` cleared and `z = floorz` for a
+        // walker. `EV_Teleport` inside that loop reads the pre-move z for fog 1
         // (p_telept.c:100–111; M4b step 14, review finding F1), and a teleport has set
         // `floorz` to the landing's (p_map.c:169). Nothing before wire 24 reads the
         // crosser's z or flags in the loop: a mover `Starter` holds no actor store and
         // `teleport::cross` refuses before reading the actor unless the world teleports,
         // so every older policy ends with the same record as before this order.
         let a = h.access.get_mut(id).unwrap();
-        a.z = a.floor;
-        a.life.as_mut().unwrap().flags &= !2097152;
+        // p_enemy.c:332-333: a floater keeps its height.
+        if !floating::floats(a) || zsnap() {
+            a.z = a.floor;
+        }
+        #[cfg(test)]
+        let keep = floating::planted(floating::Fault::Inflt);
+        #[cfg(not(test))]
+        let keep = false;
+        if !keep {
+            a.life.as_mut().unwrap().flags &= !2097152;
+        }
         // Wire 28: the monster escape witness after the accepted `P_TryMove` and
         // its crossings (a teleport included), the barrel's parity test; even
         // parity refuses the whole staged tic.
@@ -230,11 +242,38 @@ pub(crate) fn move_actor<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -
             }
         }
     }
-    // p_enemy.c:310–324 (no admitted floater): a failed move with special lines in
+    // p_enemy.c:310–324 (a floater with `floatok` returned above): a failed move with special lines in
     // spechit resets movedir and uses each of them, in reverse, from side 0.
     let result = allowed || (!hit.is_empty() && use_lines_blocked(h, id, &hit));
     end(h, id, PursuitOperation::Move, result);
     result
+}
+/// The `zsnap` fault: p_enemy.c:332 puts every mover on its floor.
+#[inline(always)]
+fn zsnap() -> bool {
+    #[cfg(test)]
+    {
+        floating::planted(floating::Fault::Zsnap)
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+/// `P_Move`'s float branch (p_enemy.c:298-307): `P_TryMove` failed with
+/// `floatok` set, so a floater moves toward the destination's `tmfloorz`
+/// ([`floating::float_branch`]) and the move counts as made, before any line in
+/// `spechit` is used (p_enemy.c:310-324).
+#[cold]
+fn float_move<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+    attempt: multisector::SectorMoveAttempt,
+) -> bool {
+    floating::float_branch(h.access.get_mut(id).unwrap(), attempt.floor);
+    h.events.push(Event::SectorMovement { actor: id, attempt });
+    end(h, id, PursuitOperation::Move, true);
+    true
 }
 /// The `P_Move` failure branch with `numspechit > 0`: `movedir = DI_NODIR` (no
 /// direction event: the source assigns it outside any observed call), then

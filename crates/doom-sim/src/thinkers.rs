@@ -423,7 +423,18 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     }
                 }
                 if profile.uses_sectors() {
-                    if let Some(update) = multisector::move_z(&mut actor) {
+                    let update = if floating::floats(&actor) {
+                        match float_target(&actor, |t| context.get(t).copied()) {
+                            Ok(target) => floating::move_z(&mut actor, target),
+                            Err(error) => {
+                                refuse(perception_inputs, &mut refused, error);
+                                return;
+                            }
+                        }
+                    } else {
+                        multisector::move_z(&mut actor)
+                    };
+                    if let Some(update) = update {
                         // p_mobj.c P_ZMovement: on floor contact a player whose
                         // momz was below -GRAVITY*8 requests sfx_oof before momz is
                         // zeroed. Reachable only off the flat floor (heights policy).
@@ -492,6 +503,25 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
             "no admitted policy runs movers or sector thinkers outside the checked plan: {error}"
         );
     }
+}
+/// The target a floater's float rule reads (p_mobj.c:263-279): its position and
+/// `z`, or none without a target. The rule runs only when `P_ZMovement` does
+/// (p_mobj.c:428-436), and reads the target through a raw pointer: a target
+/// already freed is zone memory whose contents the C leaves to the allocator, so
+/// the tic is refused ([`SimError::FreedRead`]).
+#[cold]
+fn float_target(
+    actor: &Actor,
+    get: impl Fn(ActorId) -> Option<Actor>,
+) -> Result<Option<([Fixed; 2], Fixed)>, SimError> {
+    if actor.z == actor.floor && actor.momz == Fixed::ZERO {
+        return Ok(None);
+    }
+    let Some(target) = actor.life.and_then(|l| l.target) else {
+        return Ok(None);
+    };
+    let t = get(target).ok_or(SimError::FreedRead)?;
+    Ok(Some((t.spec.position, t.z)))
 }
 /// Records a refused visit: in the checked transaction's failure, which discards the
 /// tic, or (no admitted policy) in `refused`.
