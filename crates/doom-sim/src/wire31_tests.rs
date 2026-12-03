@@ -2418,6 +2418,14 @@ fn weapon_number_5_is_the_rifle_only_under_wire_31() {
         );
         assert!(Weapon::from_number_with(5, episode1, false).is_err());
     }
+    // The standalone weapon player (the Preview and Commit hosts, whose `flash_draw` is the
+    // trait's refusal) takes no rifle either: `WeaponInventory::validate` has no plasma.
+    let rifle = WeaponInventory {
+        ready: Weapon::Plasma,
+        owned: 3 | 32,
+        ammo: [0, 0, 10, 0],
+    };
+    assert!(rifle.validate().is_err());
 }
 
 /// A decoration of wire 31 holds its spawn record at every tic boundary
