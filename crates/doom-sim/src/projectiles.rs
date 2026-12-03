@@ -62,6 +62,18 @@ pub(crate) trait MissileWorld {
     /// Refuses the tic (the movers policy's `spechit` witness); only a host whose
     /// sector view carries line specials can reach it.
     fn refuse(&mut self, error: SimError);
+    /// The `headline` fault's crossing of `hit` as a monster's.
+    #[cfg(test)]
+    fn cross_as_monster(
+        &mut self,
+        id: ActorId,
+        hit: &crate::line_triggers::SpecHit,
+        old: [Fixed; 2],
+        new: [Fixed; 2],
+    ) {
+        let _ = (id, hit, old, new);
+        unreachable!("only the monster host crosses lines");
+    }
     /// `S_StartSound (missile, sound)` (p_mobj.c:103-104, 902-903, 975-976).
     fn missile_sound(&mut self, id: ActorId, sound: u16) {
         self.emit(Event::ActorState(ActorStateEvent::Sound {
@@ -254,6 +266,16 @@ fn try_move<W: MissileWorld>(w: &mut W, id: ActorId, target: [Fixed; 2]) -> (boo
         Err(overflow) => w.refuse(overflow.into()),
         // P_CrossSpecialLine returns at once for MT_TROOPSHOT: each crossing is
         // recorded with its special unchanged.
+        // `headline`: `MT_HEADSHOT` crosses as a monster (p_spec.c:512).
+        #[cfg(test)]
+        Ok(hit)
+            if allowed
+                && !hit.is_empty()
+                && crate::floating::planted(crate::floating::Fault::Headline)
+                && original_registry::is_head_shot(w.missile(id).life.unwrap().actor_type) =>
+        {
+            w.cross_as_monster(id, &hit, old, target);
+        }
         Ok(hit) if allowed && !hit.is_empty() => {
             let found =
                 crate::line_triggers::crossings(w.world(), w.sectors(), &hit, old, target, &[])
@@ -295,6 +317,10 @@ fn move_xy<W: MissileWorld>(w: &mut W, id: ActorId) -> bool {
         let (moved, sky) = try_move(w, id, target);
         if !moved {
             if w.missile(id).life.unwrap().flags & MISSILE != 0 {
+                // `headsky`: no removal at the sky (p_mobj.c:176).
+                #[cfg(test)]
+                let sky =
+                    sky.filter(|_| !crate::floating::planted(crate::floating::Fault::Headsky));
                 if let Some(line) = sky {
                     // "Hack to prevent missiles exploding against the sky":
                     // P_RemoveMobj, no P_ExplodeMissile and no draw.
@@ -596,6 +622,16 @@ impl<A: lifecycle::ActorAccess> MissileWorld for LifeHost<'_, A> {
         if !self.sight_failed() {
             self.fail_sight(error);
         }
+    }
+    #[cfg(test)]
+    fn cross_as_monster(
+        &mut self,
+        id: ActorId,
+        hit: &crate::line_triggers::SpecHit,
+        old: [Fixed; 2],
+        new: [Fixed; 2],
+    ) {
+        crate::pursuit::cross_lines(self, id, hit, old, new);
     }
     fn missile_sound(&mut self, id: ActorId, sound: u16) {
         // The missile's record is in the staged store at the call (its launch

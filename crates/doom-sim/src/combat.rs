@@ -1213,7 +1213,14 @@ impl<A: ActorAccess> LifeHost<'_, A> {
         if killed {
             let a = self.access.get_mut(id).unwrap();
             let life = a.life.as_mut().unwrap();
+            #[cfg(test)]
+            let float = life.flags & MF_FLOAT;
             life.flags &= !(MF_SHOOTABLE | MF_FLOAT | MF_SKULLFLY);
+            // `killfloat`: `MF_FLOAT` kept (p_inter.c:675).
+            #[cfg(test)]
+            if crate::floating::planted(crate::floating::Fault::Killfloat) {
+                life.flags |= float;
+            }
             #[cfg(test)]
             let keep = crate::floating::planted(crate::floating::Fault::Cacograv)
                 && lifecycle::source_type_is(life.actor_type, "MT_HEAD");

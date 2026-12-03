@@ -722,7 +722,13 @@ fn head_attack_checked<A: ActorAccess>(
     let Some(target) = readable_target(h, id)? else {
         return Ok(());
     };
-    crate::monsters::face(h, id);
+    #[cfg(test)]
+    let face = !crate::floating::planted(crate::floating::Fault::Headface);
+    #[cfg(not(test))]
+    let face = true;
+    if face {
+        crate::monsters::face(h, id);
+    }
     // `P_CheckMeleeRange` (958; p_enemy.c:174-191): no draw.
     if crate::monsters::melee_host(h, id) {
         let draw = crate::monsters::draw(h, id, IMP_DAMAGE_DRAW);

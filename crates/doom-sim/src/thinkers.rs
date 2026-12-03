@@ -134,6 +134,8 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                 {
                     // P_MobjThinker of a missile: its movement owns contact and
                     // explosion, then ordinary state countdown.
+                    #[cfg(test)]
+                    let mark = events.len();
                     let mut host = lifecycle::LifeHost {
                         specials: specials.as_deref(),
                         buttons: None,
@@ -155,6 +157,18 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     // the state countdown.
                     if !projectiles::fly(&mut host, id) {
                         host.tick(id);
+                    }
+                    // `headline`: the lines a ball crossed as a monster are
+                    // cleared as a monster's are (p_spec.c:512).
+                    #[cfg(test)]
+                    if crate::floating::planted(crate::floating::Fault::Headline) {
+                        if let Err(error) = crate::episode2_movers::stage_clears(
+                            &events[mark..],
+                            writes,
+                            committed_lines,
+                        ) {
+                            refuse(perception_inputs, &mut refused, error);
+                        }
                     }
                     return;
                 }

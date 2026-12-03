@@ -573,3 +573,137 @@ fn the_bite_from_above_fault_is_caught_at_its_variants_capture() {
     use crate::floating::Fault;
     faults_caught(&[(Fault::Biteheight, "biteheight", "CACOHIGH")]);
 }
+
+/// The `V` row of `variant` on `item`: its first differing capture and digest.
+fn variant_row(variant: &str, item: &str) -> (usize, String) {
+    let (_, variants, _) = golden();
+    let (_, _, _, k, d) = variants
+        .iter()
+        .find(|v| v.0 == variant && v.1 == item)
+        .unwrap_or_else(|| panic!("the {variant} row of {item}"));
+    (k.expect("a differing capture"), d.clone())
+}
+
+/// With a planted fault, `run` first differs from the genuine engine at the
+/// `V` row capture of `variant` on `item` and there equals the variant's
+/// DSIM48 capture; its end is returned for the caller to check.
+fn caught_with(
+    variant: &str,
+    item: &str,
+    run: impl FnOnce(&Item) -> (End, Vec<String>, Option<usize>),
+) -> (usize, End) {
+    let (items, _, _) = golden();
+    let it = items.iter().find(|i| i.name == item).expect(item);
+    let (k, d) = variant_row(variant, item);
+    let (end, digests, difference) = run(it);
+    assert_eq!(
+        difference,
+        Some(k),
+        "{variant}: {item}: first differing capture"
+    );
+    assert_eq!(digests[k], d, "{variant}: {item}: the variant's capture");
+    eprintln!("planted {variant}: {item} caught at capture {k}, end {end:?}");
+    (k, end)
+}
+
+/// The planted faults of P_Move's float branch and the float rule's gate:
+/// `MF_INFLOAT` not set (p_enemy.c:306), the branch going on to the special
+/// lines (307), and the float rule run with `MF_INFLOAT` set (p_mobj.c:268),
+/// on FLTSTEP; and the last on FLTKEEP, whose Cacodemon, `MF_INFLOAT` set,
+/// then reads its target: caught where it first moves by it, and refused at
+/// the tic it reads the freed corpse, as FLTFREE's is.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_float_branch_and_gate_faults_are_caught_at_their_variants_captures() {
+    use crate::floating::{Fault, with_fault};
+    faults_caught(&[
+        (Fault::Infset, "infset", "FLTSTEP"),
+        (Fault::Floatret, "floatret", "FLTSTEP"),
+        (Fault::Floatgate, "floatgate", "FLTSTEP"),
+    ]);
+    let (k, end) = caught_with("floatgate", "FLTKEEP", |it| {
+        with_fault(Fault::Floatgate, || play(it))
+    });
+    assert_eq!(k, 805);
+    assert_eq!(end, End::Tic(1697, SimError::FreedRead));
+}
+
+/// `A_HeadAttack` without its `A_FaceTarget` (p_enemy.c:957) and `MT_HEADSHOT`
+/// crossing a W1 plat line as a monster (p_spec.c:512) on CACOFACE, and a
+/// missile exploding against the sky (p_mobj.c:176) on CACOSKY.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_head_attack_and_ball_faults_are_caught_at_their_variants_captures() {
+    use crate::floating::Fault;
+    faults_caught(&[
+        (Fault::Headface, "headface", "CACOFACE"),
+        (Fault::Headline, "headline", "CACOFACE"),
+        (Fault::Headsky, "headsky", "CACOSKY"),
+    ]);
+}
+
+/// FLTCRUSH: a crusher presses a hovering Cacodemon below its floor
+/// (`P_ThingHeightClip`, p_map.c:543-552) and the port follows it at every
+/// capture (the equality test above); with the push down removed (`press`,
+/// p_map.c:550, the port's `nopush` fault) it first differs at the variant's
+/// capture and there equals it. Left above its ceiling by more than
+/// `FLOATSPEED`, a state the original never reaches, the Cacodemon is then
+/// refused by the vertical invariant.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_press_fault_is_caught_at_its_variants_capture() {
+    let (k, end) = caught_with("press", "FLTCRUSH", |it| {
+        crate::lines::with_fault(crate::lines::Fault::Nopush, || play(it))
+    });
+    assert_eq!(k, 119);
+    assert_eq!(
+        end,
+        End::Tic(148, SimError::MapScale(MapScaleError::Vertical))
+    );
+}
+
+/// `killfloat` (p_inter.c:675, a killed thing keeps `MF_FLOAT`) on FLTPUSH: no
+/// change the original makes, so the DSIM48 reader refuses the capture of its
+/// tic (a Cacodemon carries `MF_FLOAT` exactly while shootable), and the bare
+/// digests equal the variant's.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_killfloat_fault_is_caught_at_its_variants_capture() {
+    use crate::floating::{Fault, with_fault};
+    let bare = |s: &Simulation| digest(&s.snapshot());
+    let (k, end) = caught_with("killfloat", "FLTPUSH", |it| {
+        with_fault(Fault::Killfloat, || play_with(it, bare))
+    });
+    assert_eq!(end, End::Whole, "killfloat: no refusal");
+    let (items, _, _) = golden();
+    let it = items.iter().find(|i| i.name == "FLTPUSH").expect("FLTPUSH");
+    let refused = with_fault(Fault::Killfloat, || {
+        std::panic::catch_unwind(|| play_with(it, checked))
+    });
+    let message = refused.expect_err("killfloat: the DSIM48 reader refuses a capture");
+    let message = message.downcast_ref::<String>().expect("a panic message");
+    assert!(
+        message.contains(&format!("the capture of tic {k}: Identity")),
+        "killfloat: {message}"
+    );
+}
+
+/// FLTFREE's end in [`EXPECTED`] is the refusal at its `T` row's tic, the
+/// first in which its Cacodemon's float rule reads the freed corpse
+/// (p_mobj.c:263-273), computed from the genuine engine's dumps; the
+/// equality test proves every capture before it equal.
+#[test]
+fn the_float_rule_refusal_is_at_its_t_row() {
+    let (_, _, pins) = golden();
+    let (_, tic, fact) = pins
+        .iter()
+        .find(|p| p.0 == "FLTFREE")
+        .expect("FLTFREE's T row");
+    assert_eq!(fact, "float_freed");
+    let end = &EXPECTED
+        .iter()
+        .find(|e| e.0 == "FLTFREE")
+        .expect("FLTFREE")
+        .1;
+    assert!(matches!(end, End::Tic(t, _) if t == tic), "{end:?}");
+}

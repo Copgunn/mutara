@@ -190,6 +190,15 @@ pub(crate) fn move_actor<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -
     };
     let allowed = attempt.allowed();
     if !allowed && attempt.float_ok && floating::floats(&actor) {
+        // `floatret`: the float branch goes on to the special lines (p_enemy.c:307).
+        #[cfg(test)]
+        if floating::planted(floating::Fault::Floatret) {
+            floating::float_branch(h.access.get_mut(id).unwrap(), attempt.floor);
+            h.events.push(Event::SectorMovement { actor: id, attempt });
+            let result = !hit.is_empty() && use_lines_blocked(h, id, &hit);
+            end(h, id, PursuitOperation::Move, result);
+            return result;
+        }
         return float_move(h, id, attempt);
     }
     if allowed {
@@ -328,7 +337,7 @@ fn use_lines_blocked<A: ActorAccess>(
 }
 /// The crossing loop of a monster's successful `P_TryMove` (a monster never clears
 /// a line, so the view stays current); a refused starter refuses the tic.
-fn cross_lines<A: ActorAccess>(
+pub(crate) fn cross_lines<A: ActorAccess>(
     h: &mut LifeHost<'_, A>,
     id: ActorId,
     hit: &line_triggers::SpecHit,

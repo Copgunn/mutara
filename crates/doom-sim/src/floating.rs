@@ -45,6 +45,10 @@ pub(crate) fn float_branch(actor: &mut Actor, tmfloorz: Fixed) {
     } else {
         actor.z - down
     };
+    #[cfg(test)]
+    if planted(Fault::Infset) {
+        return;
+    }
     if let Some(life) = actor.life.as_mut() {
         life.flags |= MF_INFLOAT;
     }
@@ -96,6 +100,10 @@ pub(crate) fn move_z(
 /// `MF_SKULLFLY` nor `MF_INFLOAT` (p_mobj.c:267-268).
 #[inline]
 pub(crate) fn reads_target(flags: u32) -> bool {
+    #[cfg(test)]
+    if planted(Fault::Floatgate) {
+        return flags & MF_SKULLFLY == 0;
+    }
     flags & (MF_SKULLFLY | MF_INFLOAT) == 0
 }
 
@@ -154,6 +162,20 @@ pub(crate) enum Fault {
     Floatrest,
     /// p_enemy.c:188 adds a height test to `P_CheckMeleeRange`.
     Biteheight,
+    /// p_enemy.c:306 does not set `MF_INFLOAT`.
+    Infset,
+    /// p_enemy.c:307 goes on to the special lines after the float branch.
+    Floatret,
+    /// p_mobj.c:268 runs the float rule with `MF_INFLOAT` set.
+    Floatgate,
+    /// p_inter.c:675 keeps `MF_FLOAT` on a killed thing.
+    Killfloat,
+    /// p_enemy.c:957 does not face the target in `A_HeadAttack`.
+    Headface,
+    /// p_spec.c:512 lets `MT_HEADSHOT` cross special lines as a monster.
+    Headline,
+    /// p_mobj.c:176 explodes a missile against the sky.
+    Headsky,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.
