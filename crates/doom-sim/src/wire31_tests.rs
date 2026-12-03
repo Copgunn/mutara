@@ -126,6 +126,7 @@ fn read47(fields: &[(String, Vec<u8>)]) -> Result<u32, DiagnosticError> {
         .map(|d| d.version())
 }
 const FIXED: &str = "original_player.0.fixed_colormap";
+const FRAGS: &str = "original_player.0.frags";
 
 /// DSIM47 on PLATS1 is DSIM46 of the same play with profile 31, the wire-31
 /// context and `original_player.0.fixed_colormap` (0: no power) right after
@@ -1314,7 +1315,9 @@ fn the_dsim47_reader_holds_the_player_projectile_and_pickup_events_of_wire_31() 
     event_rows(
         &f,
         &[
-            // Ruling 3 of 2026-12-02: under DSIM47 a death needs a dead player (this one lives).
+            // Ruling 3 of 2026-12-02: under DSIM47 a death needs a dead player (this one lives),
+            // so that rule refuses the next four for DSIM47; on a death frame their own rules
+            // decide (a_death_event_names_the_down_state_of_the_ready_weapon_and_no_other).
             ("pistol lowered", lower(0, S::S_PISTOLDOWN), false, true),
             ("rifle lowered", lower(0, S::S_PLASMADOWN), false, false),
             (
@@ -1436,6 +1439,14 @@ fn the_dsim47_reader_holds_the_player_projectile_and_pickup_events_of_wire_31() 
             ),
         ],
     );
+    // The third read's finding 5: a death event of 7 or 9 bytes is `Structure` on this live
+    // frame, as before ruling Q3, not the dead-player rule's `Identity`.
+    for n in [7, 9] {
+        let mut e = lower(1, S::S_PISTOLDOWN);
+        e.resize(n, 0);
+        let g = with_events(&f, "events.last", &[e]);
+        assert_eq!(read47(&g), Err(DiagnosticError::Structure), "length {n}");
+    }
 }
 
 /// A frame after the carried weapon `ready` (owned with `owned`, ammunition `ammo`) has fired
@@ -2660,14 +2671,56 @@ fn a_death_event_names_the_down_state_of_the_ready_weapon_and_no_other() {
             };
             assert_eq!(read47(&g), want, "{ready:?} lowered as {other:?}");
         }
-        // The frags count: the capture's, 1 after the floor's kill (p_inter.c:701-703, L15).
-        for (frags, want) in [
-            (0, Err(DiagnosticError::Identity)),
-            (-1, Err(DiagnosticError::Identity)),
+        // The frags count: the capture's, 1 after the floor's kill (p_inter.c:701-703, L15),
+        // event and capture each set: equal read, unequal refused either way, never below 0.
+        assert_eq!(
+            (&f[at].1[2..6], int(&f, FRAGS)),
+            (&i32::to_le_bytes(1)[..], 1)
+        );
+        let frags = f.iter().position(|(p, _)| p == FRAGS).expect("frags");
+        let id = Err(DiagnosticError::Identity);
+        for (event, capture, want) in [
+            (0, 1, id),
+            (-1, 1, id),
+            (2, 1, id),
+            (1, 0, id),
+            (1, 2, id),
+            (0, 0, Ok(47)),
+            (7, 7, Ok(47)),
+            (-1, -1, id),
         ] {
             let mut g = f.clone();
-            g[at].1[2..6].copy_from_slice(&i32::to_le_bytes(frags));
-            assert_eq!(read47(&g), want, "{ready:?} frags {frags}");
+            g[at].1[2..6].copy_from_slice(&i32::to_le_bytes(event));
+            g[frags].1 = i32::to_le_bytes(capture).to_vec();
+            assert_eq!(read47(&g), want, "{ready:?} frags {event} in {capture}");
+        }
+        // The third read's finding 3, on this death frame: the ready state is no lowering one.
+        let mut g = f.clone();
+        g[at].1[6..8].copy_from_slice(&ready.states()[2].0.to_le_bytes());
+        assert_eq!(read47(&g), id, "{ready:?} ready state");
+        // The third read's 7a: no weapons block, which no policy 31 load makes (carried_start.rs
+        // sets the pack on every start) but the reader admits, is the pistol's state alone.
+        let mut g: Fields = f
+            .iter()
+            .filter(|(p, _)| {
+                !p.starts_with("original_player.0.weapons.") || p.ends_with(".present")
+            })
+            .cloned()
+            .collect();
+        let at = g
+            .iter()
+            .position(|(p, _)| *p == f[at].0)
+            .expect("the event");
+        let present = g.iter().position(|(p, _)| p.ends_with("weapons.present"));
+        g[present.expect("the block's flag")].1 = vec![0];
+        for other in downs {
+            g[at].1[6..8].copy_from_slice(&state_id(other));
+            let want = if other == S::S_PISTOLDOWN { Ok(47) } else { id };
+            assert_eq!(
+                read47(&g),
+                want,
+                "{ready:?} with no weapons block as {other:?}"
+            );
         }
     }
 }
