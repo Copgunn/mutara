@@ -594,6 +594,14 @@ impl Simulation {
                             .resolve(registry)
                             .map_err(|_| MonsterError::Definition)?
                 {
+                    // A monster of the Episode 2 monster policy not built yet
+                    // refuses the load in lump order; tested only on the refusal
+                    // branch, so older policies run nothing new.
+                    if self.player_policy().has_episode2_monsters()
+                        && crate::episode2_monsters::pending_thing(thing.kind)
+                    {
+                        return Err(crate::MonsterPending::Thing(thing.kind).into());
+                    }
                     return Err(MapSpawnError::UnsupportedType(thing.kind).into());
                 }
                 // Every older policy refuses octants outside −4..=3; the barrels policy

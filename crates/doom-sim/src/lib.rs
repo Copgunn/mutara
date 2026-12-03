@@ -56,6 +56,8 @@ mod lines;
 pub use lines::{GameMode, TextureHeights, Wire30Stop};
 mod things;
 pub use things::Wire31Stop;
+mod episode2_monsters;
+pub use episode2_monsters::MonsterPending;
 mod ceilings;
 mod episode2_floors;
 mod episode2_movers;
@@ -67,7 +69,8 @@ pub use carried_start::{
     CarriedField, CarriedStart, LevelExit, LevelFinish, LevelStart, LevelStartError,
     PLAYER_EPISODE1_V4_CONTEXT_SCHEMA, PLAYER_EPISODE1_V5_CONTEXT_SCHEMA,
     PLAYER_EPISODE1_V6_CONTEXT_SCHEMA, PLAYER_EPISODE1_V7_CONTEXT_SCHEMA,
-    PLAYER_EPISODE2_V1_CONTEXT_SCHEMA, PLAYER_EPISODE2_V2_CONTEXT_SCHEMA, StartKind,
+    PLAYER_EPISODE2_V1_CONTEXT_SCHEMA, PLAYER_EPISODE2_V2_CONTEXT_SCHEMA,
+    PLAYER_EPISODE2_V3_CONTEXT_SCHEMA, StartKind,
 };
 mod player_commands;
 mod player_pistol;
@@ -355,6 +358,9 @@ pub enum SimError {
     /// Wire 31: the original's result is undefined in C (ruling K6); no state is
     /// advanced.
     Wire31Stop(Wire31Stop),
+    /// Under the Episode 2 monster policy, the original would run something the
+    /// simulation does not build yet ([`MonsterPending`]); no state is advanced.
+    MonsterPending(MonsterPending),
 }
 impl From<Wire30Stop> for SimError {
     fn from(e: Wire30Stop) -> Self {
@@ -364,6 +370,11 @@ impl From<Wire30Stop> for SimError {
 impl From<Wire31Stop> for SimError {
     fn from(e: Wire31Stop) -> Self {
         Self::Wire31Stop(e)
+    }
+}
+impl From<MonsterPending> for SimError {
+    fn from(e: MonsterPending) -> Self {
+        Self::MonsterPending(e)
     }
 }
 impl fmt::Display for SimError {

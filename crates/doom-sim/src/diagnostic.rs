@@ -94,6 +94,9 @@ pub struct Diagnostic<'a> {
     /// DSIM47 (wire 31): the DSIM46 layout under policy 31 (`lines` is set too)
     /// plus `original_player.0.fixed_colormap`, with the wire-31 domains.
     things: bool,
+    /// DSIM48: the DSIM47 layout under policy 32 (`things` is set too) plus
+    /// `level.episode`, with the Episode 2 monsters' types.
+    monsters: bool,
     fields: Vec<Field<'a>>,
     sorted: Vec<usize>,
 }
@@ -478,6 +481,19 @@ impl<'a> Diagnostic<'a> {
     ) -> Result<Self, DiagnosticError> {
         Self::decode_selected(bytes, limits, Some(47))
     }
+    /// Explicit DSIM48 Episode 2 part 3 reader; every earlier reader rejects 48
+    /// and this reader rejects every earlier version. DSIM48 is DSIM47 with every
+    /// DSIM47 rule, under policy 32 and the `PLAYER-MONSTERS-EPISODE2-3-v1`
+    /// context, plus `level.episode` (u8, after `level.map`: 1 or 2,
+    /// `gameepisode`, g_game.c:1448), except that the Cacodemon, the Lost Soul,
+    /// the Cyberdemon and the Cacodemon's missile are admitted as actors in the
+    /// states their mobjinfo records reach (`episode2_monsters::reader_admits`).
+    pub fn decode_episode2_v3(
+        bytes: &'a [u8],
+        limits: DiagnosticLimits,
+    ) -> Result<Self, DiagnosticError> {
+        Self::decode_selected(bytes, limits, Some(48))
+    }
     /// Explicit DSIM30 real-map-scale reader; every earlier reader rejects 30 and
     /// this reader rejects every earlier version.
     pub fn decode_map_scale(
@@ -556,13 +572,14 @@ impl<'a> Diagnostic<'a> {
         {
             return Err(DiagnosticError::Structure);
         }
-        let sounds = matches!(version, 41..=47);
-        let start = matches!(version, 42..=47);
-        let wrap = matches!(version, 43..=47);
-        let easy = matches!(version, 44..=47);
-        let nightmare = matches!(version, 45..=47);
-        let lines = matches!(version, 46 | 47);
-        let things = version == 47;
+        let sounds = matches!(version, 41..=48);
+        let start = matches!(version, 42..=48);
+        let wrap = matches!(version, 43..=48);
+        let easy = matches!(version, 44..=48);
+        let nightmare = matches!(version, 45..=48);
+        let lines = matches!(version, 46..=48);
+        let things = matches!(version, 47 | 48);
+        let monsters = version == 48;
         let result = Self {
             bytes,
             version: if sounds { 40 } else { version },
@@ -573,6 +590,7 @@ impl<'a> Diagnostic<'a> {
             nightmare,
             lines,
             things,
+            monsters,
             fields,
             sorted,
         };
@@ -589,7 +607,9 @@ impl<'a> Diagnostic<'a> {
     }
     /// Explicit format version, separate from the execution profile field.
     pub const fn version(&self) -> u32 {
-        if self.things {
+        if self.monsters {
+            48
+        } else if self.things {
             47
         } else if self.lines {
             46
@@ -637,6 +657,16 @@ impl<'a> Diagnostic<'a> {
     fn e1(&self) -> Option<Episode1Bounds> {
         if !matches!(self.version, 39 | 40) {
             return None;
+        }
+        if self.monsters {
+            // DSIM48: the Cacodemon and the Cyberdemon in `K` too.
+            let records = self.loaded_things().ok()?;
+            let b = Episode1Bounds::from_thing_records_wire31(records, self.v40_skill())?;
+            return Some(crate::episode2_monsters::with_counted_monsters(
+                b,
+                records,
+                self.v40_skill(),
+            ));
         }
         if self.things {
             // DSIM47: wire 31's things too.
@@ -693,6 +723,16 @@ impl<'a> Diagnostic<'a> {
     fn identity(&self, ty: u16, state: u16) -> Result<DiagnosticIdentity, DiagnosticError> {
         let actor = ActorTypeId(ty);
         let state = (state != u16::MAX).then_some(StateId(state));
+        if self.monsters && crate::episode2_monsters::reader_admits(ty, state.map(|s| s.0)) {
+            // DSIM48: an Episode 2 monster or the Cacodemon's missile.
+            return Ok(DiagnosticIdentity::Original {
+                definition: original_registry::identity(actor)
+                    .map_err(|_| DiagnosticError::Identity)?,
+                state: state
+                    .map(|s| OriginalState::try_from(s.0).map_err(|_| DiagnosticError::Identity))
+                    .transpose()?,
+            });
+        }
         if matches!(self.version, 21..=40) {
             let policy = self.policy();
             original_registry::require_role_for(policy, actor)
@@ -752,6 +792,9 @@ impl<'a> Diagnostic<'a> {
                 || crate::barrels::is_barrel(self.policy(), actor))
     }
     fn policy(&self) -> OriginalExecutionProfile {
+        if self.monsters {
+            return OriginalExecutionProfile::PlayerMonstersEpisode2V3;
+        }
         if self.things {
             return OriginalExecutionProfile::PlayerMonstersEpisode2V2;
         }
@@ -2529,6 +2572,10 @@ impl<'a> Diagnostic<'a> {
         if self.version == 40 && !crate::EPISODE1_MAP_NUMBERS.contains(&byte("level.map")?) {
             return Err(DiagnosticError::Structure);
         }
+        // DSIM48: `level.episode` (`gameepisode`) is 1 or 2.
+        if self.monsters && !crate::episode2_monsters::EPISODES.contains(&byte("level.episode")?) {
+            return Err(DiagnosticError::Structure);
+        }
         // DSIM40: the telefrag's health domain. One `P_DamageMobj` of 10,000
         // (p_map.c:105) leaves a victim at no less than 1 − 10,000, and nothing
         // damages a corpse (p_inter.c:790–791), so every actor's health is at least
@@ -3363,6 +3410,9 @@ impl<'a> Diagnostic<'a> {
                     definition,
                     DefinitionIdentity::Original(OriginalActorType::MT_PLAYER)
                 ) && !matches!(definition, DefinitionIdentity::Original(ty) if monster(ty))
+                    && !(self.monsters
+                        && matches!(definition, DefinitionIdentity::Original(ty)
+                            if crate::episode2_monsters::is_monster(ty)))
                 {
                     return Err(DiagnosticError::Identity);
                 }
