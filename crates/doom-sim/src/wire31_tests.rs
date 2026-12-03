@@ -1594,3 +1594,263 @@ fn the_decoration_shape_holds_for_the_27_and_for_no_type_before_them() {
         assert!(!crate::things::decoration_definition(t), "{t:?}");
     }
 }
+
+/// `P_CheckAmmo`'s choice of the next weapon (p_pspr.c:161-229, in order: the plasma rifle
+/// when owned with any cell and the game is not shareware (187-190), the super shotgun and
+/// the BFG never owned, the chaingun, the shotgun, the pistol, the chainsaw, the launcher, the
+/// fist): a ready weapon out of ammunition and the fire button held switch to the rifle first
+/// whenever it is owned with a cell, and past it exactly as before. Pins
+/// `weapons::Machine::check_ammo`'s rifle test (weapons.rs:459), through the public
+/// simulation: the ready weapon after 100 tics of held fire.
+#[test]
+fn p_check_ammo_prefers_the_plasma_rifle_when_owned_with_a_cell() {
+    let ready_after = |owned: u16, ready: Weapon, ammo: [i32; 4]| {
+        let start = LevelStart::Carried(CarriedStart {
+            weapons_owned: owned,
+            ready_weapon: ready,
+            ammo,
+            ..crate::carried_start::reborn_player(0)
+        });
+        let mut s = level_from(true, &[], start).0.expect("loads");
+        let fire = TicCommand {
+            buttons: BT_ATTACK,
+            ..TicCommand::default()
+        };
+        for _ in 0..100 {
+            s.advance([
+                fire,
+                TicCommand::default(),
+                TicCommand::default(),
+                TicCommand::default(),
+            ])
+            .expect("a tic");
+        }
+        value(&fields(&s), "original_player.0.weapons.ready")[0]
+    };
+    // owned bits: fist 1, pistol 2, shotgun 4, chaingun 8, plasma 32; ammo clip, shell, cell, misl.
+    for (what, owned, ready, ammo, expect) in [
+        (
+            "rifle over nothing",
+            1 | 2 | 32,
+            Weapon::Pistol,
+            [0, 0, 40, 0],
+            5,
+        ),
+        (
+            "rifle over the shotgun",
+            1 | 2 | 4 | 32,
+            Weapon::Pistol,
+            [0, 8, 40, 0],
+            5,
+        ),
+        (
+            "rifle over the chaingun",
+            1 | 2 | 4 | 8 | 32,
+            Weapon::Shotgun,
+            [20, 0, 40, 0],
+            5,
+        ),
+        (
+            "owned rifle, no cell: the shotgun",
+            1 | 2 | 4 | 32,
+            Weapon::Pistol,
+            [0, 8, 0, 0],
+            2,
+        ),
+        (
+            "owned rifle, no cell: the chaingun",
+            1 | 2 | 4 | 8 | 32,
+            Weapon::Shotgun,
+            [20, 0, 0, 0],
+            3,
+        ),
+        (
+            "cells but no rifle: the shotgun",
+            1 | 2 | 4,
+            Weapon::Pistol,
+            [0, 8, 40, 0],
+            2,
+        ),
+        (
+            "cells but no rifle: the fist",
+            1 | 2,
+            Weapon::Pistol,
+            [0, 0, 40, 0],
+            0,
+        ),
+        (
+            "owned rifle, no cell, nothing else: the fist",
+            1 | 2 | 32,
+            Weapon::Pistol,
+            [0, 0, 0, 0],
+            0,
+        ),
+    ] {
+        assert_eq!(ready_after(owned, ready, ammo), expect, "{what}");
+    }
+}
+
+/// `P_GiveAmmo`'s weapon switch after a cell pickup (p_inter.c:150-157): only when the
+/// player held no cell, with the fist or the pistol ready, and only if the rifle is owned,
+/// does the rifle become the pending weapon; the shotgun ready, a held cell or no rifle leave
+/// it unchanged (`wp_nochange`, 10). The cell (2047) and the cell pack (17) are taken in one
+/// nudge from the start. Pins `world_pickups`' ammunition switch (world_pickups.rs:866-867).
+#[test]
+fn a_cell_pickup_switches_to_the_rifle_from_the_fist_or_pistol_only() {
+    let (x, y) = start();
+    let pending_after = |thing: i16, owned: u16, ready: Weapon, cells: i32| {
+        let start = LevelStart::Carried(CarriedStart {
+            weapons_owned: owned,
+            ready_weapon: ready,
+            ammo: [0, 0, cells, 0],
+            ..crate::carried_start::reborn_player(0)
+        });
+        let mut s = level_from(true, &[[x, y, 0, thing, 7]], start)
+            .0
+            .expect("loads");
+        let nudge = TicCommand {
+            forward: 1,
+            ..TicCommand::default()
+        };
+        let none = TicCommand::default();
+        s.advance([nudge, none, none, none])
+            .expect("the pickup tic");
+        let f = fields(&s);
+        assert_eq!(read47(&f), Ok(47));
+        let held = u16::from_le_bytes(
+            value(&f, "original_player.0.weapons.cells")
+                .try_into()
+                .unwrap(),
+        );
+        assert!(i32::from(held) > cells, "taken");
+        value(&f, "original_player.0.weapons.pending")[0]
+    };
+    // owned bits: fist 1, pistol 2, shotgun 4, plasma 32.
+    for thing in [2047, 17] {
+        for (what, owned, ready, cells, expect) in [
+            ("fist, rifle owned", 1 | 2 | 32, Weapon::Fist, 0, 5),
+            ("pistol, rifle owned", 1 | 2 | 32, Weapon::Pistol, 0, 5),
+            ("pistol, no rifle", 1 | 2, Weapon::Pistol, 0, 10),
+            ("fist, no rifle", 1 | 2, Weapon::Fist, 0, 10),
+            ("shotgun ready", 1 | 2 | 4 | 32, Weapon::Shotgun, 0, 10),
+            (
+                "a cell already held (fist)",
+                1 | 2 | 32,
+                Weapon::Fist,
+                10,
+                10,
+            ),
+            (
+                "a cell already held (pistol)",
+                1 | 2 | 32,
+                Weapon::Pistol,
+                10,
+                10,
+            ),
+        ] {
+            assert_eq!(
+                pending_after(thing, owned, ready, cells),
+                expect,
+                "{thing}: {what}"
+            );
+        }
+    }
+}
+
+/// A skull key picked up sets its own card (`it_blueskull`, `it_yellowskull`, `it_redskull`:
+/// 3, 4, 5, doomdef.h:162-171; p_inter.c:444-466, `P_GiveCard`) and its own message
+/// (`GOTBLUESKUL`, `GOTYELWSKUL`, `GOTREDSKULL`: codes 34 to 36 in the order of L11), and no
+/// other card. Pins `PickupKind::card`'s three skull arms (world_pickups.rs:258-260).
+#[test]
+fn each_skull_key_sets_its_own_card() {
+    let (x, y) = start();
+    for (thing, card, message) in [(40, 3, 34), (39, 4, 35), (38, 5, 36)] {
+        let mut s = level(true, &[[x, y, 0, thing, 7]]).0.expect("loads");
+        let nudge = TicCommand {
+            forward: 1,
+            ..TicCommand::default()
+        };
+        let none = TicCommand::default();
+        s.advance([nudge, none, none, none])
+            .expect("the pickup tic");
+        let f = fields(&s);
+        assert_eq!(read47(&f), Ok(47));
+        for i in 0..6 {
+            let held = value(&f, &format!("original_player.0.cards.{i}"))[0];
+            assert_eq!(held, u8::from(i == card), "thing {thing}, card {i}");
+        }
+        assert_eq!(value(&f, "original_player.0.pickups.message"), [message]);
+    }
+}
+
+/// `P_GiveAmmo` doubles the amount for `sk_baby` and `sk_nightmare` only (p_inter.c:95-101):
+/// a cell (`P_GiveAmmo (am_cell, 1)`, p_inter.c:565-568, `clipammo[am_cell]` 20, line 59) gives
+/// 20 cells, and 40 on those two skills. Pins `world_pickups`' doubling test
+/// (world_pickups.rs:998-999).
+#[test]
+fn a_cell_is_doubled_on_baby_and_nightmare_only() {
+    let (x, y) = start();
+    for (skill, expect) in [
+        (Skill::Baby, 40),
+        (Skill::Easy, 20),
+        (Skill::Medium, 20),
+        (Skill::Hard, 20),
+        (Skill::Nightmare, 40),
+    ] {
+        let lmp = reference("m4a_scripts/PLATS1.lmp");
+        let (h, _) = demo::parse_demo_episode1_v4(&lmp, 1).expect("PLATS1");
+        let mut s = Simulation::original_player_episode2_v2_level_at(
+            map(&[[x, y, 0, 2047, 7]]),
+            1,
+            skill,
+            h.parameters,
+            textures(),
+            GameMode::Registered,
+            MapContextOptions::default(),
+            LevelStart::NewGame,
+            0,
+        )
+        .unwrap_or_else(|e| panic!("{skill:?}: {e:?}"));
+        let nudge = TicCommand {
+            forward: 1,
+            ..TicCommand::default()
+        };
+        let none = TicCommand::default();
+        s.advance([nudge, none, none, none])
+            .expect("the pickup tic");
+        let f = fields(&s);
+        let cells = u16::from_le_bytes(
+            value(&f, "original_player.0.weapons.cells")
+                .try_into()
+                .unwrap(),
+        );
+        assert_eq!(cells, expect, "{skill:?}");
+    }
+}
+
+/// Berserk's `P_GiveBody (player, 100)` (p_inter.c:319-323, 229-242): below 100 health it
+/// heals to 100, at or above 100 it changes nothing (a player at 150 stays at 150). Pins the
+/// `healed` test of `world_pickups`' berserk arm (world_pickups.rs:1246).
+#[test]
+fn berserk_heals_below_100_health_only() {
+    let (x, y) = start();
+    for (before, after) in [(60, 100), (99, 100), (100, 100), (150, 150)] {
+        let start = LevelStart::Carried(CarriedStart {
+            health: before,
+            ..crate::carried_start::reborn_player(0)
+        });
+        let mut s = level_from(true, &[[x, y, 0, 2023, 7]], start)
+            .0
+            .expect("loads");
+        let nudge = TicCommand {
+            forward: 1,
+            ..TicCommand::default()
+        };
+        let none = TicCommand::default();
+        s.advance([nudge, none, none, none])
+            .expect("the pickup tic");
+        let f = fields(&s);
+        assert_eq!(read47(&f), Ok(47));
+        assert_eq!(int(&f, "original_player.0.health"), after, "from {before}");
+    }
+}
