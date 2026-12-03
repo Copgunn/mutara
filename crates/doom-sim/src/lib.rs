@@ -386,6 +386,9 @@ pub enum FreedReadKind {
     DamageSource,
     /// `PIT_CheckThing` reads a missile's `target`, its owner (p_map.c:298-301).
     MissileOwner,
+    /// `P_CheckMeleeRange` reads its `target` (p_enemy.c:182-183), the first
+    /// read of `A_BruisAttack` (p_enemy.c:983-986).
+    MeleeTarget,
 }
 impl SimError {
     /// The refusal of a read of a freed mobj by `kind`: [`SimError::FreedReadOf`]

@@ -421,18 +421,39 @@ pub(crate) fn attack<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId, kind:
     }
 }
 
+/// The attacker's `target`, which the attack's first read (`kind`) reads.
+/// Under the Episode 2 monster policy a target that no longer resolves was
+/// freed (a Lost Soul at `S_NULL`, p_mobj.c:65, p_tick.c:107-113; a corpse
+/// `P_NightmareRespawn` removed, p_mobj.c:408) and the read is refused with its
+/// kind; the older policies keep `MonsterError::Target`, outside their domain.
 fn readable_target<A: ActorAccess>(
     h: &LifeHost<'_, A>,
     id: ActorId,
+    kind: FreedReadKind,
 ) -> Result<Option<ActorId>, SimError> {
     let actor = h.access.get(id).ok_or(CombatError::Reference)?;
     let target = actor.life().ok_or(MonsterError::Definition)?.target;
     if let Some(t) = target {
-        // Original targets stay allocated in this world (no corpse removal);
-        // an unreadable handle is outside the admitted domain.
-        h.access.get(t).ok_or(MonsterError::Target)?;
+        if h.access.get(t).is_none() {
+            return Err(unreadable_target(h.world, kind));
+        }
     }
     Ok(target)
+}
+/// The refusal of an attack's read of a target that no longer resolves:
+/// [`SimError::FreedReadOf`] under the Episode 2 monster policy, whose world
+/// records the episode, `MonsterError::Target` under the older ones.
+#[cold]
+#[inline(never)]
+pub(crate) fn unreadable_target(
+    world: &crate::geometry::StaticWorld,
+    kind: FreedReadKind,
+) -> SimError {
+    if world.episode.is_some() {
+        SimError::FreedReadOf(kind)
+    } else {
+        MonsterError::Target.into()
+    }
 }
 
 /// Whether `id` names a target that no longer resolves: a corpse
@@ -452,7 +473,7 @@ fn attack_checked<A: ActorAccess>(
     id: ActorId,
     kind: Hitscan,
 ) -> Result<(), SimError> {
-    if readable_target(h, id)?.is_none() {
+    if readable_target(h, id, FreedReadKind::FaceTarget)?.is_none() {
         return Ok(());
     }
     if kind == Hitscan::Shotgun {
@@ -621,7 +642,7 @@ fn troop_attack_checked<A: ActorAccess>(
     h: &mut LifeHost<'_, A>,
     id: ActorId,
 ) -> Result<(), SimError> {
-    let Some(target) = readable_target(h, id)? else {
+    let Some(target) = readable_target(h, id, FreedReadKind::FaceTarget)? else {
         return Ok(());
     };
     crate::monsters::face(h, id);
@@ -673,7 +694,7 @@ fn bruis_attack_checked<A: ActorAccess>(
         return Err(PlayerBodyError::Unsupported.into());
     }
     // `if (!actor->target) return;` (983–984).
-    let Some(target) = readable_target(h, id)? else {
+    let Some(target) = readable_target(h, id, FreedReadKind::MeleeTarget)? else {
         return Ok(());
     };
     // `P_CheckMeleeRange` (986; p_enemy.c:174–191): no draw.
@@ -735,7 +756,7 @@ fn head_attack_checked<A: ActorAccess>(
     if freed_target(h, id) {
         return Err(SimError::FreedReadOf(FreedReadKind::FaceTarget));
     }
-    let Some(target) = readable_target(h, id)? else {
+    let Some(target) = readable_target(h, id, FreedReadKind::FaceTarget)? else {
         return Ok(());
     };
     #[cfg(test)]
@@ -809,7 +830,7 @@ fn skull_attack_checked<A: ActorAccess>(
     if freed_target(h, id) {
         return Err(SimError::FreedReadOf(FreedReadKind::FaceTarget));
     }
-    let Some(target) = readable_target(h, id)? else {
+    let Some(target) = readable_target(h, id, FreedReadKind::FaceTarget)? else {
         return Ok(());
     };
     let actor = h.access.get_mut(id).ok_or(CombatError::Reference)?;
@@ -864,7 +885,7 @@ fn refire_checked<A: ActorAccess>(
     id: ActorId,
     work: &mut usize,
 ) -> Result<(), SimError> {
-    let target = readable_target(h, id)?;
+    let target = readable_target(h, id, FreedReadKind::FaceTarget)?;
     crate::monsters::face(h, id);
     let roll = crate::monsters::draw(h, id, 6);
     let a = *h.access.get(id).ok_or(CombatError::Reference)?;
