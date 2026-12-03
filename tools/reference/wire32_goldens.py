@@ -39,7 +39,9 @@ Output (written without --check; --check regenerates and compares, writing nothi
                                      and the T rows.
 
 --selftest changes the episode of one capture (the field DSIM48 adds, 2 made 1) in memory and requires that capture's
-digest, and only it, to change: the comparison can fail. --emit DIR (authoring) also writes every projected capture's
+digest, and only it, to change: the comparison can fail. It also requires the SIGNAL_VARIANTS check to refuse its run
+with one prefix dump digest changed and with a normal exit, and the projection of the attacker_freed item to be fatal
+when PINS does not name it. --emit DIR (authoring) also writes every projected capture's
 whole DSIM48 bytes as DIR/<item>/<capture>.bin, for a local reader check; nothing under the repository.
 
     wire32_goldens.py [--check] [--selftest] [--only ITEM[,ITEM]] [--work DIR] [--cc CC] [--emit DIR]
@@ -246,7 +248,9 @@ def project(name, r, inputs, perturb=None, emit=None, pins=True):
         try: fields, _ = proj.step(d, following)
         finally: proj.episode = kept
         if PINS.get(name) == 'stale_blast' and pin is None and blast_pin(proj, d, prev): pin = d.h['tic']
-        if PINS.get(name) == 'attacker_freed' and pin is None and attacker_pin(d, prev, stale_before): pin = d.h['tic']
+        if pin is None and attacker_pin(d, prev, stale_before):
+            if pins and PINS.get(name) != 'attacker_freed': sys.exit(f'{name}: a dead player reads a freed attacker at session tic {d.h["tic"]}')
+            pin = d.h['tic']
         if pin is None and float_pin(proj, d, prev, stale_before):
             if pins and PINS.get(name) != 'float_freed': sys.exit(f'{name}: a floater reads a freed target at session tic {d.h["tic"]}')
             pin = d.h['tic']
@@ -281,8 +285,9 @@ def item_record(name, binary, inputs, work, pin, selftest=False, emit=None):
                 wads=';'.join(WAD.wads(name)), pin=(tic, PINS[name]) if tic is not None else None), test
 
 
-def new_record(name, bins, inputs, work, emit=None):
-    """A NEW item: its runs in the three builds, identical and clean (module documentation), and its projection."""
+def new_record(name, bins, inputs, work, emit=None, selftest=False):
+    """A NEW item: its runs in the three builds, identical and clean (module documentation), and its projection; with
+    `selftest`, for the attacker_freed item, whether its projection is fatal with PINS not naming it."""
     data, tics = WAD.lump(name)
     runs = {b: W30G.run(bins[b], name, inputs, work, f'_{b}') for b in BUILDS}
     s = runs['strict']
@@ -291,6 +296,13 @@ def new_record(name, bins, inputs, work, emit=None):
     try: caps, mapg, tic = project(name, s, inputs, emit=emit)
     except L.ProjectionError as e: sys.exit(f'{name}: the DSIM48 encoder refused: {e.kind} at level tic {e.tic}: {e.text}')
     if (tic is None) == (name in PINS): sys.exit(f'{name}: the T-row fact {PINS.get(name)} is {"missing" if tic is None else "unexpected"}')
+    test = None
+    if selftest and PINS.get(name) == 'attacker_freed':
+        del PINS[name]
+        try: project(name, s, inputs)
+        except SystemExit as e: test = ('attacker_pin', name, str(e))
+        else: test = ('attacker_pin', name, None)
+        finally: PINS[name] = 'attacker_freed'
     dumps = [L.Dump(str(s['dumps'] / n)) for n in s['names']]
     serials = {'HEAD': [dumps[0].serials[m['idx']][0] for k, m in dumps[0].thinkers if k == 'M' and m['type'] == G.MT('HEAD')][:1]}
     facts = {f: G.series(dumps, ('M', 'HEAD', 0, f), serials, 8) for f in ('z', 'floorz', 'momx', 'health')}
@@ -299,12 +311,23 @@ def new_record(name, bins, inputs, work, emit=None):
     return dict(name=name, mode=W30G.game_mode(s), episode=data[2], map=data[3], skill=data[1], tics=tics,
                 run_captures=len(s['digests']), dumps=sha(''.join(s['digests'])), captures=caps, mapg=mapg,
                 wads=';'.join(WAD.wads(name)), pin=(tic, PINS[name]) if tic is not None else None, facts=facts,
-                run_digests=s['digests'])
+                run_digests=s['digests']), test
 
 
-def variant_rows(work, cc, inputs, recs):
-    """DSIM48 V rows (module documentation): (variant, item, e2 place, first differing capture or '-', digest or '-')."""
-    out = []
+def signal_fault(r, genuine):
+    """Why the run `r` of a SIGNAL_VARIANTS variant is not one, against the genuine run's dump digests `genuine`, or
+    None. The observer's buffered rows of the last tics are lost with the process, so the dumps themselves are compared:
+    every one the variant wrote must be byte for byte the genuine run's."""
+    if r['code'] >= 0: return f'ended with code {r["code"]}, not a signal'
+    k = len(r['digests'])
+    if k >= len(genuine) or r['digests'] != genuine[:k]: return 'differs from the genuine run before it dies, or does not die early'
+    return None
+
+
+def variant_rows(work, cc, inputs, recs, selftest=False):
+    """DSIM48 V rows (module documentation): (variant, item, e2 place, first differing capture or '-', digest or '-'),
+    and with `selftest` the SIGNAL_VARIANTS selftests: (what, variant, whether the check refused)."""
+    out, tests = [], []
     for line in G.GENUINE.read_text().splitlines():
         f = line.split(',')
         if f[0] != 'V' or f[2] not in recs: continue
@@ -333,15 +356,17 @@ def variant_rows(work, cc, inputs, recs):
         binary = B.variant(v, reps, work / 'build', cc)
         for name in [n for n in items if n in recs]:
             r = W30G.run(binary, name, inputs, work, f'_{v}')
-            if r['code'] >= 0: sys.exit(f'variant {v}: {name} ended with code {r["code"]}, not a signal')
-            # The observer's buffered rows of the last tics are lost with the process, so the dumps themselves are
-            # compared: every one the variant wrote must be byte for byte the genuine run's.
             k, genuine = len(r['digests']), recs[name]['run_digests']
-            if k >= len(genuine) or r['digests'] != genuine[:k]:
-                sys.exit(f'variant {v}: {name} differs from the genuine run before it dies, or does not die early')
+            why = signal_fault(r, genuine)
+            if why: sys.exit(f'variant {v}: {name} {why}')
+            if selftest and k:
+                j, flip = k // 2, lambda h: ('1' if h[0] == '0' else '0') + h[1:]
+                changed = dict(r, digests=r['digests'][:j] + [flip(r['digests'][j])] + r['digests'][j + 1:])
+                tests.append((f'dump {j} of its prefix changed', v, signal_fault(changed, genuine) is not None))
+                tests.append(('a normal exit', v, signal_fault(dict(r, code=0), genuine) is not None))
             out.append((v, name, 'w32signal', k, signal.Signals(-r['code']).name))
             shutil.rmtree(work / 'runs', ignore_errors=True)
-    return out
+    return out, tests
 
 
 def state_text(recs, variants):
@@ -409,16 +434,27 @@ def main():
     if todo:
         bins = {'strict': binary, **{b: W30G.build(work, a.cc, b) for b in BUILDS[1:]}}
         for name in todo:
-            r = new_record(name, bins, inputs, work, a.emit)
+            r, t = new_record(name, bins, inputs, work, a.emit, a.selftest)
             recs.append(r)
+            if t: tests.append(t)
             print(f"{name}: {r['mode']}, E{r['episode']}M{r['map']}, {r['tics']} tics, {len(r['captures'])} captures "
                   f"(DSIM48), three builds" + (f"; T {r['pin'][0]} ({r['pin'][1]})" if r['pin'] else '') + f"; {r['facts']}")
-    for name, j, changed in tests:
+    for test in tests:
+        if test[0] == 'attacker_pin':
+            _w, name, error = test
+            print(f'selftest {"pass" if error else "FAIL"}: {name} projected with PINS not naming it: {error or "not fatal"}')
+            if not error: return 1
+            continue
+        name, j, changed = test
         ok = changed == [j]
         print(f'selftest {"pass" if ok else "FAIL"}: the episode of capture {j} of {name} changed: digests changed at {changed}')
         if not ok: return 1
     if only: print('--only: nothing written or compared'); return 0
-    variants = variant_rows(work, a.cc, inputs, {r['name']: r for r in recs})
+    variants, signal_tests = variant_rows(work, a.cc, inputs, {r['name']: r for r in recs}, a.selftest)
+    for what, v, refused in signal_tests:
+        print(f'selftest {"pass" if refused else "FAIL"}: the SIGNAL_VARIANTS run of {v} with {what} {"refused" if refused else "accepted"}')
+        if not refused: return 1
+    if a.selftest and not signal_tests: print('selftest FAIL: no SIGNAL_VARIANTS run was checked'); return 1
     for v, n, p, k, _d in variants: print(f'variant {v}: {n} first differs at {p} (e2), DSIM48 capture {k}')
     text = state_text(recs, variants)
     total = sum(len(r['captures']) for r in recs)
