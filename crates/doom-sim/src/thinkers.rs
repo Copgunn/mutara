@@ -514,7 +514,7 @@ fn float_target(
     actor: &Actor,
     get: impl Fn(ActorId) -> Option<Actor>,
 ) -> Result<Option<([Fixed; 2], Fixed)>, SimError> {
-    if actor.z == actor.floor && actor.momz == Fixed::ZERO {
+    if actor.z == actor.floor && actor.momz == Fixed::ZERO && !floating::rests_moving(actor) {
         return Ok(None);
     }
     let Some(target) = actor.life.and_then(|l| l.target) else {

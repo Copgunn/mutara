@@ -726,7 +726,15 @@ fn head_attack_checked<A: ActorAccess>(
     // `P_CheckMeleeRange` (958; p_enemy.c:174-191): no draw.
     if crate::monsters::melee_host(h, id) {
         let draw = crate::monsters::draw(h, id, IMP_DAMAGE_DRAW);
-        let amount = (i32::from(draw) % HEAD_DAMAGE_CHOICES + 1) * BARON_DAMAGE_UNIT;
+        #[cfg(test)]
+        let choices = if crate::floating::planted(crate::floating::Fault::Biteroll) {
+            BARON_DAMAGE_CHOICES
+        } else {
+            HEAD_DAMAGE_CHOICES
+        };
+        #[cfg(not(test))]
+        let choices = HEAD_DAMAGE_CHOICES;
+        let amount = (i32::from(draw) % choices + 1) * BARON_DAMAGE_UNIT;
         // `P_DamageMobj (actor->target, actor, actor, damage)` (961).
         let plan = combat::DamagePlan::current_original(
             h,

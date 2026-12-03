@@ -191,11 +191,11 @@ fn the_constructor_admits_episodes_1_and_2() {
     }
 }
 
-/// Each of the three monsters (3005 the Cacodemon, 3006 the Lost Soul, 16 the
-/// Cyberdemon) refuses the load under the monster policy with
-/// `MonsterPending::Thing`, the first in lump order; one filtered out by its
-/// skill bits (p_mobj.c:740-751) does not. The Episode 2 things policy refuses
-/// each as before (`MapSpawnError::UnsupportedType`).
+/// Each of the monsters not built (3006 the Lost Soul, 16 the Cyberdemon)
+/// refuses the load under the monster policy with `MonsterPending::Thing`, the
+/// first in lump order; one filtered out by its skill bits (p_mobj.c:740-751)
+/// does not; the Cacodemon (3005), built, loads. The Episode 2 things policy
+/// refuses all three as before (`MapSpawnError::UnsupportedType`).
 #[test]
 fn the_three_monsters_refuse_the_load_until_built() {
     let refusal = |episode: Option<u8>, extra: &[[i16; 5]]| match level(episode, extra).0 {
@@ -207,7 +207,7 @@ fn the_three_monsters_refuse_the_load_until_built() {
     for kind in [3005, 3006, 16] {
         assert_eq!(
             refusal(Some(2), &[at(kind, 7)]),
-            Some(SimError::MonsterPending(MonsterPending::Thing(kind))),
+            (kind != 3005).then_some(SimError::MonsterPending(MonsterPending::Thing(kind))),
             "{kind}"
         );
         assert_eq!(
@@ -218,8 +218,12 @@ fn the_three_monsters_refuse_the_load_until_built() {
         assert_eq!(refusal(Some(1), &[at(kind, 16)]), None, "{kind}");
     }
     assert_eq!(
-        refusal(Some(2), &[at(16, 7), at(3005, 7)]),
+        refusal(Some(2), &[at(16, 7), at(3006, 7)]),
         Some(SimError::MonsterPending(MonsterPending::Thing(16)))
+    );
+    assert_eq!(
+        refusal(Some(2), &[at(3005, 7), at(3006, 7)]),
+        Some(SimError::MonsterPending(MonsterPending::Thing(3006)))
     );
     // Another type outside the policy keeps its refusal (7: the Spider
     // Mastermind, info.c MT_SPIDER).
@@ -312,7 +316,10 @@ fn the_dsim48_reader_admits_the_monsters_crunched_to_giblets() {
     crunched = set(&crunched, "health", 0_i32.to_le_bytes().to_vec());
     crunched = set(&crunched, "height", 0_i32.to_le_bytes().to_vec());
     crunched = set(&crunched, "radius", 0_i32.to_le_bytes().to_vec());
-    crunched = set(&crunched, "flags", (flags & !2).to_le_bytes().to_vec());
+    // A corpse's flags (p_inter.c:675-680: not shootable, MF_CORPSE|MF_DROPOFF)
+    // without MF_SOLID (p_map.c:1271).
+    let dead = (flags & !(2 | 4)) | 0x100000 | 0x400;
+    crunched = set(&crunched, "flags", dead.to_le_bytes().to_vec());
     let as_type =
         |f: &Fields, t: OriginalActorType| set(f, "type", t.ordinal().to_le_bytes().to_vec());
     for t in [
@@ -341,4 +348,89 @@ fn the_dsim48_reader_admits_the_monsters_crunched_to_giblets() {
         OriginalActorType::MT_HEADSHOT.ordinal(),
         Some(gibs.ordinal())
     ));
+}
+
+/// A Cacodemon placed on the plats map: the actor and the movers admission's
+/// vertical-invariant parameters.
+fn cacodemon() -> (Actor, [i32; 2], i32) {
+    let s = level(Some(2), &[[64, 0, 0, 3005, 7]])
+        .0
+        .expect("the Cacodemon loads");
+    let admission = s.movers.as_ref().expect("the movers admission");
+    let caco = s
+        .actor_order()
+        .map(|id| *s.actor(id).unwrap())
+        .find(|a| {
+            a.life()
+                .is_some_and(|l| l.actor_type.0 == OriginalActorType::MT_HEAD.ordinal())
+        })
+        .expect("placed");
+    (caco, admission.reach, admission.delta)
+}
+
+/// V′ case (g): a floater up to 24 units below its floor (a successful
+/// `P_TryMove` up a step keeps its height, p_map.c:477-478, p_enemy.c:332-333)
+/// or `FLOATSPEED` past its ceiling (the float branch, p_enemy.c:301-302), and
+/// no further; not a walker. Rust-only: the facts are the source reading;
+/// FLTSTEP reaches the first against the genuine engine.
+#[test]
+fn a_floater_below_its_floor_or_past_its_ceiling_is_v_prime_case_g() {
+    let (caco, reach, delta) = cacodemon();
+    let case = |a: &Actor| player_map_scale::v_prime_case(a, reach, delta);
+    let units = Fixed::from_map_units;
+    assert_eq!(case(&caco), Some('a'));
+    let mut low = caco;
+    low.floor = low.z + units(24);
+    assert_eq!(case(&low), Some('g'));
+    low.floor = low.floor + Fixed::from_bits(1);
+    assert_eq!(case(&low), None, "more than 24 below its floor");
+    let mut high = caco;
+    high.z = high.floor + units(8);
+    high.ceiling = high.z + high.spec.height - units(4);
+    assert_eq!(case(&high), Some('g'));
+    high.ceiling = high.ceiling - Fixed::from_bits(1);
+    assert_eq!(case(&high), None, "more than FLOATSPEED past its ceiling");
+    let mut walker = caco;
+    walker.life.as_mut().unwrap().actor_type =
+        crate::ActorTypeId(OriginalActorType::MT_TROOP.ordinal());
+    walker.floor = walker.z + units(24);
+    assert_eq!(case(&walker), None, "a walker below its floor");
+}
+
+/// `P_ZMovement`'s float rule (p_mobj.c:263-279): 4 units toward a target whose
+/// middle height differs by more than a third of the `P_AproxDistance`; none at
+/// a third exactly, none under `MF_INFLOAT`, none without a target; and the
+/// float branch's two arms (p_enemy.c:301-304) with `MF_INFLOAT` set (306).
+/// Rust-only: FLTLEDGE, FLTUP and FLTSTEP reach them against the genuine
+/// engine.
+#[test]
+fn the_float_rule_and_the_float_branch_move_four_units() {
+    let (mut caco, _, _) = cacodemon();
+    let units = Fixed::from_map_units;
+    caco.z = caco.floor + units(64);
+    caco.ceiling = caco.floor + units(256);
+    let p = caco.spec.position;
+    // Target 90 units away in x, its middle height (z + 28) 30 below: 90 < 90 fails.
+    let at = |dx: i16, z: Fixed| Some(([p[0] + units(dx), p[1]], z));
+    let rule = |a: &Actor, target| {
+        let mut a = *a;
+        crate::floating::move_z(&mut a, target);
+        a.z - caco.z
+    };
+    let middle = caco.z - units(28);
+    assert_eq!(rule(&caco, at(90, middle - units(30))), Fixed::ZERO);
+    assert_eq!(rule(&caco, at(89, middle - units(30))), -units(4));
+    assert_eq!(rule(&caco, at(89, middle + units(30))), units(4));
+    assert_eq!(rule(&caco, at(90, middle + units(30))), Fixed::ZERO);
+    assert_eq!(rule(&caco, None), Fixed::ZERO);
+    let mut inflt = caco;
+    inflt.life.as_mut().unwrap().flags |= crate::floating::MF_INFLOAT;
+    assert_eq!(rule(&inflt, at(1, middle - units(30))), Fixed::ZERO);
+    let mut up = caco;
+    crate::floating::float_branch(&mut up, caco.z + Fixed::from_bits(1));
+    assert_eq!(up.z - caco.z, units(4));
+    assert_ne!(up.life.unwrap().flags & crate::floating::MF_INFLOAT, 0);
+    let mut down = caco;
+    crate::floating::float_branch(&mut down, caco.z);
+    assert_eq!(down.z - caco.z, -units(4));
 }

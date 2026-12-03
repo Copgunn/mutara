@@ -133,6 +133,25 @@ pub(crate) enum Fault {
     Cacograv,
     /// p_telept.c:106 keeps the thing's height.
     Teleflr,
+    /// p_enemy.c:960 bites for `(P_Random()%8+1)*10`.
+    Biteroll,
+    /// g_game.c:1426 gives `MT_HEADSHOT` 15 units a tic when fast.
+    Headfast,
+    /// p_mobj.c:428 runs `P_ZMovement` for a floater resting on its floor.
+    Floatrest,
+}
+/// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
+/// rest.
+pub(crate) fn rests_moving(actor: &Actor) -> bool {
+    #[cfg(test)]
+    {
+        planted(Fault::Floatrest) && floats(actor)
+    }
+    #[cfg(not(test))]
+    {
+        let _ = actor;
+        false
+    }
 }
 #[cfg(test)]
 thread_local! {
@@ -142,4 +161,12 @@ thread_local! {
 #[cfg(test)]
 pub(crate) fn planted(fault: Fault) -> bool {
     FAULT.with(|f| f.get() == Some(fault))
+}
+/// Runs `f` with `fault` planted on this thread.
+#[cfg(test)]
+pub(crate) fn with_fault<R>(fault: Fault, f: impl FnOnce() -> R) -> R {
+    FAULT.with(|c| c.set(Some(fault)));
+    let result = f();
+    FAULT.with(|c| c.set(None));
+    result
 }

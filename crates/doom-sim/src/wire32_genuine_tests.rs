@@ -222,6 +222,10 @@ enum End {
 /// One play: its end, the digests of the captures taken and the first differing
 /// from the golden.
 fn play(item: &Item) -> (End, Vec<String>, Option<usize>) {
+    play_with(item, checked)
+}
+/// [`play`] with each capture's digest taken by `checked`.
+fn play_with(item: &Item, checked: fn(&Simulation) -> String) -> (End, Vec<String>, Option<usize>) {
     let (s, commands) = level(item);
     let mut s = match s {
         Ok(s) => s,
@@ -255,13 +259,13 @@ fn play(item: &Item) -> (End, Vec<String>, Option<usize>) {
     (end, digests, difference)
 }
 
-const CACODEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing(3005)));
 const LOST_SOUL: End = End::Load(SimError::MonsterPending(MonsterPending::Thing(3006)));
 const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing(16)));
-/// Each item's end at this step: the first of the three monsters in lump order
-/// refuses the load; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in session
-/// tic 70 and its `A_BossDeath` refuses there, every capture before equal.
-const EXPECTED: [(&str, End); 17] = [
+/// Each item's end at this step: the first Lost Soul or Cyberdemon in lump
+/// order refuses the load; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
+/// session tic 70 and its `A_BossDeath` refuses there, every capture before
+/// equal; the Cacodemon items and the floating items run whole.
+const EXPECTED: [(&str, End); 22] = [
     ("SKULLPL", LOST_SOUL),
     ("SKULLSHT", LOST_SOUL),
     ("SKULLWAL", LOST_SOUL),
@@ -270,9 +274,9 @@ const EXPECTED: [(&str, End); 17] = [
     ("SKULLCEI", LOST_SOUL),
     ("SKULLDIE", LOST_SOUL),
     ("SKULLFRE", LOST_SOUL),
-    ("CACOATK", CACODEMON),
-    ("CACOBITE", CACODEMON),
-    ("CACOFLR", CACODEMON),
+    ("CACOATK", End::Whole),
+    ("CACOBITE", End::Whole),
+    ("CACOFLR", End::Whole),
     ("CYBATK", CYBERDEMON),
     ("CYBRANGE", CYBERDEMON),
     ("BOSSE2M8", CYBERDEMON),
@@ -285,6 +289,11 @@ const EXPECTED: [(&str, End); 17] = [
         ),
     ),
     ("BOSSDEAD", CYBERDEMON),
+    ("FLTSTEP", End::Whole),
+    ("FLTLEDGE", End::Whole),
+    ("FLTUP", End::Whole),
+    ("FLTPUSH", End::Whole),
+    ("FLTTELE", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -356,10 +365,11 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order on
-/// episode 2, a digest per run capture, the 21 `V` rows (each capture variant
+/// episode 2, a digest per run capture, the 31 `V` rows (each capture variant
 /// first differing at its e2 capture with a digest unlike the golden's there,
-/// and `e1text`, the finale's text, f_finale.c, equal at every capture), and
-/// one `T` row: SKULLFRE's first read of a freed mobj at session tic 678.
+/// `e1text`, the finale's text, f_finale.c, equal at every capture, and the ten
+/// variants of the floating items, place `w32`, each differing at some capture),
+/// and one `T` row: SKULLFRE's first read of a freed mobj at session tic 678.
 #[test]
 fn the_wire_32_golden_lists_the_items_and_the_variants() {
     let (items, variants, pins) = golden();
@@ -371,7 +381,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 5019);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 6730);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -385,6 +395,10 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             Some(("session", _)) => {
                 assert_eq!((first, digest.as_str()), (&None, "-"), "{variant}");
             }
+            None if place == "w32" => {
+                let k = first.expect(variant);
+                assert!(hex(digest) && *digest != item.captures[k], "{variant}");
+            }
             _ => panic!("{variant}: {place}"),
         }
     }
@@ -392,18 +406,25 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
     assert_eq!(
         seen,
         [
+            "airfrict",
             "biteroll",
             "bossalive",
             "bossany",
             "bossmap",
             "bossmap",
             "bounce",
+            "cacograv",
             "ceil",
+            "ceilfloat",
             "cybcap",
+            "dropfloat",
             "e1text",
+            "floatdist",
             "floatrest",
+            "floatup",
             "headfast",
             "immune",
+            "inflt",
             "nolook",
             "nolook",
             "pickup",
@@ -412,11 +433,106 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "soulgrav",
             "soulnull",
             "soulswp",
+            "stepfloat",
+            "teleflr",
             "walmomz",
+            "zsnap",
         ]
     );
     assert_eq!(
         pins,
         [("SKULLFRE".to_owned(), 678, "stale_blast".to_owned())]
     );
+}
+
+/// With each planted fault of `faults` (fault, variant, item), the port first
+/// differs from the genuine engine at the variant's `V` row capture of its item,
+/// runs whole, and there equals the variant's DSIM48 capture.
+fn faults_caught(faults: &[(crate::floating::Fault, &str, &str)]) {
+    let (items, variants, _) = golden();
+    for &(fault, name, item) in faults {
+        let (_, _, _, k, d) = variants
+            .iter()
+            .find(|v| v.0 == name && v.1 == item)
+            .unwrap_or_else(|| panic!("the {name} row of {item}"));
+        let k = k.expect("a differing capture");
+        let it = items.iter().find(|i| i.name == item).expect(item);
+        let (end, digests, difference) = crate::floating::with_fault(fault, || play(it));
+        assert_eq!(end, End::Whole, "{name}: no refusal");
+        assert_eq!(difference, Some(k), "{name}: first differing capture");
+        assert_eq!(digests[k], *d, "{name}: the variant's capture");
+        eprintln!("planted {name}: {item} caught at capture {k}");
+    }
+}
+
+/// The ten planted faults of the floating items (wire32_goldens.NEW_VARIANTS):
+/// P_Move's float branch rising or lowering 8 units (p_enemy.c:302, 304),
+/// `MF_INFLOAT` kept after a move (328), a mover put on its floor (332), the
+/// float rule lowering within twice the height difference or rising 2 units
+/// (p_mobj.c:275, 278), the dropoff test holding floaters (p_map.c:481),
+/// friction above the floor (p_mobj.c:204), a killed Cacodemon keeping
+/// `MF_NOGRAVITY` (p_inter.c:677) and a teleport keeping the height
+/// (p_telept.c:106).
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_floating_faults_are_caught_at_their_variants_captures() {
+    use crate::floating::Fault;
+    faults_caught(&[
+        (Fault::Stepfloat, "stepfloat", "FLTSTEP"),
+        (Fault::Inflt, "inflt", "FLTSTEP"),
+        (Fault::Ceilfloat, "ceilfloat", "FLTLEDGE"),
+        (Fault::Zsnap, "zsnap", "FLTLEDGE"),
+        (Fault::Floatdist, "floatdist", "FLTLEDGE"),
+        (Fault::Dropfloat, "dropfloat", "FLTLEDGE"),
+        (Fault::Floatup, "floatup", "FLTUP"),
+        (Fault::Airfrict, "airfrict", "FLTPUSH"),
+        (Fault::Teleflr, "teleflr", "FLTTELE"),
+    ]);
+}
+
+/// `cacograv` (p_inter.c:677, a killed Cacodemon keeps `MF_NOGRAVITY`): no
+/// change the original makes, so the DSIM48 reader refuses the capture of its
+/// tic (a Cacodemon carries `MF_NOGRAVITY` exactly while shootable), and the
+/// bare digests equal the variant's.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_cacograv_fault_is_caught_at_its_variants_capture() {
+    use crate::floating::Fault;
+    let (items, variants, _) = golden();
+    let it = items.iter().find(|i| i.name == "FLTPUSH").expect("FLTPUSH");
+    let (_, _, _, k, d) = variants
+        .iter()
+        .find(|v| v.0 == "cacograv")
+        .expect("the cacograv row");
+    let k = k.expect("a differing capture");
+    let bare = |s: &Simulation| digest(&s.snapshot());
+    let (end, digests, difference) =
+        crate::floating::with_fault(Fault::Cacograv, || play_with(it, bare));
+    assert_eq!(end, End::Whole, "cacograv: no refusal");
+    assert_eq!(difference, Some(k), "cacograv: first differing capture");
+    assert_eq!(digests[k], *d, "cacograv: the variant's capture");
+    let refused = crate::floating::with_fault(Fault::Cacograv, || {
+        std::panic::catch_unwind(|| play_with(it, checked))
+    });
+    let message = refused.expect_err("cacograv: the DSIM48 reader refuses a capture");
+    let message = message.downcast_ref::<String>().expect("a panic message");
+    assert!(
+        message.contains(&format!("the capture of tic {k}: Identity")),
+        "cacograv: {message}"
+    );
+    eprintln!("planted cacograv: FLTPUSH caught at capture {k}");
+}
+
+/// The Phase 1 variants of the Cacodemon items (e2_goldens.py): the bite drawn
+/// `%8` (p_enemy.c:960), `MT_HEADSHOT` at 15 units a tic on Nightmare
+/// (g_game.c:1426) and `P_ZMovement` run for a floater at rest (p_mobj.c:428).
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_cacodemon_faults_are_caught_at_their_variants_captures() {
+    use crate::floating::Fault;
+    faults_caught(&[
+        (Fault::Biteroll, "biteroll", "CACOBITE"),
+        (Fault::Headfast, "headfast", "CACOATK"),
+        (Fault::Floatrest, "floatrest", "CACOFLR"),
+    ]);
 }

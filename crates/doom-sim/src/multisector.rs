@@ -520,7 +520,11 @@ pub(crate) fn move_z_with(
     actor: &mut Actor,
     float: impl FnOnce(&mut Actor),
 ) -> Option<VerticalEvent> {
-    if actor.z == actor.floor && actor.momz == Fixed::ZERO {
+    let resting = actor.z == actor.floor && actor.momz == Fixed::ZERO;
+    // `floatrest`: a floater runs at rest too (p_mobj.c:428).
+    #[cfg(test)]
+    let resting = resting && !crate::floating::rests_moving(actor);
+    if resting {
         return None;
     }
     // `zbelow`: never run for a thing below its floor (p_mobj.c:428).
