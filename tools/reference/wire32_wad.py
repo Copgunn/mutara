@@ -123,9 +123,123 @@ def bite_high():
     return p
 
 
+def stims(p, k, x0=752):
+    """k stimpacks behind the player, never picked up: each spawn draws P_Random twice (P_SpawnMobj's lastlook,
+    p_mobj.c:506, and the random start tic, p_mobj.c:788), so k sets the random index the later play starts from, and
+    with it the tic at which a corpse respawns (p_mobj.c:441-460); k was chosen from genuine runs for an early respawn."""
+    for i in range(k): p.thing(x0 - 8 * (i % 4), -24 + 16 * (i // 4), WAD.WE, WAD.STIM)
+
+
+def float_free():
+    """FLTFREE: a Cacodemon on a ledge 24 high in a corridor 64 wide (it can move only east and west); an imp at the west
+    end behind an ML_BLOCKMONSTERS line; the player at the east end behind another, invulnerable, with REJECT hiding his
+    sector from the Cacodemon's three (p_sight.c:300-312), so the Cacodemon never sees him, and he never fires (no sound
+    target, p_enemy.c:614-617). The imp's fireball at the player hits the Cacodemon, which takes the imp as its target
+    (p_inter.c:904-911), leaves the ledge at its height (p_enemy.c:332-333), kills the imp and, finding no player, goes
+    back to its spawn state still in the air (p_enemy.c:704-712), where P_ZMovement's float rule reads the corpse every
+    tic (p_mobj.c:263-279, 428-436). With respawnparm the corpse respawns (p_mobj.c:441-460), is removed (p_mobj.c:408)
+    and freed at its next turn (p_tick.c:107-112); the float rule then reads freed memory."""
+    p = WAD.Room('fltfree', wall='M5WALLB')
+    isec = WAD.hall(p, 'ISEC', -384, -256, -32, 32, ceil=256, fpic='M5FLAT3')
+    h1 = WAD.hall(p, 'HALL1', -256, 384, -32, 32, ceil=256)
+    plat = WAD.hall(p, 'PLAT', 384, 448, -32, 32, floor=24, ceil=256, fpic='M5FLAT4')
+    h2 = WAD.hall(p, 'HALL2', 448, 640, -32, 32, ceil=256)
+    pl = WAD.hall(p, 'PSEC', 640, 784, -32, 32, ceil=256, fpic='M5FLAT3')
+    p.style(isec, h1, flags=WAD.ML_BLOCKMONSTERS)
+    p.style(h2, pl, flags=WAD.ML_BLOCKMONSTERS)
+    for s in (h1, plat, h2): p.hide(s, pl)
+    p.thing(720, 0, WAD.WE, WAD.PLAYER)
+    p.thing(704, 0, WAD.WE, WAD.INVUL)
+    p.thing(-320, 0, WAD.E, WAD.IMP)
+    p.thing(420, 0, WAD.WE, WAD.CACO)
+    stims(p, 8)
+    return p
+
+
+def float_keep():
+    """FLTKEEP: FLTFREE's corridor, imp and hidden player, with the imp on a floor 64 high behind a step 64 high, a gap,
+    and a strip whose ceiling is 92 east of the gap. The Cacodemon, its box under the strip and the step ahead, fails its
+    move with floatok set (p_map.c:462-471, 477-478) and rises 4 units with MF_INFLOAT (p_enemy.c:298-307), and its
+    P_ZMovement puts it back under the strip's ceiling (p_mobj.c:328-335): MF_INFLOAT stays set, and REJECT hides the
+    imp from the hall and the strip, so the Cacodemon fights from there alone. When the imp's corpse is freed the
+    Cacodemon, airborne in its spawn state with MF_INFLOAT, runs P_ZMovement every tic and never reads its target
+    (p_mobj.c:263-269)."""
+    p = WAD.Room('fltkeep', wall='M5WALLB')
+    isec = WAD.hall(p, 'ISEC', -256, -160, -32, 32, floor=64, ceil=256, fpic='M5FLAT3')
+    step = WAD.hall(p, 'STEP', -160, -96, -32, 32, floor=64, ceil=256, fpic='M5FLAT4')
+    gap = WAD.hall(p, 'GAP', -96, -32, -32, 32, ceil=256)
+    strip = WAD.hall(p, 'STRIP', -32, 32, -32, 32, ceil=92)
+    hall = WAD.hall(p, 'HALL', 32, 640, -32, 32, ceil=256)
+    pl = WAD.hall(p, 'PSEC', 640, 784, -32, 32, ceil=256, fpic='M5FLAT3')
+    p.style(isec, step, flags=WAD.ML_BLOCKMONSTERS)
+    p.style(hall, pl, flags=WAD.ML_BLOCKMONSTERS)
+    for s in (step, gap, strip, hall): p.hide(s, pl)
+    for s in (strip, hall): p.hide(s, isec)
+    p.thing(720, 0, WAD.WE, WAD.PLAYER)
+    p.thing(704, 0, WAD.WE, WAD.INVUL)
+    p.thing(-208, 0, WAD.E, WAD.IMP)
+    p.thing(420, 0, WAD.WE, WAD.CACO)
+    stims(p, 7)
+    return p
+
+
+def float_crush():
+    """FLTCRUSH: a Cacodemon on a ledge 32 high floats into a pit whose ceiling (193, odd, so the 2-unit steps of the
+    crusher never put the Cacodemon's z exactly on its floor) is a WR fast crusher (77, tag 1); the player, behind an
+    ML_BLOCKMONSTERS line and invulnerable, crosses the line. The ceiling presses the hovering Cacodemon down
+    (P_ThingHeightClip, p_map.c:543-552) below its floor, by up to 48 units; its own P_ZMovement keeps it there while
+    the gap is lower than its height (p_mobj.c:283-335), and puts it on the floor once the ceiling has risen."""
+    p = WAD.Room('fltcrush', wall='M5WALLB')
+    WAD.hall(p, 'LEDGE', -320, -192, -64, 64, floor=32, ceil=192, fpic='M5FLAT4')
+    pit = WAD.hall(p, 'PIT', -192, 192, -64, 64, ceil=193, tag=1, fpic='M5FLAT3')
+    a = WAD.hall(p, 'PSEC', 192, 320, -64, 64, ceil=192)
+    b = WAD.hall(p, 'PSEC2', 320, 448, -64, 64, ceil=192)
+    p.style(pit, a, flags=WAD.ML_BLOCKMONSTERS)
+    p.special(a, b, (320, 0), 77, 1)
+    p.thing(344, 0, WAD.WE, WAD.PLAYER)
+    p.thing(360, 0, WAD.WE, WAD.INVUL)
+    p.thing(-256, 0, WAD.E, WAD.CACO)
+    return p
+
+
+def caco_face():
+    """CACOFACE: a Cacodemon and the player, invulnerable, across an ML_BLOCKMONSTERS line that is also a W1 plat line
+    (10, tag 2, the lift east of the player); the player strafes, so A_HeadAttack's A_FaceTarget (p_enemy.c:957) turns
+    the Cacodemon from where the attack state's two A_FaceTarget calls left it; its balls cross the plat line, which
+    P_CrossSpecialLine ignores for MT_HEADSHOT (p_spec.c:505-514)."""
+    p = WAD.Room('cacoface', wall='M5WALLB')
+    h = WAD.hall(p, 'HALL', -64, 256, -192, 192, ceil=192)
+    ps = WAD.hall(p, 'PSEC', 256, 512, -192, 192, ceil=192)
+    WAD.hall(p, 'LIFT', 512, 576, -64, 64, floor=64, ceil=192, tag=2, fpic='M5FLAT4')
+    p.special(h, ps, (256, 0), 10, 2)
+    p.style(h, ps, flags=WAD.ML_BLOCKMONSTERS)
+    p.thing(448, 0, WAD.WE, WAD.PLAYER)
+    p.thing(432, 0, WAD.WE, WAD.INVUL)
+    p.thing(0, 0, WAD.E, WAD.CACO)
+    return p
+
+
+def caco_sky():
+    """CACOSKY: a Cacodemon behind an ML_BLOCKMONSTERS line under a sky ceiling (128); a window sector 32 deep whose
+    ceiling is 32; the player, invulnerable, beyond it. A ball at height 32 meets the window's line while its centre is
+    still under the sky: the line limits tmceilingz (p_map.c:214-217, 400), its back sector (the higher sector index)
+    has the sky ceiling, so P_XYMovement removes the ball with no explosion (p_mobj.c:173-187)."""
+    p = WAD.Room('cacosky', wall='M5WALLB')
+    WAD.hall(p, 'WINDOW', 0, 32, -64, 64, ceil=32, fpic='M5FLAT3')
+    oa = WAD.hall(p, 'OUTA', -320, -128, -64, 64, ceil=128, cpic='F_SKY1')
+    ob = WAD.hall(p, 'OUTB', -128, 0, -64, 64, ceil=128, cpic='F_SKY1')
+    WAD.hall(p, 'IN', 32, 320, -64, 64, ceil=128)
+    p.style(oa, ob, flags=WAD.ML_BLOCKMONSTERS)
+    p.thing(288, 0, WAD.WE, WAD.PLAYER)
+    p.thing(272, 0, WAD.WE, WAD.INVUL)
+    p.thing(-192, 0, WAD.E, WAD.CACO)
+    return p
+
+
 ROOMS = {
     'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
             'E2M6': bite_high},
+    'w32b': {'E2M1': float_free, 'E2M2': float_keep, 'E2M3': float_crush, 'E2M4': caco_face, 'E2M5': caco_sky},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -144,6 +258,20 @@ ITEMS = {
     'FLTTELE': WAD.item('w32', 5, ['idle 250'],
                         'a hovering Cacodemon crosses a WR 97 teleport line, lands on its floor and stays there; '
                         'registered'),
+    'FLTFREE': WAD.item('w32b', 1, ['cmd 2 25 0 0 0', 'idle 1200'],
+                        'a Cacodemon hovering in its spawn state keeps a killed imp as its target; the corpse respawns '
+                        '(respawnparm) and is freed, and the float rule reads it; registered', respawn=1),
+    'FLTKEEP': WAD.item('w32b', 2, ['cmd 2 25 0 0 0', 'idle 1760'],
+                        'a Cacodemon held in the air with MF_INFLOAT keeps a killed imp as its target; the corpse '
+                        'respawns (respawnparm) and is freed, and the float rule never reads it; registered', respawn=1),
+    'FLTCRUSH': WAD.item('w32b', 3, ['cmd 2 25 0 0 0', 'idle 60', 'cmd 8 25 0 0 0', 'idle 160'],
+                         'a fast crusher presses a hovering Cacodemon below its floor and lets it up; registered'),
+    'CACOFACE': WAD.item('w32b', 4, ['cmd 2 25 0 0 0'] + ['cmd 12 0 24 0 0', 'cmd 12 0 -24 0 0'] * 8 + ['idle 20'],
+                         'a Cacodemon turns to a strafing player in A_HeadAttack; its balls cross a W1 plat line '
+                         'inertly; registered'),
+    'CACOSKY': WAD.item('w32b', 5, ['cmd 2 25 0 0 0', 'idle 150'],
+                        'a Cacodemon ball meets a line whose back sector has a sky ceiling and is removed with no '
+                        'explosion; registered'),
 }
 
 

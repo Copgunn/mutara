@@ -264,8 +264,13 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// Each item's end at this step: the first Lost Soul or Cyberdemon in lump
 /// order refuses the load; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
 /// session tic 70 and its `A_BossDeath` refuses there, every capture before
-/// equal; the Cacodemon items and the floating items run whole.
-const EXPECTED: [(&str, End); 23] = [
+/// equal; FLTFREE's Cacodemon reads its freed target in the float rule at its
+/// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP is refused
+/// where the original plays on (the float rule is skipped with `MF_INFLOAT`,
+/// p_mobj.c:268), and FLTCRUSH where a crusher presses the Cacodemon more
+/// than 24 units below its floor (p_map.c:543-552), both to be followed; the
+/// other Cacodemon items and the floating items run whole.
+const EXPECTED: [(&str, End); 28] = [
     ("SKULLPL", LOST_SOUL),
     ("SKULLSHT", LOST_SOUL),
     ("SKULLWAL", LOST_SOUL),
@@ -295,6 +300,14 @@ const EXPECTED: [(&str, End); 23] = [
     ("FLTPUSH", End::Whole),
     ("CACOHIGH", End::Whole),
     ("FLTTELE", End::Whole),
+    ("FLTFREE", End::Tic(1153, SimError::FreedRead)),
+    ("FLTKEEP", End::Tic(1697, SimError::FreedRead)),
+    (
+        "FLTCRUSH",
+        End::Tic(147, SimError::MapScale(MapScaleError::Vertical)),
+    ),
+    ("CACOFACE", End::Whole),
+    ("CACOSKY", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -366,12 +379,13 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order on
-/// episode 2, a digest per run capture, the 32 `V` rows (each capture variant
+/// episode 2, a digest per run capture, the 41 `V` rows (each capture variant
 /// first differing at its e2 capture with a digest unlike the golden's there,
 /// `e1text`, the finale's text, f_finale.c, equal at every capture, and the
-/// eleven variants of the floating items and CACOHIGH, place `w32`, each
+/// twenty variants of the items of `wire32_wad.py`, place `w32`, each
 /// differing at some capture),
-/// and one `T` row: SKULLFRE's first read of a freed mobj at session tic 678.
+/// and two `T` rows: SKULLFRE's first read of a freed mobj at session tic 678
+/// and FLTFREE's at session tic 1153.
 #[test]
 fn the_wire_32_golden_lists_the_items_and_the_variants() {
     let (items, variants, pins) = golden();
@@ -383,7 +397,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 6931);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 10496);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -423,14 +437,23 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "dropfloat",
             "e1text",
             "floatdist",
+            "floatgate",
+            "floatgate",
             "floatrest",
+            "floatret",
             "floatup",
+            "headface",
             "headfast",
+            "headline",
+            "headsky",
             "immune",
             "inflt",
+            "infset",
+            "killfloat",
             "nolook",
             "nolook",
             "pickup",
+            "press",
             "shotfly",
             "slamdmg",
             "soulgrav",
@@ -444,7 +467,10 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
     );
     assert_eq!(
         pins,
-        [("SKULLFRE".to_owned(), 678, "stale_blast".to_owned())]
+        [
+            ("SKULLFRE".to_owned(), 678, "stale_blast".to_owned()),
+            ("FLTFREE".to_owned(), 1153, "float_freed".to_owned())
+        ]
     );
 }
 

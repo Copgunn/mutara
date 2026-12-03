@@ -15,10 +15,12 @@ by the DSIM48 encoder. V rows: every e2_genuine.txt V row of these items, its va
 observer's strict build) and projected; a variant e2 caught at a capture must first differ over DSIM48 at that same
 capture, and one e2 caught in a stream only (`e1text`: the finale's text, f_finale.c, presentation) must equal the
 genuine run at every capture ('-'), else the tool fails. T rows: the session tic at which a wire 32 port must refuse
-(ruling K5: the first read of a freed mobj), read from the strict run's dumps (PINS).
+(ruling K5: the first read of a freed mobj), read from the strict run's dumps (PINS); the float_freed fact is also
+looked for in every item and is fatal in one PINS does not name it for.
 
-NEW items: tools/reference/wire32_wad.py's (step 2: floating; step 3: the Cacodemon's bite from above; its inputs'
-digests in tests/reference/wire32_inputs.txt).
+NEW items: tools/reference/wire32_wad.py's (floating; the Cacodemon's bite from above; a floater keeping a freed
+target, read or not read; a crusher pressing a Cacodemon below its floor; A_HeadAttack's turn; a ball and the sky; its
+inputs' digests in tests/reference/wire32_inputs.txt).
 Each runs in the strict, overflow and address builds (each with wire 30's observer; the address runs with
 ASAN_OPTIONS=detect_leaks=0, leak detection disabled), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS (place w32), each of which must differ from the genuine run at some
 capture, else the tool fails. A NEW item's facts (the Cacodemon's z, floorz, MF_INFLOAT, momx and health where they
@@ -64,7 +66,12 @@ ITEMS = ['SKULLPL', 'SKULLSHT', 'SKULLWAL', 'SKULLPK', 'SKULLFLR', 'SKULLCEI', '
 # T rows (fact): stale_blast, the first dump in which a mobj whose reference is stale (the encoder's rule) enters
 # S_BEXP4, whose A_Explode passes that reference as the blast's source (info.c, p_enemy.c:1600), while another mobj's
 # health falls in the same tic: P_DamageMobj reads the source for a victim (p_inter.c:806-809).
-PINS = {'SKULLFRE': 'stale_blast'}
+# float_freed, the first session tic in which a floater whose `target` names a freed mobj (the encoder's stale rule)
+# runs P_ZMovement's float rule: neither MF_SKULLFLY nor MF_INFLOAT and z != floorz or momz != 0 at its turn
+# (p_mobj.c:263-273, 428-436). The floater's fields are its previous dump's: exact for a floater with no x or y momentum
+# whose z and floorz are unchanged in the tic (both checked). The free is at the freed mobj's turn (p_tick.c:107-112):
+# in that tic it precedes the floater's read only if it comes earlier in the thinker list.
+PINS = {'SKULLFRE': 'stale_blast', 'FLTFREE': 'float_freed'}
 NEW = list(W32.ITEMS)
 # Variants of the NEW items (e2_goldens.v's exact-once replacements in the genuine text; e2_goldens is not edited).
 NEW_VARIANTS = {
@@ -93,9 +100,25 @@ NEW_VARIANTS = {
                       'if (pl->z > actor->z + actor->height || actor->z > pl->z + pl->height '
                       '|| ! P_CheckSight (actor, actor->target) )', ['CACOHIGH'],
                       'P_CheckMeleeRange tests the heights'),
+    'infset': G.v('p_enemy.c', 306, 'actor->flags |= MF_INFLOAT;', ';', ['FLTSTEP'],
+                  'P_Move\'s float branch does not set MF_INFLOAT'),
+    'floatret': G.v('p_enemy.c', 307, 'return true;', ';', ['FLTSTEP'],
+                    'P_Move\'s float branch goes on to the special lines'),
+    'floatgate': G.v('p_mobj.c', 268, '&& !(mo->flags & MF_INFLOAT) )', ')', ['FLTSTEP', 'FLTKEEP'],
+                     'the float rule runs with MF_INFLOAT set'),
+    'killfloat': G.v('p_inter.c', 675, 'MF_SHOOTABLE|MF_FLOAT|MF_SKULLFLY', 'MF_SHOOTABLE|MF_SKULLFLY', ['FLTPUSH'],
+                     'P_KillMobj keeps MF_FLOAT'),
+    'press': G.v('p_map.c', 550, 'if (thing->z+thing->height > thing->ceilingz)', 'if (0)', ['FLTCRUSH'],
+                 'P_ThingHeightClip does not press down a thing off its floor'),
+    'headface': G.v('p_enemy.c', 957, 'A_FaceTarget (actor);', ';', ['CACOFACE'],
+                    'A_HeadAttack does not face its target'),
+    'headline': G.v('p_spec.c', 512, 'case MT_HEADSHOT:', '', ['CACOFACE'],
+                    'P_CrossSpecialLine lets MT_HEADSHOT cross special lines as a monster'),
+    'headsky': G.v('p_mobj.c', 176, 'if (ceilingline &&', 'if (0 && ceilingline &&', ['CACOSKY'],
+                   'P_XYMovement explodes a missile against the sky'),
 }
 BUILDS = ('strict', 'overflow', 'address')
-MF_INFLOAT = 0x200000
+MF_INFLOAT, MF_FLOAT, MF_SKULLFLY = 0x200000, 0x4000, 0x1000000
 S_BEXP4 = next(i for i, s in enumerate(L.STATES) if s['name'] == 'S_BEXP4')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
 
@@ -125,9 +148,30 @@ def blast_pin(proj, d, prev):
     return bool(blasts) and any(h1.get(s, h) < h for s, h in h0.items())
 
 
-def project(name, r, inputs, perturb=None, emit=None):
+def float_pin(proj, d, prev, stale_before):
+    """The float_freed fact of PINS at dump `d` (the previous dump `prev`; `stale_before` the projector's stale
+    references at `prev`)."""
+    if prev is None: return False
+    rows = lambda dump: {dump.serials[i][0]: (i, r) for i, (k, r) in enumerate(dump.thinkers) if k == 'M'}
+    before, now = rows(prev), rows(d)
+    index = lambda dump, s: next((i for i, sv in dump.serials.items() if sv[0] == s), None)
+    freed = {s for _q, s in d.freed}
+    for owner, x in proj.stale_of.items():
+        if owner == 'attacker' or owner not in before or owner not in now: continue
+        i, f = before[owner]
+        if not f['flags'] & MF_FLOAT or f['flags'] & (MF_SKULLFLY | MF_INFLOAT): continue
+        if f['z'] == f['floorz'] and f['momz'] == 0: continue
+        g = now[owner][1]
+        if f['momx'] or f['momy'] or g['z'] != f['z'] or g['floorz'] != f['floorz']:
+            raise L.ProjectionError('Unadmitted', d.tic, f'float_freed: the floater {owner} moved in the tic')
+        if stale_before.get(owner) == x or (x in freed and (index(prev, x) or 0) < i): return True
+    return False
+
+
+def project(name, r, inputs, perturb=None, emit=None, pins=True):
     """[capture digests], the map digest, the T-row tic or None. `perturb` (capture, function of the projector) alters
-    one capture's projection in memory. The projector is built as wire31_goldens.project builds DSIM47's, with the
+    one capture's projection in memory. With `pins` a float_freed fact in an item PINS does not name is fatal (a variant
+    run, `pins` False, may reach one). The projector is built as wire31_goldens.project builds DSIM47's, with the
     DSIM48 class and the run's episode."""
     episode, load = episode_of(name, r)
     if load['prndindex_before'] != 0: raise L.ProjectionError('Unadmitted', 0, 'a new game not at index 0')
@@ -142,11 +186,14 @@ def project(name, r, inputs, perturb=None, emit=None):
     following = L.Dump(str(r['dumps'] / names[0]))
     for j in range(len(names)):
         d, following = following, L.Dump(str(r['dumps'] / names[j + 1])) if j + 1 < len(names) else None
-        kept = proj.episode
+        kept, stale_before = proj.episode, dict(proj.stale_of)
         if perturb and perturb[0] == j: perturb[1](proj)
         try: fields, _ = proj.step(d, following)
         finally: proj.episode = kept
         if PINS.get(name) == 'stale_blast' and pin is None and blast_pin(proj, d, prev): pin = d.h['tic']
+        if pin is None and float_pin(proj, d, prev, stale_before):
+            if pins and PINS.get(name) != 'float_freed': sys.exit(f'{name}: a floater reads a freed target at session tic {d.h["tic"]}')
+            pin = d.h['tic']
         prev = d
         mapg = mapg or sha(S6.framed([x for x in fields if x[0].startswith('map.')]))
         caps.append(digest(fields))
@@ -185,8 +232,9 @@ def new_record(name, bins, inputs, work, emit=None):
     s = runs['strict']
     bad = [b for b, r in runs.items() if not G.clean(r) or r['digests'] != s['digests'] or any(r[k] != s[k] for k in G.STREAMS)]
     if bad: sys.exit(f'{name}: not clean or not identical to the strict run in {bad}: {runs[bad[0]]["stderr"][-300:]}')
-    try: caps, mapg, _t = project(name, s, inputs, emit=emit)
+    try: caps, mapg, tic = project(name, s, inputs, emit=emit)
     except L.ProjectionError as e: sys.exit(f'{name}: the DSIM48 encoder refused: {e.kind} at level tic {e.tic}: {e.text}')
+    if (tic is None) == (name in PINS): sys.exit(f'{name}: the T-row fact {PINS.get(name)} is {"missing" if tic is None else "unexpected"}')
     dumps = [L.Dump(str(s['dumps'] / n)) for n in s['names']]
     serials = {'HEAD': [dumps[0].serials[m['idx']][0] for k, m in dumps[0].thinkers if k == 'M' and m['type'] == G.MT('HEAD')][:1]}
     facts = {f: G.series(dumps, ('M', 'HEAD', 0, f), serials, 8) for f in ('z', 'floorz', 'momx', 'health')}
@@ -194,7 +242,7 @@ def new_record(name, bins, inputs, work, emit=None):
     shutil.rmtree(work / 'runs', ignore_errors=True)
     return dict(name=name, mode=W30G.game_mode(s), episode=data[2], map=data[3], skill=data[1], tics=tics,
                 run_captures=len(s['digests']), dumps=sha(''.join(s['digests'])), captures=caps, mapg=mapg,
-                wads=';'.join(WAD.wads(name)), pin=None, facts=facts)
+                wads=';'.join(WAD.wads(name)), pin=(tic, PINS[name]) if tic is not None else None, facts=facts)
 
 
 def variant_rows(work, cc, inputs, recs):
@@ -205,7 +253,7 @@ def variant_rows(work, cc, inputs, recs):
         if f[0] != 'V' or f[2] not in recs: continue
         v, name = f[1], f[2]
         r = W30G.run(B.variant(v, G.VARIANTS[v][0], work / 'build', cc), name, inputs, work, f'_{v}')
-        try: caps, _m, _t = project(name, r, inputs)
+        try: caps, _m, _t = project(name, r, inputs, pins=False)
         except L.ProjectionError as e: sys.exit(f'variant {v}: {name}: the DSIM48 encoder refused: {e.kind} at {e.tic}: {e.text}')
         k = next((j for j, (a, b) in enumerate(zip(recs[name]['captures'], caps)) if a != b), None)
         if (f[3] == 'capture' and k != int(f[4])) or (f[3] != 'capture' and k is not None):
@@ -217,7 +265,7 @@ def variant_rows(work, cc, inputs, recs):
         binary = B.variant(v, reps, work / 'build', cc)
         for name in [n for n in items if n in recs]:
             r = W30G.run(binary, name, inputs, work, f'_{v}')
-            try: caps, _m, _t = project(name, r, inputs)
+            try: caps, _m, _t = project(name, r, inputs, pins=False)
             except L.ProjectionError as e: sys.exit(f'variant {v}: {name}: the DSIM48 encoder refused: {e.kind} at {e.tic}: {e.text}')
             k = next((j for j, (a, b) in enumerate(zip(recs[name]['captures'], caps)) if a != b), None)
             if k is None: sys.exit(f'variant {v}: {name} equals the genuine run over DSIM48')
@@ -243,7 +291,8 @@ def state_text(recs, variants):
             'dumps_sha256 is their strict run\'s, the overflow and address runs identical; their V rows have e2_place w32 '
             '(wire32_goldens.NEW_VARIANTS)',
             '#columns,T,item,refusal_tic,fact (the session tic at which a wire 32 port must refuse, read from the strict '
-            'run\'s dumps, wire32_goldens.PINS: stale_blast the first whose barrel with a stale target explodes and hurts)']
+            'run\'s dumps, wire32_goldens.PINS: stale_blast the first whose barrel with a stale target explodes and hurts; '
+            'float_freed the first in which a floater whose target was freed runs the float rule)']
     rows = []
     for r in recs:
         seq = sha(b''.join(bytes.fromhex(c) for c in r['captures']))
@@ -289,7 +338,7 @@ def main():
             r = new_record(name, bins, inputs, work, a.emit)
             recs.append(r)
             print(f"{name}: {r['mode']}, E{r['episode']}M{r['map']}, {r['tics']} tics, {len(r['captures'])} captures "
-                  f"(DSIM48), three builds; {r['facts']}")
+                  f"(DSIM48), three builds" + (f"; T {r['pin'][0]} ({r['pin'][1]})" if r['pin'] else '') + f"; {r['facts']}")
     for name, j, changed in tests:
         ok = changed == [j]
         print(f'selftest {"pass" if ok else "FAIL"}: the episode of capture {j} of {name} changed: digests changed at {changed}')
