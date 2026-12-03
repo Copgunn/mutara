@@ -126,6 +126,12 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     return;
                 }
                 events.push(Event::Think(id));
+                // Under the Episode 2 monster policy a line a monster crosses in
+                // a nested move of this turn (a slam's chase step, p_map.c:284;
+                // a victim woken by damage, p_inter.c:912-914) is cleared as
+                // the original clears it at once (p_spec.c:579-583), however the
+                // turn reached it.
+                let turn = events.len();
                 let mut actor = *context.get(id).expect("live thinker handle");
                 if profile == Profile::OriginalDemon
                     && actor
@@ -164,6 +170,17 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     if crate::floating::planted(crate::floating::Fault::Headline) {
                         if let Err(error) = crate::episode2_movers::stage_clears(
                             &events[mark..],
+                            writes,
+                            committed_lines,
+                        ) {
+                            refuse(perception_inputs, &mut refused, error);
+                        }
+                    }
+                    // A missile cleared no line (p_spec.c:505-514); a monster its
+                    // damage woke may have crossed one.
+                    if world.episode.is_some() {
+                        if let Err(error) = crate::episode2_movers::stage_clears(
+                            &events[turn..],
                             writes,
                             committed_lines,
                         ) {
@@ -523,8 +540,9 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     .tick_at(id, Some(leveltime));
                     // Wire 30: a monster's crossing of 10 in its turn clears the line.
                     if world.episode2_lines {
+                        let from = if world.episode.is_some() { turn } else { mark };
                         if let Err(error) = crate::episode2_movers::stage_clears(
-                            &events[mark..],
+                            &events[from..],
                             writes,
                             committed_lines,
                         ) {

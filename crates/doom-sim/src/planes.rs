@@ -640,6 +640,12 @@ impl PlaneHost<'_, '_> {
                 return Err(error);
             }
         }
+        // A line the nested chase crossed is cleared at once (p_spec.c:579-583).
+        crate::episode2_movers::stage_clears(
+            &self.events[start..],
+            self.writes,
+            self.committed_lines,
+        )?;
         let mut actor = *self.access.get(id).ok_or(StoreError::InvalidHandle)?;
         let mut last = None;
         for event in self.events[start..].iter().rev() {
