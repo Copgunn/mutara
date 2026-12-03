@@ -7,8 +7,8 @@ Cacodemon, the Lost Soul and the Cyberdemon with their missiles, floating, the c
 DSIM47 layout of level_snapshot_wire31.py (imported read-only, never edited) with these differences and nothing else:
 
 - the version word is 48, `profile` is 32 and `context.schema` is `PLAYER-MONSTERS-EPISODE2-3-v1` (same length);
-- `level.episode` (u8), right after `level.map`: `gameepisode`, which G_InitNew stores (g_game.c:1464) and nothing
-  in a level changes (G_DoCompleted keeps it along the chain, g_game.c:1022-1140). The play code reads it in
+- `level.episode` (u8), right after `level.map`: `gameepisode`, which G_InitNew stores (g_game.c:1448) and nothing
+  in a level changes (G_DoLoadGame alone writes it too, 1221; G_DoCompleted reads it, 1065-1119). The play code reads it in
   A_BossDeath alone (p_enemy.c:1627, 1729); P_SetupLevel builds the lump name from it (p_setup.c:636-644). Read from
   the session stream's L row (`episode`, G_DoLoadLevel's observation) and checked against the E2 stream's
   `gameepisode`; 1 or 2;
@@ -17,11 +17,11 @@ DSIM47 layout of level_snapshot_wire31.py (imported read-only, never edited) wit
   - the actor types MT_HEAD, MT_SKULL, MT_CYBORG (info.c:1472-1496, 1576-1600, 1654-1678), MT_HEADSHOT
     (info.c:1940-1964) and a monster's MT_ROCKET (info.c:1966-1990, `target` the monster, p_mobj.c:905) in the states
     of their mobjinfo records (info.c:638-657, 721-736, 810-836, and the missiles' spawn and death states);
-  - `flags` with MF_SKULLFLY (A_SkullAttack, p_enemy.c:1429) and MF_INFLOAT (P_Move, p_enemy.c:315-317) on a
+  - `flags` with MF_SKULLFLY (A_SkullAttack, p_enemy.c:1429) and MF_INFLOAT (P_Move, p_enemy.c:306, 328) on a
     monster, MF_FLOAT|MF_NOGRAVITY on the two floaters, and the Lost Soul's kept MF_NOGRAVITY at death
     (p_inter.c:677-678);
-  - a floater's `z` above its `floor` and its `momz` (P_ZMovement's float rule, p_mobj.c:263-279; the charge,
-    p_enemy.c:1436-1441; the bounce and the ceiling stop, p_mobj.c:288-311, 328-340), the Cyberdemon's radius 40
+  - a floater's `z` above its `floor` and its `momz` (P_ZMovement's float rule, p_mobj.c:261-279; the charge,
+    p_enemy.c:1433-1441; the bounce and the ceiling stop, p_mobj.c:283-311, 328-345), the Cyberdemon's radius 40
     (info.c:1671);
   - a removed Lost Soul (its S_NULL death state, info.c:736, P_RemoveMobj from P_SetMobjState, p_mobj.c:62-66):
     pending removal until P_RunThinkers frees it (p_tick.c:101-113), then its slot free with the next generation;
@@ -36,7 +36,9 @@ or -2 when nothing listed is there). The pointer itself is unchanged until the C
 the freed mobj's stale handle for a reference that named it, from its free until the reference is written. Writes
 that can store a mobj: P_DamageMobj's `target->target = source` and `player->attacker = source` (p_inter.c:874,
 910), P_LookForPlayers and A_Look (the player's mobj, p_enemy.c:553, 614), a missile's own spawn (p_mobj.c:905,
-978). No play code of Doom 1 writes NULL there (p_saveg.c:303 alone). So, for a reference that named the freed X:
+978). A monster's `target` never becomes NULL in Doom 1 play code (P_DamageMobj needs a source, p_inter.c:904-906;
+p_saveg.c:303 is a load); the player's `attacker` does, when the damage has no source (p_spec.c:1026-1059, p_map.c:1300),
+and that NULL is a write. So, for a reference that named the freed X:
 the dump's -2, a sector thinker, or a mobj spawned after X's free whose type can never be a damage source is the
 same pointer (the stale X); a mobj spawned before X's free (the player's mobj included) is a write; a mobj spawned
 after X's free that could be a source (the player or a type with a see state: a monster) is refused as Ambiguous,
@@ -65,7 +67,7 @@ CONTEXT = b'PLAYER-MONSTERS-EPISODE2-3-v1'
 assert len(CONTEXT) == len(W31.CONTEXT)
 EPISODE2V3 = L.Profile('episode2v3', VERSION, POLICY, CONTEXT, W31.EPISODE2V2.max_slots, W31.EPISODE2V2.messages, True)
 EPISODE = 'level.episode'
-EPISODES = (1, 2)                     # the episodes wire 32 admits (G_InitNew's clamp admits up to 3 or 4)
+EPISODES = (1, 2)                     # the episodes wire 32 admits (G_InitNew's clamp, g_game.c:1386-1402, admits up to 3 or 4)
 TYPES = L.v4.metadata(0)[1]           # info.c mobjinfo, mobjtype_t order
 SEESTATE = SOURCE.FIELDS.index('seestate')
 
@@ -98,7 +100,9 @@ class Projector(W31.Projector):
         """The freed serial `x` if the reference of `owner` (value `v`) is still the stale pointer to it, else None."""
         what, s = self._referent(dump, v)
         if what in ('freed', 'thinker'): return x
-        if what == 'null': raise L.ProjectionError('DumpDeficiency', dump.tic, f'the stale reference of {owner} became NULL')
+        if what == 'null':
+            if owner == 'attacker': return None         # P_DamageMobj without a source (p_inter.c:874)
+            raise L.ProjectionError('DumpDeficiency', dump.tic, f'the stale reference of {owner} became NULL')
         if s < self.freed_at[x]: return None            # spawned before the free: a write
         i = next(k for k, sv in dump.serials.items() if sv[0] == s)
         row = dump.thinkers[i][1] if dump.thinkers[i][0] == 'M' else dump.pending[i]
@@ -125,10 +129,8 @@ class Projector(W31.Projector):
             if x is None:
                 last = self.named.get(owner)
                 if last is not None and last in self.freed_at: x = last
-            if x is not None and v != -1:
+            if x is not None:
                 x = self._classify(dump, owner, x, v)
-            elif x is not None:
-                raise L.ProjectionError('DumpDeficiency', dump.tic, f'the stale reference of {owner} became NULL')
             if x is not None:
                 stale[owner] = x
                 if v != -2:
