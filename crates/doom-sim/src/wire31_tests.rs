@@ -1537,3 +1537,60 @@ fn the_dsim47_reader_holds_the_sky_events_of_missiles() {
         );
     }
 }
+
+/// A decoration at rest has no momentum, no chase counters and no player slot: each of those
+/// fields set alone makes the DSIM47 reader refuse the frame (investigation L9: `momz` 0,
+/// `movecount` 0, the spawn fields of the E1M1 decoration role). Pins
+/// `Diagnostic::validate_decorations`' joined conditions (diagnostic.rs:2292-2306), each of
+/// which a `||` to `&&` turns into "both at once".
+#[test]
+fn a_decoration_with_motion_or_a_chase_counter_is_refused() {
+    let (s, _) = level(
+        true,
+        &[[64, 0, 0, 50, 7], [128, 0, 0, 61, 7], [192, 0, 0, 49, 7]],
+    );
+    let f = fields(&s.expect("the decorations load"));
+    assert_eq!(read47(&f), Ok(47));
+    let i32v = |v: i32| v.to_le_bytes().to_vec();
+    for ty in [
+        OriginalActorType::MT_MISC52,
+        OriginalActorType::MT_MISC58,
+        OriginalActorType::MT_MISC51,
+    ] {
+        let prefix = actor_of(&f, ty).expect("placed");
+        for (field, bad) in [
+            ("momx", i32v(1)),
+            ("momy", i32v(1)),
+            ("momz", i32v(1)),
+            ("movecount", i32v(1)),
+            ("threshold", i32v(1)),
+            ("player", vec![0]),
+            ("movedir", vec![1]),
+            ("death_requested", vec![1]),
+        ] {
+            let g = with(&f, &format!("{prefix}.{field}"), bad);
+            assert!(read47(&g).is_err(), "{ty:?} with {field} set");
+        }
+    }
+}
+
+/// The decoration shape of `things::decoration_definition` (info.c, investigation §3.7:
+/// health 1000, radius 16 or 20, no action, on the floor or hanging, a static, looping or
+/// ending spawn state): the 27 wire 31 decorations have it, and no type that info.h lists
+/// before the decorations (the player, the monsters, the missiles and effects, the barrel
+/// and every pickup up to the super shotgun) has it. The function is private to `things`
+/// and runs once per type at load (`e1m1_rules::validate_listed_definition`), where only
+/// decorations reach it; a direct call is the only way to hand it any other type.
+#[test]
+fn the_decoration_shape_holds_for_the_27_and_for_no_type_before_them() {
+    for n in &crate::things::WIRE31_THINGS[8..] {
+        let t = OriginalActorType::all()
+            .find(|t| t.descriptor().doomed_number == i32::from(*n))
+            .expect("a type");
+        assert!(crate::things::decoration_definition(t), "thing {n}");
+    }
+    let last = OriginalActorType::MT_SUPERSHOTGUN.ordinal();
+    for t in OriginalActorType::all().take_while(|t| t.ordinal() <= last) {
+        assert!(!crate::things::decoration_definition(t), "{t:?}");
+    }
+}
