@@ -416,7 +416,7 @@ the owner ruled on the choices it took without a ruling, J1 to J23 in the note, 
 the three skull keys, berserk and invulnerability with the colour map in play, the 27 decorations with thing 23 and the hanging things, and plats 20 and
 22 refusing at the read of the never-written `low` (J14), compared with the genuine engine on synthetic items in both game modes
 ([support](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md); the choices it took without a ruling, L1 to L15 in the note,
-wait for the owner's sign-off). The load rules that are stricter than the original are [listed below](#load-rules-stricter-than-the-original). Whether an
+were signed as written by the owner on 2026-12-03). The load rules that are stricter than the original are [listed below](#load-rules-stricter-than-the-original). Whether an
 Episode 2 map loads was not probed for wire 31; the monsters are wire 32 and the session is a fifth pull request.
 
 Before it: M6a (Episode 1 as one session, with the finale, the easy skills and E1M7 on skill 3, wires 26 to 28) and M6b
@@ -825,7 +825,7 @@ The entries marked merged below are done; they keep their place here because thi
   items, two two-level items (registered and retail) and nine rendered items, with planted faults, a fuzz target, mutation testing in two passes, three independent
   reads and the owner's rulings of 2026-12-02 ([rule](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md)). Not done, by design: the
   BFG and the super shotgun, the monsters (wire 32), the episode number and the session (pull request 5); a strength past `INT_MAX` and a damage request above 1,000 are
-  refuse-the-tic stops; the choices L1 to L15 wait for the owner's sign-off. Wire 32 and the session are not built.
+  refuse-the-tic stops; the owner signed the choices L1 to L15 as written on 2026-12-03. Wire 32 and the session are not built.
 - **Simulation follow-up (decided: the THING-loading truncation is closed under wire 25 only).** `P_LoadThings` ends the
   whole THINGS loop at the first Doom II type (doomednums 64-69, 71, 84, 88, 89) when `gamemode != commercial`
   (p_setup.c:317-337). Wire 25 (decision T4, confirmed 2026-11-18) stops loading there, with a synthetic map and
@@ -1107,6 +1107,7 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | The super shotgun and its weapon-change rule | `p_pspr.c:366`, `p_pspr.c:696`, `p_enemy.c:1778-1810`, `p_user.c:298-304` | not started |
 | The megasphere | `p_inter.c:409` | not started |
 | MAP07's boss deaths | `p_enemy.c:1609` (`A_BossDeath`) | not started |
+| A telefrag that kills the player: on the last map (MAP30) a monster's teleport stomps whatever stands on its landing, the player included | `p_map.c:102-105`, `p_inter.c:847-852` | not started; refused today (decision L5 of the [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-31-step-plan-and-choices-taken-without-a-ruling-l1-onward)) |
 | The Doom II line specials (blazing doors and lifts, fast stairs and the rest); the W1 blazing door 109 is done (M3h8) | `p_spec.c:492`, `p_switch.c:276`, `p_doors.c:264`, `p_plats.c:139`, `p_floor.c:453` | not started |
 | The Doom II skies by map range | `g_game.c:1455-1463` | not started |
 | The Doom II map names (Plutonia's and TNT's are compiled out, so those games show Doom II's) | `hu_stuff.c:169-286`, `hu_stuff.c:453-460` | not started |
