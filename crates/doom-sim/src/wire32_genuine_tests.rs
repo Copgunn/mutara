@@ -758,6 +758,31 @@ fn the_float_rule_refusal_is_at_its_t_row() {
     assert!(matches!(end, End::Tic(t, _) if t == tic), "{end:?}");
 }
 
+/// CHASEFRE's end in [`EXPECTED`] is the refusal by `A_Chase` at its `T` row's
+/// tic, the first in which its Baron, in its spawn state with the freed Lost
+/// Soul as its target, ends its pain state and enters `A_Chase`, which reads
+/// the target's flags (p_enemy.c:704-705), computed from the genuine engine's
+/// dumps; the equality test proves every capture before it equal, so the
+/// monster held the freed target through the tics before without a refusal.
+#[test]
+fn the_chase_refusal_is_at_its_t_row() {
+    let (_, _, pins) = golden();
+    let (_, tic, fact) = pins
+        .iter()
+        .find(|p| p.0 == "CHASEFRE")
+        .expect("CHASEFRE's T row");
+    assert_eq!(fact, "chase_freed");
+    let end = &EXPECTED
+        .iter()
+        .find(|e| e.0 == "CHASEFRE")
+        .expect("CHASEFRE")
+        .1;
+    assert!(
+        matches!(end, End::Tic(t, SimError::FreedReadOf(FreedReadKind::ChaseTarget)) if t == tic),
+        "{end:?}"
+    );
+}
+
 /// `floatlow` (p_enemy.c:301, the float branch always lowers) on FLTRISE: the
 /// Cacodemon pressed below its floor and woken lowers where the original
 /// raises it past its ceiling; caught at the variant's capture.
