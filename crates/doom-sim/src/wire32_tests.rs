@@ -194,7 +194,7 @@ fn the_constructor_admits_episodes_1_and_2() {
 /// Each of the three monsters (3005 the Cacodemon, 3006 the Lost Soul, 16 the
 /// Cyberdemon) refuses the load under the monster policy with
 /// `MonsterPending::Thing`, the first in lump order; one filtered out by its
-/// skill bits (p_mobj.c:743-751) does not. The Episode 2 things policy refuses
+/// skill bits (p_mobj.c:740-751) does not. The Episode 2 things policy refuses
 /// each as before (`MapSpawnError::UnsupportedType`).
 #[test]
 fn the_three_monsters_refuse_the_load_until_built() {
@@ -273,4 +273,72 @@ fn the_dsim48_reader_admits_the_monsters_in_their_states() {
     }
     assert!(reader_admits(OriginalActorType::MT_SKULL.ordinal(), None));
     assert!(!reader_admits(OriginalActorType::MT_SPIDER.ordinal(), None));
+}
+
+/// The DSIM48 reader admits the Cacodemon, the Lost Soul and the Cyberdemon in
+/// `S_GIBS`: `PIT_ChangeSector` sets that state on any thing with health at
+/// most 0 that does not fit after a sector moved, clears `MF_SOLID` and zeroes
+/// its height and radius (p_map.c:1261-1275). The giblets' rule is the one every
+/// type keeps (height, radius, health, `MF_SOLID`); the Cacodemon's missile,
+/// which is never shootable, is refused in that state. The frame is a zombieman
+/// placed in the plats room, crunched by hand and given each type.
+#[test]
+fn the_dsim48_reader_admits_the_monsters_crunched_to_giblets() {
+    let f = fields(&level(Some(2), &[[64, 0, 0, 3004, 7]]).0.expect("loads"));
+    let zombie = OriginalActorType::MT_POSSESSED
+        .ordinal()
+        .to_le_bytes()
+        .to_vec();
+    let slot = f
+        .iter()
+        .find_map(|(p, v)| {
+            p.strip_suffix(".type")
+                .filter(|_| v == &zombie)
+                .map(str::to_owned)
+        })
+        .expect("the zombieman's slot");
+    let gibs = OriginalState::S_GIBS;
+    let set = |f: &Fields, name: &str, value: Vec<u8>| with(f, &format!("{slot}.{name}"), value);
+    let flags = u32::from_le_bytes(
+        f.iter()
+            .find(|(p, _)| *p == format!("{slot}.flags"))
+            .expect("flags")
+            .1[..]
+            .try_into()
+            .unwrap(),
+    );
+    let mut crunched = set(&f, "state", gibs.ordinal().to_le_bytes().to_vec());
+    crunched = set(&crunched, "tics", (-1_i32).to_le_bytes().to_vec());
+    crunched = set(&crunched, "health", 0_i32.to_le_bytes().to_vec());
+    crunched = set(&crunched, "height", 0_i32.to_le_bytes().to_vec());
+    crunched = set(&crunched, "radius", 0_i32.to_le_bytes().to_vec());
+    crunched = set(&crunched, "flags", (flags & !2).to_le_bytes().to_vec());
+    let as_type =
+        |f: &Fields, t: OriginalActorType| set(f, "type", t.ordinal().to_le_bytes().to_vec());
+    for t in [
+        OriginalActorType::MT_HEAD,
+        OriginalActorType::MT_SKULL,
+        OriginalActorType::MT_CYBORG,
+    ] {
+        let g = as_type(&crunched, t);
+        assert_eq!(read48(&g), Ok(48), "{t:?}");
+        // The giblets' dimensions and flags are those PIT_ChangeSector sets.
+        for (name, value) in [
+            ("height", 1_i32.to_le_bytes().to_vec()),
+            ("radius", 1_i32.to_le_bytes().to_vec()),
+            ("health", 1_i32.to_le_bytes().to_vec()),
+            ("flags", flags.to_le_bytes().to_vec()),
+        ] {
+            assert!(read48(&set(&g, name, value)).is_err(), "{t:?} {name}");
+        }
+    }
+    assert!(read48(&as_type(&crunched, OriginalActorType::MT_HEADSHOT)).is_err());
+    assert!(crate::episode2_monsters::reader_admits(
+        OriginalActorType::MT_HEAD.ordinal(),
+        Some(gibs.ordinal())
+    ));
+    assert!(!crate::episode2_monsters::reader_admits(
+        OriginalActorType::MT_HEADSHOT.ordinal(),
+        Some(gibs.ordinal())
+    ));
 }
