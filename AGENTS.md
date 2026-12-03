@@ -107,6 +107,44 @@
   image. Existing visuals stay; new ones are added alongside, with a one-line plain caption.
 - Stop at the assigned milestone's owner-review gate; no unrelated systems.
 
+## Comments and names
+
+Code says what it does; the history lives in the milestone notes. This applies to code
+written from wire 32 on. Wire 31, already in progress, finishes in its current style.
+
+- A comment says what the code does and why, and cites the original C it matches by file
+  and line. Quirk register ids (`Q-...`) may be cited: the register is a stable public page.
+- A comment does not open with a wire or milestone label and does not cite rulings (K6, R3
+  and the like), investigation sections, pull request numbers or dates. Those belong in the
+  milestone note and the evidence record. A module's header comment may say in one line
+  which note explains it.
+- Where the code itself branches on the wire or profile, the comment may say which wires
+  behave which way, because that is what the code does.
+- New types, functions, variants and modules are named for what they are, not for when
+  they were added: no wire numbers or milestone names. Identifiers that are part of a
+  frozen format or profile name (a profile's name, a `DSIM` version) are the exception.
+- Existing code is not renamed or re-commented to fit this rule. That clean-up is planned
+  for when the per-wire profiles are folded into one vanilla profile
+  ([roadmap](docs/ROADMAP.md)).
+
+Example, from `crates/doom-sim/src/lines.rs`. Before:
+
+```rust
+/// Wire 30: a tic the original cannot be followed through (ruling K6) or whose
+/// result depends on state the simulation does not hold (ruling D2); the tic is
+/// refused with the state of the tic before kept.
+pub enum Wire30Stop {
+```
+
+After, as it would be written today:
+
+```rust
+/// A tic the original cannot be followed through (for example `I_Error` at
+/// p_switch.c:189) or whose result depends on state the simulation does not
+/// hold; the tic is refused with the state of the tic before kept.
+pub enum LineSpecialStop {
+```
+
 ## Session conventions
 
 - Commit identity comes from the repo-local git config set by the owner (a GitHub

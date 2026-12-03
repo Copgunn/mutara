@@ -1211,6 +1211,7 @@ Vanilla behavior stays exact forever; everything here either proves it or builds
   per-milestone policies into one complete vanilla profile. A separate limit-removing
   profile would lift the original's hard limits (visplanes, intercepts, things and the
   like) without otherwise changing gameplay. The per-milestone policies stay reproducible.
+  The fold is also when existing code is renamed and re-commented to the [comments and names rule](../AGENTS.md#comments-and-names).
 - **An optional "fixed" mode.** A separate opt-in mode, off unless chosen, would correct known
   original bugs. The [quirk register](QUIRKS.md) and the fidelity gaps and quirks documented in
   [compatibility](COMPATIBILITY.md) become its to-do list, much like the compatibility levels of
