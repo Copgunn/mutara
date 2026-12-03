@@ -371,8 +371,10 @@ fn cacodemon() -> (Actor, [i32; 2], i32) {
 /// V′ case (g): a floater up to 24 units below its floor (a successful
 /// `P_TryMove` up a step keeps its height, p_map.c:477-478, p_enemy.c:332-333)
 /// or `FLOATSPEED` past its ceiling (the float branch, p_enemy.c:301-302), and
-/// no further; not a walker. Rust-only: the facts are the source reading;
-/// FLTSTEP reaches the first against the genuine engine.
+/// no further, unless it is wholly under its ceiling: then below its floor by
+/// any amount (pressed by a ceiling, p_map.c:543-552); not a walker. Rust-only:
+/// the facts are the source reading; FLTSTEP and FLTCRUSH reach the two
+/// below-floor forms against the genuine engine.
 #[test]
 fn a_floater_below_its_floor_or_past_its_ceiling_is_v_prime_case_g() {
     let (caco, reach, delta) = cacodemon();
@@ -383,7 +385,13 @@ fn a_floater_below_its_floor_or_past_its_ceiling_is_v_prime_case_g() {
     low.floor = low.z + units(24);
     assert_eq!(case(&low), Some('g'));
     low.floor = low.floor + Fixed::from_bits(1);
-    assert_eq!(case(&low), None, "more than 24 below its floor");
+    assert_eq!(case(&low), Some('g'), "pressed below its floor");
+    low.ceiling = low.z + low.spec.height - Fixed::from_bits(1);
+    assert_eq!(
+        case(&low),
+        None,
+        "more than 24 below its floor and past its ceiling"
+    );
     let mut high = caco;
     high.z = high.floor + units(8);
     high.ceiling = high.z + high.spec.height - units(4);
