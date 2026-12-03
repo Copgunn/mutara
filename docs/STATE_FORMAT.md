@@ -2691,7 +2691,7 @@ clear it; a dead player's think returns before the update (p_user.c:258-262), so
    (only damage of 1,000 or more kills through it, p_inter.c:847-852, decision L5); a dead player's visor counter may be nonzero with the map 0. **Looser than the C:** under a fresh pickup the reader accepts the map of any smaller count, and the counters are not tied
    to the level's history (invulnerability 500 needs a pickup 550 tics before, which the reader does not check).
 2. **The died down-state rule** (ruling Q3): a player event of sub-kind 2 (death, `P_KillMobj`'s `P_DropWeapon`, p_inter.c:706-707) is read only with the player dead (`original_player.0.state` 1), a frags count
-   that is not negative, and the state `weaponinfo[readyweapon].downstate` of the capture's ready weapon (d_items.c:53-125: fist `S_PUNCHDOWN`, pistol `S_PISTOLDOWN`, shotgun `S_SGUNDOWN`,
+   equal to the same capture's `original_player.0.frags` (never negative; frags change only at p_inter.c:690, 703 and g_game.c:481, decision L15), and the state `weaponinfo[readyweapon].downstate` of the capture's ready weapon (d_items.c:53-125: fist `S_PUNCHDOWN`, pistol `S_PISTOLDOWN`, shotgun `S_SGUNDOWN`,
    chaingun `S_CHAINDOWN`, launcher `S_MISSILEDOWN`, rifle `S_PLASMADOWN`, chainsaw `S_SAWDOWN`); a capture without a weapons block has the pistol's. Another weapon's lowering state is refused. Older versions keep their own rule
    (the pistol's state, and with the weapon pack the fist's, shotgun's and chaingun's).
 3. **The widened domains** above, each by the rules of its role: an actor of one of the 35 types is read by the field rules of its pickup, hanging or standing role (state on its own spawn loop, sprite, flags, height, floor span;

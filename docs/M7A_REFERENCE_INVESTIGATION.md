@@ -1217,6 +1217,14 @@ Written on 2026-12-02 (America/Los_Angeles) at the start of pull request 3 (wire
 - *Evidence:* run, local: the step 1 test now asserts the `DSIM` 46 reader reads such a frame; the frozen wires' checks are in [WIRE31 §10](validation/WIRE31.md#10-frozen-wires-and-compile-only-edits).
 - *Sign-off:* pending.
 
+**L15. The `DSIM` 47 death event's frags equal the capture's (the third read's finding 2).**
+- *C:* `frags` changes only in `P_KillMobj` (p_inter.c:690 for a player's kill, 703 for a death with no source) and `G_DoLoadLevel` (g_game.c:481, zeroed); `G_PlayerReborn` saves and restores it (g_game.c:809, 817). In single-player Doom 1 the one player is the only `target->player`, a dead body is no longer shootable (p_inter.c:675, 787), and the load and the rebirth come from a later tic's `G_Ticker` (g_game.c:612-622), so a capture's count is the one the death left.
+- *Original:* the frags a death leaves are the player's frags at the end of that tic.
+- *Port:* under `DSIM` 47 the reader reads a death event (tag 22, sub-kind 2) only when its frags equal the same capture's `original_player.0.frags`, which is never negative (the event's own "not negative" test is replaced by it); the simulation raises `frags` at combat.rs's one write, before it pushes the `Died` event with that value. Ruling Q3 asked for the down state to belong to the ready weapon; this goes one step further on the same reasoning: the event must agree with the capture that holds it. `DSIM` 46 and older read as before.
+- *Why:* a death event whose count disagrees with its own capture is no state the original reaches.
+- *Evidence:* run, local: the 11 ignored `wire31_genuine` tests pass with the rule (every death capture of the genuine items read); Rust-only rows in `wire31_tests::a_death_event_names_the_down_state_of_the_ready_weapon_and_no_other`: equal counts read, unequal ones refused both ways, and the row that expected 0 on a special-16 death (the C gives 1) refused.
+- *Sign-off:* pending.
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.
