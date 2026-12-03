@@ -2668,3 +2668,43 @@ fn a_death_event_names_the_down_state_of_the_ready_weapon_and_no_other() {
         }
     }
 }
+
+/// A dead player's think returns before the countdowns and the colour map (p_user.c:256-260,
+/// 362-383), so the map stays that of the last live think. The light visor can be taken in
+/// the thinkers phase (P_TouchSpecialThing from the player's move, p_tick.c:150-152,
+/// p_inter.c:307-311) and the player killed later in that tic by a thing that thinks after
+/// him: then `powers[pw_infrared]` is 4200 and `fixedcolormap` 0 for good. That state, put on
+/// a player just killed on a 20-damage floor, is read and kept, map 0, by every dead tic.
+#[test]
+fn a_visor_taken_in_the_tic_of_death_never_lights_the_dead_players_map() {
+    let lmp = reference("m4a_scripts/PLATS1.lmp");
+    let (h, _) = demo::parse_demo_episode1_v4(&lmp, 1).expect("PLATS1");
+    let mut s = Simulation::original_player_episode2_v2_level_at(
+        map_special(&[], Some(16)),
+        1,
+        Skill::Medium,
+        h.parameters,
+        textures(),
+        GameMode::Registered,
+        MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
+    )
+    .expect("loads");
+    let none = TicCommand::default();
+    let dead = |s: &Simulation| s.original_player.as_ref().expect("player").state;
+    while dead(&s) == PlayerBodyState::Live {
+        s.advance([none; 4]).expect("a live tic");
+    }
+    let p = s.original_player.as_mut().expect("player");
+    assert_eq!(p.fixed_colormap, 0);
+    p.powers.as_mut().expect("powers").powers[5] = crate::world_pickups::INFRATICS;
+    assert_eq!(read47(&fields(&s)), Ok(47), "the death capture");
+    for _ in 0..40 {
+        s.advance([none; 4]).expect("a dead tic");
+        let f = fields(&s);
+        assert_eq!(value(&f, FIXED), [0], "tic {}", s.tic());
+        assert_eq!(int(&f, "original_player.0.powers.5"), 4200);
+        assert_eq!(read47(&f), Ok(47), "tic {}", s.tic());
+    }
+}
