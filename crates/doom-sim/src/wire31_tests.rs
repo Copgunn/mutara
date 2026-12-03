@@ -780,7 +780,8 @@ fn the_dsim47_reader_holds_invulnerability_and_berserk() {
 /// with the plasma rifle ready: `P_DropWeapon` (p_inter.c:707, p_pspr.c:265-270)
 /// lowers it to `S_PLASMADOWN` (d_items.c:98), and the `Died` event names that
 /// state, as the psprite of the capture does; the DSIM47 reader reads it. With
-/// the port's old value planted (`diedrifle`) the event names `S_PISTOLDOWN`.
+/// the port's old value planted (`diedrifle`) the event names `S_PISTOLDOWN`
+/// and the DSIM47 reader refuses that capture (`Identity`, ruling Q3).
 #[test]
 fn a_death_with_the_rifle_ready_names_s_plasmadown() {
     let died = || {

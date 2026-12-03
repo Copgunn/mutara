@@ -841,6 +841,7 @@ fn carry_golden(name: &str) -> (Item, Vec<CarryLevel>, Vec<CarryVariant>) {
     for line in lines.filter(|l| !l.starts_with('#')) {
         let f: Vec<&str> = line.split(',').collect();
         let int = |k: usize| f[k].parse::<usize>().expect(line);
+        assert!(["I", "L", "C", "V"].contains(&f[0]), "row {line}");
         if f[usize::from(f[0] == "V") + 1] != name {
             continue;
         }
