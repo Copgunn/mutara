@@ -1263,6 +1263,20 @@ Each was taken by the step that met it, as the cautious reading under the ruling
 - *C:* `G_InitNew` clamps the episode to 1 to 4 in retail and to 1 to 3 in registered (g_game.c:1386-1402) and stores it (1448); nothing in a level writes it (1221 is a load).
 - *Port:* `Simulation::original_player_episode2_v3_level_at` takes the episode and refuses any but 1 and 2 with `LevelStartError::Episode` before the map is read (episodes 3 and 4 are not this pull request's scope); the episode is DSIM48's `level.episode`. The genuine comparisons read the e2 demos with the episode 1 demo reader after setting the header's episode byte to 1, as wire 31's do; the episode they pass is the item's.
 
+**Y6. What the `DSIM` 48 reader checks of a floater (step 3).**
+- *C:* `P_Move` sets `MF_INFLOAT` on an `MF_FLOAT` mover alone (p_enemy.c:298-306), and the floating types the policy reaches are the Cacodemon and the Lost Soul (info.c:1494, 1598). `P_KillMobj` clears `MF_SHOOTABLE`, `MF_FLOAT` and `MF_SKULLFLY`, and `MF_NOGRAVITY` for every type but the Lost Soul (p_inter.c:675-678), and does not clear `MF_INFLOAT`. Nothing gives a live Cacodemon vertical momentum: it has no gravity, `P_DamageMobj` thrusts in x and y (p_inter.c:806-821) and `EV_Teleport` zeroes `momz` (p_telept.c:125); a dead one falls under gravity (p_mobj.c:309-315). The float rule and the float branch move a floater to any height between its floor and its ceiling (p_mobj.c:263-279, p_enemy.c:298-307).
+- *Port:* the reader refuses (`Identity`) `MF_INFLOAT` on any type but those two, and a Cacodemon whose `MF_FLOAT` or `MF_NOGRAVITY` differs from `MF_SHOOTABLE`, whose `momz` is not 0 while shootable, or is above 0. A floater's `z` gets no rule beyond the bounds every actor meets. The Lost Soul's own rules wait for step 4.
+- *Evidence:* run, local: the reader reads every genuine capture of the 23 items, the floating items and `CACOHIGH` included (`wire32_genuine_tests::the_dsim48_reader_reads_every_genuine_capture`); with the planted `cacograv` (p_inter.c:677) it refuses the capture at which the genuine variant first differs (`the_cacograv_fault_is_caught_at_its_variants_capture`).
+
+**Y7. A floater whose target was freed refuses the tic at its float rule (step 2; K5's rule).**
+- *C:* `P_ZMovement`'s float rule reads `mo->target->x`, `y` and `z` through the raw pointer whenever `P_ZMovement` runs for a floater with a target, not skulking or in `MF_INFLOAT` (p_mobj.c:263-279, gate 428-436); a monster's target can name a Lost Soul removed at `S_NULL` (info.c:736; p_mobj.c:62-66) and freed by `P_RunThinkers` (p_tick.c:107-112).
+- *Port:* the simulation refuses the tic (`SimError::FreedRead`, the state of the tic before kept) when the float rule would read a target the store no longer holds; a target pending removal is still read, as the C reads it. No item reaches it yet: a floater's freed target needs the Lost Soul (step 4, whose plan pins a refusal tic for this kind of read from the genuine dumps).
+
+**Y8. The vertical invariant's case for a floater (step 2).**
+- *C:* a successful `P_TryMove` up a step leaves a floater's `z` as it was, up to 24 units below its new floor (p_map.c:477-478; p_enemy.c:332-333), and the float branch can raise it `FLOATSPEED` past its own ceiling while its move fails (p_enemy.c:301-302); its next `P_ZMovement` clips both (p_mobj.c:283-311).
+- *Port:* V′ gains case (g), tried after (a) to (f): a Cacodemon or Lost Soul with `floor - 24 <= z` and `z + height <= ceiling + 4`. It is a Rust-only witness at the tic boundary, in no format; no older policy builds either type.
+- *Evidence:* Rust-only `wire32_tests::a_floater_below_its_floor_or_past_its_ceiling_is_v_prime_case_g`; `FLTSTEP` reaches the first arm against the genuine engine.
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.
