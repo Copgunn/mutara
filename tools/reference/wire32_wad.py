@@ -27,7 +27,9 @@ reaches S_NULL; and a player killed by a soul that a crusher then kills and its 
 it (p_user.c:200-205; the T row attacker_freed). Nothing in these paths reads the game mode, so every item is registered.
 
 The group w32e (SOULCLIP): a slam inside a moving sector's P_ThingHeightClip (p_map.c:530-557, 274-287), the soul having
-started its charge over a stimpack.
+started its charge over a stimpack. The group w32f (SOULNEST): the same against a step, where the clip stores a failed
+nested attempt's heights, a nested move relinks the soul into another block during P_ChangeSector, and crosses a W1
+line.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
@@ -392,6 +394,33 @@ def soul_clip():
     return p
 
 
+def soul_nest():
+    """SOULNEST: a hall at floor 0 under a slow crusher 1,024 high (WR 73, tag 1, on the ledge where the player starts)
+    and a stimpack grid, as SOULCLIP's; east of it a ledge 64 high whose step line is a W1 plat line (10, tag 2; a pad
+    north of the ledge). The Lost Soul presses against the step, rising 4 units a failed move with MF_INFLOAT
+    (p_enemy.c:298-307). When its A_SkullAttack comes there, the crusher's clip slams the stimpack under it (p_map.c:536,
+    274-287) and the nested A_Chase's move toward the player fails at the step with floatok set, so the float branch
+    returns true and P_NewChaseDir stops (p_enemy.c:298-307, 349-357): the clip stores that failed attempt's tmfloorz,
+    the ledge's 64, at a position whose own floor is 0 (p_map.c:538-539). Later the nested move succeeds across the step
+    line into the next block: P_TryMove relinks the soul at the head of that block (p_map.c:495, p_maputl.c:436-441), so
+    P_BlockThingsIterator goes on along the new block's list (p_maputl.c:529-534) and the old block's stimpacks after
+    the soul are not clipped that tic (their ceilingz is the previous tic's); the crossing of the plat line, a monster's
+    W1 10, starts the plat and clears the line at once (p_spec.c:520-534, 579-583)."""
+    p = WAD.Room('soulnest', wall='M5WALLA')
+    h = WAD.hall(p, 'HALL', 0, 384, -128, 128, ceil=1024, tag=1, fpic='M5FLAT3')
+    l1 = WAD.hall(p, 'L1', 384, 448, -128, 128, floor=64, ceil=1024)
+    l2 = WAD.hall(p, 'L2', 448, 576, -128, 128, floor=64, ceil=1024)
+    WAD.hall(p, 'PLAT', 512, 576, 128, 160, floor=88, ceil=192, tag=2, fpic='M5FLAT4')
+    p.special(l1, l2, (448, 0), 73, 1)
+    p.special(h, l1, (384, 0), 10, 2)
+    p.thing(470, 0, WAD.WE, WAD.PLAYER)
+    for x in range(32, 353, 64):
+        for y in range(-96, 97, 64): p.thing(x, y, WAD.E, WAD.STIM)
+    for i in range(6): p.thing(560 - 8 * (i % 3), -100 + 16 * (i // 3), WAD.WE, WAD.STIM)
+    p.thing(300, 0, WAD.E, WAD.SKULL)
+    return p
+
+
 ROOMS = {
     'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
             'E2M6': bite_high},
@@ -399,6 +428,7 @@ ROOMS = {
     'w32c': {'E2M1': float_rise},
     'w32d': {'E2M1': soul_split, 'E2M2': soul_saw, 'E2M3': soul_teleport, 'E2M4': soul_gibs, 'E2M5': soul_attacker},
     'w32e': {'E2M1': soul_clip},
+    'w32f': {'E2M1': soul_nest},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -454,6 +484,10 @@ ITEMS = {
     'SOULCLIP': WAD.item('w32e', 1, ['cmd 4 25 0 0 0', 'idle 260'],
                          'a Lost Soul starts a charge over a stimpack and a crusher\'s P_ThingHeightClip slams it there in the '
                          'same tic, with the nested look and chase step; registered'),
+    'SOULNEST': WAD.item('w32f', 1, ['cmd 3 25 0 0 0', 'idle 400'],
+                         'a crusher\'s clip slams under a Lost Soul at a step: the clip keeps a failed nested attempt\'s '
+                         'heights; a nested move into the next block skips the old block\'s things; it crosses a W1 plat '
+                         'line, cleared at once; registered'),
 }
 
 

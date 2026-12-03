@@ -273,7 +273,7 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// with `MF_INFLOAT` when its target is freed, never reads it (p_mobj.c:268)
 /// and runs whole; the other Cacodemon items and the floating items, FLTCRUSH
 /// and FLTRISE among them, run whole.
-const EXPECTED: [(&str, End); 35] = [
+const EXPECTED: [(&str, End); 36] = [
     ("SKULLPL", End::Whole),
     ("SKULLSHT", End::Whole),
     ("SKULLWAL", End::Whole),
@@ -327,6 +327,7 @@ const EXPECTED: [(&str, End); 35] = [
         ),
     ),
     ("SOULCLIP", End::Whole),
+    ("SOULNEST", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -398,10 +399,10 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order on
-/// episode 2, a digest per run capture, the 49 `V` rows (each capture variant
+/// episode 2, a digest per run capture, the 50 `V` rows (each capture variant
 /// first differing at its e2 capture with a digest unlike the golden's there,
 /// `e1text`, the finale's text, f_finale.c, equal at every capture, the
-/// twenty-seven variants of the items of `wire32_wad.py`, place `w32`, each
+/// twenty-eight variants of the items of `wire32_wad.py`, place `w32`, each
 /// differing at some capture, and one, place `w32signal`, that dies by
 /// `SIGSEGV` before a capture),
 /// and three `T` rows: SKULLFRE's first read of a freed mobj at session tic
@@ -417,7 +418,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 13885);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 14289);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -482,6 +483,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "nolook",
             "nulltgt",
             "pickup",
+            "platkeep",
             "press",
             "sawthrust",
             "shotfly",

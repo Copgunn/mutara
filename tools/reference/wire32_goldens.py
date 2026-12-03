@@ -20,7 +20,8 @@ looked for in every item and is fatal in one PINS does not name it for.
 
 NEW items: tools/reference/wire32_wad.py's (floating; the Cacodemon's bite from above; a floater keeping a freed
 target, read or not read; a crusher pressing a Cacodemon below its floor; A_HeadAttack's turn; a ball and the sky; the
-Lost Soul's split step, chainsaw, teleport, giblets and freed attacker; a slam inside P_ThingHeightClip; its inputs'
+Lost Soul's split step, chainsaw, teleport, giblets and freed attacker; a slam inside P_ThingHeightClip, at a step with
+a W1 line; its inputs'
 digests in tests/reference/wire32_inputs.txt).
 Each runs in the strict, overflow and address builds (each with wire 30's observer; the address runs with
 ASAN_OPTIONS=detect_leaks=0, leak detection disabled), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS (place w32), each of which must differ from the genuine run at some
@@ -137,6 +138,8 @@ NEW_VARIANTS = {
                      '{ int f = thing->flags; thing->flags &= ~MF_SKULLFLY; P_CheckPosition (thing, thing->x, thing->y); '
                      'thing->flags = f; }', ['SOULCLIP'],
                      'P_ThingHeightClip checks the position with MF_SKULLFLY masked, so it never slams'),
+    'platkeep': G.v('p_spec.c', 582, 'line->special = 0;', ';', ['SOULNEST'],
+                    'P_CrossSpecialLine does not clear the W1 plat line 10'),
 }
 # Variants of the NEW items that make the genuine engine die by a signal (a read the C does not define): each must
 # produce, before it dies, the captures of the genuine run up to the one it does not reach, which its V row names
