@@ -126,7 +126,7 @@ def bite_high():
 def stims(p, k, x0=752):
     """k stimpacks behind the player, never picked up: each spawn draws P_Random twice (P_SpawnMobj's lastlook,
     p_mobj.c:506, and the random start tic, p_mobj.c:788), so k sets the random index the later play starts from, and
-    with it the tic at which a corpse respawns (p_mobj.c:441-460); k was chosen from genuine runs for an early respawn."""
+    with it the tic at which a corpse respawns (p_mobj.c:450-470); k was chosen from genuine runs for an early respawn."""
     for i in range(k): p.thing(x0 - 8 * (i % 4), -24 + 16 * (i // 4), WAD.WE, WAD.STIM)
 
 
@@ -137,7 +137,7 @@ def float_free():
     target, p_enemy.c:614-617). The imp's fireball at the player hits the Cacodemon, which takes the imp as its target
     (p_inter.c:904-911), leaves the ledge at its height (p_enemy.c:332-333), kills the imp and, finding no player, goes
     back to its spawn state still in the air (p_enemy.c:704-712), where P_ZMovement's float rule reads the corpse every
-    tic (p_mobj.c:263-279, 428-436). With respawnparm the corpse respawns (p_mobj.c:441-460), is removed (p_mobj.c:408)
+    tic (p_mobj.c:263-279, 428-436). With respawnparm the corpse respawns (p_mobj.c:450-470), is removed (p_mobj.c:408)
     and freed at its next turn (p_tick.c:107-112); the float rule then reads freed memory."""
     p = WAD.Room('fltfree', wall='M5WALLB')
     isec = WAD.hall(p, 'ISEC', -384, -256, -32, 32, ceil=256, fpic='M5FLAT3')
