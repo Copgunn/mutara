@@ -2405,3 +2405,155 @@ fn weapon_number_5_is_the_rifle_only_under_wire_31() {
         assert!(Weapon::from_number_with(5, episode1, false).is_err());
     }
 }
+
+/// A decoration of wire 31 holds its spawn record at every tic boundary
+/// (`validate_decoration_at`, the doc of `e1m1_rules::validate_decoration`): vertical
+/// momentum and a height off the floor are each refused alone, and a hanging one may stand
+/// above its floor so long as its top is at or under its ceiling (`things::z_admitted`,
+/// p_mobj.c:524-525, 283-311). Pins the `momz` and `z` conjuncts (e1m1_rules.rs:343-344).
+/// Below the public API: the witness is `pub(crate)` and a spawned decoration is never wrong
+/// in one field.
+#[test]
+fn a_wire_31_decoration_is_refused_for_momz_or_a_height_off_its_floor() {
+    let ty = |hanging: bool| {
+        crate::things::WIRE31_THINGS[8..]
+            .iter()
+            .map(|n| {
+                OriginalActorType::all()
+                    .find(|t| t.descriptor().doomed_number == i32::from(*n))
+                    .expect("a type")
+            })
+            .find(|t| {
+                let d = t.descriptor();
+                (d.height != 16 * 65536) == hanging
+                    && crate::e1m1_rules::decoration_states(*t)[0]
+                        .descriptor()
+                        .tics
+                        == -1
+            })
+            .expect("one of each")
+    };
+    let (floor_type, hang_type) = (ty(false), ty(true));
+    let at = |kind: i16, x: i16| [x, 0, 0, kind, 7];
+    let (s, _) = level(
+        true,
+        &[
+            at(floor_type.descriptor().doomed_number as i16, 64),
+            at(hang_type.descriptor().doomed_number as i16, 128),
+        ],
+    );
+    let s = s.expect("both load");
+    let get = |t: OriginalActorType| {
+        s.actor_order()
+            .filter_map(|i| s.actor(i))
+            .find(|a| a.life().is_some_and(|l| l.actor_type.0 == t.ordinal()))
+            .copied()
+            .expect("placed")
+    };
+    let check = |a: Actor| crate::e1m1_rules::validate_decoration_at(None, a, false);
+    let one = Fixed::from_map_units(1);
+    for (what, t, hanging) in [("floor", floor_type, false), ("hanging", hang_type, true)] {
+        let a = get(t);
+        assert_eq!(check(a), Ok(()), "{what}");
+        let mut m = a;
+        m.momz = one;
+        assert!(check(m).is_err(), "{what}: momz alone");
+        let mut up = a;
+        up.z = a.floor + one;
+        // Off the floor by one: a floor thing is refused, a hanging one fits under its
+        // ceiling (128 units high room, tallest 84) and is accepted.
+        assert_eq!(check(up).is_ok(), hanging, "{what}: one unit up");
+        let mut high = a;
+        high.z = a.ceiling;
+        assert!(check(high).is_err(), "{what}: top above the ceiling");
+    }
+}
+
+/// The definition gate of a listed decoration (`validate_listed_definition`): each of
+/// wire 31's 27 passes it, and a monster, the player, the barrel, a missile or a pickup is no
+/// decoration and fails with `InvalidType`. Pins e1m1_rules.rs:265, which only the registry's
+/// validation of types already in the lists reaches, where a refusal never happens.
+#[test]
+fn only_decorations_pass_the_listed_definition_gate() {
+    use OriginalActorType as T;
+    let id = |t: T| ActorTypeId(t.ordinal());
+    for n in &crate::things::WIRE31_THINGS[8..] {
+        let t = T::all()
+            .find(|t| t.descriptor().doomed_number == i32::from(*n))
+            .expect("a type");
+        assert_eq!(
+            crate::e1m1_rules::validate_listed_definition(id(t)),
+            Ok(()),
+            "{n}"
+        );
+    }
+    for t in [
+        T::MT_PLAYER,
+        T::MT_POSSESSED,
+        T::MT_TROOP,
+        T::MT_BARREL,
+        T::MT_ROCKET,
+        T::MT_PLASMA,
+        T::MT_BRUISERSHOT,
+        T::MT_MISC0,
+        T::MT_MISC20,
+    ] {
+        assert!(
+            crate::e1m1_rules::validate_listed_definition(id(t)).is_err(),
+            "{t:?}"
+        );
+    }
+}
+
+/// The type admission of a wire 31 decoration is the static one (`validate_type_original`,
+/// lifecycle.rs:1049-1080): flags only `MF_SOLID` and, hanging, `MF_SPAWNCEILING|MF_NOGRAVITY`,
+/// no look, chase or attack. A decoration made shootable (`MF_SHOOTABLE`, info.c flag 4) is
+/// refused, though a monster passes that flag; the genuine registry's own are admitted. Below the public API: no loaded map can carry an altered type.
+#[test]
+fn a_decoration_type_made_shootable_is_refused_at_admission() {
+    use crate::original_registry::{OriginalExecutionProfile as P, OriginalExecutionRegistry as R};
+    let own = R::new(P::PlayerMonstersEpisode2V2).expect("the wire 31 package");
+    let genuine = own.registry();
+    let sim = level(true, &[]).0.expect("loads");
+    let sectors = sim.dimension_sectors();
+    for n in &crate::things::WIRE31_THINGS[8..] {
+        let t = OriginalActorType::all()
+            .find(|t| t.descriptor().doomed_number == i32::from(*n))
+            .expect("a type");
+        let ty = ActorTypeId(t.ordinal());
+        assert_eq!(genuine.validate_type_original(ty, sectors), Ok(()), "{n}");
+        let mut types = genuine.types().to_vec();
+        types[usize::from(ty.0)].properties[21] |= 4;
+        let altered = ActorRegistry::new(genuine.states().to_vec(), types).expect("builds");
+        assert!(altered.validate_type_original(ty, sectors).is_err(), "{n}");
+    }
+}
+
+#[path = "../../../tests/support/m3g2.rs"]
+mod inputs;
+/// The active player roster (`Simulation::uses_active_player_roster`, player_roster.rs:34)
+/// is the world of every player profile from `PlayerDemonAcquisitionV1` on; the profiles
+/// before it (the lone body, the knockback body and the command-driven body) hold a
+/// player without a roster of the others. Wire 31 is on the roster side. The public
+/// constructors of the three earlier profiles are what the rows build.
+#[test]
+fn the_active_roster_is_for_the_acquisition_profile_and_later_ones() {
+    let room = inputs::map;
+    let context = MapContextOptions::default();
+    for (what, sim) in [
+        ("body", Simulation::original_player_map(room(), 64, context)),
+        (
+            "knockback body",
+            Simulation::original_player_knockback_map(room(), 64, context),
+        ),
+        (
+            "command body",
+            Simulation::original_player_command_map(room(), 64, context),
+        ),
+    ] {
+        let sim = sim.expect(what);
+        assert!(!sim.uses_active_player_roster(), "{what}");
+    }
+    let wire31 = level(true, &[]).0.expect("loads");
+    assert!(wire31.uses_active_player_roster());
+}
