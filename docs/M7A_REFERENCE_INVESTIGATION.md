@@ -859,6 +859,7 @@ How the choices were counted. Ruling R4 names four choices (J1 to J4). The third
 - *Port:* they keep decision H7 (owner-confirmed 2026-11-05, wires 23 and later): refuse at the blocked step (`PlatBlocked`), as on master. Only 14, which exists under wire 30 alone, moves to the read (J13). The refusal in the down arm therefore names raiseAndChange only; 20 and 22 never reach it.
 - *Why:* changing 20 and 22 would depart from H7's text and touch wires 23 to 29 for a state the maps do not reach. Option (2), moving them under wire 30 only, costs two lines and one more genuine item and stays open if the owner wants it.
 - *Sign-off:* signed for this wire (owner, 2026-12-01). Option (2), moving plats 20 and 22 to refuse at the read under the next wire (two lines and one genuine item), is on wire 31's list ([§10](#10-step-plan-and-size)).
+- *Note, 2026-12-02 (America/Los_Angeles; the ruling above is not rewritten):* option (2) is built in wire 31. Plats 20 and 22 refuse at the first read of the never-written `low` (`PlatBlocked`), and wires 23 to 30 keep H7. Run, local: `P20B` (S1 20, refused at session tic 47), `P20R` (a WR 89 crossed in the tic after the blocked step parks the plat, a WR 87 restarts it, refused at tic 76) and `P22B` (W1 22, retail, refused at tic 58), the `T` rows of the golden, each equal to the genuine engine's stop; the planted `plat20up` is caught at all three. Wires 29 and 30 refuse the same plats at the blocked step (`P22B` at tic 57, `P20B` under wire 30 at 46). The evidence is in [WIRE31 §4](validation/WIRE31.md#3-the-genuine-items-against-the-rust-simulation).
 
 **J15. Two load rules stay stricter than the C (review note 8: recorded, not aligned).**
 - *C:* a sector moved only by `raiseFloorCrush` (56) with no neighbour is defined: `P_FindLowestCeilingSurrounding` folds from `MAXINT`, the result is clamped to the sector's own ceiling and 8 units are taken off (p_floor.c:317-328; p_spec.c:382-400). More than 30 sectors tagged by 62, 88, 20 or 22 are defined until a 31st plat runs (J1).
@@ -1027,7 +1028,7 @@ The third one-unit build took half as long again as the other two; why was not e
 
 ### The `gamemode` census (ruling R3)
 
-**Command** (in `linuxdoom-1.10/`; run again on 2026-12-01 America/Los_Angeles, the same 34 hits):
+**Command** (in `linuxdoom-1.10/`; run again on 2026-12-01 America/Los_Angeles, the same 34 hits; rows 314, 187, 193 and 222 re-read on 2026-12-02 for wire 31, see the notes after the table):
 
 ```sh
 grep -n 'gamemode\|gamemission\|\bshareware\b\|\bregistered\b\|\bcommercial\b\|\bretail\b\|pack_tnt\|pack_plut\|indetermined' p_*.c g_game.c
@@ -1053,16 +1054,16 @@ reading: `pack_plut` has the same value as `retail`). "Both" below means the two
 | p_doors.c:575 (`P_InitSlidingDoorFrames`) | Doom II sliding doors only | - | - | not reachable: inside `#if 0` (p_doors.c:557-764, "abandoned to the mists of time"), not compiled; its one call, p_spec.c:1361, is commented out |
 | p_doors.c:721 (`EV_SlidingDoor`) | Doom II only | - | - | not reachable: the same `#if 0`; its call, p_switch.c:343, is commented out |
 | p_user.c:298 (weapon change) | key 3 selects the super shotgun in commercial | false: no substitution | same | handled (same in both): the simulation takes the selection as made (weapons.rs:627-630 is the comment; the code is the `owned(w)` test at 637-639) |
-| p_user.c:314 (weapon change) | plasma and BFG cannot be selected in shareware | true (not shareware); plasma and BFG are never owned under wire 30 (no pickup admitted: doomednums 2004 and 2006 are refused at load, spawning.rs:597; a carried start refuses weapons beyond Episode 1's, carried_start.rs:173-175), so the selection is ignored as `weaponowned` is false | same | handled, and not reachable with proof; wire 31 (the plasma rifle) owns the owned case |
+| p_user.c:314 (weapon change) | plasma and BFG cannot be selected in shareware | true (not shareware); plasma and BFG are never owned under wire 30 (no pickup admitted: doomednums 2004 and 2006 are refused at load, spawning.rs:597; a carried start refuses weapons beyond Episode 1's, carried_start.rs:173-175), so the selection is ignored as `weaponowned` is false | same | handled, and not reachable with proof under wire 30; wire 31 (`PlayerMonstersEpisode2V2`) owns the plasma rifle: `weapons.rs` `weapon_change` takes the selection of an owned rifle, the test `gamemode != shareware` is true in both admitted modes, and the BFG is never owned (the owned mask 0xbf); proved by `BERTOGL` and `PLASOUT` in both modes (wire 31, 2026-12-02) |
 | p_inter.c:410 (`P_TouchSpecialThing`, `SPR_MEGA`) | the megasphere does nothing outside commercial | - | - | not reachable: `MT_MEGA` (doomednum 83) is not an admitted type and is refused at load (spawning.rs:597; episode1.rs:27-32) |
 | p_enemy.c:1616 (`A_BossDeath` entry) | commercial: map 7, Mancubus and Arachnotron; otherwise by `gameepisode` | false: the non-commercial branch (boss.rs:8-19) | same | handled for the mode (same in both); the episode 2 branch (Cyberdemon, E2M8) is wire 32's (K2): no Cyberdemon is admitted under wire 30 and the simulation has no episode (J12) |
 | p_enemy.c:1708 (`A_BossDeath` victory) | commercial: tags 666 and 667; otherwise by episode | false (boss.rs) | same | handled (same in both); episode 2 is wire 32 |
 | p_enemy.c:1999 (`A_PlayerScream`) | `sfx_pdiehi` in commercial below -50 health | false: always `sfx_pldeth` (lifecycle.rs:1730-1745; wire 25 and later) | same | handled (same in both) |
 | p_setup.c:318 (`P_LoadThings`) | outside commercial the loop ends at the first of ten Doom II types (p_setup.c:318-337) | true: truncation (spawning.rs:23-30, 507-512; wire 25 and later) | same | handled (same in both) |
 | p_setup.c:628 (`P_SetupLevel` lump name) | commercial `MAPxx`, otherwise `E<episode>M<map>` | `ExMy`: the caller parses the map (the simulation takes a `Map`); the harness loads `E2M<map>` (wire30_genuine_tests.rs, `level`) | same | handled by the caller; the session's episode is pull request 5's |
-| p_pspr.c:187 (`P_CheckAmmo`) | plasma preferred unless shareware | plasma never owned (weapons.rs:413-415 is the comment; the Episode 1 policy gives neither plasma, BFG nor the super shotgun) | same | not reachable with proof; wire 31 owns it |
-| p_pspr.c:193 (`P_CheckAmmo`) | super shotgun in commercial | false; never owned | same | handled (same in both) |
-| p_pspr.c:222 (`P_CheckAmmo`) | BFG unless shareware | BFG never owned | same | not reachable with proof |
+| p_pspr.c:187 (`P_CheckAmmo`) | plasma preferred unless shareware | plasma never owned (weapons.rs:413-415 is the comment; the Episode 1 policy gives neither plasma, BFG nor the super shotgun) | same | not reachable with proof under wire 30; wire 31 reads it: `P_CheckAmmo` takes the rifle first when it is owned and has a cell (`weapons.rs`, `test_ammo`), `gamemode != shareware` is true in both modes; proved by `PLASOUT` and `PLASDRY` (registered) and `PLASDRYR` (retail), wire 31, 2026-12-02 |
+| p_pspr.c:193 (`P_CheckAmmo`) | super shotgun in commercial | false; never owned | same | handled (same in both, wires 30 and 31) |
+| p_pspr.c:222 (`P_CheckAmmo`) | BFG unless shareware | BFG never owned | same | not reachable with proof under wires 30 and 31 (the BFG is not placed in Episode 2 and the owned mask refuses it; the BFG is not built) |
 | g_game.c:458-468 (`G_DoLoadLevel`; the test is at 458-460) | commercial, `pack_tnt` or `pack_plut` (= 3 = `retail`): `SKY3`, `SKY1` or `SKY2` by map | `skytexture` stays `SKY2` (set by `G_InitNew`, line 1464 on) | `SKY1` (Q-g_game-458) | not reachable in the simulation: `skytexture` is read only by r_data.c, r_plane.c, r_sky.c and g_game.c (grep: no `p_*.c` file), never by play code; owned by pull request 5 (the sky by mode, K2, section 10 step 3); the Rust renderer refuses episode 2 (doom-render lib.rs:323-330) |
 | g_game.c:1012 (`G_SecretExitLevel`) | commercial without MAP31: no secret exit | `secretexit = true` (line_triggers.rs:268-276; use_lines special 51) | same | handled (same in both) |
 | g_game.c:1033 (`G_DoCompleted`) | outside commercial: map 8 -> victory, map 9 -> `didsecret` | - | - | not reachable in the simulation: `G_DoCompleted` is the session's (doom-game); the simulation emits the exit event only; same in both modes; pull request 5 owns Episode 2's chain |
@@ -1079,8 +1080,8 @@ reading: `pack_plut` has the same value as `retail`). "Both" below means the two
 **What the table shows.** No row is a silent difference. Every read either takes the same branch in both admitted modes and the
 simulation follows that branch (handled), or cannot be reached from the simulation (code that is not compiled, a thing or weapon the
 profile does not admit, the session's or the renderer's code), or is the switch list, which the simulation follows per mode and
-proves with genuine items in both. Three rows stand on a refusal of the profile and are re-read when their wire lands: the plasma and BFG rows
-(wire 31), the `A_BossDeath` rows (wire 32), and the level chain and sky rows (pull request 5). Noted although it is not a
+proves with genuine items in both. Three rows stand on a refusal of the profile and are re-read when their wire lands: the BFG rows
+(the BFG is not in Episode 2; wire 31 re-read the plasma rows and admitted the rifle), the `A_BossDeath` rows (wire 32), and the level chain and sky rows (pull request 5). Noted although it is not a
 `gamemode` read: the boss death on map 8 reads `gameepisode` (p_enemy.c:1627-1643, 1729); a wire 30 simulation on map 8 follows
 episode 1's rule (boss.rs), which is right for E1M8 and wrong for E2M8 only if a caller loads E2M8 under wire 30; the harness
 asserts map is not 8 (J12).
@@ -1208,13 +1209,21 @@ Written on 2026-12-02 (America/Los_Angeles) at the start of pull request 3 (wire
 - *Evidence:* run, local: every wire 31 genuine comparison passes (8,344 captures compared and read, `CARRY` 142); Rust-only `the_colour_map_is_the_function_of_the_powers_the_think_saw` (the four inputs, the pickup lag, the blink, a dead player with the visor). The planted `deadmap` and `inv1000` now also reach states the reader refuses (captures 162 and 161), as `berserkx` did.
 - *Sign-off:* pending.
 
+**L14. The older `DSIM` readers keep reading the colour map field as at master.**
+- *C:* none: the choice concerns the Rust readers only.
+- *Original:* no `DSIM` reader exists.
+- *Port:* the readers of `DSIM` 20 to 46 read a frame holding `original_player.0.fixed_colormap` as they do at master `27cfea84` (seen there: a `DSIM` 46 frame with the field inserted after `backpack`, values 0, 1, 32 and 7, or appended, decodes as version 46); step 1 had made them refuse it with `Schema`, and commit `fd4b040c` removed that refusal because wires 1 to 30 are frozen (K1), as the wire 26 paragraph of STATE_FORMAT did for `level.start.*`. `DSIM` 47 alone defines the field ([format](STATE_FORMAT.md#dsim-v47--wire-31-the-episode-2-things)).
+- *Why:* a frozen wire's reader and its state are what the historical fixtures pin; the new field needs a new version and no old one may start refusing.
+- *Evidence:* run, local: the step 1 test now asserts the `DSIM` 46 reader reads such a frame; the frozen wires' checks are in [WIRE31 §10](validation/WIRE31.md#10-frozen-wires-and-compile-only-edits).
+- *Sign-off:* pending.
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.
 
 **Pull request 2, wire 30.** (1) The profile, the `DSIM` version and its independent encoder; (2) ceilings, crushing in `PIT_ChangeSector`, the 30 slots; (3) the stop lines and stasis for plats and ceilings; (4) close and switch doors; (5) plats 10, 21, 14 and 87; (6) floors 19, 102, 37, 58, 59 and 30 with texture heights; (7) lights 13 and 104, the gun line, the -1 line; (8) the load rules of K8; (9) the load probe on the nine maps, as counts; (10) fuzz, mutation, the independent read, documents.
 
-**Pull request 3, wire 31.** (1) Profile and encoder; (2) cells, the plasma rifle, `P_CheckAmmo`; (3) skull keys in the state and the reader; (4) berserk and invulnerability, with the colour map and palette in play; (5) decorations: lists, thing 23, hanging things and their fit; (6) sprites, messages, the status bar; (7) as (10) above. **Carried over from wire 30 by the owner's ruling of 2026-12-01 (decision J14):** under wire 31, plats 20 and 22 (`raiseToNearestAndChange`) move from refusing at the blocked step (decision H7) to refusing at the first read of the never-written `low`, as special 14 does under wire 30 (J13): two lines and one genuine item with its planted fault. Wires 23 to 30 keep H7 for them.
+**Pull request 3, wire 31.** (1) Profile and encoder; (2) cells, the plasma rifle, `P_CheckAmmo`; (3) skull keys in the state and the reader; (4) berserk and invulnerability, with the colour map and palette in play; (5) decorations: lists, thing 23, hanging things and their fit; (6) sprites, messages, the status bar; (7) as (10) above. **Done on the draft [PR #101](https://github.com/Copgunn/mutara/pull/101) (2026-12-02): steps 1 to 7 and the carried J14 item; the evidence is [WIRE31](validation/WIRE31.md).** **Carried over from wire 30 by the owner's ruling of 2026-12-01 (decision J14):** under wire 31, plats 20 and 22 (`raiseToNearestAndChange`) move from refusing at the blocked step (decision H7) to refusing at the first read of the never-written `low`, as special 14 does under wire 30 (J13): two lines and one genuine item with its planted fault. Wires 23 to 30 keep H7 for them.
 
 **Pull request 4, wire 32.** (1) Profile and encoder, the episode number; (2) floating; (3) the Cacodemon; (4) the Lost Soul: the charge, the slam, the removal, K5's rule; (5) the Cyberdemon, K7, monster rockets; (6) `A_BossDeath`; (7) the nine maps load: the scripts are recorded and compared at the simulation level, the freed-read counts taken, the limits of §7 counted again; (8) as (10) above.
 
