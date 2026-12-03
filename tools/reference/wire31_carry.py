@@ -24,7 +24,10 @@ Output (written without --check; --check regenerates and compares, writing nothi
       P_Random index, attackdown and usedown after the intermission, captures, map digest, sequence digest) and its
       C rows (wire31_goldens.digest), then V rows of VARIANTS (level and capture of the first difference).
 
-    wire31_carry.py [--check] [--work DIR] [--cc CC]
+--selftest plants keepstr's state in memory, strength 1 in E2M2's load dump (P.pw1, g_game.c:785), and requires that
+capture's digest, and only it, to change: the comparison can fail.
+
+    wire31_carry.py [--check] [--selftest] [--work DIR] [--cc CC]
 """
 import argparse, shutil, sys
 from pathlib import Path
@@ -73,8 +76,9 @@ def run(binary, inputs, work, tag):
     return r
 
 
-def levels(r, inputs):
-    """[dict(map, tic, gametic, start, captures, mapg)] of the run's two levels (module documentation)."""
+def levels(r, inputs, perturb=None):
+    """[dict(map, tic, gametic, start, captures, mapg)] of the run's two levels (module documentation). `perturb`
+    (level, capture, function of the dump) alters one dump in memory."""
     loads = S6.rows(r['session'], 'L')
     if [l['map'] for l in loads] != [1, 2]: sys.exit(f'CARRY: loads of maps {[l["map"] for l in loads]}')
     T = loads[1]['tic']
@@ -101,6 +105,7 @@ def levels(r, inputs):
             first = min(s for s, _ in dumps[0].serials.values())
             dumps = [ST.drop_previous(d, first) for d in dumps]
             start = ('carried', p)
+        if perturb and perturb[0] == level: perturb[2](dumps[perturb[1]])
         proj = E.Projector(L.MapData(str(wads[0]), f'E2M{l["map"]}', lumps), data[1], l['map'],
                            ST.Shifted(stream, max(l['tic'], 0)), start, data[5], data[6],
                            E30.texture_heights([str(w) for w in wads]), {}, W30G.game_mode(r))
@@ -137,7 +142,7 @@ def text(rec, lv, variants):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--check', action='store_true')
+    ap.add_argument('--check', action='store_true'); ap.add_argument('--selftest', action='store_true')
     ap.add_argument('--work', type=Path, default=Path.home() / 'scratch' / 'm7a' / 'wire31_carry')
     ap.add_argument('--cc', default='cc')
     a = ap.parse_args()
@@ -159,6 +164,13 @@ def main():
     for k, v in enumerate(lv):
         print(f"CARRY level {k}: E2M{v['map']} from session tic {v['tic']}, {len(v['captures'])} captures; start "
               f"{ {f: v['start'][f] for f in ('health', 'owned', 'ready', 'ammo', 'p_random', 'attack_down', 'use_down')} }")
+    if a.selftest:
+        def keep(d): d.players[0]['pw1'] = 1
+        alt = levels(s, inputs, (1, 0, keep))
+        changed = [(k, j) for k in range(2) for j, (x, y) in enumerate(zip(lv[k]['captures'], alt[k]['captures'])) if x != y]
+        print(f'selftest {"pass" if changed == [(1, 0)] else "FAIL"}: strength 1 in the E2M2 load dump: digests changed at '
+              f'(level, capture) {changed}')
+        if changed != [(1, 0)]: return 1
     variants = []
     for name, (reps, _items, _what) in VARIANTS.items():
         alt = levels(run(B.variant(name, reps, work / 'build', a.cc), inputs, work, f'_{name}'), inputs)
