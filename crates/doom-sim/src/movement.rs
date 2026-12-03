@@ -753,9 +753,11 @@ impl<F: MotionAccess> Mover<'_, F> {
             self.spatial,
             &|id| self.access.get(id),
         );
-        if self
-            .access
-            .slam(self.id, self.actor, &things, self.spatial, &mut self.events)?
+        // Only a charging mover can slam; the flags are the mover's own.
+        if crate::skull::charging(self.actor)
+            && self
+                .access
+                .slam(self.id, self.actor, &things, self.spatial, &mut self.events)?
         {
             return Ok(false);
         }

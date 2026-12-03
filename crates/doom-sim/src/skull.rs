@@ -15,7 +15,7 @@ use crate::world_pickups::MF_SPECIAL;
 use crate::{ActorId, DamageRequest, Fixed, SimError, combat};
 
 /// Whether `actor` is charging (`MF_SKULLFLY`).
-#[inline]
+#[inline(always)]
 pub(crate) fn charging(actor: &Actor) -> bool {
     actor.life.is_some_and(|l| l.flags & MF_SKULLFLY != 0)
 }

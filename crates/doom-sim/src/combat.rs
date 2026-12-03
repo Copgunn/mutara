@@ -1368,9 +1368,7 @@ impl<A: ActorAccess> LifeHost<'_, A> {
         }
         let random = self.combat_random(1);
         // No pain for a charging thing (p_inter.c:894-895).
-        if pain_decision(random, info.pain_chance())
-            && self.access.get(id).unwrap().life.unwrap().flags & MF_SKULLFLY == 0
-        {
+        if pain_decision(random, info.pain_chance()) && life.flags & MF_SKULLFLY == 0 {
             result.pain = true;
             self.access
                 .get_mut(id)
