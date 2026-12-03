@@ -2529,6 +2529,8 @@ fn a_decoration_type_made_shootable_is_refused_at_admission() {
     }
 }
 
+// The support module of `original_player_tests`, included again for its walled room.
+#[allow(clippy::duplicate_mod)]
 #[path = "../../../tests/support/m3g2.rs"]
 mod inputs;
 /// The active player roster (`Simulation::uses_active_player_roster`, player_roster.rs:34)
