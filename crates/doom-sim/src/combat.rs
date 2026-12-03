@@ -429,7 +429,10 @@ pub(crate) fn hell_cap<A: ActorAccess>(
 fn freed_source<A: ActorAccess>(host: &LifeHost<'_, A>, live: bool) -> Result<(), SimError> {
     match (host.world.parameters.is_some(), live) {
         (false, _) => Err(PlayerBodyError::Invariant.into()),
-        (true, true) => Err(SimError::FreedRead),
+        (true, true) => Err(SimError::freed_read(
+            host.world,
+            FreedReadKind::DamageSource,
+        )),
         (true, false) => Ok(()),
     }
 }
@@ -1213,8 +1216,20 @@ impl<A: ActorAccess> LifeHost<'_, A> {
         if killed {
             let a = self.access.get_mut(id).unwrap();
             let life = a.life.as_mut().unwrap();
+            #[cfg(test)]
+            let float = life.flags & MF_FLOAT;
             life.flags &= !(MF_SHOOTABLE | MF_FLOAT | MF_SKULLFLY);
-            if !lifecycle::source_type_is(life.actor_type, "MT_SKULL") {
+            // `killfloat`: `MF_FLOAT` kept (p_inter.c:675).
+            #[cfg(test)]
+            if crate::floating::planted(crate::floating::Fault::Killfloat) {
+                life.flags |= float;
+            }
+            #[cfg(test)]
+            let keep = crate::floating::planted(crate::floating::Fault::Cacograv)
+                && lifecycle::source_type_is(life.actor_type, "MT_HEAD");
+            #[cfg(not(test))]
+            let keep = false;
+            if !lifecycle::source_type_is(life.actor_type, "MT_SKULL") && !keep {
                 life.flags &= !MF_NOGRAVITY;
             }
             life.flags |= MF_CORPSE | MF_DROPOFF;

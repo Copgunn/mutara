@@ -454,7 +454,10 @@ impl ActorRegistry {
                         && ((id.0 == crate::identity::OriginalState::S_BOSS_ATK3.ordinal()
                             && self.action_name(action) == Some("A_BruisAttack"))
                             || (id.0 == crate::identity::OriginalState::S_BOSS_DIE7.ordinal()
-                                && self.action_name(action) == Some("A_BossDeath"))))
+                                && self.action_name(action) == Some("A_BossDeath"))
+                            // The Cacodemon's own callback at its one state (info.c:642).
+                            || (id.0 == crate::identity::OriginalState::S_HEAD_ATK3.ordinal()
+                                && self.action_name(action) == Some("A_HeadAttack"))))
                     && !(specialized == SpecialActions::Barrel
                         && id.0 == crate::identity::OriginalState::S_BEXP4.ordinal()
                         && self.action_name(action) == Some("A_Explode"))
@@ -943,6 +946,7 @@ impl ActorRegistry {
         if crate::original_registry::is_fireball(ty)
             || crate::original_registry::is_bruiser_shot(ty)
             || crate::original_registry::is_plasma(ty)
+            || crate::original_registry::is_head_shot(ty)
         {
             // Caller already required the PlayerMonstersImpV1 role (the Imp's
             // fireball), wire 24's (the Baron's, the same flags and an action-free
@@ -1001,7 +1005,18 @@ impl ActorRegistry {
                 &mut BTreeSet::new(),
                 &mut 0,
                 Admission {
-                    flags: ALLOWED_FLAGS | 64 | 128 | 524288 | 2097152 | 4194304,
+                    // The Cacodemon also carries `MF_FLOAT` (info.c:1494).
+                    flags: ALLOWED_FLAGS
+                        | 64
+                        | 128
+                        | 524288
+                        | 2097152
+                        | 4194304
+                        | if crate::original_registry::is_head(ty) {
+                            crate::original_player::MF_FLOAT
+                        } else {
+                            0
+                        },
                     look: true,
                     chase: true,
                     attacks: false,
@@ -1673,7 +1688,17 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                 match OriginalAction::of(action) {
                     Some(OriginalAction::FaceTarget) => {
                         assert!(self.perception.is_some_and(|p| p.monsters));
-                        crate::monsters::face(self, id);
+                        // Under the Episode 2 monster policy a freed target is
+                        // refused at its read (p_enemy.c:789-794).
+                        if self.world.episode.is_some()
+                            && crate::player_monsters::freed_target(self, id)
+                        {
+                            self.fail_sight(crate::SimError::FreedReadOf(
+                                crate::FreedReadKind::FaceTarget,
+                            ));
+                        } else {
+                            crate::monsters::face(self, id);
+                        }
                     }
                     Some(OriginalAction::SargAttack) => {
                         assert!(self.perception.is_some_and(|p| p.demon));
@@ -1713,6 +1738,11 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                         crate::player_monsters::bruis_attack(self, id);
                     }
                     Some(OriginalAction::BossDeath) => crate::boss::boss_death(self, id),
+                    // The Cacodemon's role admits it at its one state.
+                    Some(OriginalAction::HeadAttack) => {
+                        assert!(crate::player_monsters::uses_current_monsters(self));
+                        crate::player_monsters::head_attack(self, id);
+                    }
                     Some(OriginalAction::CPosAttack) => {
                         assert!(self.perception.is_some_and(|p| p.chaingunner));
                         crate::chaingunner::attack(self, id);

@@ -435,6 +435,18 @@ fn readable_target<A: ActorAccess>(
     Ok(target)
 }
 
+/// Whether `id` names a target that no longer resolves: a corpse
+/// `P_NightmareRespawn` removed and `P_RunThinkers` freed (p_mobj.c:408,
+/// p_tick.c:107-112).
+#[cold]
+pub(crate) fn freed_target<A: ActorAccess>(h: &LifeHost<'_, A>, id: ActorId) -> bool {
+    h.access
+        .get(id)
+        .and_then(|a| a.life)
+        .and_then(|l| l.target)
+        .is_some_and(|t| h.access.get(t).is_none())
+}
+
 fn attack_checked<A: ActorAccess>(
     h: &mut LifeHost<'_, A>,
     id: ActorId,
@@ -695,6 +707,85 @@ fn bruis_attack_checked<A: ActorAccess>(
         ActorTypeId(crate::identity::OriginalActorType::MT_BRUISERSHOT.ordinal()),
     )
 }
+
+/// `A_HeadAttack` (p_enemy.c:950-967): the Cacodemon's `S_HEAD_ATK3`. With a
+/// target it faces it (`A_FaceTarget`, 957), then bites one in melee range for
+/// `(P_Random()%6+1)*10` with no sound (958-962), else launches `MT_HEADSHOT`
+/// (966). Any late error is latched and discards the whole staged tic.
+pub(crate) fn head_attack<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) {
+    if let Err(error) = head_attack_checked(h, id) {
+        if !h.sight_failed() {
+            h.fail_sight(error);
+        }
+    }
+}
+fn head_attack_checked<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+) -> Result<(), SimError> {
+    if !h
+        .player
+        .as_deref()
+        .is_some_and(|p| p.policy.has_episode2_monsters())
+    {
+        return Err(PlayerBodyError::Unsupported.into());
+    }
+    // `if (!actor->target) return;` (954-955); a freed target is first read by
+    // `A_FaceTarget` (957, p_enemy.c:789-794).
+    if freed_target(h, id) {
+        return Err(SimError::FreedReadOf(FreedReadKind::FaceTarget));
+    }
+    let Some(target) = readable_target(h, id)? else {
+        return Ok(());
+    };
+    #[cfg(test)]
+    let face = !crate::floating::planted(crate::floating::Fault::Headface);
+    #[cfg(not(test))]
+    let face = true;
+    if face {
+        crate::monsters::face(h, id);
+    }
+    // `P_CheckMeleeRange` (958; p_enemy.c:174-191): no draw.
+    if crate::monsters::melee_host(h, id) {
+        let draw = crate::monsters::draw(h, id, IMP_DAMAGE_DRAW);
+        #[cfg(test)]
+        let choices = if crate::floating::planted(crate::floating::Fault::Biteroll) {
+            BARON_DAMAGE_CHOICES
+        } else {
+            HEAD_DAMAGE_CHOICES
+        };
+        #[cfg(not(test))]
+        let choices = HEAD_DAMAGE_CHOICES;
+        let amount = (i32::from(draw) % choices + 1) * HEAD_DAMAGE_UNIT;
+        // `P_DamageMobj (actor->target, actor, actor, damage)` (961).
+        let plan = combat::DamagePlan::current_original(
+            h,
+            DamageRequest {
+                target,
+                inflictor: Some(id),
+                source: Some(id),
+                amount,
+            },
+        )?;
+        h.access.reserve(plan.spawn_count())?;
+        h.apply_damage(plan);
+        return Ok(());
+    }
+    if h.sight_failed() {
+        return Ok(());
+    }
+    // `P_SpawnMissile (actor, actor->target, MT_HEADSHOT)` (966).
+    projectiles::launch_missile(
+        h,
+        id,
+        target,
+        ActorTypeId(crate::identity::OriginalActorType::MT_HEADSHOT.ordinal()),
+    )
+}
+/// `A_HeadAttack`'s bite: `P_Random()%6` (p_enemy.c:960).
+const HEAD_DAMAGE_CHOICES: i32 = 6;
+/// `A_HeadAttack`'s bite unit: `(P_Random()%6+1)*10` (p_enemy.c:960).
+const HEAD_DAMAGE_UNIT: i32 = 10;
 
 /// A_CPosRefire with the checked expanded sight query; decision order is the
 /// shared source short-circuit in `chaingunner::decide`.

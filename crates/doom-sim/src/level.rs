@@ -41,7 +41,7 @@ pub(crate) fn death_turn(
         let target = host
             .access
             .get(attacker)
-            .ok_or(SimError::FreedRead)?
+            .ok_or_else(|| SimError::freed_read(host.world, FreedReadKind::DeathThinkAttacker))?
             .position();
         let body = host.access.get_mut(mo).ok_or(PlayerBodyError::Binding)?;
         let position = body.position();

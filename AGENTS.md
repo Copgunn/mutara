@@ -110,7 +110,7 @@
 ## Comments and names
 
 Code says what it does; the history lives in the milestone notes. This applies to code
-written from wire 32 on. Wire 31, already in progress, finishes in its current style.
+written from wire 32 on.
 
 - A comment says what the code does and why, and cites the original C it matches by file
   and line. Quirk register ids (`Q-...`) may be cited: the register is a stable public page.
@@ -123,6 +123,10 @@ written from wire 32 on. Wire 31, already in progress, finishes in its current s
 - New types, functions, variants and modules are named for what they are, not for when
   they were added: no wire numbers or milestone names. Identifiers that are part of a
   frozen format or profile name (a profile's name, a `DSIM` version) are the exception.
+- Test modules, tools, golden files and evidence records that belong to one wire's evidence
+  keep the wire number in their file names (for example `wire32_tests.rs`,
+  `wire32_goldens.py`, `WIRE32.md`). The naming rule above is for production types,
+  functions, variants and modules.
 - Existing code is not renamed or re-commented to fit this rule. That clean-up is planned
   for when the per-wire profiles are folded into one vanilla profile
   ([roadmap](docs/ROADMAP.md)).

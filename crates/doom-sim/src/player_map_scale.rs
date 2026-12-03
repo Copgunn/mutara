@@ -774,14 +774,17 @@ pub(crate) const V_PRIME_MAX_HEIGHT_UNITS: i32 = 56;
 /// Which case of the vertical invariant V′ (M3h8 note §4.1) a non-impact actor is
 /// in at a tic boundary under the movers policy, or `None` when it is in none.
 /// `reach` is the admission's `[R_min, R_max]` and `delta` its `Δ`, in map units.
-/// The cases are tried in order (a)–(f); (b) and (d) differ only in
+/// The cases are tried in order (a)–(g); (b) and (d) differ only in
 /// `MF_SHOOTABLE`. Case (f), wire 31's, is a hanging decoration
 /// (`MF_SPAWNCEILING|MF_NOGRAVITY`, never shootable) below its floor under its
 /// ceiling: spawned in a sector lower than its height (p_mobj.c:524-525) or
 /// pushed down by a ceiling (p_map.c:548-552), which its own `P_ZMovement` puts
 /// back under the ceiling every tic (p_mobj.c:283-311, 428-431) and no floor or
 /// ceiling lifts; only wire 31 admits such a type. Every operand is bounded by
-/// the `z` and height witnesses checked first, so no sum overflows.
+/// the `z` and height witnesses checked first, so no sum overflows. (g) A
+/// floater up to 24 units below its floor or `FLOATSPEED` past its ceiling
+/// ([`crate::floating::vertical_case`]); only the Episode 2 monster policy
+/// builds one.
 pub(crate) fn v_prime_case(actor: &Actor, reach: [i32; 2], delta: i32) -> Option<char> {
     let (z, floor, ceiling, height) = (actor.z, actor.floor, actor.ceiling, actor.spec.height);
     let life = actor.life()?;
@@ -809,13 +812,15 @@ pub(crate) fn v_prime_case(actor: &Actor, reach: [i32; 2], delta: i32) -> Option
         && top <= ceiling
     {
         Some('f')
+    } else if crate::floating::vertical_case(actor) {
+        Some('g')
     } else {
         None
     }
 }
 /// The vertical invariant V′ of the movers policy at a tic boundary (M3h8 note
 /// §4.1, decision N2), replacing [`vertical_admitted`] for that policy only: the
-/// `z` and `momz` witnesses of the heights policy, then one of the cases (a)–(f)
+/// `z` and `momz` witnesses of the heights policy, then one of the cases (a)–(g)
 /// of [`v_prime_case`] with the actor's own `floorz`/`ceilingz`.
 pub(crate) fn v_prime_admitted(
     actor: &Actor,

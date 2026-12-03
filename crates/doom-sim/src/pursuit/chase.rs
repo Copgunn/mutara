@@ -12,7 +12,9 @@ fn chase_body<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId, work: &mut u
     // here first (p_enemy.c:683-684, 704-705): refused, state kept. Every later
     // reader of `target` in this tic comes after this test passed on a live one.
     let target = match life.target.map(|t| h.access.get(t).copied()) {
-        Some(None) => return h.fail_sight(SimError::FreedRead),
+        Some(None) => {
+            return h.fail_sight(SimError::freed_read(h.world, FreedReadKind::ChaseTarget));
+        }
         named => named.flatten(),
     };
     let actor = h.access.get_mut(id).unwrap();

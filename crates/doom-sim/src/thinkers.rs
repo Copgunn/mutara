@@ -57,6 +57,10 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
         mut buttons,
     } = input;
     let recoverable_refill = player.as_ref().is_some_and(|p| p.policy.has_imps());
+    // Only the Episode 2 monster policy builds a floater (info.c:1494, 1598).
+    let floaters = player
+        .as_ref()
+        .is_some_and(|p| p.policy.has_episode2_monsters());
     // A refused sector-thinker visit outside the checked transaction; the checked
     // transaction instead records it and discards the tic.
     let mut refused = None;
@@ -130,6 +134,8 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                 {
                     // P_MobjThinker of a missile: its movement owns contact and
                     // explosion, then ordinary state countdown.
+                    #[cfg(test)]
+                    let mark = events.len();
                     let mut host = lifecycle::LifeHost {
                         specials: specials.as_deref(),
                         buttons: None,
@@ -151,6 +157,18 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     // the state countdown.
                     if !projectiles::fly(&mut host, id) {
                         host.tick(id);
+                    }
+                    // `headline`: the lines a ball crossed as a monster are
+                    // cleared as a monster's are (p_spec.c:512).
+                    #[cfg(test)]
+                    if crate::floating::planted(crate::floating::Fault::Headline) {
+                        if let Err(error) = crate::episode2_movers::stage_clears(
+                            &events[mark..],
+                            writes,
+                            committed_lines,
+                        ) {
+                            refuse(perception_inputs, &mut refused, error);
+                        }
                     }
                     return;
                 }
@@ -423,7 +441,18 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     }
                 }
                 if profile.uses_sectors() {
-                    if let Some(update) = multisector::move_z(&mut actor) {
+                    let update = if floaters && floating::floats(&actor) {
+                        match float_target(&actor, |t| context.get(t).copied()) {
+                            Ok(target) => floating::move_z(&mut actor, target),
+                            Err(error) => {
+                                refuse(perception_inputs, &mut refused, error);
+                                return;
+                            }
+                        }
+                    } else {
+                        multisector::move_z(&mut actor)
+                    };
+                    if let Some(update) = update {
                         // p_mobj.c P_ZMovement: on floor contact a player whose
                         // momz was below -GRAVITY*8 requests sfx_oof before momz is
                         // zeroed. Reachable only off the flat floor (heights policy).
@@ -492,6 +521,34 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
             "no admitted policy runs movers or sector thinkers outside the checked plan: {error}"
         );
     }
+}
+/// The target a floater's float rule reads (p_mobj.c:263-279): its position and
+/// `z`, or none when the rule reads nothing. The rule runs only when
+/// `P_ZMovement` does (p_mobj.c:428-436), tests the target pointer (264) and
+/// then the flags, reading the target only without `MF_SKULLFLY` and
+/// `MF_INFLOAT` (267-268); it reads through a raw pointer: a target already
+/// freed is zone memory whose contents the C leaves to the allocator, so the
+/// tic is refused ([`FreedReadKind::FloatTarget`]; only the Episode 2 monster
+/// policy builds a floater).
+#[cold]
+fn float_target(
+    actor: &Actor,
+    get: impl Fn(ActorId) -> Option<Actor>,
+) -> Result<Option<([Fixed; 2], Fixed)>, SimError> {
+    if actor.z == actor.floor && actor.momz == Fixed::ZERO && !floating::rests_moving(actor) {
+        return Ok(None);
+    }
+    let Some(life) = actor.life else {
+        return Ok(None);
+    };
+    let Some(target) = life.target else {
+        return Ok(None);
+    };
+    if !floating::reads_target(life.flags) {
+        return Ok(None);
+    }
+    let t = get(target).ok_or(SimError::FreedReadOf(FreedReadKind::FloatTarget))?;
+    Ok(Some((t.spec.position, t.z)))
 }
 /// Records a refused visit: in the checked transaction's failure, which discards the
 /// tic, or (no admitted policy) in `refused`.

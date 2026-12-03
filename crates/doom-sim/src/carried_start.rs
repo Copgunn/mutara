@@ -46,6 +46,9 @@ pub const PLAYER_EPISODE2_V1_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-
 /// Explicit Episode 2 part 2 context (wire 31, DSIM47): wire 30's world with the
 /// Episode 2 things.
 pub const PLAYER_EPISODE2_V2_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-2-v1";
+/// Explicit context of the Episode 2 monster policy (DSIM48): the Episode 2
+/// things' world with the episode number and the Episode 2 monsters.
+pub const PLAYER_EPISODE2_V3_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-3-v1";
 
 /// The largest tic count a flash psprite can hold with a null state at a carried
 /// start: `P_SetupPsprites` nulls the state and keeps the count (p_pspr.c:836-837),
@@ -208,6 +211,11 @@ pub enum LevelStartError {
     Gametic,
     /// A load step (`P_LoadThings`, `P_SetupPsprites`, `P_SpawnSpecials`) refused.
     Setup(SimError),
+    /// An episode the Episode 2 monster policy does not admit (it admits 1 and
+    /// 2). `G_InitNew` raises an episode below 1 to 1 (g_game.c:1386-1387) and
+    /// lowers one above the mode's last: 4 in retail, 1 in shareware, 3
+    /// otherwise (g_game.c:1389-1402).
+    Episode(u8),
 }
 impl fmt::Display for LevelStartError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -602,6 +610,42 @@ impl Simulation {
             start,
             gametic,
         )
+    }
+    /// [`Self::original_player_episode2_v2_level_at`] under the Episode 2
+    /// monster policy (`PlayerMonstersEpisode2V3`), with the run's `episode`
+    /// (`gameepisode`, g_game.c:1448: 1 or 2, else
+    /// [`LevelStartError::Episode`] before anything is built). Captures are
+    /// DSIM48, read by [`crate::Diagnostic::decode_episode2_v3`]: DSIM47 under
+    /// policy 32 and [`PLAYER_EPISODE2_V3_CONTEXT_SCHEMA`], with `level.episode`.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the Episode 2 things' arguments plus the episode"
+    )]
+    pub fn original_player_episode2_v3_level_at(
+        map: Map,
+        episode: u8,
+        map_number: u8,
+        skill: Skill,
+        parameters: GameParameters,
+        textures: crate::TextureHeights,
+        game_mode: crate::GameMode,
+        context: MapContextOptions,
+        start: LevelStart,
+        gametic: u64,
+    ) -> Result<Self, LevelStartError> {
+        if !crate::episode2_monsters::EPISODES.contains(&episode) {
+            return Err(LevelStartError::Episode(episode));
+        }
+        let mut sim = Self::episode2_level_with(
+            OriginalExecutionProfile::PlayerMonstersEpisode2V3,
+            (map, map_number, skill, parameters),
+            (textures, game_mode),
+            context,
+            start,
+            gametic,
+        )?;
+        sim.world.episode = Some(episode);
+        Ok(sim)
     }
     /// The level load of wires 30 and 31 (`policy`).
     fn episode2_level_with(

@@ -196,6 +196,13 @@ fn range_observation<A: ActorAccess>(
 pub(crate) fn melee_host<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -> bool {
     let a = *h.access.get(id).unwrap();
     let target = a.life.unwrap().target.map(|t| *h.access.get(t).unwrap());
+    // `biteheight`: a height test in `P_CheckMeleeRange` (p_enemy.c:188).
+    #[cfg(test)]
+    if crate::floating::planted(crate::floating::Fault::Biteheight)
+        && target.is_some_and(|t| t.z > a.z + a.spec.height || a.z > t.z + t.spec.height)
+    {
+        return false;
+    }
     let d = match checked_melee(
         h.world,
         h.sectors,

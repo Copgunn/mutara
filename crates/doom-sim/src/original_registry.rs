@@ -161,6 +161,13 @@ pub enum OriginalExecutionProfile {
     /// keys, berserk, invulnerability and the 27 decorations. Captures are DSIM47,
     /// read by `Diagnostic::decode_episode2_v2`.
     PlayerMonstersEpisode2V2,
+    /// The Episode 2 monster policy: `PlayerMonstersEpisode2V2` in every respect, plus the
+    /// episode number taken by the constructor (`gameepisode`, read by
+    /// `A_BossDeath`, p_enemy.c:1627, 1729) and the Episode 2 monsters
+    /// (`has_episode2_monsters`), each refused until it is built
+    /// ([`crate::MonsterPending`]). Captures are DSIM48, read by
+    /// `Diagnostic::decode_episode2_v3`.
+    PlayerMonstersEpisode2V3,
 }
 impl OriginalExecutionProfile {
     /// Stable wire policy ID; not the Rust Profile discriminant or DSIM version.
@@ -197,6 +204,7 @@ impl OriginalExecutionProfile {
             Self::PlayerMonstersEpisode1V7 => 29,
             Self::PlayerMonstersEpisode2V1 => 30,
             Self::PlayerMonstersEpisode2V2 => 31,
+            Self::PlayerMonstersEpisode2V3 => 32,
         }
     }
     /// Exact immutable execution-context schema; not an actor-instance identity.
@@ -233,6 +241,7 @@ impl OriginalExecutionProfile {
             Self::PlayerMonstersEpisode1V7 => PLAYER_EPISODE1_V7_CONTEXT_SCHEMA,
             Self::PlayerMonstersEpisode2V1 => crate::PLAYER_EPISODE2_V1_CONTEXT_SCHEMA,
             Self::PlayerMonstersEpisode2V2 => crate::PLAYER_EPISODE2_V2_CONTEXT_SCHEMA,
+            Self::PlayerMonstersEpisode2V3 => crate::PLAYER_EPISODE2_V3_CONTEXT_SCHEMA,
         }
     }
     pub(crate) const fn has_player_armor(self) -> bool {
@@ -260,6 +269,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     pub(crate) const fn has_player_bonuses(self) -> bool {
@@ -286,6 +296,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Original former humans, a bounded mixed roster, infighting and drops.
@@ -312,6 +323,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// The original Imp and its fireball in the mixed roster.
@@ -337,6 +349,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Wall-derived travel bounds, 320 slots and 208 live fireballs inside a walled
@@ -362,6 +375,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Two-sided lines, static floor/ceiling heights, vertical movement, the
@@ -387,6 +401,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Linedefs of any direction inside a closed one-sided boundary, the parity
@@ -410,6 +425,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// The real-map policy: format-sized static geometry, the arithmetic and
@@ -432,6 +448,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// The specials policy (M3h7 Stage A) and its supersets: sky ceilings, the
@@ -454,6 +471,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// The movers policy (M3h8 Stage B) and its E1M1 superset: doors, lifts,
@@ -476,6 +494,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// The E1M1 policy (M3h9 note §5.1): two-sided scrolling walls (48) and the
@@ -496,6 +515,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// The barrels policy (M3h9b note §5.1): exploding barrels, up to 64 pickups,
@@ -516,6 +536,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// The level policy (M3h9c, decision G4, wire 22 only): the barrels world with
@@ -538,6 +559,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// The Episode 1 policy (M4a, wire 23 only, decisions H2–H4): the level world
@@ -561,6 +583,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Episode 1, part 2 (M4b, wire 24 only, decision I2): the identity of the
@@ -581,6 +604,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Line special 97 (`EV_Teleport`, p_telept.c:47–131), the landing
@@ -598,6 +622,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// The Baron of Hell (`MT_BRUISER`, doomednum 3003), `A_BruisAttack`
@@ -615,6 +640,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// `A_BossDeath` (p_enemy.c:1609–1757, decision I9): wire 24 only, admitted in
@@ -630,6 +656,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Skill 3 (hard, THING option bit 4; decision I4): wire 24 only, admitted in
@@ -647,6 +674,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// A Demon or Spectre bite (`A_SargAttack`, p_enemy.c:935–948) on a body that
@@ -673,6 +701,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Episode 1, part 3 (M5c, wire 25 only, decisions T3, T4 and T12): the
@@ -699,6 +728,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Episode 1, part 4 (M6a, wire 26 only, ruling U2 = B1): the level start
@@ -719,6 +749,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Wire 27 (owner's ruling of 2026-11-24): the traces' `P_InterceptVector`
@@ -737,6 +768,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Wire 28 (ruling U12 (iii)), inherited by wire 29: skills 0 (`sk_baby`) and 1 (`sk_easy`)
@@ -752,6 +784,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Wire 28 (§1.17 option 1), inherited by wire 29: spawn rule S″, S′ without the margin
@@ -767,6 +800,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Wire 29 alone (rulings N1 and N10): skill 4 (`sk_nightmare`) besides 0 to
@@ -781,6 +815,7 @@ impl OriginalExecutionProfile {
             Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// Wires 30 and 31 (M7a ruling K2; wire 31 is wire 30 plus the things): the
@@ -791,15 +826,32 @@ impl OriginalExecutionProfile {
     pub(crate) const fn has_lines(self) -> bool {
         matches!(
             self,
-            Self::PlayerMonstersEpisode2V1 | Self::PlayerMonstersEpisode2V2
+            Self::PlayerMonstersEpisode2V1
+                | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
-    /// Wire 31 alone (M7a pull request 3): the Episode 2 things on top of wire 30,
-    /// DSIM47 and the `PLAYER-MONSTERS-EPISODE2-2-v1` context; a site that selects
-    /// a schema tests this before [`Self::has_lines`]. Every older policy keeps its
-    /// things, schema and refusals byte for byte.
+    /// Wires 31 and 32: the Episode 2 things on top of wire 30. Under wire 31 they
+    /// come with DSIM47 and the `PLAYER-MONSTERS-EPISODE2-2-v1` context; a site
+    /// that selects a schema tests this before [`Self::has_lines`], and
+    /// [`Self::has_episode2_monsters`] (wire 32, DSIM48) before this. Every older
+    /// policy keeps its things, schema and refusals byte for byte.
     pub(crate) const fn has_things(self) -> bool {
-        matches!(self, Self::PlayerMonstersEpisode2V2)
+        matches!(
+            self,
+            Self::PlayerMonstersEpisode2V2 | Self::PlayerMonstersEpisode2V3
+        )
+    }
+    /// The Episode 2 monster policy alone: on top of the things, the episode
+    /// number in the simulation (`gameepisode`, read by `A_BossDeath`,
+    /// p_enemy.c:1627, 1729), DSIM48 and the `PLAYER-MONSTERS-EPISODE2-3-v1`
+    /// context, and the place of the Cacodemon, the Lost Soul and the Cyberdemon
+    /// with their missiles: each monster not built yet refuses the load
+    /// ([`crate::MonsterPending`]). A site that selects a schema tests this
+    /// before [`Self::has_things`]. Every older policy keeps its monsters, schema
+    /// and refusals byte for byte.
+    pub(crate) const fn has_episode2_monsters(self) -> bool {
+        matches!(self, Self::PlayerMonstersEpisode2V3)
     }
     pub(crate) const fn has_world_pickups(self) -> bool {
         matches!(
@@ -827,6 +879,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     pub(crate) const fn has_player_body(self) -> bool {
@@ -862,6 +915,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     pub(crate) const fn has_physical_player(self) -> bool {
@@ -896,6 +950,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     pub(crate) const fn has_player_weapons(self) -> bool {
@@ -926,6 +981,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
     /// The four-weapon pack (fists, shotgun, chaingun, manual switching): every
@@ -964,6 +1020,7 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode1V7
                 | Self::PlayerMonstersEpisode2V1
                 | Self::PlayerMonstersEpisode2V2
+                | Self::PlayerMonstersEpisode2V3
         )
     }
 }
@@ -1289,6 +1346,55 @@ fn bruisershot_policy() -> Result<&'static ActorPolicy, OriginalRegistryError> {
         .as_ref()
         .map_err(|e| *e)
 }
+/// The Cacodemon's closure (`MT_HEAD`, info.c:638-657, 1472-1496): spawn, see,
+/// pain, missile (`S_HEAD_ATK1`) and death, with `A_HeadAttack` at
+/// `S_HEAD_ATK3` alone; it has no melee state, and `S_HEAD_RAISE1`-`6` stay
+/// metadata.
+fn head_policy() -> Result<&'static ActorPolicy, OriginalRegistryError> {
+    static POLICY: OnceLock<Result<ActorPolicy, OriginalRegistryError>> = OnceLock::new();
+    POLICY
+        .get_or_init(|| {
+            let ty = OriginalActorType::MT_HEAD;
+            let p = ActorPolicy::source(ty)?;
+            for s in OriginalState::all().filter(|s| p.normal.contains(*s)) {
+                let ok = match s.descriptor().action {
+                    None
+                    | Some(
+                        "A_Look" | "A_Chase" | "A_FaceTarget" | "A_Pain" | "A_Scream" | "A_Fall",
+                    ) => true,
+                    Some("A_HeadAttack") => s == OriginalState::S_HEAD_ATK3,
+                    Some(_) => false,
+                };
+                if !ok {
+                    return Err(OriginalRegistryError::Graph);
+                }
+            }
+            if p.normal.contains(ty.states().raise) {
+                return Err(OriginalRegistryError::Graph);
+            }
+            Ok(p)
+        })
+        .as_ref()
+        .map_err(|e| *e)
+}
+/// The Cacodemon ball's spawn/explosion closure (`MT_HEADSHOT`, info.c:238-242,
+/// 1940-1964): `S_RBALL1`/`2` and `S_RBALLX1`-`3`, no action.
+fn headshot_policy() -> Result<&'static ActorPolicy, OriginalRegistryError> {
+    static POLICY: OnceLock<Result<ActorPolicy, OriginalRegistryError>> = OnceLock::new();
+    POLICY
+        .get_or_init(|| {
+            let p = ActorPolicy::source(OriginalActorType::MT_HEADSHOT)?;
+            if OriginalState::all()
+                .filter(|s| p.normal.contains(*s))
+                .any(|s| s.descriptor().action.is_some())
+            {
+                return Err(OriginalRegistryError::Graph);
+            }
+            Ok(p)
+        })
+        .as_ref()
+        .map_err(|e| *e)
+}
 /// The rocket's spawn/explosion closure (info.c:250, 263–265, 1966–1990): `S_ROCKET`
 /// and `S_EXPLODE1..3`; `A_Explode` in `S_EXPLODE1` is the one action (Episode 1
 /// policy, M4a plan §E.4).
@@ -1370,14 +1476,59 @@ pub(crate) const fn is_bruiser(ty: ActorTypeId) -> bool {
 pub(crate) const fn is_bruiser_shot(ty: ActorTypeId) -> bool {
     ty.0 == OriginalActorType::MT_BRUISERSHOT.ordinal()
 }
+/// `MT_HEAD`, policy-free (the Episode 2 monster role gates it).
+pub(crate) const fn is_head(ty: ActorTypeId) -> bool {
+    ty.0 == OriginalActorType::MT_HEAD.ordinal()
+}
+/// `MT_HEADSHOT`, policy-free (the Episode 2 monster role gates it).
+pub(crate) const fn is_head_shot(ty: ActorTypeId) -> bool {
+    ty.0 == OriginalActorType::MT_HEADSHOT.ordinal()
+}
 /// A missile whose flight the checked thinker pass owns: the Imp fireball
 /// (`PlayerMonstersImpV1` and its supersets), the rocket (Episode 1 policy) and
-/// the Baron's fireball (wire 24) and the plasma ball (wire 31). Policy-free:
+/// the Baron's fireball (wire 24), the plasma ball (wire 31) and the Cacodemon's
+/// ball (the Episode 2 monster policy). Policy-free:
 /// each type exists only where its role admits it, and no reader of an older
 /// version consults this predicate.
+///
+/// One bit test over the five ordinals (all below 64), equal to the five
+/// comparisons, which every thinker visit makes.
 pub(crate) const fn is_missile_type(ty: ActorTypeId) -> bool {
-    is_fireball(ty) || is_rocket(ty) || is_bruiser_shot(ty) || is_plasma(ty)
+    ty.0 < 64 && MISSILE_TYPES >> ty.0 & 1 != 0
 }
+const MISSILE_TYPES: u64 = {
+    let types = [
+        OriginalActorType::MT_TROOPSHOT,
+        OriginalActorType::MT_ROCKET,
+        OriginalActorType::MT_BRUISERSHOT,
+        OriginalActorType::MT_PLASMA,
+        OriginalActorType::MT_HEADSHOT,
+    ];
+    let mut mask = 0u64;
+    let mut i = 0;
+    while i < types.len() {
+        assert!(types[i].ordinal() < 64);
+        mask |= 1 << types[i].ordinal();
+        i += 1;
+    }
+    mask
+};
+// The test agrees with the five predicates on every ordinal.
+const _: () = {
+    let mut t = 0u16;
+    while t < 256 {
+        let ty = ActorTypeId(t);
+        assert!(
+            is_missile_type(ty)
+                == (is_fireball(ty)
+                    || is_rocket(ty)
+                    || is_bruiser_shot(ty)
+                    || is_plasma(ty)
+                    || is_head_shot(ty))
+        );
+        t += 1;
+    }
+};
 pub(crate) fn is_former_human(ty: ActorTypeId) -> bool {
     FORMER_HUMANS.iter().any(|t| t.ordinal() == ty.0)
 }
@@ -1394,7 +1545,7 @@ pub(crate) const fn is_impact(ty: ActorTypeId) -> bool {
 }
 /// Original (non-owner-slot) roster definition with a registry-derived closure.
 pub(crate) fn is_extended_monster(ty: ActorTypeId) -> bool {
-    is_former_human(ty) || is_imp(ty) || is_spectre(ty) || is_bruiser(ty)
+    is_former_human(ty) || is_imp(ty) || is_spectre(ty) || is_bruiser(ty) || is_head(ty)
 }
 /// Autonomous monster definitions executable by the selected player policy.
 pub(crate) fn is_policy_monster(policy: OriginalExecutionProfile, ty: ActorTypeId) -> bool {
@@ -1403,6 +1554,7 @@ pub(crate) fn is_policy_monster(policy: OriginalExecutionProfile, ty: ActorTypeI
         || (policy.has_imps() && is_imp(ty))
         || (policy.has_episode1() && is_spectre(ty))
         || (policy.has_baron() && is_bruiser(ty))
+        || (policy.has_episode2_monsters() && is_head(ty))
 }
 fn extended_policy(ty: ActorTypeId) -> Result<&'static ActorPolicy, OriginalRegistryError> {
     if is_imp(ty) {
@@ -1411,6 +1563,8 @@ fn extended_policy(ty: ActorTypeId) -> Result<&'static ActorPolicy, OriginalRegi
         spectre_policy()
     } else if is_bruiser(ty) {
         bruiser_policy()
+    } else if is_head(ty) {
+        head_policy()
     } else {
         former_human_policy(
             OriginalActorType::try_from(ty.0).map_err(|_| OriginalRegistryError::Graph)?,
@@ -1486,7 +1640,8 @@ impl OriginalExecutionRegistry {
             | OriginalExecutionProfile::PlayerMonstersEpisode1V6
             | OriginalExecutionProfile::PlayerMonstersEpisode1V7
             | OriginalExecutionProfile::PlayerMonstersEpisode2V1
-            | OriginalExecutionProfile::PlayerMonstersEpisode2V2 => {
+            | OriginalExecutionProfile::PlayerMonstersEpisode2V2
+            | OriginalExecutionProfile::PlayerMonstersEpisode2V3 => {
                 demon_policy()?;
                 player_policy()?;
                 if profile.has_monsters() {
@@ -1501,6 +1656,10 @@ impl OriginalExecutionRegistry {
                 if profile.has_baron() {
                     bruiser_policy()?;
                     bruisershot_policy()?;
+                }
+                if profile.has_episode2_monsters() {
+                    head_policy()?;
+                    headshot_policy()?;
                 }
             }
         }
@@ -1554,7 +1713,8 @@ impl OriginalExecutionRegistry {
             | OriginalExecutionProfile::PlayerMonstersEpisode1V6
             | OriginalExecutionProfile::PlayerMonstersEpisode1V7
             | OriginalExecutionProfile::PlayerMonstersEpisode2V1
-            | OriginalExecutionProfile::PlayerMonstersEpisode2V2 => {
+            | OriginalExecutionProfile::PlayerMonstersEpisode2V2
+            | OriginalExecutionProfile::PlayerMonstersEpisode2V3 => {
                 demon_policy()?;
                 player_policy()?;
                 if profile.has_monsters() {
@@ -1569,6 +1729,10 @@ impl OriginalExecutionRegistry {
                 if profile.has_baron() {
                     bruiser_policy()?;
                     bruisershot_policy()?;
+                }
+                if profile.has_episode2_monsters() {
+                    head_policy()?;
+                    headshot_policy()?;
                 }
             }
         }
@@ -1694,6 +1858,11 @@ pub(crate) fn require_role_for(
             DefinitionIdentity::Original(OriginalActorType::MT_PLASMA) if profile.has_things() => {
                 Ok(())
             }
+            // The Cacodemon and its ball (info.c:1472-1496, 1940-1964), wire 32
+            // only, after every older arm.
+            DefinitionIdentity::Original(
+                OriginalActorType::MT_HEAD | OriginalActorType::MT_HEADSHOT,
+            ) if profile.has_episode2_monsters() => Ok(()),
             // The 27 decorations of wire 31 (investigation §3.7), likewise.
             DefinitionIdentity::Original(ty)
                 if profile.has_things()
@@ -1783,6 +1952,8 @@ fn state_role_uncached(
         bruisershot_policy()?.normal.contains(s)
     } else if is_plasma(ty) {
         plasma_policy()?.normal.contains(s)
+    } else if is_head_shot(ty) {
+        headshot_policy()?.normal.contains(s)
     } else if ty == owner_slot() {
         demon_policy()?.normal.contains(s)
             && !(profile == OriginalExecutionProfile::PlayerDemonAcquisitionV1
@@ -1984,7 +2155,13 @@ impl Simulation {
             map.things()
         };
         let episode1 = policy.has_episode1().then(|| {
-            if policy.has_things() {
+            if policy.has_episode2_monsters() {
+                crate::episode2_monsters::with_counted_loaded(
+                    crate::episode1::Episode1Bounds::from_loaded_wire31(loaded, options.skill),
+                    loaded,
+                    options.skill,
+                )
+            } else if policy.has_things() {
                 crate::episode1::Episode1Bounds::from_loaded_wire31(loaded, options.skill)
             } else if policy.has_baron() {
                 crate::episode1::Episode1Bounds::from_loaded_v2(loaded, options.skill)

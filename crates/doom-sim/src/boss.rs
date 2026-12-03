@@ -60,6 +60,12 @@ fn boss_death_checked<A: ActorAccess>(
     if !player.policy.has_boss_death() {
         return Err(PlayerBodyError::Unsupported.into());
     }
+    if player.policy.has_episode2_monsters() && h.world.episode != Some(1) {
+        // `switch (gameepisode)` (p_enemy.c:1627-1643, 1729-1755): only the
+        // episode 1 rule is built.
+        let episode = h.world.episode.ok_or(PlayerBodyError::Profile)?;
+        return Err(crate::MonsterPending::BossDeath { episode }.into());
+    }
     let map = h.world.map_number.ok_or(PlayerBodyError::Profile)?;
     let life = h
         .access
