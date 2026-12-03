@@ -786,6 +786,9 @@ jobs:
       - name: Wire 32 against the genuine engine (the Episode 2 monster items in the strict Episode 2 runner with the slot observer, dump sets equal to e2_genuine.txt, DSIM48 state goldens, the e2 variants caught at their captures and SKULLFRE's first freed read pinned), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/wire32_goldens.py --work "$RUNNER_TEMP/wire32" --check --selftest --emit "$RUNNER_TEMP/wire32_captures"
+      - name: Install the stable Rust toolchain for the wire 32 reader check
+        if: env.DOCS_ONLY != 'true'
+        run: rustup toolchain install stable --profile minimal
       - name: Wire 32 DSIM48 reader on every genuine-encoded capture of the Episode 2 monster items (the encoder's bytes from the step above)
         if: env.DOCS_ONLY != 'true'
         run: WIRE32_CAPTURES="$RUNNER_TEMP/wire32_captures" cargo +stable test -p doom-sim --release --locked --lib wire32_genuine_tests::the_dsim48_reader_reads -- --ignored
