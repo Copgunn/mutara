@@ -3214,7 +3214,7 @@ impl<'a> Diagnostic<'a> {
     /// `weaponinfo[readyweapon].downstate` (p_inter.c:706-707, p_pspr.c:265-270,
     /// d_items.c:53-125); a dead player's `A_Lower` keeps that weapon ready
     /// (p_pspr.c:396-402) and `PST_REBORN` comes from a later tic's `P_DeathThink`
-    /// (p_user.c:228, 256-260), so the capture's player is dead with that weapon.
+    /// (p_user.c:228, 258-262), so the capture's player is dead with that weapon.
     /// No weapons block (the port's pistol player) is the pistol's.
     fn died_down_state(&self) -> Result<u16, DiagnosticError> {
         use OriginalState as S;

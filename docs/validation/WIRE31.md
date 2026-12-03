@@ -103,7 +103,7 @@ rows, 8,536 `C` rows (the sum of the captures column below), 47 `V` rows, 3 `T` 
 | P20R | registered, E2M1, 3 | the same, parked by a WR 89 in the tic after the blocked step and restarted by a WR 87: its down step reads low; registered | 99 | 100 | `plat20up` 47 |
 | P22B | retail, E2M2, 3 | a W1 22 plat blocked by a barrel turns down toward its never-written low; retail | 90 | 91 | `plat20up` 58 |
 | PLASDIE | registered, E2M1, 3 | a player killed on a 20-damage floor with the plasma rifle ready: the psprite at S_PLASMADOWN; registered | 264 | 265 | `plasdown` 161 |
-| VISDIE | registered, E2M1, 3 | the light visor taken and the player killed by his own rocket in one tic's thinkers: the visor at 4200 and the colour map 0 for good (p_user.c:256-260); registered | 100 | 101 | `deadcmap` 61 |
+| VISDIE | registered, E2M1, 3 | the light visor taken and the player killed by his own rocket in one tic's thinkers: the visor at 4200 and the colour map 0 for good (p_user.c:258-262); registered | 100 | 101 | `deadcmap` 61 |
 
 **Plats 20 and 22 (decision J14).** The `T` rows give the session tic at which a wire 31 port must refuse, read from the strict run's dumps: `P20B` (S1 20, a plat
 blocked by a barrel) 47, `P20R` (the same, a WR 89 crossed in the tic after the blocked step parks the plat, a WR 87 restarts it) 76, `P22B` (W1 22, retail) 58, each

@@ -2669,7 +2669,7 @@ fn a_death_event_names_the_down_state_of_the_ready_weapon_and_no_other() {
     }
 }
 
-/// A dead player's think returns before the countdowns and the colour map (p_user.c:256-260,
+/// A dead player's think returns before the countdowns and the colour map (p_user.c:258-262,
 /// 362-383), so the map stays that of the last live think. The light visor can be taken in
 /// the thinkers phase (P_TouchSpecialThing from the player's move, p_tick.c:150-152,
 /// p_inter.c:307-311) and the player killed later in that tic by a thing that thinks after

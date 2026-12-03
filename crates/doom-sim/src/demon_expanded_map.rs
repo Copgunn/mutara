@@ -1017,7 +1017,7 @@ impl Simulation {
             if self.world.episode2_lines && think_live {
                 crate::things::colormap_tick(plan.player.as_mut());
             }
-            // `deadcmap`: the colour map of a dead think (p_user.c:256-260 skipped).
+            // `deadcmap`: the colour map of a dead think (p_user.c:258-262 skipped).
             #[cfg(test)]
             if !think_live && crate::lines::planted(crate::lines::Fault::Deadcmap) {
                 crate::things::colormap_tick(plan.player.as_mut());

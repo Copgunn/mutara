@@ -28,7 +28,7 @@ the eight pickup messages in one walk (p_inter.c:447-635). Step 7 (decision J14)
 its way up, the 20 also parked by a WR 89 and restarted by a WR 87 (p_plats.c:52-129, 185-195, 258-286). Review fixes:
 a player killed on a 20-damage floor with the plasma rifle ready (P_DropWeapon sets its downstate, p_inter.c:707,
 p_pspr.c:265-270, d_items.c:98). Mutation: the light visor taken and the player killed by his own rocket in one tic's
-thinkers (p_tick.c:150-152), the colour map 0 for good (p_user.c:256-260). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
+thinkers (p_tick.c:150-152), the colour map 0 for good (p_user.c:258-262). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
 721 are Doom II's sliding doors), so every step 5 item is registered.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
@@ -417,7 +417,7 @@ ITEMS = {
     'VISDIE': WAD.item('w31q', 1, ['cmd 1 -1 0 0 0', 'idle 50', 'cmd 1 0 0 0 ATTACK', 'idle 7', 'cmd 1 0 -2 0 0',
                                    'idle 40'],
                        'the light visor taken and the player killed by his own rocket in one tic\'s thinkers: the visor '
-                       'at 4200 and the colour map 0 for good (p_user.c:256-260); registered'),
+                       'at 4200 and the colour map 0 for good (p_user.c:258-262); registered'),
 }
 
 # Step 6's rendered items (tools/reference/wire31_frames.py), kept out of ITEMS so that wire31_goldens.py's items are
