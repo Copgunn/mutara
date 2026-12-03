@@ -442,3 +442,59 @@ fn the_float_rule_and_the_float_branch_move_four_units() {
     crate::floating::float_branch(&mut down, caco.z);
     assert_eq!(down.z - caco.z, -units(4));
 }
+
+/// A read of a freed mobj names its reader under the Episode 2 monster policy
+/// (`SimError::FreedReadOf`, the world holding the episode) and stays the unit
+/// `SimError::FreedRead` under the Episode 2 things policy before it.
+/// Rust-only: FLTFREE reaches the float rule's against the genuine engine.
+#[test]
+fn a_freed_read_names_its_reader_under_the_episode_2_monster_policy_only() {
+    let monsters = level(Some(2), &[]).0.expect("loads");
+    let things = level(None, &[]).0.expect("loads");
+    for kind in [
+        FreedReadKind::ChaseTarget,
+        FreedReadKind::FaceTarget,
+        FreedReadKind::FloatTarget,
+        FreedReadKind::DeathThinkAttacker,
+        FreedReadKind::DamageSource,
+        FreedReadKind::MissileOwner,
+    ] {
+        assert_eq!(
+            SimError::freed_read(&monsters.world, kind),
+            SimError::FreedReadOf(kind)
+        );
+        assert_eq!(
+            SimError::freed_read(&things.world, kind),
+            SimError::FreedRead
+        );
+    }
+}
+
+/// The DSIM48 reader refuses `MF_FLOAT` on any type but the Cacodemon and the
+/// Lost Soul (info.c:1494, 1598; nothing sets it later): a zombieman placed in
+/// the plats room is read, and refused with the flag.
+#[test]
+fn the_dsim48_reader_refuses_mf_float_outside_the_two_floaters() {
+    let f = fields(&level(Some(2), &[[64, 0, 0, 3004, 7]]).0.expect("loads"));
+    let zombie = OriginalActorType::MT_POSSESSED
+        .ordinal()
+        .to_le_bytes()
+        .to_vec();
+    let slot = f
+        .iter()
+        .find_map(|(p, v)| {
+            p.strip_suffix(".type")
+                .filter(|_| v == &zombie)
+                .map(str::to_owned)
+        })
+        .expect("the zombieman's slot");
+    let path = format!("{slot}.flags");
+    let flags = u32::from_le_bytes(
+        f.iter().find(|(p, _)| *p == path).expect("flags").1[..]
+            .try_into()
+            .unwrap(),
+    );
+    assert_eq!(read48(&f), Ok(48));
+    let floating = with(&f, &path, (flags | 0x4000).to_le_bytes().to_vec());
+    assert_eq!(read48(&floating), Err(DiagnosticError::Identity));
+}
