@@ -29,7 +29,8 @@ it (p_user.c:200-205; the T row attacker_freed). Nothing in these paths reads th
 The group w32e (SOULCLIP): a slam inside a moving sector's P_ThingHeightClip (p_map.c:530-557, 274-287), the soul having
 started its charge over a stimpack. The group w32f (SOULNEST): the same against a step, where the clip stores a failed
 nested attempt's heights, a nested move relinks the soul into another block during P_ChangeSector, and crosses a W1
-line.
+line. The group w32g (CHASEFRE): A_Chase reads a freed target (p_enemy.c:704-705), a Baron in its spawn state having
+kept a Lost Soul it killed, after a crusher's pain.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
@@ -421,6 +422,25 @@ def soul_nest():
     return p
 
 
+def chase_freed():
+    """CHASEFRE: a Baron of Hell facing away from the player, between him and a Lost Soul. The soul's charge at the player
+    slams the Baron, which wakes with the soul as its target (p_inter.c:904-914) and kills it with its claw; the player
+    meanwhile walks north into an alcove, crossing a WR slow crusher line (73) over the hall, and west into a pocket out
+    of the Baron's sight. A_Chase finds its target dead, P_LookForPlayers finds nobody and the Baron returns to its spawn
+    state keeping the soul as its target (p_enemy.c:704-712); the soul's S_NULL removes and frees it (p_mobj.c:65,
+    p_tick.c:107-113). The crusher's damage has no source and never retargets (p_map.c:1300, p_inter.c:904-906); its pain
+    sends the Baron to its see state, whose A_Chase reads the freed soul (p_inter.c:894-899, p_enemy.c:704-705)."""
+    p = WAD.Room('chasefre', wall='M5WALLA')
+    h = WAD.hall(p, 'HALL', 0, 512, 0, 128, ceil=128, tag=1, fpic='M5FLAT3')
+    a = WAD.hall(p, 'ALC', 256, 320, 128, 320, ceil=128)
+    WAD.hall(p, 'POCKET', 64, 256, 256, 320, ceil=128)
+    p.special(h, a, (288, 128), 73, 1)
+    p.thing(288, 64, WAD.N, WAD.PLAYER)
+    p.thing(400, 64, WAD.E, WAD.BARON)
+    p.thing(448, 64, WAD.WE, WAD.SKULL)
+    return p
+
+
 ROOMS = {
     'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
             'E2M6': bite_high},
@@ -429,6 +449,7 @@ ROOMS = {
     'w32d': {'E2M1': soul_split, 'E2M2': soul_saw, 'E2M3': soul_teleport, 'E2M4': soul_gibs, 'E2M5': soul_attacker},
     'w32e': {'E2M1': soul_clip},
     'w32f': {'E2M1': soul_nest},
+    'w32g': {'E2M1': chase_freed},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -488,6 +509,9 @@ ITEMS = {
                          'a crusher\'s clip slams under a Lost Soul at a step: the clip keeps a failed nested attempt\'s '
                          'heights; a nested move into the next block skips the old block\'s things; it crosses a W1 plat '
                          'line, cleared at once; registered'),
+    'CHASEFRE': WAD.item('w32g', 1, ['idle 75', 'cmd 16 50 0 0 0', 'cmd 16 0 -40 0 0', 'idle 150'],
+                         'a Baron in its spawn state keeps a Lost Soul it killed as its target; the soul is freed; a '
+                         'crusher\'s pain sends the Baron to A_Chase, which reads the freed soul; registered'),
 }
 
 

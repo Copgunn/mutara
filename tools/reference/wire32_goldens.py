@@ -79,7 +79,11 @@ ITEMS = ['SKULLPL', 'SKULLSHT', 'SKULLWAL', 'SKULLPK', 'SKULLFLR', 'SKULLCEI', '
 # attacker_freed, the first session tic that starts with the player dead (PST_DEAD) and his `attacker` naming a freed
 # mobj (the encoder's stale rule): P_PlayerThink runs P_DeathThink before P_RunThinkers (p_tick.c:150-152,
 # p_user.c:258-262), and it reads the attacker's x and y (p_user.c:200-205).
-PINS = {'SKULLFRE': 'stale_blast', 'FLTFREE': 'float_freed', 'SOULATK': 'attacker_freed'}
+# chase_freed, the first session tic in which a mobj whose `target` names a freed mobj (the encoder's stale rule) ends a
+# state at its turn (one tic left in its previous dump) whose next state's action is A_Chase: P_SetMobjState runs it
+# (p_mobj.c:69-79), and A_Chase reads the target's flags (p_enemy.c:704-705). The free precedes the read in that tic only
+# if the freed mobj comes earlier in the thinker list, as for float_freed.
+PINS = {'SKULLFRE': 'stale_blast', 'FLTFREE': 'float_freed', 'SOULATK': 'attacker_freed', 'CHASEFRE': 'chase_freed'}
 NEW = list(W32.ITEMS)
 # Variants of the NEW items (e2_goldens.v's exact-once replacements in the genuine text; e2_goldens is not edited).
 NEW_VARIANTS = {
@@ -171,6 +175,7 @@ BUILDS = ('strict', 'overflow', 'address')
 MF_INFLOAT, MF_FLOAT, MF_SKULLFLY = 0x200000, 0x4000, 0x1000000
 PST_DEAD = 1                     # d_player.h:56-60: PST_LIVE, PST_DEAD, PST_REBORN
 S_BEXP4 = next(i for i, s in enumerate(L.STATES) if s['name'] == 'S_BEXP4')
+A_CHASE = L.STATES[next(i for i, s in enumerate(L.STATES) if s['name'] == 'S_POSS_RUN1')]['action']
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
 
 
@@ -225,6 +230,21 @@ def attacker_pin(d, prev, stale_before):
     return prev is not None and 'attacker' in stale_before and prev.players[0]['playerstate'] == PST_DEAD
 
 
+def chase_pin(proj, d, prev, stale_before):
+    """The chase_freed fact of PINS at dump `d` (the previous dump `prev`; `stale_before` the projector's stale
+    references at `prev`)."""
+    if prev is None: return False
+    rows = {prev.serials[i][0]: (i, r) for i, (k, r) in enumerate(prev.thinkers) if k == 'M'}
+    index = lambda dump, s: next((i for i, sv in dump.serials.items() if sv[0] == s), None)
+    freed = {s for _q, s in d.freed}
+    for owner, x in proj.stale_of.items():
+        if owner == 'attacker' or owner not in rows: continue
+        i, f = rows[owner]
+        if f['tics'] != 1 or L.STATES[L.STATES[f['state']]['next']]['action'] != A_CHASE: continue
+        if stale_before.get(owner) == x or (x in freed and (index(prev, x) or 0) < i): return True
+    return False
+
+
 def project(name, r, inputs, perturb=None, emit=None, pins=True):
     """[capture digests], the map digest, the T-row tic or None. `perturb` (capture, function of the projector) alters
     one capture's projection in memory. With `pins` a float_freed fact in an item PINS does not name is fatal (a variant
@@ -248,6 +268,9 @@ def project(name, r, inputs, perturb=None, emit=None, pins=True):
         try: fields, _ = proj.step(d, following)
         finally: proj.episode = kept
         if PINS.get(name) == 'stale_blast' and pin is None and blast_pin(proj, d, prev): pin = d.h['tic']
+        if pin is None and chase_pin(proj, d, prev, stale_before):
+            if pins and PINS.get(name) != 'chase_freed': sys.exit(f'{name}: A_Chase reads a freed target at session tic {d.h["tic"]}')
+            pin = d.h['tic']
         if pin is None and attacker_pin(d, prev, stale_before):
             if pins and PINS.get(name) != 'attacker_freed': sys.exit(f'{name}: a dead player reads a freed attacker at session tic {d.h["tic"]}')
             pin = d.h['tic']

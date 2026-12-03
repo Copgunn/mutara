@@ -272,8 +272,11 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP's, airborne
 /// with `MF_INFLOAT` when its target is freed, never reads it (p_mobj.c:268)
 /// and runs whole; the other Cacodemon items and the floating items, FLTCRUSH
-/// and FLTRISE among them, run whole.
-const EXPECTED: [(&str, End); 36] = [
+/// and FLTRISE among them, run whole; CHASEFRE's Baron, in its spawn state with
+/// the freed Lost Soul as its target, enters its see state after a crusher's
+/// pain and its `A_Chase` reads the soul at its `T` row's tic (p_enemy.c:704-705)
+/// and is refused there.
+const EXPECTED: [(&str, End); 37] = [
     ("SKULLPL", End::Whole),
     ("SKULLSHT", End::Whole),
     ("SKULLWAL", End::Whole),
@@ -328,6 +331,10 @@ const EXPECTED: [(&str, End); 36] = [
     ),
     ("SOULCLIP", End::Whole),
     ("SOULNEST", End::Whole),
+    (
+        "CHASEFRE",
+        End::Tic(168, SimError::FreedReadOf(FreedReadKind::ChaseTarget)),
+    ),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -405,8 +412,9 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 /// thirty variants of the items of `wire32_wad.py`, place `w32`, each
 /// differing at some capture, and one, place `w32signal`, that dies by
 /// `SIGSEGV` before a capture),
-/// and three `T` rows: SKULLFRE's first read of a freed mobj at session tic
-/// 678, FLTFREE's at session tic 1153 and SOULATK's at session tic 1025.
+/// and four `T` rows: SKULLFRE's first read of a freed mobj at session tic
+/// 678, FLTFREE's at session tic 1153, SOULATK's at session tic 1025 and
+/// CHASEFRE's at session tic 168.
 #[test]
 fn the_wire_32_golden_lists_the_items_and_the_variants() {
     let (items, variants, pins) = golden();
@@ -418,7 +426,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 14289);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 14547);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -506,7 +514,8 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         [
             ("SKULLFRE".to_owned(), 678, "stale_blast".to_owned()),
             ("FLTFREE".to_owned(), 1153, "float_freed".to_owned()),
-            ("SOULATK".to_owned(), 1025, "attacker_freed".to_owned())
+            ("SOULATK".to_owned(), 1025, "attacker_freed".to_owned()),
+            ("CHASEFRE".to_owned(), 168, "chase_freed".to_owned())
         ]
     );
 }
