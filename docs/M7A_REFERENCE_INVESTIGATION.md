@@ -1236,6 +1236,33 @@ Written on 2026-12-02 (America/Los_Angeles) at the start of pull request 3 (wire
 - *Evidence:* run, local: the 11 ignored `wire31_genuine` tests pass with the rule (every death capture of the genuine items read); Rust-only rows in `wire31_tests::a_death_event_names_the_down_state_of_the_ready_weapon_and_no_other`: equal counts read, unequal ones refused both ways, and the row that expected 0 on a special-16 death (the C gives 1) refused.
 - *Sign-off:* signed as written (owner, 2026-12-03).
 
+### Wire 32: choices taken without a ruling (Y1 onward)
+
+Each was taken by the step that met it, as the cautious reading under the rulings above; none changes a format, a frozen wire or a ruling. They await the owner's sign-off.
+
+**Y1. What the `DSIM` 48 reader checks of the Episode 2 monsters before their steps (step 1; L1's precedent).**
+- *C:* `MT_HEAD`, `MT_SKULL`, `MT_CYBORG` and `MT_HEADSHOT` are mobjinfo records at info.c:1472, 1576, 1654 and 1940; their states are reached by `nextstate` from the record's spawn, see, pain, melee, missile, death and extreme-death states (info.c:638-657, 721-736, 810-836); only the Arch-vile's `A_VileChase` enters a `raisestate` (p_enemy.c:1213). The Cacodemon and the Cyberdemon carry `MF_COUNTKILL` and the Lost Soul does not (info.c:1494, 1676, 1598), and `P_SpawnMapThing` counts it in `totalkills` (p_mobj.c:789-790). `P_DamageMobj` stores its source as the player's `attacker` (p_inter.c:874).
+- *Port:* the `DSIM` 48 reader admits the four types in those states with no field rule of their own (flags, `z`, `momz`, radius, tics are not checked for them yet), counts the placed Cacodemons and Cyberdemons in the kill bound, and admits the three monsters as the player's attacker. Steps 2 to 6 add each type's rules as its behaviour is built; the reader's looseness is listed in [STATE_FORMAT](STATE_FORMAT.md#dsim-v48--wire-32-the-episode-2-monsters).
+- *Evidence:* run, local: every one of the 5,019 captures the independent encoder writes from the genuine dumps of the 17 items is read by the `DSIM` 48 reader and refused by the `DSIM` 47 reader (`wire32_genuine_tests::the_dsim48_reader_reads_every_genuine_capture`); before the kill bound and the attacker were admitted, 2,588 were refused.
+
+**Y2. A stale reference after the zone gives the block out again (step 1; the encoder).**
+- *C:* a freed mobj's pointer keeps its address until code writes it; the writes that can store a mobj are p_inter.c:874 and 910, p_enemy.c:553 and 614 and a missile's spawn (p_mobj.c:905, 978); a monster's `target` never becomes NULL in Doom 1 play (p_inter.c:904-906 needs a source), the player's `attacker` does when the damage has no source (p_spec.c:1026-1059, p_map.c:1300). The genuine dump names whatever thinker occupies the address.
+- *Port:* the `DSIM` 48 encoder keeps wire 29's representation (the stale handle of the freed mobj) for a reference that named it, also when the dump names a later occupant of the block, until the reference is written: a mobj spawned before the free is a write; a mobj spawned after it that could be a damage source (a type with a see state) is refused by the encoder as ambiguous; any other occupant, a sector thinker or none is the same stale pointer. In `SKULLFRE` the barrel's target names five later occupants (puffs) between the soul's free and the explosion and stays the soul's stale handle throughout. The simulation keeps generational handles, so its stale handle is the same value without any rule.
+- *Evidence:* run, local: `wire32_goldens.py` projects all 17 items without an ambiguity; the `T` row `SKULLFRE,678,stale_blast` pins the first read (the explosion that kills a zombieman, as [section 2.3](#23-the-lost-soul-the-charge) reports).
+
+**Y3. The two missiles have no refusal of their own (step 1).**
+- *C:* `MT_HEADSHOT` is spawned by `A_HeadAttack` alone (p_enemy.c:966) and a monster's `MT_ROCKET` by `A_CyberAttack` alone (p_enemy.c:975).
+- *Port:* both are reachable only from a Cacodemon or a Cyberdemon, which refuse the load (`MonsterPending::Thing`), so that refusal covers them until steps 3 and 5; a separate variant would be code no input reaches.
+
+**Y4. `A_BossDeath` under episode 2 refuses until step 6 (step 1).**
+- *C:* `switch (gameepisode)`: episode 2 returns unless the map is 8 and the mobj a Cyberdemon (p_enemy.c:1636-1643) and ends the level with `G_ExitLevel` (1755) where episode 1 lowers the tag-666 floor (1729-1734).
+- *Port:* under the Episode 2 monster policy, `A_BossDeath` with an episode other than 1 is refused at its tic (`MonsterPending::BossDeath`), the state of the tic before kept; with episode 1 it runs the episode 1 rule as wire 31 does. The Baron's call on E2M8, which the C ends with no effect, is refused too, the cautious reading until step 6 builds the episode 2 rule.
+- *Evidence:* run, local: `BARONM8` equals the genuine engine for its 71 captures and is refused at session tic 70, the Baron's `S_BOSS_DIE7`.
+
+**Y5. The episode is a constructor argument, 1 or 2 (step 1).**
+- *C:* `G_InitNew` clamps the episode to 1 to 4 in retail and to 1 to 3 in registered (g_game.c:1386-1402) and stores it (1448); nothing in a level writes it (1221 is a load).
+- *Port:* `Simulation::original_player_episode2_v3_level_at` takes the episode and refuses any but 1 and 2 with `LevelStartError::Episode` before the map is read (episodes 3 and 4 are not this pull request's scope); the episode is DSIM48's `level.episode`. The genuine comparisons read the e2 demos with the episode 1 demo reader after setting the header's episode byte to 1, as wire 31's do; the episode they pass is the item's.
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.

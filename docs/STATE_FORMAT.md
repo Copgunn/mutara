@@ -2706,6 +2706,36 @@ clear it; a dead player's think returns before the update (p_user.c:258-262), so
 writer is built only by the wire 31 constructor (`Simulation::original_player_episode2_v2_level_at`, the same load path as wire 30's with the wire 31 profile). The independent encoder is `tools/reference/level_snapshot_wire31.py`. The reader is fuzzed (`wire31_dsim47`).
 DSIM1-46 bytes, encoders and fixtures are unchanged.
 
+## DSIM v48 — wire 32: the Episode 2 monsters
+
+`PlayerMonstersEpisode2V3` captures are version 48 (wire 32, in progress: the step plan is in
+[the investigation's section 10](M7A_REFERENCE_INVESTIGATION.md)). **The layout is the DSIM47 layout field for field, plus one field; nothing is removed or
+reordered.** Every other difference is a wider set of values that a DSIM47 field may hold. The independent encoder's header
+(`tools/reference/level_snapshot_wire32.py`) is the line-by-line account.
+
+| Where | DSIM47 | DSIM48 |
+| --- | --- | --- |
+| version word, byte offset 4 | 47 | 48 |
+| `profile` value | 31 | 32 |
+| `context.schema` string | `PLAYER-MONSTERS-EPISODE2-2-v1` | `PLAYER-MONSTERS-EPISODE2-3-v1` (same length) |
+| **new** `level.episode` (right after `level.map`) | absent | u8, `gameepisode` (g_game.c:1448): 1 or 2; read in play by `A_BossDeath` alone (p_enemy.c:1627, 1729) |
+| thing types and states | those of wire 31 | also `MT_HEAD`, `MT_SKULL`, `MT_CYBORG` and `MT_HEADSHOT`, each in a state its mobjinfo record reaches by `nextstate` from its spawn, see, pain, melee, missile, death and extreme-death states (not `raisestate`) |
+| `level.total_kills` bound | the counted things of wire 31 | also the placed Cacodemons and Cyberdemons (`MF_COUNTKILL`, info.c:1494, 1676; the Lost Soul has none, info.c:1598) |
+| `original_player.0.attacker` | the player or a monster of wire 31 | also one of the three monsters |
+
+Fields whose values widen without a reader rule yet (the encoder writes them already; later steps of the wire add the rules): `flags` with `MF_SKULLFLY` and `MF_INFLOAT`, a
+floater's `z` above its floor and its `momz`, the Cyberdemon's radius 40, a removed Lost Soul (pending removal, then its slot free with the next generation), `level.exit`
+from `A_BossDeath` on E2M8, and a reference that outlives the mobj it named: a `target` or the player's `attacker` holding a freed mobj is the stale handle of that
+mobj (wire 29's representation), kept also after the zone gives the block to another thinker, until the C writes the reference (the encoder's header gives the rule).
+
+**What the v48 reader (`Diagnostic::decode_episode2_v3`) checks beyond v47's:** `level.episode` is present, one byte, 1 or 2 (else `Structure`), and the rows above.
+The four new types carry no field rule of their own yet (ruling-free choice Y1 in the investigation's section 9).
+
+**Frozen-reader rule:** the v47 reader and every older one refuse 48 (`Version`), and the v48 reader refuses 47. The older readers were not changed: a DSIM47
+frame, with or without an extra `level.episode`, decodes as it does at master (probed at `3bb61d4c`). A DSIM48 writer is built only by
+`Simulation::original_player_episode2_v3_level_at`, which takes the episode (1 or 2; any other is refused, `LevelStartError::Episode`).
+DSIM1-47 bytes, encoders and fixtures are unchanged.
+
 ## Session formats of wire 29 (`DSES` 4, `DDSP` 5, `DSND` 4, demo version 4)
 
 All four are written and read by the wire 29 configuration only (`Configuration::FinaleAndMeltWire29`). **Earlier versions keep their bytes
@@ -3224,6 +3254,15 @@ Digests come from the genuine runner's dumps through the independent encoder, ne
 
 Digests come from the genuine runner's dumps through the independent encoder, never from Rust output; the state digest leaves out `map.*` and `events.*` (the same framing as wire 30's). The
 first 13 items of `wire31_state.txt` are the phase 1 items of the investigation; the rest are `wire31_wad.py`'s. Commands: [TESTING](TESTING.md#wire-31-the-episode-2-things-against-the-genuine-engine).
+
+## Wire 32 golden files
+
+| File | Schema | Rows |
+| --- | --- | --- |
+| `tests/reference/wire32_state.txt` | `DOOM-WIRE32-STATE-v1` | the wire 31 row kinds with DSIM48 digests and an episode column: `I,item,game_mode,episode,map,skill,tics,run_captures,dumps_sha256,captures,wads,map_sha256,sequence_sha256`; `C,item,capture,state_sha256`; `V,variant,item,e2_place,first_differing_capture,variant_state_sha256` (`e2_place` `session:N` for a variant seen only in the session stream, every capture equal); `T,item,refusal_tic,fact` (the session tic at which a wire 32 port must refuse: `stale_blast`, the first explosion whose source is a freed mobj) |
+
+Digests come from the genuine runner's dumps through the independent encoder, never from Rust output; the framing is wire 31's. The items are the 17 phase 1 items of the
+investigation's Lost Soul, Cacodemon, Cyberdemon and boss-death rows, all from `e2_wad.py`'s inputs.
 
 ## M6a golden files that hold state digests
 
