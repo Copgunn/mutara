@@ -813,23 +813,27 @@ fn a_death_with_the_rifle_ready_names_s_plasmadown() {
             });
             if let Some(down) = down {
                 let f = fields(&s);
-                assert_eq!(read47(&f), Ok(47), "the death capture");
                 assert_eq!(value(&f, "original_player.0.weapons.ready"), [5]);
                 let state = u16::from_le_bytes(
                     value(&f, "original_player.0.weapons.psprite.0.state")
                         .try_into()
                         .expect("u16"),
                 );
-                return (down, state);
+                return (down, state, read47(&f));
             }
         }
         panic!("no death");
     };
     let plasma = OriginalState::S_PLASMADOWN;
-    assert_eq!(died(), (plasma, plasma.ordinal()));
+    assert_eq!(died(), (plasma, plasma.ordinal(), Ok(47)));
+    // Ruling 3 of 2026-12-02: the DSIM47 reader now refuses the planted event too.
     assert_eq!(
         lines::with_fault(lines::Fault::Diedrifle, died),
-        (OriginalState::S_PISTOLDOWN, plasma.ordinal())
+        (
+            OriginalState::S_PISTOLDOWN,
+            plasma.ordinal(),
+            Err(DiagnosticError::Identity)
+        )
     );
 }
 
@@ -1310,8 +1314,9 @@ fn the_dsim47_reader_holds_the_player_projectile_and_pickup_events_of_wire_31() 
     event_rows(
         &f,
         &[
-            ("pistol lowered", lower(0, S::S_PISTOLDOWN), true, true),
-            ("rifle lowered", lower(0, S::S_PLASMADOWN), true, false),
+            // Ruling 3 of 2026-12-02: under DSIM47 a death needs a dead player (this one lives).
+            ("pistol lowered", lower(0, S::S_PISTOLDOWN), false, true),
+            ("rifle lowered", lower(0, S::S_PLASMADOWN), false, false),
             (
                 "rifle ready is not lowered",
                 lower(0, S::S_PLASMA),

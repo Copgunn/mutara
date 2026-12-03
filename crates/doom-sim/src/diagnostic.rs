@@ -1230,11 +1230,15 @@ impl<'a> Diagnostic<'a> {
                     }
                 }
                 if tag == 22 {
+                    let down = match (self.things, event.get(1)) {
+                        (true, Some(2)) => Some(self.died_down_state()?),
+                        _ => None,
+                    };
                     validate_player_event(
                         event,
                         matches!(self.version, 24..=40),
                         matches!(self.version, 27..=40),
-                        (matches!(self.version, 39 | 40), self.things),
+                        (matches!(self.version, 39 | 40), down),
                         self.slot_bound(),
                     )?;
                 }
@@ -3205,6 +3209,37 @@ impl<'a> Diagnostic<'a> {
         }
         Ok(())
     }
+    /// DSIM47: the state a `Died` event of this capture names. `P_KillMobj` sets
+    /// `PST_DEAD` (1, d_player.h:56-60), then `P_DropWeapon` sets
+    /// `weaponinfo[readyweapon].downstate` (p_inter.c:706-707, p_pspr.c:265-270,
+    /// d_items.c:53-125); a dead player's `A_Lower` keeps that weapon ready
+    /// (p_pspr.c:396-402) and `PST_REBORN` comes from a later tic's `P_DeathThink`
+    /// (p_user.c:228, 256-260), so the capture's player is dead with that weapon.
+    /// No weapons block (the port's pistol player) is the pistol's.
+    fn died_down_state(&self) -> Result<u16, DiagnosticError> {
+        use OriginalState as S;
+        const DOWN: [OriginalState; 9] = [
+            S::S_PUNCHDOWN,
+            S::S_PISTOLDOWN,
+            S::S_SGUNDOWN,
+            S::S_CHAINDOWN,
+            S::S_MISSILEDOWN,
+            S::S_PLASMADOWN,
+            S::S_BFGDOWN,
+            S::S_SAWDOWN,
+            S::S_DSGUNDOWN,
+        ];
+        if self.required("original_player.0.state")? != [1] {
+            return Err(DiagnosticError::Identity);
+        }
+        let ready = match self.required("original_player.0.weapons.present")? {
+            [1] => number::<1>(self.required("original_player.0.weapons.ready")?)?[0],
+            _ => 1,
+        };
+        DOWN.get(usize::from(ready))
+            .map(|s| s.ordinal())
+            .ok_or(DiagnosticError::Identity)
+    }
     fn validate_pistol(&self) -> Result<(), DiagnosticError> {
         let prefix = "original_player.0.pistol";
         match self.required(&format!("{prefix}.present"))? {
@@ -3715,7 +3750,7 @@ fn validate_player_event(
     event: &[u8],
     pack: bool,
     bonuses: bool,
-    (episode1, plasma): (bool, bool),
+    (episode1, down): (bool, Option<u16>),
     slots: u32,
 ) -> Result<(), DiagnosticError> {
     match event.get(1) {
@@ -3736,6 +3771,15 @@ fn validate_player_event(
                 1 => validate_handle(&event[7..19], slots),
                 _ => Err(DiagnosticError::Identity),
             }
+        }
+        // DSIM47 (`down`): the one state of the capture's ready weapon.
+        Some(2) if event.len() == 8 && down.is_some() => {
+            if i32::from_le_bytes(number(&event[2..6])?) < 0
+                || down != Some(u16::from_le_bytes([event[6], event[7]]))
+            {
+                return Err(DiagnosticError::Identity);
+            }
+            Ok(())
         }
         Some(2) if event.len() == 8 => {
             if i32::from_le_bytes(number(&event[2..6])?) < 0
@@ -3760,8 +3804,6 @@ fn validate_player_event(
                             .into_iter()
                             .flatten(),
                     )
-                    // DSIM47: the plasma rifle lowered (wire 31).
-                    .chain(plasma.then_some(OriginalState::S_PLASMADOWN))
                     .any(|s| s.ordinal() == u16::from_le_bytes([event[6], event[7]])))
             {
                 return Err(DiagnosticError::Identity);

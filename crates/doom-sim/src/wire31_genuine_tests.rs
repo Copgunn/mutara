@@ -668,7 +668,8 @@ fn the_power_faults_are_caught_at_their_variants_captures() {
 /// which sets `weaponinfo[readyweapon].downstate` (p_pspr.c:265-270),
 /// `S_PLASMADOWN` for the rifle (d_items.c:98). At the death capture, equal to
 /// the genuine one and read by the DSIM47 reader, the `Died` event names the
-/// psprite's state; with the old value planted (`diedrifle`) it does not. With
+/// psprite's state; with the old value planted (`diedrifle`) it does not, and the
+/// reader refuses that capture (ruling 3 of 2026-12-02). With
 /// the variant `plasdown` planted (the pistol's downstate) the port's weapon
 /// definition check refuses the tic of the variant's first differing capture,
 /// every capture before it equal.
@@ -684,30 +685,39 @@ fn the_rifle_death_event_names_the_genuine_psprite_state() {
         for (tic, c) in commands.iter().enumerate() {
             let none = TicCommand::default();
             s.advance([*c, none, none, none]).expect("a PLASDIE tic");
-            assert_eq!(checked(&s), it.captures[tic + 1], "capture {}", tic + 1);
             let down = s.events().iter().find_map(|e| match e {
                 Event::PlayerBody(PlayerBodyEvent::Died { weapon_down, .. }) => Some(*weapon_down),
                 _ => None,
             });
-            if let Some(down) = down {
-                let state = s
-                    .snapshot()
-                    .fields()
-                    .find(|f| f.path() == "original_player.0.weapons.psprite.0.state")
-                    .map(|f| u16::from_le_bytes(f.value().try_into().unwrap()));
-                return (tic + 1, down, state);
-            }
+            let Some(down) = down else {
+                assert_eq!(checked(&s), it.captures[tic + 1], "capture {}", tic + 1);
+                continue;
+            };
+            let snap = s.snapshot();
+            assert_eq!(digest(&snap), it.captures[tic + 1], "capture {}", tic + 1);
+            let state = snap
+                .fields()
+                .find(|f| f.path() == "original_player.0.weapons.psprite.0.state")
+                .map(|f| u16::from_le_bytes(f.value().try_into().unwrap()));
+            let read = Diagnostic::decode_episode2_v2(
+                &snap.canonical_bytes(),
+                DiagnosticLimits::default(),
+            )
+            .err();
+            return (tic + 1, down, state, read);
         }
         panic!("PLASDIE: no death");
     };
     let plasma = Some(OriginalState::S_PLASMADOWN.ordinal());
-    assert_eq!(died(), (161, OriginalState::S_PLASMADOWN, plasma));
-    let (_, down, state) = crate::lines::with_fault(crate::lines::Fault::Diedrifle, died);
+    assert_eq!(died(), (161, OriginalState::S_PLASMADOWN, plasma, None));
+    let (_, down, state, read) = crate::lines::with_fault(crate::lines::Fault::Diedrifle, died);
     assert_ne!(
         Some(down.ordinal()),
         state,
         "diedrifle: the old event value"
     );
+    // Ruling 3 of 2026-12-02: the DSIM47 reader refuses that event at the death capture.
+    assert_eq!(read, Some(DiagnosticError::Identity), "diedrifle: read");
     let (_, variants) = golden();
     let k = variants
         .iter()
