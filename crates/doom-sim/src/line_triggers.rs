@@ -140,6 +140,11 @@ pub(crate) enum Crosser {
 /// (579-583: it is in the non-player list, 528, unless the planted `plat10`
 /// fault drops it).
 pub(crate) fn clears(crosser: Crosser, special: i16) -> bool {
+    // `platkeep`: the plat line 10 keeps its special (p_spec.c:582).
+    #[cfg(test)]
+    if special == 10 && crate::floating::planted(crate::floating::Fault::Platkeep) {
+        return false;
+    }
     (crosser == Crosser::Player
         && matches!(
             special,

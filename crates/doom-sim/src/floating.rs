@@ -226,6 +226,13 @@ pub(crate) enum Fault {
     Deathturn,
     /// p_map.c:536 checks the clip's position with `MF_SKULLFLY` masked.
     Clipcheck,
+    /// p_spec.c:582 does not clear the W1 plat line 10.
+    Platkeep,
+    /// p_map.c:536-539 store the thing's own sector's heights after a slam in
+    /// the clip's check.
+    Clipheights,
+    /// p_maputl.c:529-534 read each `bnext` before the call.
+    Iterkeep,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.

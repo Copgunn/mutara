@@ -383,11 +383,26 @@ impl<'b> PlaneHost<'_, 'b> {
         let linked = crate::lifecycle::blocks_cell_index(&now)
             && (0..w).contains(&here[0])
             && (0..h).contains(&here[1]);
-        visit.truncate(k);
         let cell_of = |actor: &Actor| {
             crate::lifecycle::blocks_cell_index(actor)
                 .then(|| movement::cell(self.world, actor.position()))
         };
+        // `iterkeep`: the old cell's list goes on from the thing's old place
+        // (p_maputl.c:529-534 reading `bnext` before the call).
+        #[cfg(test)]
+        if crate::floating::planted(crate::floating::Fault::Iterkeep) {
+            let rest = visit[k..]
+                .iter()
+                .take_while(|&&e| self.access.get(e).and_then(cell_of) == Some(outer))
+                .count();
+            visit.truncate(k + rest);
+        } else {
+            visit.truncate(k);
+        }
+        #[cfg(not(test))]
+        visit.truncate(k);
+        #[cfg(test)]
+        let linked = linked && !crate::floating::planted(crate::floating::Fault::Iterkeep);
         let at = self.spatial.order.iter().position(|e| *e == id);
         if let (true, Some(at)) = (linked, at) {
             for &other in &self.spatial.order[at + 1..] {
@@ -668,6 +683,11 @@ impl PlaneHost<'_, '_> {
                 _ => continue,
             };
             break;
+        }
+        // `clipheights`: the heights of the thing's own sector (p_map.c:538-539).
+        #[cfg(test)]
+        if crate::floating::planted(crate::floating::Fault::Clipheights) {
+            last = None;
         }
         let at = match last {
             Some(Ok(_)) => None,

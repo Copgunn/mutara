@@ -266,7 +266,7 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// victim at its `T` row's tic (p_inter.c:806-809), and is refused there;
 /// SOULATK's dead player turns toward his freed attacker in `P_DeathThink` at
 /// its `T` row's tic (p_user.c:200-205) and is refused there; the other Lost
-/// Soul items, SOULCLIP's slam inside a crusher's clip among them, run whole; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
+/// Soul items, SOULCLIP's and SOULNEST's slams inside a crusher's clip among them, run whole; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
 /// session tic 70 and its `A_BossDeath` refuses there, every capture before
 /// equal; FLTFREE's Cacodemon reads its freed target in the float rule at its
 /// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP's, airborne
@@ -851,8 +851,12 @@ fn the_target_sweep_fault_is_caught_at_its_variants_capture() {
 /// Lost Soul not crunched to giblets (p_map.c:1269, SOULGIB), no turn of the
 /// dead player toward his attacker (p_user.c:200, SOULATK, which then never
 /// reads the freed soul) and the clip's position check with `MF_SKULLFLY`
-/// masked (p_map.c:536, SOULCLIP): each caught at its variant's capture, every
-/// capture read by the DSIM48 reader, and each item then runs whole.
+/// masked (p_map.c:536, SOULCLIP), and of SOULNEST: the W1 plat line its nested
+/// chase step crosses inside the clip kept (p_spec.c:582), the clip storing the
+/// soul's own sector's heights after its slam (p_map.c:536-539) and the
+/// iterator reading each `bnext` before the call (p_maputl.c:529-534): each caught at its
+/// variant's capture, every capture read by the DSIM48 reader, and each item
+/// then runs whole.
 #[test]
 #[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
 fn the_soul_item_faults_are_caught_at_their_variants_captures() {
@@ -864,5 +868,8 @@ fn the_soul_item_faults_are_caught_at_their_variants_captures() {
         (Fault::Gibskull, "gibskull", "SOULGIB"),
         (Fault::Deathturn, "deathturn", "SOULATK"),
         (Fault::Clipcheck, "clipcheck", "SOULCLIP"),
+        (Fault::Platkeep, "platkeep", "SOULNEST"),
+        (Fault::Clipheights, "clipheights", "SOULNEST"),
+        (Fault::Iterkeep, "iterkeep", "SOULNEST"),
     ]);
 }
