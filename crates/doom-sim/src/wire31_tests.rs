@@ -2192,6 +2192,13 @@ fn a_carried_start_is_checked_and_the_rifle_needs_wire_31() {
     };
     refused(rifle, CarriedField::Weapons);
     assert_eq!(rifle.validate_for(true), Ok(()));
+    // The gate is the level start's: wire 30 refuses the carried rifle, wire 31 takes it.
+    assert!(
+        level_from(false, &[], LevelStart::Carried(rifle))
+            .0
+            .is_err()
+    );
+    assert!(level_from(true, &[], LevelStart::Carried(rifle)).0.is_ok());
 }
 
 /// The player's melee reaches a monster's perception under every profile from
@@ -2247,7 +2254,14 @@ fn the_decoration_shape_is_true_for_exactly_the_27_among_all_types() {
         let d = t.descriptor();
         let states = crate::e1m1_rules::decoration_states(t);
         let acts = states.iter().any(|s| s.descriptor().action.is_some());
-        let plain = d.spawn_health == 1000 && d.flags & !allowed == 0 && !acts;
+        let hanging_flags = d.flags & !crate::original_player::MF_SOLID == crate::things::HANGING;
+        let height_ok = [52, 68, 84].contains(&(d.height >> 16));
+        // Hanging flags with another height, or a hanging height without the flags, is
+        // neither a floor nor a hanging decoration.
+        let plain = d.spawn_health == 1000
+            && d.flags & !allowed == 0
+            && !acts
+            && (hanging_flags == height_ok || d.height == 16 << 16);
         if listed.contains(&t) {
             assert!(crate::things::decoration_definition(t), "{t:?}");
         } else if !plain {
