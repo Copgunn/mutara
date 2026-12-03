@@ -57,6 +57,10 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
         mut buttons,
     } = input;
     let recoverable_refill = player.as_ref().is_some_and(|p| p.policy.has_imps());
+    // Only the Episode 2 monster policy builds a floater (info.c:1494, 1598).
+    let floaters = player
+        .as_ref()
+        .is_some_and(|p| p.policy.has_episode2_monsters());
     // A refused sector-thinker visit outside the checked transaction; the checked
     // transaction instead records it and discards the tic.
     let mut refused = None;
@@ -423,7 +427,7 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     }
                 }
                 if profile.uses_sectors() {
-                    let update = if floating::floats(&actor) {
+                    let update = if floaters && floating::floats(&actor) {
                         match float_target(&actor, |t| context.get(t).copied()) {
                             Ok(target) => floating::move_z(&mut actor, target),
                             Err(error) => {

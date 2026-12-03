@@ -1490,9 +1490,45 @@ pub(crate) const fn is_head_shot(ty: ActorTypeId) -> bool {
 /// ball (wire 32). Policy-free:
 /// each type exists only where its role admits it, and no reader of an older
 /// version consults this predicate.
+///
+/// One bit test over the five ordinals (all below 64), equal to the five
+/// comparisons, which every thinker visit makes.
 pub(crate) const fn is_missile_type(ty: ActorTypeId) -> bool {
-    is_fireball(ty) || is_rocket(ty) || is_bruiser_shot(ty) || is_plasma(ty) || is_head_shot(ty)
+    ty.0 < 64 && MISSILE_TYPES >> ty.0 & 1 != 0
 }
+const MISSILE_TYPES: u64 = {
+    let types = [
+        OriginalActorType::MT_TROOPSHOT,
+        OriginalActorType::MT_ROCKET,
+        OriginalActorType::MT_BRUISERSHOT,
+        OriginalActorType::MT_PLASMA,
+        OriginalActorType::MT_HEADSHOT,
+    ];
+    let mut mask = 0u64;
+    let mut i = 0;
+    while i < types.len() {
+        assert!(types[i].ordinal() < 64);
+        mask |= 1 << types[i].ordinal();
+        i += 1;
+    }
+    mask
+};
+// The test agrees with the five predicates on every ordinal.
+const _: () = {
+    let mut t = 0u16;
+    while t < 256 {
+        let ty = ActorTypeId(t);
+        assert!(
+            is_missile_type(ty)
+                == (is_fireball(ty)
+                    || is_rocket(ty)
+                    || is_bruiser_shot(ty)
+                    || is_plasma(ty)
+                    || is_head_shot(ty))
+        );
+        t += 1;
+    }
+};
 pub(crate) fn is_former_human(ty: ActorTypeId) -> bool {
     FORMER_HUMANS.iter().any(|t| t.ordinal() == ty.0)
 }
