@@ -1,0 +1,276 @@
+//! Wire 32 (`PlayerMonstersEpisode2V3`, DSIM48): Rust-only tests of the DSIM48
+//! writer against DSIM47 on the same play, of the constructor's episode, of the
+//! load refusal of the three monsters, and of the DSIM48 reader's own rules
+//! (`level.episode`; the monsters' types and states). No genuine engine runs here
+//! (`wire32_genuine_tests` compares with it); the map is the M4a plats room of
+//! `wire30_tests`.
+use crate::identity::{OriginalActorType, OriginalState};
+use crate::*;
+
+fn reference(path: &str) -> Vec<u8> {
+    std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../tests/reference")
+            .join(path),
+    )
+    .expect(path)
+}
+/// `wire30_tests`' texture table of the plats room.
+fn textures() -> TextureHeights {
+    let mut t = vec![
+        (*b"AASTINKY", 72),
+        (*b"STARTAN3", 128),
+        (*b"STARTAN2", 128),
+        (*b"PLAT1\0\0\0", 64),
+    ];
+    for name in lines::switch_pairs(GameMode::Registered).flatten() {
+        let mut n = [0; 8];
+        n[..name.len()].copy_from_slice(name);
+        t.push((n, 128));
+    }
+    t
+}
+/// The plats room with `extra` THINGS records (x, y, angle, type, options)
+/// appended to its lump.
+fn map(extra: &[[i16; 5]]) -> doom_map::Map {
+    let bytes = reference("m4a_wads/plats.wad");
+    let u32at = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    let (count, directory) = (u32at(4), u32at(8));
+    let mut out = bytes[..12].to_vec();
+    let mut entries = Vec::new();
+    for i in 0..count {
+        let at = directory + 16 * i;
+        let offset = out.len();
+        out.extend_from_slice(&bytes[u32at(at)..u32at(at) + u32at(at + 4)]);
+        if &bytes[at + 8..at + 16] == b"THINGS\0\0" {
+            out.extend(extra.iter().flatten().flat_map(|v| v.to_le_bytes()));
+        }
+        entries.extend((offset as u32).to_le_bytes());
+        entries.extend(((out.len() - offset) as u32).to_le_bytes());
+        entries.extend_from_slice(&bytes[at + 8..at + 16]);
+    }
+    let directory = out.len() as u32;
+    out[8..12].copy_from_slice(&directory.to_le_bytes());
+    out.extend(entries);
+    let wad = doom_wad::Wad::parse(&out, doom_wad::Limits::default()).expect("wad");
+    doom_map::Map::from_wad(&wad, "E1M1", doom_map::MapLimits::default()).expect("map")
+}
+/// The plats room (with `extra` things) under the Episode 2 things policy
+/// (`episode` `None`) or the monster policy with `episode`, and PLATS1's
+/// commands.
+fn level(
+    episode: Option<u8>,
+    extra: &[[i16; 5]],
+) -> (Result<Simulation, LevelStartError>, Vec<TicCommand>) {
+    let lmp = reference("m4a_scripts/PLATS1.lmp");
+    let (h, d) = demo::parse_demo_episode1_v4(&lmp, 1).expect("PLATS1");
+    let skill = [Skill::Baby, Skill::Easy, Skill::Medium, Skill::Hard][usize::from(h.skill)];
+    let (m, ctx) = (map(extra), MapContextOptions::default());
+    let s = match episode {
+        None => Simulation::original_player_episode2_v2_level_at(
+            m,
+            1,
+            skill,
+            h.parameters,
+            textures(),
+            GameMode::Registered,
+            ctx,
+            LevelStart::NewGame,
+            0,
+        ),
+        Some(e) => Simulation::original_player_episode2_v3_level_at(
+            m,
+            e,
+            1,
+            skill,
+            h.parameters,
+            textures(),
+            GameMode::Registered,
+            ctx,
+            LevelStart::NewGame,
+            0,
+        ),
+    };
+    (s, d.commands)
+}
+
+type Fields = Vec<(String, Vec<u8>)>;
+fn fields(s: &Simulation) -> Fields {
+    s.snapshot()
+        .fields()
+        .map(|f| (f.path().to_owned(), f.value().to_vec()))
+        .collect()
+}
+fn encode(version: u32, fields: &[(String, Vec<u8>)]) -> Vec<u8> {
+    let mut out = b"DSIM".to_vec();
+    out.extend(version.to_le_bytes());
+    out.extend((fields.len() as u64).to_le_bytes());
+    for (path, value) in fields {
+        out.extend((path.len() as u32).to_le_bytes());
+        out.extend(path.as_bytes());
+        out.extend((value.len() as u64).to_le_bytes());
+        out.extend(value);
+    }
+    out
+}
+fn read48(fields: &[(String, Vec<u8>)]) -> Result<u32, DiagnosticError> {
+    Diagnostic::decode_episode2_v3(&encode(48, fields), DiagnosticLimits::default())
+        .map(|d| d.version())
+}
+/// `f` with the field `path` set to `value`.
+fn with(f: &Fields, path: &str, value: Vec<u8>) -> Fields {
+    let mut g = f.clone();
+    g.iter_mut().find(|(p, _)| p == path).expect(path).1 = value;
+    g
+}
+const EPISODE: &str = "level.episode";
+
+/// DSIM48 on PLATS1, under either admitted episode, is DSIM47 of the same play
+/// with profile 32, the `PLAYER-MONSTERS-EPISODE2-3-v1` context and
+/// `level.episode` (the constructor's episode) right after `level.map`; the
+/// DSIM48 reader reads every capture.
+#[test]
+fn dsim48_is_dsim47_with_the_episode() {
+    for episode in [1, 2] {
+        let ((s47, commands), (s48, _)) = (level(None, &[]), level(Some(episode), &[]));
+        let (mut s47, mut s48) = (s47.expect("DSIM47 loads"), s48.expect("DSIM48 loads"));
+        let none = TicCommand::default();
+        let mut captures = 0;
+        for c in std::iter::once(None).chain(commands.iter().map(Some)) {
+            if let Some(c) = c {
+                s47.advance([*c, none, none, none]).expect("a DSIM47 tic");
+                s48.advance([*c, none, none, none]).expect("a DSIM48 tic");
+            }
+            let (f47, f48) = (fields(&s47), fields(&s48));
+            assert_eq!(s48.snapshot().version(), 48);
+            assert_eq!(read48(&f48), Ok(48), "tic {}", s48.tic());
+            let mut rest = Vec::new();
+            for (i, (p, v)) in f48.iter().enumerate() {
+                match p.as_str() {
+                    "profile" => {
+                        assert_eq!(v, &32_u32.to_le_bytes());
+                        rest.push((p.clone(), 31_u32.to_le_bytes().to_vec()));
+                    }
+                    "context.schema" => {
+                        assert_eq!(v, PLAYER_EPISODE2_V3_CONTEXT_SCHEMA);
+                        rest.push((p.clone(), PLAYER_EPISODE2_V2_CONTEXT_SCHEMA.to_vec()));
+                    }
+                    EPISODE => {
+                        assert_eq!(
+                            (f48[i - 1].0.as_str(), &v[..]),
+                            ("level.map", &[episode][..])
+                        );
+                    }
+                    _ => rest.push((p.clone(), v.clone())),
+                }
+            }
+            assert_eq!(rest, f47, "tic {}", s48.tic());
+            captures += 1;
+        }
+        assert_eq!(captures, commands.len() + 1);
+    }
+}
+
+/// The constructor admits episodes 1 and 2 (`gameepisode`, g_game.c:1448) and
+/// refuses any other with `LevelStartError::Episode`, before the map is read.
+#[test]
+fn the_constructor_admits_episodes_1_and_2() {
+    for episode in [1, 2] {
+        assert!(level(Some(episode), &[]).0.is_ok(), "{episode}");
+    }
+    for episode in [0, 3, 4, 5, 255] {
+        assert_eq!(
+            level(Some(episode), &[]).0.err(),
+            Some(LevelStartError::Episode(episode))
+        );
+        // Refused first: a monster on the map does not change the refusal.
+        assert_eq!(
+            level(Some(episode), &[[64, 0, 0, 3005, 7]]).0.err(),
+            Some(LevelStartError::Episode(episode))
+        );
+    }
+}
+
+/// Each of the three monsters (3005 the Cacodemon, 3006 the Lost Soul, 16 the
+/// Cyberdemon) refuses the load under the monster policy with
+/// `MonsterPending::Thing`, the first in lump order; one filtered out by its
+/// skill bits (p_mobj.c:743-751) does not. The Episode 2 things policy refuses
+/// each as before (`MapSpawnError::UnsupportedType`).
+#[test]
+fn the_three_monsters_refuse_the_load_until_built() {
+    let refusal = |episode: Option<u8>, extra: &[[i16; 5]]| match level(episode, extra).0 {
+        Ok(_) => None,
+        Err(LevelStartError::Setup(e)) => Some(e),
+        Err(e) => panic!("{e:?}"),
+    };
+    let at = |kind: i16, options: i16| [64, 0, 0, kind, options];
+    for kind in [3005, 3006, 16] {
+        assert_eq!(
+            refusal(Some(2), &[at(kind, 7)]),
+            Some(SimError::MonsterPending(MonsterPending::Thing(kind))),
+            "{kind}"
+        );
+        assert_eq!(
+            refusal(None, &[at(kind, 7)]),
+            Some(SimError::MapSpawn(MapSpawnError::UnsupportedType(kind))),
+            "{kind}"
+        );
+        assert_eq!(refusal(Some(1), &[at(kind, 16)]), None, "{kind}");
+    }
+    assert_eq!(
+        refusal(Some(2), &[at(16, 7), at(3005, 7)]),
+        Some(SimError::MonsterPending(MonsterPending::Thing(16)))
+    );
+    // Another type outside the policy keeps its refusal (7: the Spider
+    // Mastermind, info.c MT_SPIDER).
+    assert_eq!(
+        refusal(Some(2), &[at(7, 7)]),
+        Some(SimError::MapSpawn(MapSpawnError::UnsupportedType(7)))
+    );
+}
+
+/// The DSIM48 reader's `level.episode`: present, one byte, 1 or 2.
+#[test]
+fn the_dsim48_reader_holds_the_episode() {
+    let f = fields(&level(Some(2), &[]).0.expect("DSIM48 loads"));
+    assert_eq!(read48(&f), Ok(48));
+    assert_eq!(read48(&with(&f, EPISODE, vec![1])), Ok(48));
+    for bad in [vec![0], vec![3], vec![4], vec![2, 0], vec![]] {
+        assert!(read48(&with(&f, EPISODE, bad.clone())).is_err(), "{bad:?}");
+    }
+    let missing: Fields = f.iter().filter(|(p, _)| p != EPISODE).cloned().collect();
+    assert!(read48(&missing).is_err());
+}
+
+/// The DSIM48 reader admits the three monsters and the Cacodemon's missile in
+/// the states their mobjinfo records reach, and refuses another type's state
+/// and the Cacodemon's `raisestate` chain (entered only by the Arch-vile,
+/// p_enemy.c:1213); the DSIM47 rules are unchanged for every other type.
+#[test]
+fn the_dsim48_reader_admits_the_monsters_in_their_states() {
+    use crate::episode2_monsters::reader_admits;
+    let ok = |t: OriginalActorType, s: OriginalState| reader_admits(t.ordinal(), Some(s.ordinal()));
+    for (t, s) in [
+        (OriginalActorType::MT_HEAD, OriginalState::S_HEAD_STND),
+        (OriginalActorType::MT_HEAD, OriginalState::S_HEAD_DIE6),
+        (OriginalActorType::MT_SKULL, OriginalState::S_SKULL_ATK4),
+        (OriginalActorType::MT_SKULL, OriginalState::S_SKULL_DIE6),
+        (OriginalActorType::MT_CYBORG, OriginalState::S_CYBER_DIE10),
+        (OriginalActorType::MT_HEADSHOT, OriginalState::S_RBALL1),
+        (OriginalActorType::MT_HEADSHOT, OriginalState::S_RBALLX3),
+    ] {
+        assert!(ok(t, s), "{t:?} {s:?}");
+    }
+    for (t, s) in [
+        (OriginalActorType::MT_HEAD, OriginalState::S_HEAD_RAISE1),
+        (OriginalActorType::MT_HEAD, OriginalState::S_SKULL_STND),
+        (OriginalActorType::MT_CYBORG, OriginalState::S_HEAD_STND),
+        (OriginalActorType::MT_HEADSHOT, OriginalState::S_ROCKET),
+        (OriginalActorType::MT_TROOP, OriginalState::S_TROO_STND),
+        (OriginalActorType::MT_SPIDER, OriginalState::S_SPID_STND),
+    ] {
+        assert!(!ok(t, s), "{t:?} {s:?}");
+    }
+    assert!(reader_admits(OriginalActorType::MT_SKULL.ordinal(), None));
+    assert!(!reader_admits(OriginalActorType::MT_SPIDER.ordinal(), None));
+}

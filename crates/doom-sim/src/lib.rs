@@ -1784,3 +1784,9 @@ mod wire30_tests;
 mod wire31_genuine_tests;
 #[cfg(test)]
 mod wire31_tests;
+#[cfg(test)]
+mod wire32_genuine_tests;
+#[cfg(test)]
+mod wire32_reader_boundary_tests;
+#[cfg(test)]
+mod wire32_tests;
