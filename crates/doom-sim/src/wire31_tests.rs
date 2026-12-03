@@ -2007,3 +2007,148 @@ fn the_load_fit_exemption_is_for_decorations_and_monsters_in_sectors_with_a_floo
         assert_eq!(load(thing, ceiling), loads, "{what}");
     }
 }
+
+/// Each capability predicate of `OriginalExecutionProfile` starts at the wire its comment names
+/// and every later profile keeps it (a strict superset, original_registry.rs:12-): teleport,
+/// baron, boss death, hard skill and the bite on a lunging body from wire 24
+/// (`PlayerMonstersEpisode1V2`), the wrapping intercept from wire 27 (`V5`), easy skills and the
+/// monster escape witness from wire 28 (`V6`), the map scale from `PlayerMonstersMapScaleV1`,
+/// the player's body, weapons and commands from the profiles that introduce them. Pins the
+/// whole-function mutants of those predicates (original_registry.rs:345-937); the registry's
+/// own accessors are `pub(crate)` and nothing public asks a profile what it admits.
+#[test]
+fn the_capability_predicates_start_where_their_profile_does_and_keep_going() {
+    use crate::original_registry::OriginalExecutionProfile as P;
+    let order = [
+        P::DemonNormalV1,
+        P::PlayerBodyLifecycleV1,
+        P::PlayerBodyKnockbackV1,
+        P::PlayerCommandMovementV1,
+        P::PlayerDemonAcquisitionV1,
+        P::PlayerDemonMeleeV1,
+        P::PlayerDemonPistolV1,
+        P::PlayerDemonWeaponsV1,
+        P::PlayerDemonPickupsV1,
+        P::PlayerDemonArmorV1,
+        P::PlayerDemonBonusesV1,
+        P::PlayerMonstersV1,
+        P::PlayerMonstersImpV1,
+        P::PlayerMonstersMapScaleV1,
+        P::PlayerMonstersHeightsV1,
+        P::PlayerMonstersDiagonalV1,
+        P::PlayerMonstersRealMapV1,
+        P::PlayerMonstersSpecialsV1,
+        P::PlayerMonstersMoversV1,
+        P::PlayerMonstersE1M1V1,
+        P::PlayerMonstersBarrelsV1,
+        P::PlayerMonstersLevelV1,
+        P::PlayerMonstersEpisode1V1,
+        P::PlayerMonstersEpisode1V2,
+        P::PlayerMonstersEpisode1V3,
+        P::PlayerMonstersEpisode1V4,
+        P::PlayerMonstersEpisode1V5,
+        P::PlayerMonstersEpisode1V6,
+        P::PlayerMonstersEpisode1V7,
+        P::PlayerMonstersEpisode2V1,
+        P::PlayerMonstersEpisode2V2,
+    ];
+    let first = |p: P| order.iter().position(|q| *q == p).unwrap();
+    type Predicate = fn(P) -> bool;
+    let rows: [(&str, Predicate, P); 12] = [
+        ("has_teleport", P::has_teleport, P::PlayerMonstersEpisode1V2),
+        ("has_baron", P::has_baron, P::PlayerMonstersEpisode1V2),
+        (
+            "has_boss_death",
+            P::has_boss_death,
+            P::PlayerMonstersEpisode1V2,
+        ),
+        (
+            "has_hard_skill",
+            P::has_hard_skill,
+            P::PlayerMonstersEpisode1V2,
+        ),
+        (
+            "has_bite_on_lunging_body",
+            P::has_bite_on_lunging_body,
+            P::PlayerMonstersEpisode1V2,
+        ),
+        (
+            "has_wrapping_intercept",
+            P::has_wrapping_intercept,
+            P::PlayerMonstersEpisode1V5,
+        ),
+        (
+            "has_easy_skills",
+            P::has_easy_skills,
+            P::PlayerMonstersEpisode1V6,
+        ),
+        (
+            "has_monster_escape_witness",
+            P::has_monster_escape_witness,
+            P::PlayerMonstersEpisode1V6,
+        ),
+        (
+            "has_map_scale",
+            P::has_map_scale,
+            P::PlayerMonstersMapScaleV1,
+        ),
+        (
+            "has_player_body",
+            P::has_player_body,
+            P::PlayerBodyLifecycleV1,
+        ),
+        (
+            "has_player_weapons",
+            P::has_player_weapons,
+            P::PlayerDemonPistolV1,
+        ),
+        (
+            "has_player_commands",
+            P::has_player_commands,
+            P::PlayerCommandMovementV1,
+        ),
+    ];
+    for (name, predicate, since) in rows {
+        for (i, p) in order.iter().enumerate() {
+            assert_eq!(predicate(*p), i >= first(since), "{name} at {p:?}");
+        }
+    }
+}
+
+/// The role check of an actor type per profile (`original_registry::require_role_for`): wire 31
+/// admits the plasma ball (info.c:1992-2016) and the 27 decorations (investigation §3.7) that
+/// wire 30 refuses, and still refuses the types of wire 32 (the Cacodemon, the Lost Soul, the
+/// Cyberdemon: not in this pull request's scope). Pins the two arms added for wire 31
+/// (original_registry.rs:1690-1706). The function is `pub(crate)`; the simulation reaches it at
+/// spawn and at registry validation, where a refusal is not told apart from other load errors.
+#[test]
+fn wire_31_admits_the_plasma_ball_and_the_decorations_and_wire_30_does_not() {
+    use crate::original_registry::{OriginalExecutionProfile as P, require_role_for};
+    let role = |p: P, t: OriginalActorType| require_role_for(p, ActorTypeId(t.ordinal())).is_ok();
+    let (v30, v31) = (P::PlayerMonstersEpisode2V1, P::PlayerMonstersEpisode2V2);
+    assert!(!role(v30, OriginalActorType::MT_PLASMA));
+    assert!(role(v31, OriginalActorType::MT_PLASMA));
+    for n in &crate::things::WIRE31_THINGS[8..] {
+        let t = OriginalActorType::all()
+            .find(|t| t.descriptor().doomed_number == i32::from(*n))
+            .expect("a type");
+        assert!(!role(v30, t), "thing {n} under wire 30");
+        assert!(role(v31, t), "thing {n} under wire 31");
+    }
+    for name in ["MT_HEAD", "MT_SKULL", "MT_CYBORG"] {
+        let t = OriginalActorType::from_name(name).expect(name);
+        assert!(!role(v30, t) && !role(v31, t), "{name}");
+    }
+}
+
+/// `OriginalExecutionRegistry::admit` validates every source and context record before it
+/// accepts externally built data (its comment): the wire 31 package's own registry is
+/// admitted under wire 31, a registry that is not the original's is refused under it. Pins
+/// `OriginalExecutionRegistry::validate` (original_registry.rs:1524) for the wire 31 profile.
+#[test]
+fn admit_validates_the_registry_under_wire_31() {
+    use crate::original_registry::{OriginalExecutionProfile as P, OriginalExecutionRegistry as R};
+    let own = R::new(P::PlayerMonstersEpisode2V2).expect("the wire 31 package");
+    assert!(R::admit(own.registry().clone(), P::PlayerMonstersEpisode2V2).is_ok());
+    assert!(R::admit(ActorRegistry::vanilla(), P::PlayerMonstersEpisode2V2).is_err());
+}
