@@ -25,7 +25,7 @@ DSIM47 layout of level_snapshot_wire31.py (imported read-only, never edited) wit
     (info.c:1671);
   - a removed Lost Soul (its S_NULL death state, info.c:736, P_RemoveMobj from P_SetMobjState, p_mobj.c:62-66):
     pending removal until P_RunThinkers frees it (p_tick.c:101-113), then its slot free with the next generation;
-  - `level.exit` raised by A_BossDeath's G_ExitLevel on E2M8 (p_enemy.c:1755; g_game.c:999-1006);
+  - `level.exit` raised by A_BossDeath's G_ExitLevel on E2M8 (p_enemy.c:1755; g_game.c:1002-1006);
   - a reference that outlives the mobj it names: a monster's `target` (p_inter.c:904-911), the player's `attacker`
     (p_inter.c:874), a barrel's `target`, a missile's `target`, written as the stale handle of the freed mobj
     (wire 29's representation, level_snapshot_wire29.py `stale`).
