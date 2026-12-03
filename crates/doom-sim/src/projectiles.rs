@@ -215,6 +215,14 @@ fn try_move<W: MissileWorld>(w: &mut W, id: ActorId, target: [Fixed; 2]) -> (boo
     if let Some(victim) = hit {
         let life = w.missile(id).life.unwrap();
         let damage = w.definition(life.actor_type).damage();
+        #[cfg(test)]
+        let damage = if original_registry::is_plasma(life.actor_type)
+            && crate::lines::planted(crate::lines::Fault::Plasdmg)
+        {
+            4
+        } else {
+            damage
+        };
         let draw = observed_draw(w, DRAW_CONTACT);
         w.strike(DamageRequest {
             target: victim,
@@ -459,6 +467,11 @@ fn missile_contact(
                 if life.flags & MF_SOLID == 0 {
                     return true;
                 }
+                // `misspass`: every unshootable thing passed (p_map.c:319).
+                #[cfg(test)]
+                if crate::lines::planted(crate::lines::Fault::Misspass) {
+                    return true;
+                }
             } else {
                 damage = Some(candidate)
             }
@@ -680,8 +693,11 @@ pub(crate) fn launch_player_missile(
     source: ActorId,
     ty: ActorTypeId,
 ) -> Result<(), SimError> {
-    if !original_registry::is_rocket(ty)
-        || !h.player.as_deref().is_some_and(|p| p.policy.has_episode1())
+    // The rocket (Episode 1 policy) or wire 31's plasma ball (`A_FirePlasma`,
+    // p_pspr.c:588).
+    let policy = h.player.as_deref().map(|p| p.policy);
+    if !(original_registry::is_rocket(ty) && policy.is_some_and(|p| p.has_episode1())
+        || original_registry::is_plasma(ty) && policy.is_some_and(|p| p.has_things()))
     {
         return Err(ProjectileError::UnsupportedType.into());
     }

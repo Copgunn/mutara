@@ -1128,7 +1128,17 @@ impl<A: ActorAccess> LifeHost<'_, A> {
         let old = *self.access.get(id).unwrap();
         let life = old.life.unwrap();
         let info = self.registry.actor_type(life.actor_type).unwrap().clone();
-        if let Some(inflictor) = request.inflictor.filter(|_| plan.thrust) {
+        // Wire 31: `damage < 1000 && invulnerability` (p_inter.c:847-852), read
+        // after the thrust and its fall-forward draw (806-832).
+        let invulnerable = self
+            .player
+            .as_deref()
+            .is_some_and(|p| p.mo == Some(id) && crate::things::invulnerable(p, plan.amount));
+        let thrust = plan.thrust;
+        #[cfg(test)]
+        let thrust =
+            thrust && !(invulnerable && crate::lines::planted(crate::lines::Fault::Invthrust));
+        if let Some(inflictor) = request.inflictor.filter(|_| thrust) {
             let origin = *self.access.get(inflictor).unwrap();
             let delta = [
                 old.position()[0] - origin.position()[0],
@@ -1161,6 +1171,13 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                 thrust,
                 momentum,
             });
+        }
+        if invulnerable {
+            // No armour, health, `attacker`, `damagecount` or pain draw follows.
+            result.health = [health[0]; 2];
+            result.killed = false;
+            result.extreme = false;
+            return result;
         }
         let effective = plan.armor.map_or(plan.amount, |a| a.effective);
         if let Some(armor) = plan.armor {
@@ -1231,19 +1248,31 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                     }
                     a.solidity = Solidity::NonSolid;
                 }
+                // P_DropWeapon: weaponinfo[readyweapon].downstate (p_pspr.c:265-270,
+                // d_items.c); the plasma rifle is ready under wire 31 alone.
+                let things = p.policy.has_things();
+                let weapon_down = p.weapon.and_then(|w| w.pack()).map_or(
+                    identity::OriginalState::S_PISTOLDOWN,
+                    |w| match w.ready {
+                        Weapon::Fist => identity::OriginalState::S_PUNCHDOWN,
+                        Weapon::Shotgun => identity::OriginalState::S_SGUNDOWN,
+                        Weapon::Chaingun => identity::OriginalState::S_CHAINDOWN,
+                        Weapon::Rocket => identity::OriginalState::S_MISSILEDOWN,
+                        Weapon::Chainsaw => identity::OriginalState::S_SAWDOWN,
+                        Weapon::Plasma if things => identity::OriginalState::S_PLASMADOWN,
+                        _ => identity::OriginalState::S_PISTOLDOWN,
+                    },
+                );
+                #[cfg(test)]
+                let weapon_down = match crate::lines::planted(crate::lines::Fault::Diedrifle) {
+                    true if weapon_down == identity::OriginalState::S_PLASMADOWN => {
+                        identity::OriginalState::S_PISTOLDOWN
+                    }
+                    _ => weapon_down,
+                };
                 self.events.push(Event::PlayerBody(PlayerBodyEvent::Died {
                     frags: p.frags,
-                    weapon_down: p.weapon.and_then(|w| w.pack()).map_or(
-                        identity::OriginalState::S_PISTOLDOWN,
-                        |w| match w.ready {
-                            Weapon::Fist => identity::OriginalState::S_PUNCHDOWN,
-                            Weapon::Shotgun => identity::OriginalState::S_SGUNDOWN,
-                            Weapon::Chaingun => identity::OriginalState::S_CHAINDOWN,
-                            Weapon::Rocket => identity::OriginalState::S_MISSILEDOWN,
-                            Weapon::Chainsaw => identity::OriginalState::S_SAWDOWN,
-                            _ => identity::OriginalState::S_PISTOLDOWN,
-                        },
-                    ),
+                    weapon_down,
                 }));
             }
             if self.player.as_ref().is_some_and(|p| p.mo == Some(id)) {

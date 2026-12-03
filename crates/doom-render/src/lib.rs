@@ -48,6 +48,8 @@ mod test_support;
 pub mod v_video;
 pub mod view;
 pub mod wi_stuff;
+#[cfg(test)]
+mod wire31_frames_tests;
 
 pub use d_display::session::finale_melt::{
     MeltFault, MeltProgress, MeltStep, SessionDisplayStateV4, SessionStateRefusal,
@@ -328,6 +330,12 @@ impl Level {
         if episode != 1 {
             return Err(ResourceError::SkyEpisode(episode));
         }
+        Self::load_episode2(res, map)
+    }
+
+    /// [`Self::load`] for an Episode 2 map under wire 31 (its frame comparisons; the session's
+    /// episode is pull request 5's), after [`Resources::select_episode2_sky`].
+    pub fn load_episode2(res: &Resources, map: &doom_map::Map) -> Result<Self, ResourceError> {
         let mut side_textures = Vec::with_capacity(map.sidedefs().len());
         for s in map.sidedefs() {
             // doom-map keeps the lump order upper, lower, middle (p_setup.c:438-440).

@@ -7,6 +7,8 @@ use crate::r_main::{
 };
 use crate::r_segs::LIGHTSEGSHIFT;
 use crate::r_sky::{ANGLETOSKYSHIFT, SKYTEXTUREMID};
+#[cfg(test)]
+use crate::wire31_frames_tests::{Fault, planted};
 use crate::{Feature, FrameContext, RenderRefusal};
 
 /// `MAXVISPLANES` (r_plane.c:52); exceeding it is the `VisplaneOverflow` refusal (decision R3).
@@ -340,6 +342,14 @@ impl FrameContext<'_> {
                 // Sky flat (r_plane.c:396-420): colour map 0, unaffected by light and by the
                 // fixed colour maps.
                 let iscale = self.view.pspriteiscale >> self.view.detailshift;
+                let sky_map = 0;
+                // `invsky`: the fixed colour map (r_plane.c:404).
+                #[cfg(test)]
+                let sky_map = if planted(Fault::InvSky) {
+                    self.frame.fixedcolormap as u8
+                } else {
+                    sky_map
+                };
                 for x in minx..=maxx {
                     let pl = &self.planes.visplanes[i];
                     let yl = i32::from(pl.top(x)?);
@@ -356,7 +366,7 @@ impl FrameContext<'_> {
                             yh,
                             iscale,
                             texturemid: SKYTEXTUREMID,
-                            colormap: 0,
+                            colormap: sky_map,
                             source: res.get_column(res.skytexture, angle),
                             origin: res.skytexture as u32 + 1,
                             feature: Feature::Sky { visplane: i as u16 },

@@ -244,6 +244,7 @@ impl<A: ActorAccess> weapons::Host for Host<'_, '_, A> {
                 && matches!(weapon, Weapon::Fist | Weapon::Shotgun | Weapon::Chaingun))
             || (policy.is_some_and(|p| p.has_episode1())
                 && matches!(weapon, Weapon::Rocket | Weapon::Chainsaw))
+            || (policy.is_some_and(|p| p.has_things()) && weapon == Weapon::Plasma)
         {
             Ok(())
         } else {
@@ -271,6 +272,12 @@ impl<A: ActorAccess> weapons::Host for Host<'_, '_, A> {
             }
             _ => false,
         }
+    }
+    fn flash_draw(&mut self) -> Result<u8, SimError> {
+        self.admit_weapon(Weapon::Plasma)?;
+        let value = self.life.rng.p_random();
+        self.event(WeaponEvent::Random { kind: 0, value });
+        Ok(value)
     }
     fn motion(&mut self, _command: TicCommand) -> Result<(), SimError> {
         // Canonical commands already ran in the one authoritative player stage.
@@ -370,7 +377,6 @@ pub(crate) fn run<A: ActorAccess>(
         return Err(PlayerBodyError::Profile.into());
     }
     let id = player.mo.ok_or(PlayerBodyError::Binding)?;
-    let episode1 = player.policy.has_episode1();
     let policy = player.policy;
     let actor = host.access.get(id).ok_or(WeaponError::Reference)?;
     if actor.life().is_none_or(|l| {
@@ -428,7 +434,7 @@ pub(crate) fn run<A: ActorAccess>(
     if dropped {
         return Err(PlayerBodyError::Invariant.into());
     }
-    let result = state.with_adapter_result(result, id, episode1)?;
+    let result = state.with_adapter_result(result, id, policy)?;
     result.validate_for_policy(policy)?;
     host.player
         .as_deref_mut()
@@ -519,7 +525,22 @@ fn fire_current(
                 .push(Event::Weapon(WeaponEvent::Random { kind, value }));
             value
         };
-        let (angle, damage) = weapons::punch_shot(angle, &mut random);
+        let (angle, mut damage) = weapons::punch_shot(angle, &mut random);
+        // p_pspr.c:478-479: berserk multiplies the punch by 10 (wire 31 alone
+        // gives strength).
+        if host
+            .player
+            .as_deref()
+            .and_then(|p| p.powers)
+            .is_some_and(|p| p.powers[crate::world_pickups::POWER_STRENGTH] != 0)
+        {
+            damage *= 10;
+            // `berserkx`: x2 (p_pspr.c:479).
+            #[cfg(test)]
+            if crate::lines::planted(crate::lines::Fault::Berserkx) {
+                damage = damage / 10 * 2;
+            }
+        }
         let slope = aim_current(host, id, angle, MELEE_UNITS)?;
         return line_current(
             host,
@@ -534,12 +555,13 @@ fn fire_current(
     if weapon == Weapon::Chainsaw {
         return saw(host, id, angle);
     }
-    if weapon == Weapon::Rocket {
-        return projectiles::launch_player_missile(
-            host,
-            id,
-            ActorTypeId(OriginalActorType::MT_ROCKET.ordinal()),
-        );
+    if matches!(weapon, Weapon::Rocket | Weapon::Plasma) {
+        let ty = if weapon == Weapon::Rocket {
+            OriginalActorType::MT_ROCKET
+        } else {
+            OriginalActorType::MT_PLASMA
+        };
+        return projectiles::launch_player_missile(host, id, ActorTypeId(ty.ordinal()));
     }
     if !matches!(weapon, Weapon::Pistol | Weapon::Shotgun | Weapon::Chaingun) {
         return Err(WeaponError::UnsupportedWeapon.into());

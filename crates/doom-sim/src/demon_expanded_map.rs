@@ -1013,6 +1013,22 @@ impl Simulation {
             plan.secret_exit |= used.secret;
             crate::episode1::powers_tick(plan.player.as_mut(), &mut plan.actors, think_live)?;
             world_pickups::bonus_tick(plan.player.as_mut(), think_live)?;
+            // Wire 31: `P_PlayerThink`'s colormap, after the counters.
+            if self.world.episode2_lines && think_live {
+                crate::things::colormap_tick(plan.player.as_mut());
+            }
+            // `deadcmap`: the colour map of a dead think (p_user.c:258-262 skipped).
+            #[cfg(test)]
+            if !think_live && crate::lines::planted(crate::lines::Fault::Deadcmap) {
+                crate::things::colormap_tick(plan.player.as_mut());
+            }
+            // `deadmap`: a dead player's colour map cleared (p_user.c:187).
+            #[cfg(test)]
+            if !think_live && crate::lines::planted(crate::lines::Fault::Deadmap) {
+                if let Some(p) = plan.player.as_mut() {
+                    p.fixed_colormap = 0;
+                }
+            }
             plan.events.push(Event::Phase(Phase::Thinkers));
         } else {
             plan.events

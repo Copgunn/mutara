@@ -29,6 +29,13 @@ pub struct Message {
 /// d_englsh.h:312).
 pub fn message_text(m: PickupMessage) -> Option<Message> {
     use PickupMessage as P;
+    // `msgcell`: the cell pack shows `GOTCELL` (p_inter.c:574).
+    #[cfg(test)]
+    if m == P::CellBox
+        && crate::wire31_frames_tests::planted(crate::wire31_frames_tests::Fault::MsgCell)
+    {
+        return message_text(P::Cell);
+    }
     let (code, text) = match m {
         P::None => return None,
         P::Clip => (22, "Picked up a clip."),
@@ -61,6 +68,16 @@ pub fn message_text(m: PickupMessage) -> Option<Message> {
         P::YellowKeyNeeded => (39, "You need a yellow key to open this door"),
         P::RedKeyNeeded => (40, "You need a red key to open this door"),
         P::Turbo => (41, "Green:  is turbo!"),
+        // Wire 31: the texts of d_englsh.h:92-97, 108-109 and 118, set at p_inter.c:447, 455,
+        // 463, 491, 498, 568, 574 and 633.
+        P::Plasma => (35, "You got the plasma gun!"),
+        P::Cell => (26, "Picked up an energy cell."),
+        P::CellBox => (27, "Picked up an energy cell pack."),
+        P::BlueSkull => (12, "Picked up a blue skull key."),
+        P::YellowSkull => (13, "Picked up a yellow skull key."),
+        P::RedSkull => (14, "Picked up a red skull key."),
+        P::Invulnerability => (15, "Invulnerability!"),
+        P::Berserk => (16, "Berserk!"),
     };
     Some(Message { code, text })
 }

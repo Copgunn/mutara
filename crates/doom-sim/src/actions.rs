@@ -46,6 +46,7 @@ original_actions! {
     Explode = "A_Explode",
     Saw = "A_Saw",
     FireMissile = "A_FireMissile",
+    FirePlasma = "A_FirePlasma",
     GunFlash = "A_GunFlash",
     BruisAttack = "A_BruisAttack",
     BossDeath = "A_BossDeath",

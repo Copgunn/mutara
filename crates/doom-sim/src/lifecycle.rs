@@ -942,10 +942,11 @@ impl ActorRegistry {
     ) -> Result<(), ActorError> {
         if crate::original_registry::is_fireball(ty)
             || crate::original_registry::is_bruiser_shot(ty)
+            || crate::original_registry::is_plasma(ty)
         {
             // Caller already required the PlayerMonstersImpV1 role (the Imp's
-            // fireball) or wire 24's (the Baron's, the same flags and an action-free
-            // closure). MF_MISSILE is admitted only here, for the types whose
+            // fireball), wire 24's (the Baron's, the same flags and an action-free
+            // closure) or wire 31's (the plasma ball, likewise). MF_MISSILE is admitted only here, for the types whose
             // lifecycle the checked pass owns.
             self.admit_type(
                 ty,
@@ -1045,7 +1046,10 @@ impl ActorRegistry {
             )?;
             return Ok(());
         }
-        if crate::e1m1_rules::listed_decoration(ty).is_some() {
+        // Wire 31's 27 after the older lists: also `MF_SPAWNCEILING|MF_NOGRAVITY`.
+        let wire31 = crate::e1m1_rules::listed_decoration(ty).is_none()
+            && crate::things::decoration(ty).is_some();
+        if wire31 || crate::e1m1_rules::listed_decoration(ty).is_some() {
             // Caller already required the E1M1 role. A static decoration (M3h9 note
             // §2.5): flags 0 or MF_SOLID, no look, chase, attack or melee action in
             // its spawn or death graph (its spawn state has tics −1 and no action,
@@ -1059,7 +1063,8 @@ impl ActorRegistry {
                 &mut BTreeSet::new(),
                 &mut 0,
                 Admission {
-                    flags: crate::original_player::MF_SOLID,
+                    flags: crate::original_player::MF_SOLID
+                        | if wire31 { crate::things::HANGING } else { 0 },
                     look: false,
                     chase: false,
                     attacks: false,
@@ -1378,6 +1383,14 @@ pub(crate) fn make_actor(
         SpawnHeight::Ceiling => sector.ceiling - info.height(),
         SpawnHeight::Absolute(z) => z,
     };
+    // `spawnfit`: a ceiling spawn kept above the floor (p_mobj.c:525).
+    #[cfg(test)]
+    let z = match height {
+        SpawnHeight::Ceiling if crate::lines::planted(crate::lines::Fault::Spawnfit) => {
+            z.max(sector.floor)
+        }
+        _ => z,
+    };
     Actor {
         spec: ActorSpec {
             position,
@@ -1604,6 +1617,14 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                 definition.action,
                 definition.next,
             );
+            // `twitch`: `S_BLOODYTWITCH2` lasts 14 tics (info.c:1025).
+            #[cfg(test)]
+            let tics = match crate::lines::planted(crate::lines::Fault::Twitch)
+                && state.0 == crate::identity::OriginalState::S_BLOODYTWITCH2.ordinal()
+            {
+                true => 14,
+                false => tics,
+            };
             {
                 let life = self
                     .access
@@ -1833,6 +1854,17 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                 .state(life.state.expect("nonremoved state"))
                 .unwrap()
                 .next;
+            // `soulnull`: `S_SKULL_DIE6` loops instead of ending (info.c:736).
+            #[cfg(test)]
+            let next = match life.state {
+                Some(s)
+                    if crate::lines::planted(crate::lines::Fault::Soulnull)
+                        && s.0 == crate::identity::OriginalState::S_SKULL_DIE6.ordinal() =>
+                {
+                    s
+                }
+                _ => next,
+            };
             self.enter(id, next);
         }
     }

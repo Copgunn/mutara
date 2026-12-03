@@ -122,6 +122,22 @@ pub enum PickupKind {
     Chainsaw,
     /// MT_MISC27, DoomEd 2003, SPR_LAUN: rocket launcher (Episode 1 policy).
     RocketLauncher,
+    /// MT_MISC20, DoomEd 2047, SPR_CELL: energy cell (wire 31).
+    Cell,
+    /// MT_MISC21, DoomEd 17, SPR_CELP: energy cell pack (wire 31).
+    CellPack,
+    /// MT_MISC28, DoomEd 2004, SPR_PLAS: plasma rifle (wire 31).
+    PlasmaRifle,
+    /// MT_MISC9, DoomEd 40, SPR_BSKU: blue skull key (wire 31).
+    BlueSkull,
+    /// MT_MISC7, DoomEd 39, SPR_YSKU: yellow skull key (wire 31).
+    YellowSkull,
+    /// MT_MISC8, DoomEd 38, SPR_RSKU: red skull key (wire 31).
+    RedSkull,
+    /// MT_INV, DoomEd 2022, SPR_PINV: invulnerability (wire 31).
+    Invulnerability,
+    /// MT_MISC13, DoomEd 2023, SPR_PSTR: berserk (wire 31).
+    Berserk,
 }
 impl PickupKind {
     /// Original definition, never a synthetic pickup alias.
@@ -152,6 +168,14 @@ impl PickupKind {
             Self::RocketBox => OriginalActorType::MT_MISC19,
             Self::Chainsaw => OriginalActorType::MT_MISC26,
             Self::RocketLauncher => OriginalActorType::MT_MISC27,
+            Self::Cell => OriginalActorType::MT_MISC20,
+            Self::CellPack => OriginalActorType::MT_MISC21,
+            Self::PlasmaRifle => OriginalActorType::MT_MISC28,
+            Self::BlueSkull => OriginalActorType::MT_MISC9,
+            Self::YellowSkull => OriginalActorType::MT_MISC7,
+            Self::RedSkull => OriginalActorType::MT_MISC8,
+            Self::Invulnerability => OriginalActorType::MT_INV,
+            Self::Berserk => OriginalActorType::MT_MISC13,
         }
     }
     fn message(self) -> PickupMessage {
@@ -181,6 +205,14 @@ impl PickupKind {
             Self::RocketBox => PickupMessage::RocketBox,
             Self::Chainsaw => PickupMessage::Chainsaw,
             Self::RocketLauncher => PickupMessage::Launcher,
+            Self::Cell => PickupMessage::Cell,
+            Self::CellPack => PickupMessage::CellBox,
+            Self::PlasmaRifle => PickupMessage::Plasma,
+            Self::BlueSkull => PickupMessage::BlueSkull,
+            Self::YellowSkull => PickupMessage::YellowSkull,
+            Self::RedSkull => PickupMessage::RedSkull,
+            Self::Invulnerability => PickupMessage::Invulnerability,
+            Self::Berserk => PickupMessage::Berserk,
         }
     }
     /// One of the pickups admitted by the Episode 1 policy alone.
@@ -202,18 +234,38 @@ impl PickupKind {
                 | Self::RocketLauncher
         )
     }
-    /// The keycard index (`card_t`: blue, yellow, red) of a keycard pickup.
+    /// One of the pickups admitted by wire 31 alone.
+    pub(crate) fn is_wire31(self) -> bool {
+        matches!(
+            self,
+            Self::Cell
+                | Self::CellPack
+                | Self::PlasmaRifle
+                | Self::BlueSkull
+                | Self::YellowSkull
+                | Self::RedSkull
+                | Self::Invulnerability
+                | Self::Berserk
+        )
+    }
+    /// The `card_t` index of a key pickup (doomdef.h:162-171): the keycards 0
+    /// to 2, the skull keys 3 to 5 (wire 31).
     pub(crate) fn card(self) -> Option<usize> {
         match self {
             Self::BlueCard => Some(0),
             Self::YellowCard => Some(1),
             Self::RedCard => Some(2),
+            Self::BlueSkull => Some(3),
+            Self::YellowSkull => Some(4),
+            Self::RedSkull => Some(5),
             _ => None,
         }
     }
     /// The Episode 1 pickups whose spawn state loops through several timed
     /// frames with no action (keycards 2 × 10 tics, soulsphere and computer map
-    /// 6 × 6, invisibility 4 × 6, light amplification 2 × 6; info.c:964–1005).
+    /// 6 × 6, invisibility 4 × 6, light amplification 2 × 6; info.c:964–1005;
+    /// the wire 31 skull keys 2 × 10, info.c:970-975, and invulnerability 4 × 6,
+    /// info.c:984-987).
     fn is_cycling(self) -> bool {
         matches!(
             self,
@@ -224,6 +276,10 @@ impl PickupKind {
                 | Self::Invisibility
                 | Self::ComputerMap
                 | Self::LightAmp
+                | Self::BlueSkull
+                | Self::YellowSkull
+                | Self::RedSkull
+                | Self::Invulnerability
         )
     }
     fn can_drop(self) -> bool {
@@ -243,8 +299,15 @@ impl PickupKind {
                 | Self::Soulsphere
                 | Self::Invisibility
                 | Self::ComputerMap
-                | Self::LightAmp => MF_COUNTITEM,
-                Self::BlueCard | Self::YellowCard | Self::RedCard => MF_NOTDMATCH,
+                | Self::LightAmp
+                | Self::Invulnerability
+                | Self::Berserk => MF_COUNTITEM,
+                Self::BlueCard
+                | Self::YellowCard
+                | Self::RedCard
+                | Self::BlueSkull
+                | Self::YellowSkull
+                | Self::RedSkull => MF_NOTDMATCH,
                 _ => 0,
             }
     }
@@ -279,6 +342,14 @@ pub(crate) fn kind(ty: ActorTypeId) -> Option<PickupKind> {
         OriginalActorType::MT_MISC19 => PickupKind::RocketBox,
         OriginalActorType::MT_MISC26 => PickupKind::Chainsaw,
         OriginalActorType::MT_MISC27 => PickupKind::RocketLauncher,
+        OriginalActorType::MT_MISC20 => PickupKind::Cell,
+        OriginalActorType::MT_MISC21 => PickupKind::CellPack,
+        OriginalActorType::MT_MISC28 => PickupKind::PlasmaRifle,
+        OriginalActorType::MT_MISC9 => PickupKind::BlueSkull,
+        OriginalActorType::MT_MISC7 => PickupKind::YellowSkull,
+        OriginalActorType::MT_MISC8 => PickupKind::RedSkull,
+        OriginalActorType::MT_INV => PickupKind::Invulnerability,
+        OriginalActorType::MT_MISC13 => PickupKind::Berserk,
         _ => return None,
     })
 }
@@ -292,6 +363,7 @@ pub(crate) fn kind_for(profile: OriginalExecutionProfile, ty: ActorTypeId) -> Op
         .then_some(k)
         .filter(|k| !k.is_bonus() || profile.has_player_bonuses())
         .filter(|k| !k.is_episode1() || profile.has_episode1())
+        .filter(|k| !k.is_wire31() || profile.has_things())
 }
 /// The spawn loop of a cycling Episode 1 pickup: its spawn state and each `next`
 /// until the loop closes (at most eight states, the longest is six).
@@ -393,6 +465,22 @@ pub enum PickupMessage {
     /// and `((gametic >> 5) & 3) == 0` (g_game.c:671–679), before `P_Ticker`;
     /// Episode 1 policy only (wire 23, M4a step 8).
     Turbo = 30,
+    /// GOTPLASMA (p_inter.c:633; wire 31, DSIM47).
+    Plasma = 31,
+    /// GOTCELL (p_inter.c:568).
+    Cell = 32,
+    /// GOTCELLBOX (p_inter.c:574).
+    CellBox = 33,
+    /// GOTBLUESKUL (p_inter.c:447).
+    BlueSkull = 34,
+    /// GOTYELWSKUL (p_inter.c:455).
+    YellowSkull = 35,
+    /// GOTREDSKULL (p_inter.c:463).
+    RedSkull = 36,
+    /// GOTINVUL (p_inter.c:491).
+    Invulnerability = 37,
+    /// GOTBERSERK (p_inter.c:498).
+    Berserk = 38,
 }
 /// Source pickup-only fields; health, body and inventory retain their owners.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -733,6 +821,12 @@ pub(crate) fn ammo(
     let mut after = before;
     if accepted {
         let clip = CLIP_AMMO[ammo];
+        #[cfg(test)]
+        let clip = if ammo == 2 && crate::lines::planted(crate::lines::Fault::Cellclip) {
+            10
+        } else {
+            clip
+        };
         let count = if loads == 0 {
             clip / 2
         } else {
@@ -769,7 +863,10 @@ pub(crate) fn ammo(
                 1 if matches!(p.ready, Weapon::Fist | Weapon::Pistol) && owns(Weapon::Shotgun) => {
                     p.pending = Some(Weapon::Shotgun);
                 }
-                2 if matches!(p.ready, Weapon::Fist | Weapon::Pistol) && owns(Weapon::Plasma) => {
+                2 if (p.ready == Weapon::Fist
+                    || p.ready == Weapon::Pistol && !cell_fist_only())
+                    && owns(Weapon::Plasma) =>
+                {
                     p.pending = Some(Weapon::Plasma);
                 }
                 3 if p.ready == Weapon::Fist && owns(Weapon::Rocket) => {
@@ -791,6 +888,13 @@ pub(crate) fn ammo(
         ),
     );
     Ok(accepted)
+}
+/// The planted fault `cellsw` (p_inter.c:142): the cell switch from the fist only.
+fn cell_fist_only() -> bool {
+    #[cfg(test)]
+    return crate::lines::planted(crate::lines::Fault::Cellsw);
+    #[cfg(not(test))]
+    false
 }
 /// Same actor access and player state used by the shared thinker transaction.
 pub(crate) struct Contacts<'a, A> {
@@ -885,9 +989,14 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
             };
             if outcome == PickupOutcome::NotNeeded {
                 // p_inter.c:95-101: `sk_baby` (wire 28) and `sk_nightmare` (wire 29).
-                let double = self.player.baby
-                    || (self.player.nightmare
-                        && !crate::nightmare::planted(crate::nightmare::Fault::NoDouble));
+                let baby = self.player.baby;
+                #[cfg(test)]
+                let baby = baby && !crate::lines::planted(crate::lines::Fault::Babydbl);
+                let nightmare = self.player.nightmare;
+                #[cfg(test)]
+                let nightmare = nightmare && !crate::lines::planted(crate::lines::Fault::Celldbl);
+                let double = baby
+                    || (nightmare && !crate::nightmare::planted(crate::nightmare::Fault::NoDouble));
                 let weapon = self.player.weapon.as_mut().ok_or(WeaponError::Player)?;
                 let PlayerWeaponRuntime::Pack(w) = weapon else {
                     return Err(WeaponError::Inventory.into());
@@ -901,6 +1010,7 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         | PickupKind::Chaingun
                         | PickupKind::Chainsaw
                         | PickupKind::RocketLauncher
+                        | PickupKind::PlasmaRifle
                 ) {
                     "sfx_wpnup"
                 } else {
@@ -1000,10 +1110,16 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         );
                         accepted
                     }
-                    PickupKind::BlueCard | PickupKind::YellowCard | PickupKind::RedCard => {
+                    PickupKind::BlueCard
+                    | PickupKind::YellowCard
+                    | PickupKind::RedCard
+                    | PickupKind::BlueSkull
+                    | PickupKind::YellowSkull
+                    | PickupKind::RedSkull => {
                         // `if (!cards[c]) message = …; P_GiveCard`: a held card
                         // changes nothing; a new one assigns `bonuscount = BONUSADD`
                         // (p_inter.c:274–283). Single player then breaks to the tail.
+                        // The skull keys (wire 31) are cards 3 to 5 (p_inter.c:444-466).
                         let card = k.card().ok_or(ActorError::InvalidType)?;
                         let powers = self
                             .player
@@ -1013,6 +1129,12 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         let held = powers.cards[card];
                         if held {
                             message = None;
+                            #[cfg(test)]
+                            if matches!(k, PickupKind::BlueSkull | PickupKind::RedSkull)
+                                && crate::lines::planted(crate::lines::Fault::Heldskull)
+                            {
+                                message = Some(k.message());
+                            }
                         } else {
                             powers.cards[card] = true;
                             self.player
@@ -1089,8 +1211,77 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         sound = "sfx_getpow";
                         accepted
                     }
+                    PickupKind::Invulnerability => {
+                        // P_GivePower (p_inter.c:294-298): INVULNTICS, always taken.
+                        let powers = self
+                            .player
+                            .powers
+                            .as_mut()
+                            .ok_or(PlayerBodyError::Profile)?;
+                        let before = powers.powers[POWER_INVULNERABILITY];
+                        powers.powers[POWER_INVULNERABILITY] = crate::things::INVULNTICS;
+                        observe(
+                            events,
+                            PickupEvent::Power(0, true, before, crate::things::INVULNTICS),
+                        );
+                        sound = "sfx_getpow";
+                        true
+                    }
+                    PickupKind::Berserk => {
+                        // P_GivePower (p_inter.c:319-323): P_GiveBody (229-242:
+                        // nothing at 100 or more, else +100 capped at 100), then
+                        // strength 1, always taken; the pickup then makes the fist
+                        // pending unless it is ready (495-502), whatever change is
+                        // under way (Q-p_inter-499). The weapon is written first
+                        // (the fields are disjoint).
+                        let fist = w.ready != Weapon::Fist;
+                        #[cfg(test)]
+                        let fist = (fist || crate::lines::planted(crate::lines::Fault::Berfist))
+                            && !(crate::lines::planted(crate::lines::Fault::Bermid)
+                                && w.pending.is_some());
+                        if fist {
+                            w.pending = Some(Weapon::Fist);
+                        }
+                        let before = self.player.health;
+                        let healed = before < 100;
+                        if healed {
+                            let after = before
+                                .checked_add(100)
+                                .ok_or(PlayerBodyError::Invariant)?
+                                .min(100);
+                            self.player.health = after;
+                            body.life.as_mut().ok_or(ActorError::InvalidType)?.health = after;
+                            self.access
+                                .get_mut(id)
+                                .and_then(|a| a.life.as_mut())
+                                .ok_or(StoreError::InvalidHandle)?
+                                .health = after;
+                        }
+                        observe(
+                            events,
+                            PickupEvent::Body(
+                                healed,
+                                before,
+                                self.player.health,
+                                body.life().ok_or(ActorError::InvalidType)?.health,
+                            ),
+                        );
+                        let powers = self
+                            .player
+                            .powers
+                            .as_mut()
+                            .ok_or(PlayerBodyError::Profile)?;
+                        let strength = powers.powers[POWER_STRENGTH];
+                        powers.powers[POWER_STRENGTH] = 1;
+                        observe(events, PickupEvent::Power(1, true, strength, 1));
+                        sound = "sfx_getpow";
+                        true
+                    }
                     PickupKind::Rocket => ammo(w, 3, 1, double, events)?,
                     PickupKind::RocketBox => ammo(w, 3, 5, double, events)?,
+                    // p_inter.c:565-575 (wire 31): one cell clip, five for the pack.
+                    PickupKind::Cell => ammo(w, 2, 1, double, events)?,
+                    PickupKind::CellPack => ammo(w, 2, 5, double, events)?,
                     PickupKind::Backpack => {
                         // p_inter.c:589–599: the first backpack doubles every
                         // maximum; then one clip load of each type, in order,
@@ -1099,6 +1290,10 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         w.backpack = true;
                         observe(events, PickupEvent::Backpack(first));
                         for ty in 0..4 {
+                            #[cfg(test)]
+                            if ty == 2 && crate::lines::planted(crate::lines::Fault::Packcell) {
+                                continue;
+                            }
                             ammo(w, ty, 1, double, events)?;
                         }
                         true
@@ -1106,7 +1301,8 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                     PickupKind::Shotgun
                     | PickupKind::Chaingun
                     | PickupKind::Chainsaw
-                    | PickupKind::RocketLauncher => {
+                    | PickupKind::RocketLauncher
+                    | PickupKind::PlasmaRifle => {
                         // P_GiveWeapon (p_inter.c:168–222), single player: two
                         // clip loads of a found weapon (one if MF_DROPPED; the
                         // chainsaw and launcher pass `dropped` false, 617, 624),
@@ -1116,6 +1312,7 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                             PickupKind::Shotgun => Weapon::Shotgun,
                             PickupKind::Chaingun => Weapon::Chaingun,
                             PickupKind::Chainsaw => Weapon::Chainsaw,
+                            PickupKind::PlasmaRifle => Weapon::Plasma,
                             _ => Weapon::Rocket,
                         };
                         let before = w.owned;
@@ -1133,6 +1330,8 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                             w.owned |= 1 << weapon as u8;
                             w.pending = Some(weapon);
                         }
+                        #[cfg(test)]
+                        let gave = gave && !crate::lines::planted(crate::lines::Fault::Gaveammo);
                         observe(
                             events,
                             PickupEvent::Weapon(
@@ -1265,7 +1464,13 @@ impl Simulation {
                     && total as usize
                         != counted_map_things(
                             self.loaded_map_things(),
-                            self.world.episode1.is_some(),
+                            if self.player_policy().has_things() {
+                                &crate::things::COUNTED_ITEM_DOOMED_WIRE31
+                            } else if self.world.episode1.is_some() {
+                                &COUNTED_ITEM_DOOMED_EPISODE1
+                            } else {
+                                &COUNTED_ITEM_DOOMED
+                            },
                             self.thing_skill_bit(),
                         ))
             {
@@ -1391,18 +1596,10 @@ pub(crate) fn counted_things_with_bit(
         .filter(|(kind, options)| kinds.contains(kind) && options & 16 == 0 && options & bit != 0)
         .count()
 }
-/// The placed counted items of `things`, with the skill bit `bit` (2 for every
-/// policy before wire 24).
-pub(crate) fn counted_map_things(things: &[doom_map::Thing], episode1: bool, bit: u16) -> usize {
-    counted_things_with_bit(
-        things.iter().map(|t| (t.kind, t.options)),
-        if episode1 {
-            &COUNTED_ITEM_DOOMED_EPISODE1
-        } else {
-            &COUNTED_ITEM_DOOMED
-        },
-        bit,
-    )
+/// The placed counted items of `things` among `kinds`, with the skill bit `bit`
+/// (2 for every policy before wire 24).
+pub(crate) fn counted_map_things(things: &[doom_map::Thing], kinds: &[i16], bit: u16) -> usize {
+    counted_things_with_bit(things.iter().map(|t| (t.kind, t.options)), kinds, bit)
 }
 impl Simulation {
     /// The THINGS records the run's policy loads, over which the item total's

@@ -3675,6 +3675,50 @@ WIRE30_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-sim --locked wire30_genuine 
 - **Instruction counts**: unchanged ([Advance benchmarks](#advance-benchmarks-m4p)); the data on wire 30's drift and the gate's policy (the owner chose measuring with one codegen unit, in a later pull request; nothing of the gate changed in wire 30) are decision J22 in the
   [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).
 
+### Wire 31: the Episode 2 things against the genuine engine
+
+The genuine-engine tools and Rust tests of wire 31 ([draft PR #101](https://github.com/Copgunn/mutara/pull/101); the figures are in the [wire 31 record](validation/WIRE31.md)). Each tool writes its goldens without
+`--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers. These are the commands the CI jobs run
+(`.github/workflows/rust.yml`).
+
+```sh
+# the synthetic IWADs, graphics and demos of the e2 items and of wire 31's items, generated in memory and compared with their digest files
+python3 tools/reference/e2_wad.py --check
+python3 tools/reference/wire31_wad.py --check
+# the genuine engine on every wire 31 item in the strict, overflow and address builds, the planted-fault variants, the DSIM47 projection and its self-test (--work is outside the repository)
+python3 tools/reference/wire31_goldens.py --work DIR/state --check --selftest
+# the two-level items CARRY (registered) and CARRYR (retail): both levels' DSIM47 goldens, the keepstr and keepcard variants, and the self-test
+python3 tools/reference/wire31_carry.py --work DIR/carry --check --selftest
+# the rendered items at screen size 10: the genuine frame streams, the presentation variants and the self-test
+python3 tools/reference/wire31_frames.py --work DIR/frames --check --selftest
+# the inputs for the Rust comparisons, then the Rust side (CI runs the first two in release on the stable jobs and the next two in debug on Minimum Rust)
+python3 tools/reference/e2_wad.py --out DIR/inputs
+python3 tools/reference/wire31_wad.py --out DIR/inputs
+WIRE31_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked wire31_genuine -- --ignored
+WIRE31_INPUTS=DIR/inputs cargo +stable test -p doom-render --release --locked --lib wire31_frames -- --ignored
+WIRE31_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-sim --locked wire31_genuine -- --ignored
+WIRE31_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-render --locked --lib wire31_frames -- --ignored
+```
+
+- The Rust comparisons are `crates/doom-sim/src/wire31_genuine_tests.rs` (ignored tests; `WIRE31_INPUTS` names the directory above) and `crates/doom-render/src/wire31_frames_tests.rs`. The first compares every capture
+  of every item with the golden (the items the port refuses, up to the refusal tic), reads each capture with the DSIM47 reader, runs each planted fault as a port that behaves like the variant and checks the `T` rows;
+  the second compares every rendered frame (digest, palette, face, message) and runs the presentation faults. The Rust-only tests run with plain `cargo test -p doom-sim`: `wire31_tests.rs`, which also holds the
+  tests that kill mutation survivors.
+- CI: `wire31_wad.py --check` with `wire31_goldens.py --check --selftest`, `wire31_frames.py --check --selftest` and `wire31_carry.py --check --selftest` are steps of the "M6a genuine session" job; the inputs are generated and digest-checked there, not committed.
+- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a deliberate change run the tool without `--check`.
+- **Fuzz** (`wire31_dsim47`, the DSIM47 reader; the workspace forbids `unsafe`, so the sanitizer covers only the reader): `python3 tools/reference/wire31_fuzz_seeds.py OUT_DIR WORK_DIR`
+  writes the seeds outside the repository (the independent encoder's first, middle and last capture of each item, the first capture of each of seven cases and the carried second level's start; it exits 1 if a case has no seed;
+  it needs the C build), then `cargo +nightly fuzz build --sanitizer address wire31_dsim47` and
+  `cargo +nightly fuzz run wire31_dsim47 OUT_DIR --sanitizer address -- -max_len=131072 -seed=1 -timeout=20 -rss_limit_mb=2048 -max_total_time=601`
+  (leak detection on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset; to replay the seeds only, add `-runs=0`; a coverage-guided run uses `--sanitizer none` on the build and the run). No CI step runs the fuzz target; CI checks only that the fuzz workspace is formatted.
+- **Mutation** (local, one heavy job): a clone on the Linux disk, a patch of the changed non-test source (`git diff 27cfea84 HEAD -- crates/doom-sim/src crates/doom-render/src ':!*wire31_tests.rs' ':!*wire31_genuine_tests.rs' ':!*wire31_frames_tests.rs'`), then
+  `cargo mutants --test-tool nextest -p doom-sim --in-diff MUTANTS.patch --timeout 400 --build-timeout 900 --cargo-arg=--lib --output OUT -- -E 'FILTER'`
+  (do not pass `-j`; `WIRE30_INPUTS` and `WIRE31_INPUTS` set; `CARGO_PROFILE_DEV_DEBUG=0`; the filter names the wire 31 test modules for a first, cheaper pass; `--iterate` with a wider filter or `-- --run-ignored all` judges the misses again). The tiers and results of the run
+  are in the [wire 31 record](validation/WIRE31.md#9-mutation-testing); cargo-mutants 27.1.0 did not honour `--test-package` there.
+- **The animation** (`docs/media/wire31-plasma-invulnerability.gif`, items PLASVIS and GODVIS, the Rust display's frames, each equal to the genuine engine's, on synthetic maps): `python3 tools/media/wire31_readme_visual.py --work DIR [--cargo-target DIR]`
+  writes it and `--check` regenerates it under `--work` (outside the repository) and compares; it runs cargo.
+- **Instruction counts**: the gate of [Advance benchmarks](#advance-benchmarks-m4p) with its one-codegen-unit build (decision J22); the nine rows of the final head are recorded in the [wire 31 record](validation/WIRE31.md#10-frozen-wires-and-compile-only-edits).
+
 ## Mutation testing
 
 M4a used cargo-mutants 27.1.0 with cargo-nextest 0.9.151. These are separate
@@ -3839,7 +3883,7 @@ once the loop is explained.
 
 ### Mutation totals
 
-Every cargo-mutants run that an evidence record under `validation/` reports with figures, as of 2026-12-01 (the wire 30 record is the latest). The figures
+Every cargo-mutants run that an evidence record under `validation/` reports with figures, as of 2026-12-02 (the wire 31 record is the latest). The figures
 are the records' own; nothing was run again for this table.
 
 **The counting rule.** A mutant counts once, and only if it was built and tested (generated minus unviable). For each pull request the table counts one
@@ -3893,15 +3937,18 @@ is in the record. "Counted" is the part of "Tested" that enters the total.
 | [Wire 30](validation/WIRE30.md#8-mutation-testing) | pass 1, the wire 30 diff | recorded 2026-11-30 to 2026-12-01 | 721 | 36 | 685 | 542 | 143 | 0 | 685 |
 | Wire 30 | pass 2, CI's judging set, re-run V1, run R2 | recorded 2026-11-30 to 2026-12-01 | 143, 104, 105, 2 | 0 | 143, 104, 105, 2 | 39, 16, 69, 0 | 104, 88, 36, 2 | 0 | 0 |
 | Wire 30 | run R1, the review-fix diff | recorded 2026-11-30 to 2026-12-01 | 54 | 3 | 51 | 49 | 2 | 0 | 51 |
-| **Total counted** | | | **16,304** | **750** | **15,554** | | | | **15,554** |
+| [Wire 31](validation/WIRE31.md#9-mutation-testing) | pass 1, the wire 31 diff: `doom-sim` 698 and `doom-render` 43, each with its own tests | recorded 2026-12-02 | 741 | 37 | 704 | 467 | 237 | 0 | 704 |
+| Wire 31 | the later passes (the 237 misses against the full library, the ignored genuine comparisons, the new survivor tests; the render misses with CI's set, which timed out on 2) | recorded 2026-12-02 | - | - | - | - | - | 2 | 0 |
+| Wire 31 | ruling Q3's diff of `diagnostic.rs` (and its re-run of the 2 misses) | recorded 2026-12-02 | 17 | 1 | 16 | 14 | 2 | 0 | 16 |
+| **Total counted** | | | **17,062** | **788** | **16,274** | | | | **16,274** |
 
-The total row sums the counted rows only: 16,304 generated, 750 unviable, **15,554 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
-(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736.
+The total row sums the counted rows only: 17,062 generated, 788 unviable, **16,274 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
+(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720.
 
 **What the total is and is not.** It is a floor from the records, not a census. Left out although tested: M4a's run 2 where it reaches past run 1, the
 test-harness mutants of M5d's first local run, wire 27's scope 3 and the two CI runs of M5d whose counts were never read. In the other direction,
 `--in-diff` can pick up an unchanged line beside a changed one, so a later pull request may have tested a few mutants that an earlier one already had; the
-records do not say how many. The README therefore says "more than 15,000", which leaves 554 for that. No two records gave figures that contradict each other.
+records do not say how many. The README therefore says "more than 16,000", which leaves 274 for that. No two records gave figures that contradict each other.
 
 ## Whole-level simulation-only timing
 

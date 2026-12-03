@@ -667,9 +667,12 @@ impl Simulation {
                 // clips (MF_NOSECTOR|MF_NOBLOCKMAP, p_maputl.c:365, 425) and
                 // `EV_Teleport` reads for its x, y, sector and angle only
                 // (p_telept.c:94-103, 113, 124).
+                // Wire 31: a decoration likewise, a hanging one at its ceiling
+                // (p_mobj.c:524-525, 779-780), however low the sector.
                 let unfit_monster = self.player_policy().has_nightmare()
                     && (info.flags() & world_pickups::MF_COUNTKILL != 0
-                        || (landing && self.player_policy().has_lines()))
+                        || (landing && self.player_policy().has_lines())
+                        || (decoration && self.player_policy().has_things()))
                     && {
                         let sectors = self.sector_view();
                         let s = sectors[usize::from(self.world.locate_validated(position).sector)];
@@ -866,6 +869,12 @@ impl<A: lifecycle::ActorAccess> LifeHost<'_, A> {
             SpawnHeight::Ceiling
         } else {
             SpawnHeight::Floor
+        };
+        // `spawnceil`: `MF_SPAWNCEILING` ignored (p_mobj.c:779-780).
+        #[cfg(test)]
+        let height = match crate::lines::planted(crate::lines::Fault::Spawnceil) {
+            true => SpawnHeight::Floor,
+            false => height,
         };
         let id = self.spawn(
             ty,

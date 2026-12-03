@@ -124,6 +124,48 @@ impl Episode1Bounds {
             skill_bit(skill),
         ))
     }
+    /// [`Self::from_thing_records_v2`] with wire 31's things (DSIM47 reader): its
+    /// eight pickups in `P` (the skull keys also as keycards, as `P_GiveCard`
+    /// sets `bonuscount` before the pickup's own `BONUSADD`, p_inter.c:281, 658;
+    /// invulnerability and berserk carry `MF_COUNTITEM`, info.c MT_INV and
+    /// MT_MISC13) and its 27 decorations in `D`, with the same
+    /// single-player filter and skill bit.
+    pub(crate) fn from_thing_records_wire31(records: &[u8], skill: Skill) -> Option<Self> {
+        Some(Self::from_thing_records_v2(records, skill)?.with_wire31(
+            records.chunks_exact(10).map(|r| {
+                (
+                    i16::from_le_bytes([r[6], r[7]]),
+                    u16::from_le_bytes([r[8], r[9]]),
+                )
+            }),
+            skill,
+        ))
+    }
+    /// [`Self::from_loaded_v2`] with wire 31's things, as
+    /// [`Self::from_thing_records_wire31`] counts them (the simulation's bounds).
+    pub(crate) fn from_loaded_wire31(things: &[Thing], skill: Skill) -> Self {
+        Self::from_loaded_v2(things, skill)
+            .with_wire31(things.iter().map(|t| (t.kind, t.options)), skill)
+    }
+    fn with_wire31(mut self, things: impl Iterator<Item = (i16, u16)>, skill: Skill) -> Self {
+        let (b, bit) = (&mut self, skill_bit(skill));
+        for (kind, options) in things {
+            if options & 16 != 0
+                || options & bit == 0
+                || !crate::things::WIRE31_THINGS.contains(&kind)
+            {
+                continue;
+            }
+            if crate::things::WIRE31_PICKUPS.contains(&kind) {
+                b.pickups += 1;
+                b.keycards += usize::from(crate::things::WIRE31_SKULLS.contains(&kind));
+                b.countitems += usize::from(counts_item(kind));
+            } else {
+                b.statics += 1;
+            }
+        }
+        self
+    }
     fn from_things_v2(things: impl IntoIterator<Item = (i16, u16)>, bit: u16) -> Self {
         let things: Vec<(i16, u16)> = things.into_iter().collect();
         let mut b = Self::from_things_with(things.iter().copied(), bit);
@@ -313,7 +355,10 @@ impl crate::Simulation {
 /// body loses `MF_SHADOW` (1.10 clears it only then, 345–347; the blinking is
 /// the colormap's, 363–383, presentation). A dead player runs `P_DeathThink`
 /// and returns before the counters (258–262). The counters' domains are checked
-/// first, so a refused call changes nothing.
+/// first, so a refused call changes nothing. Wire 31 admits invulnerability and
+/// strength ([`validate_powers_for`]); strength at `INT_MAX` would overflow
+/// `int` at the `++` (undefined in C), refused at that tic
+/// ([`crate::Wire31Stop::StrengthOverflow`]).
 pub(crate) fn powers_tick(
     player: Option<&mut crate::original_player::PlayerRuntime>,
     actors: &mut crate::ThinkerStore<crate::Actor>,
@@ -326,9 +371,17 @@ pub(crate) fn powers_tick(
     let Some(powers) = p.powers.as_mut() else {
         return Ok(());
     };
-    validate_powers(powers)?;
+    validate_powers_for(powers, p.policy)?;
+    // `deadstr`: strength counts up while dead (p_user.c:187).
+    #[cfg(test)]
+    if !think_live && powers.powers[1] != 0 && crate::lines::planted(crate::lines::Fault::Deadstr) {
+        powers.powers[1] += 1;
+    }
     if !think_live {
         return Ok(());
+    }
+    if powers.powers[1] == i32::MAX {
+        return Err(crate::Wire31Stop::StrengthOverflow.into());
     }
     let id = mo.ok_or(crate::PlayerBodyError::Binding)?;
     let expiring = powers.powers[2] == 1;
@@ -354,16 +407,28 @@ pub(crate) fn powers_tick(
     }
     Ok(())
 }
+/// [`validate_powers_for`] under the Episode 1 policy.
+#[cfg(test)]
+pub(crate) fn validate_powers(p: &crate::PlayerPowers) -> Result<(), crate::SimError> {
+    validate_powers_for(p, crate::OriginalExecutionProfile::PlayerMonstersEpisode1V1)
+}
 /// The Episode 1 domains of the power counters (no invulnerability or berserk in
 /// Episode 1 single player; `pw_allmap` 0 or 1). The cards are booleans; the
 /// skull keys, absent from Episode 1, are read by the locked doors as the source
-/// reads them and checked by the DSIM39 reader.
-pub(crate) fn validate_powers(p: &crate::PlayerPowers) -> Result<(), crate::SimError> {
+/// reads them and checked by the DSIM39 reader. Under `policy` wire 31 also
+/// admits invulnerability up to `INVULNTICS` (p_inter.c:294-298) and any
+/// nonnegative strength (p_inter.c:319-323, p_user.c:339-340).
+pub(crate) fn validate_powers_for(
+    p: &crate::PlayerPowers,
+    policy: crate::OriginalExecutionProfile,
+) -> Result<(), crate::SimError> {
     use crate::world_pickups::{
         INFRATICS, INVISTICS, IRONTICS, POWER_INVULNERABILITY, POWER_STRENGTH,
     };
-    if p.powers[POWER_INVULNERABILITY] != 0
-        || p.powers[POWER_STRENGTH] != 0
+    let things = policy.has_things();
+    if !(0..=if things { crate::things::INVULNTICS } else { 0 })
+        .contains(&p.powers[POWER_INVULNERABILITY])
+        || !(0..=if things { i32::MAX } else { 0 }).contains(&p.powers[POWER_STRENGTH])
         || !(0..=INVISTICS).contains(&p.powers[2])
         || !(0..=IRONTICS).contains(&p.powers[3])
         || !(0..=1).contains(&p.powers[4])

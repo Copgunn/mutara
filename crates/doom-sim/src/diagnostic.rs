@@ -91,6 +91,9 @@ pub struct Diagnostic<'a> {
     /// DSIM46 (wire 30): the DSIM45 layout under policy 30 (`nightmare` is set
     /// too) with the wire-30 mover records and `map.texture_heights`.
     lines: bool,
+    /// DSIM47 (wire 31): the DSIM46 layout under policy 31 (`lines` is set too)
+    /// plus `original_player.0.fixed_colormap`, with the wire-31 domains.
+    things: bool,
     fields: Vec<Field<'a>>,
     sorted: Vec<usize>,
 }
@@ -458,6 +461,23 @@ impl<'a> Diagnostic<'a> {
     ) -> Result<Self, DiagnosticError> {
         Self::decode_selected(bytes, limits, Some(46))
     }
+    /// Explicit DSIM47 Episode 2 part 2 reader (wire 31, M7a pull request 3);
+    /// every earlier reader rejects 47 and this reader rejects every earlier
+    /// version. DSIM47 is DSIM46 with every DSIM46 rule, under policy 31 and the
+    /// `PLAYER-MONSTERS-EPISODE2-2-v1` context, plus
+    /// `original_player.0.fixed_colormap` (u8, after `original_player.0.backpack`:
+    /// 0, 1 or 32, p_user.c:362-383; 32 only with invulnerability and 1 only with
+    /// the light visor), except where the wire-31 things widen them: the plasma
+    /// rifle (5) as a weapon with its states and flash, invulnerability up to
+    /// 1,050 tics, any nonnegative strength, the skull keys, the messages 31 to 38,
+    /// a carried plasma rifle, those things and the plasma ball as actors, and
+    /// their pickups and decorations in the frame's bounds.
+    pub fn decode_episode2_v2(
+        bytes: &'a [u8],
+        limits: DiagnosticLimits,
+    ) -> Result<Self, DiagnosticError> {
+        Self::decode_selected(bytes, limits, Some(47))
+    }
     /// Explicit DSIM30 real-map-scale reader; every earlier reader rejects 30 and
     /// this reader rejects every earlier version.
     pub fn decode_map_scale(
@@ -536,12 +556,13 @@ impl<'a> Diagnostic<'a> {
         {
             return Err(DiagnosticError::Structure);
         }
-        let sounds = matches!(version, 41..=46);
-        let start = matches!(version, 42..=46);
-        let wrap = matches!(version, 43..=46);
-        let easy = matches!(version, 44..=46);
-        let nightmare = matches!(version, 45 | 46);
-        let lines = version == 46;
+        let sounds = matches!(version, 41..=47);
+        let start = matches!(version, 42..=47);
+        let wrap = matches!(version, 43..=47);
+        let easy = matches!(version, 44..=47);
+        let nightmare = matches!(version, 45..=47);
+        let lines = matches!(version, 46 | 47);
+        let things = version == 47;
         let result = Self {
             bytes,
             version: if sounds { 40 } else { version },
@@ -551,6 +572,7 @@ impl<'a> Diagnostic<'a> {
             easy,
             nightmare,
             lines,
+            things,
             fields,
             sorted,
         };
@@ -567,7 +589,9 @@ impl<'a> Diagnostic<'a> {
     }
     /// Explicit format version, separate from the execution profile field.
     pub const fn version(&self) -> u32 {
-        if self.lines {
+        if self.things {
+            47
+        } else if self.lines {
             46
         } else if self.nightmare {
             45
@@ -613,6 +637,13 @@ impl<'a> Diagnostic<'a> {
     fn e1(&self) -> Option<Episode1Bounds> {
         if !matches!(self.version, 39 | 40) {
             return None;
+        }
+        if self.things {
+            // DSIM47: wire 31's things too.
+            return Episode1Bounds::from_thing_records_wire31(
+                self.loaded_things().ok()?,
+                self.v40_skill(),
+            );
         }
         if self.version == 40 {
             // Wire 24 counts the Baron (doomednum 3003) in `K` (M4b step 5), and
@@ -721,6 +752,9 @@ impl<'a> Diagnostic<'a> {
                 || crate::barrels::is_barrel(self.policy(), actor))
     }
     fn policy(&self) -> OriginalExecutionProfile {
+        if self.things {
+            return OriginalExecutionProfile::PlayerMonstersEpisode2V2;
+        }
         if self.lines {
             return OriginalExecutionProfile::PlayerMonstersEpisode2V1;
         }
@@ -1110,6 +1144,7 @@ impl<'a> Diagnostic<'a> {
                     .iter()
                     .filter(|f| f.path.starts_with("level.start."))
                     .count(),
+                self.things,
             )?;
             self.validate_start_against_level()?;
         }
@@ -1118,6 +1153,9 @@ impl<'a> Diagnostic<'a> {
         }
         if self.lines {
             self.validate_wire30()?;
+        }
+        if self.things {
+            self.validate_wire31()?;
         }
         if self.sounds {
             self.validate_sound_records()?;
@@ -1168,7 +1206,13 @@ impl<'a> Diagnostic<'a> {
                     }
                 }
                 if tag == 23 {
-                    validate_pickup_event(event, self.version, self.slot_bound(), self.e1())?;
+                    validate_pickup_event(
+                        event,
+                        self.version,
+                        self.slot_bound(),
+                        self.e1(),
+                        self.things,
+                    )?;
                 }
                 if tag == 26 {
                     self.validate_mover_event(event)?;
@@ -1186,11 +1230,15 @@ impl<'a> Diagnostic<'a> {
                     }
                 }
                 if tag == 22 {
+                    let died = match (self.things, event.get(1), event.len()) {
+                        (true, Some(2), 8) => Some(self.died_event()?),
+                        _ => None,
+                    };
                     validate_player_event(
                         event,
                         matches!(self.version, 24..=40),
                         matches!(self.version, 27..=40),
-                        matches!(self.version, 39 | 40),
+                        (matches!(self.version, 39 | 40), died),
                         self.slot_bound(),
                     )?;
                 }
@@ -1202,7 +1250,7 @@ impl<'a> Diagnostic<'a> {
                     };
                     validate_weapon_event(
                         event,
-                        matches!(self.version, 24..=40),
+                        (matches!(self.version, 24..=40), self.things),
                         matches!(self.version, 39 | 40),
                         self.slot_bound(),
                         sectors,
@@ -1213,7 +1261,7 @@ impl<'a> Diagnostic<'a> {
                         event,
                         self.slot_bound(),
                         matches!(self.version, 39 | 40),
-                        self.version == 40,
+                        (self.version == 40, self.things),
                     )?;
                 }
                 // Validate identity-bearing payloads without interpreting nested
@@ -1307,6 +1355,36 @@ impl<'a> Diagnostic<'a> {
                             OriginalActorType::MT_BRUISERSHOT,
                         ]
                         .into_iter()
+                        // DSIM47: wire 31's cells, rifle, plasma ball, skull keys,
+                        // invulnerability and berserk, and the decorations whose
+                        // spawn state loops (things 29, 36, 41, 45, 55, 56, 57,
+                        // 49 and 63; the others hold -1 tics, and thing 23's
+                        // S_NULL is the removal above).
+                        .chain(
+                            self.things
+                                .then_some([
+                                    OriginalActorType::MT_MISC20,
+                                    OriginalActorType::MT_MISC21,
+                                    OriginalActorType::MT_MISC28,
+                                    OriginalActorType::MT_PLASMA,
+                                    OriginalActorType::MT_MISC9,
+                                    OriginalActorType::MT_MISC7,
+                                    OriginalActorType::MT_MISC8,
+                                    OriginalActorType::MT_INV,
+                                    OriginalActorType::MT_MISC13,
+                                    OriginalActorType::MT_MISC73,
+                                    OriginalActorType::MT_MISC37,
+                                    OriginalActorType::MT_MISC38,
+                                    OriginalActorType::MT_MISC42,
+                                    OriginalActorType::MT_MISC44,
+                                    OriginalActorType::MT_MISC45,
+                                    OriginalActorType::MT_MISC46,
+                                    OriginalActorType::MT_MISC51,
+                                    OriginalActorType::MT_MISC60,
+                                ])
+                                .into_iter()
+                                .flatten(),
+                        )
                         .any(|ty| {
                             let slot = if ty == OriginalActorType::MT_PLAYER && self.version == 21 {
                                 original_registry::body_slot()
@@ -1391,7 +1469,9 @@ impl<'a> Diagnostic<'a> {
                 || !(matches!(message, [0..=6] | [8..=9])
                     || (matches!(self.version, 26..=40) && matches!(message, [10..=11]))
                     || (matches!(self.version, 27..=40) && matches!(message, [12..=13]))
-                    || (matches!(self.version, 39 | 40) && matches!(message, [10..=30])))
+                    || (matches!(self.version, 39 | 40) && matches!(message, [10..=30]))
+                    // DSIM47: the eight messages of wire 31's pickups.
+                    || (self.things && matches!(message, [31..=38])))
             {
                 return Err(DiagnosticError::Structure);
             }
@@ -1925,10 +2005,13 @@ impl<'a> Diagnostic<'a> {
     /// removed, so the decoration subsequence of the thinker list is the lump
     /// order for the whole level).
     /// The decoration type of `ty` this version admits: the seven of E1M1, and
-    /// from DSIM39 the candle and the firestick.
+    /// from DSIM39 the candle and the firestick; DSIM47 also wire 31's 27 (a
+    /// hanging one's `z` by `things::z_admitted`; thing 23 also pending removal
+    /// after its own `S_NULL`, p_mobj.c:62-66, with `tics` 0).
     fn decoration(&self, ty: ActorTypeId) -> Option<crate::identity::OriginalActorType> {
         if matches!(self.version, 39 | 40) {
             e1m1_rules::listed_decoration(ty)
+                .or_else(|| self.things.then(|| crate::things::decoration(ty)).flatten())
         } else {
             e1m1_rules::decoration(ty)
         }
@@ -1969,6 +2052,49 @@ impl<'a> Diagnostic<'a> {
             if !(1..=crate::nightmare::state_tics(state, fast)).contains(&tics) {
                 return Err(DiagnosticError::Identity);
             }
+        }
+        Ok(())
+    }
+    /// The DSIM47 rules of [`Self::decode_episode2_v2`] beyond DSIM46's.
+    /// `original_player.0.fixed_colormap` is what the last live `P_PlayerThink`
+    /// wrote from the powers after its countdowns ([`think_colormap`], the
+    /// reader's own transcription of p_user.c:362-383), 0 at a spawn
+    /// (p_mobj.c:682). A live player
+    /// thinks every tic before any thing moves (p_tick.c:150-152); a dead one
+    /// returns before the countdowns (p_user.c:258-262) and picks nothing up
+    /// (p_inter.c:363-364). So the map is that function of the capture's
+    /// invulnerability and visor counters, except that a counter at
+    /// `INVULNTICS` or `INFRATICS` was set by a pickup after this tic's think
+    /// (p_inter.c:294-298, 307-311) over any smaller value. A dead player holds
+    /// no invulnerability: only damage of 1,000 or more kills through it
+    /// (p_inter.c:847-852), which no single-player Doom 1 thing deals (decision
+    /// L5).
+    fn validate_wire31(&self) -> Result<(), DiagnosticError> {
+        let power = |i: usize| -> Result<i32, DiagnosticError> {
+            Ok(i32::from_le_bytes(number(
+                self.required(&format!("original_player.0.powers.{i}"))?,
+            )?))
+        };
+        let dead = self.required("original_player.0.state")? != [0];
+        // The counters the think saw: the capture's, or under a fresh pickup any
+        // smaller count, which the function reads only as 0, unlit or lit (0, 1
+        // and the count just below stand for them).
+        let (invul, infrared) = (power(0)?, power(5)?);
+        let invuls: &[i32] = match invul {
+            _ if dead && invul != 0 => return Err(DiagnosticError::Identity),
+            crate::things::INVULNTICS => &[0, 1, crate::things::INVULNTICS - 1],
+            _ => &[invul],
+        };
+        let infrareds: &[i32] = match infrared {
+            world_pickups::INFRATICS => &[0, world_pickups::INFRATICS - 1],
+            _ => &[infrared],
+        };
+        let fixed = number::<1>(self.required(FIXED_COLORMAP)?)?[0];
+        if !invuls
+            .iter()
+            .any(|&a| infrareds.iter().any(|&b| think_colormap(a, b) == fixed))
+        {
+            return Err(DiagnosticError::Identity);
         }
         Ok(())
     }
@@ -2121,10 +2247,16 @@ impl<'a> Diagnostic<'a> {
             }
             let d = decoration.descriptor();
             // The firestick (DSIM39) may hold any state of its spawn loop.
-            let state = OriginalState::try_from(u16::from_le_bytes(number(
-                self.required(&format!("{prefix}.state"))?,
-            )?))
-            .map_err(|_| DiagnosticError::Identity)?;
+            let raw = u16::from_le_bytes(number(self.required(&format!("{prefix}.state"))?)?);
+            let first = d.states.spawn.descriptor();
+            let removed = self.things
+                && raw == u16::MAX
+                && first.tics > 0
+                && first.next == OriginalState::S_NULL;
+            let state = match removed {
+                true => d.states.spawn,
+                false => OriginalState::try_from(raw).map_err(|_| DiagnosticError::Identity)?,
+            };
             // Redundant with the generic per-actor check that ran first
             // (`identity` → `state_role_for` → `e1m1_rules::spawn_state`, the same
             // `decoration_states` predicate), so only a loop state reaches here and
@@ -2152,7 +2284,10 @@ impl<'a> Diagnostic<'a> {
             if u16field("sprite")? != s.sprite.ordinal()
                 || u32::from_le_bytes(number(self.required(&format!("{prefix}.frame"))?)?)
                     != s.frame
-                || !e1m1_rules::decoration_tics(state, i32field("tics")?)
+                || !(match removed {
+                    true => i32field("tics")? == 0,
+                    false => e1m1_rules::decoration_tics(state, i32field("tics")?),
+                })
                 || i32field("health")? != d.spawn_health
                 || i32field("radius")? != d.radius
                 || i32field("height")? != d.height
@@ -2161,13 +2296,19 @@ impl<'a> Diagnostic<'a> {
                 || i32field("momx")? != 0
                 || i32field("momy")? != 0
                 || i32field("momz")? != 0
-                || i32field("z")? != i32field("floor")?
+                || !crate::things::z_admitted(
+                    d.flags,
+                    i32field("z")?,
+                    i32field("floor")?,
+                    i32field("ceiling")?,
+                    d.height,
+                )
                 || i32field("reaction_time")? != self.spawn_reaction_time(d.reaction_time)
                 || i32field("threshold")? != 0
                 || self.required(&format!("{prefix}.movedir"))? != [0]
                 || i32field("movecount")? != 0
                 || self.required(&format!("{prefix}.player"))? != [255]
-                || self.required(&format!("{prefix}.pending_removal"))? != [0]
+                || self.required(&format!("{prefix}.pending_removal"))? != [u8::from(removed)]
                 || self.required(&format!("{prefix}.target"))? != [0; 13]
                 || spawn.len() != 11
                 || spawn[0] != 1
@@ -2471,7 +2612,13 @@ impl<'a> Diagnostic<'a> {
         } else if byte("original_player.0.backpack")? != 0 {
             return Err(DiagnosticError::Structure);
         }
-        let limits = [0..=0, 0..=0, 0..=2100, 0..=2100, 0..=1, 0..=4200];
+        let mut limits = [0..=0, 0..=0, 0..=2100, 0..=2100, 0..=1, 0..=4200];
+        if self.things {
+            // DSIM47: invulnerability up to INVULNTICS (doomdef.h:235, p_inter.c:
+            // 294-298); strength counts up without a bound (p_user.c:339-340).
+            limits[0] = 0..=crate::things::INVULNTICS;
+            limits[1] = 0..=i32::MAX;
+        }
         let mut powers = [0; 6];
         for (i, range) in limits.into_iter().enumerate() {
             powers[i] = i32field(&format!("original_player.0.powers.{i}"))?;
@@ -2481,7 +2628,8 @@ impl<'a> Diagnostic<'a> {
         }
         for i in 0..6 {
             let card = byte(&format!("original_player.0.cards.{i}"))?;
-            if card > 1 || (i >= 3 && card != 0) {
+            // DSIM47: the skull keys too (p_inter.c:444-466).
+            if card > 1 || (i >= 3 && card != 0 && !self.things) {
                 return Err(DiagnosticError::Identity);
             }
         }
@@ -2724,12 +2872,15 @@ impl<'a> Diagnostic<'a> {
             let rocket = OriginalActorType::MT_ROCKET.ordinal().to_le_bytes();
             // DSIM40: a Baron fireball removed against the sky likewise.
             let baron_ball = OriginalActorType::MT_BRUISERSHOT.ordinal().to_le_bytes();
+            // DSIM47: the plasma ball likewise (p_mobj.c:174-182, wire 31).
+            let plasma = OriginalActorType::MT_PLASMA.ordinal().to_le_bytes();
             let ty = self.field(&format!("{prefix}.type"));
             if self.field(&format!("{prefix}.occupied")) != Some(&[1])
                 || self.field(&format!("{prefix}.generation")) != Some(&event[6..14])
                 || !(ty == Some(&fireball)
                     || (matches!(self.version, 39 | 40) && ty == Some(&rocket))
-                    || (self.version == 40 && ty == Some(&baron_ball)))
+                    || (self.version == 40 && ty == Some(&baron_ball))
+                    || (self.things && ty == Some(&plasma)))
             {
                 return Err(DiagnosticError::Identity);
             }
@@ -2776,7 +2927,9 @@ impl<'a> Diagnostic<'a> {
         };
         let expected = world_pickups::counted_things_with_bit(
             raw(),
-            if matches!(self.version, 39 | 40) {
+            if self.things {
+                &crate::things::COUNTED_ITEM_DOOMED_WIRE31
+            } else if matches!(self.version, 39 | 40) {
                 &world_pickups::COUNTED_ITEM_DOOMED_EPISODE1
             } else {
                 &world_pickups::COUNTED_ITEM_DOOMED
@@ -2990,12 +3143,13 @@ impl<'a> Diagnostic<'a> {
                 self.required(&format!("{prefix}.{key}"))?,
             )?))
         };
-        let ready = crate::Weapon::from_number_for(byte("ready")?, matches!(self.version, 39 | 40))
+        let episode1 = matches!(self.version, 39 | 40);
+        let ready = crate::Weapon::from_number_with(byte("ready")?, episode1, self.things)
             .map_err(|_| DiagnosticError::Identity)?;
         let pending = match byte("pending")? {
             crate::player_weapons::NO_CHANGE => None,
             w => Some(
-                crate::Weapon::from_number_for(w, matches!(self.version, 39 | 40))
+                crate::Weapon::from_number_with(w, episode1, self.things)
                     .map_err(|_| DiagnosticError::Identity)?,
             ),
         };
@@ -3054,6 +3208,40 @@ impl<'a> Diagnostic<'a> {
             return Err(DiagnosticError::Schema);
         }
         Ok(())
+    }
+    /// DSIM47: the state a `Died` event of this capture names. `P_KillMobj` sets
+    /// `PST_DEAD` (1, d_player.h:56-60), then `P_DropWeapon` sets
+    /// `weaponinfo[readyweapon].downstate` (p_inter.c:706-707, p_pspr.c:265-270,
+    /// d_items.c:53-125); a dead player's `A_Lower` keeps that weapon ready
+    /// (p_pspr.c:396-402) and `PST_REBORN` comes from a later tic's `P_DeathThink`
+    /// (p_user.c:228, 258-262), so the capture's player is dead with that weapon.
+    /// No weapons block (the port's pistol player) is the pistol's. With the
+    /// capture's frags, which change only at p_inter.c:690, 703 and g_game.c:481
+    /// (decision L15), the `(frags, state)` the event must hold.
+    fn died_event(&self) -> Result<(i32, u16), DiagnosticError> {
+        use OriginalState as S;
+        const DOWN: [OriginalState; 9] = [
+            S::S_PUNCHDOWN,
+            S::S_PISTOLDOWN,
+            S::S_SGUNDOWN,
+            S::S_CHAINDOWN,
+            S::S_MISSILEDOWN,
+            S::S_PLASMADOWN,
+            S::S_BFGDOWN,
+            S::S_SAWDOWN,
+            S::S_DSGUNDOWN,
+        ];
+        if self.required("original_player.0.state")? != [1] {
+            return Err(DiagnosticError::Identity);
+        }
+        let ready = match self.required("original_player.0.weapons.present")? {
+            [1] => number::<1>(self.required("original_player.0.weapons.ready")?)?[0],
+            _ => 1,
+        };
+        let frags = i32::from_le_bytes(number(self.required("original_player.0.frags")?)?);
+        DOWN.get(usize::from(ready))
+            .map(|s| (frags, s.ordinal()))
+            .ok_or(DiagnosticError::Identity)
     }
     fn validate_pistol(&self) -> Result<(), DiagnosticError> {
         let prefix = "original_player.0.pistol";
@@ -3238,6 +3426,24 @@ fn validate_handle(bytes: &[u8], slots: u32) -> Result<(), DiagnosticError> {
 }
 /// `MF_SHADOW` (p_mobj.h): partial invisibility.
 const MF_SHADOW: u32 = 0x40000;
+/// DSIM47's `player->fixedcolormap` (`Diagnostic::validate_wire31`).
+const FIXED_COLORMAP: &str = "original_player.0.fixed_colormap";
+/// The colour map a live `P_PlayerThink` writes from the invulnerability and
+/// light visor counts it holds after its countdowns (p_user.c:362-383): the
+/// reader's own transcription, apart from the simulation's. Invulnerability
+/// above `4*32` or with bit 3 set gives `INVERSECOLORMAP` (32, p_user.c:41),
+/// else 0 (363-370); without it the visor on the same rule gives 1, else 0
+/// (371-381); with neither, 0 (382-383).
+fn think_colormap(invulnerability: i32, infrared: i32) -> u8 {
+    let lit = |count: i32| count > 4 * 32 || count & 8 != 0;
+    if invulnerability != 0 {
+        if lit(invulnerability) { 32 } else { 0 }
+    } else if infrared != 0 && lit(infrared) {
+        1
+    } else {
+        0
+    }
+}
 /// A DSIM39 normalized flat name (decision D2): at least one byte, upper-case
 /// ASCII graphic bytes up to the first NUL, NUL padding after it.
 fn normalized_flat_name(name: &[u8; 8]) -> bool {
@@ -3345,10 +3551,12 @@ impl Snapshot {
 /// `sectors` is the static sector count under DSIM31, where a noise flood visits any
 /// sector with `blocks` 0 or 1 (`P_RecursiveSound`); earlier versions flood sector 0.
 /// `episode1` (DSIM39) adds the rocket launcher and the chainsaw (their psprite
-/// states and actions, the rocket ammo, weapons 4 and 7) and the doubled maxima.
+/// states and actions, the rocket ammo, weapons 4 and 7) and the doubled maxima;
+/// `plasma` (DSIM47) the plasma rifle (its states, flash, `A_FirePlasma`, the
+/// cells, weapon 5).
 fn validate_weapon_event(
     event: &[u8],
-    pack: bool,
+    (pack, plasma): (bool, bool),
     episode1: bool,
     slots: u32,
     sectors: Option<u32>,
@@ -3372,6 +3580,8 @@ fn validate_weapon_event(
                             && [crate::Weapon::Rocket, crate::Weapon::Chainsaw]
                                 .into_iter()
                                 .any(|w| crate::player_weapons::weapon_state(w, state)))
+                        || (plasma
+                            && crate::player_weapons::weapon_state(crate::Weapon::Plasma, state))
                         || (pack && state == OriginalState::S_CHAIN3)
                         || matches!(
                             state,
@@ -3385,6 +3595,7 @@ fn validate_weapon_event(
                         )
                 } else {
                     (pack && crate::player_weapons::flash_light(state).is_some())
+                        || (plasma && crate::player_weapons::plasma_flash_light(state).is_some())
                         || matches!(
                             state,
                             OriginalState::S_NULL
@@ -3400,6 +3611,7 @@ fn validate_weapon_event(
                     (pack && matches!(name, Some("A_Punch" | "A_FireShotgun" | "A_FireCGun")))
                         || (episode1
                             && matches!(name, Some("A_Saw" | "A_FireMissile" | "A_GunFlash")))
+                        || (plasma && name == Some("A_FirePlasma"))
                         || matches!(
                             name,
                             Some(
@@ -3420,7 +3632,10 @@ fn validate_weapon_event(
         Some(2)
             if event.len() == 12
                 && event[2] == 0
-                && (event[3] == 0 || (pack && event[3] == 1) || (episode1 && event[3] == 3)) =>
+                && (event[3] == 0
+                    || (pack && event[3] == 1)
+                    || (episode1 && event[3] == 3)
+                    || (plasma && event[3] == 2)) =>
         {
             let before = i32::from_le_bytes(number(&event[4..8])?);
             let after = i32::from_le_bytes(number(&event[8..12])?);
@@ -3444,7 +3659,8 @@ fn validate_weapon_event(
                 && event[2] == 0
                 && (event[3] == 1
                     || (pack && event[3] <= 3)
-                    || (episode1 && matches!(event[3], 4 | 7))) =>
+                    || (episode1 && matches!(event[3], 4 | 7))
+                    || (plasma && event[3] == 5)) =>
         {
             if (0..=if pack { i32::MAX } else { 200 })
                 .contains(&i32::from_le_bytes(number(&event[4..8])?))
@@ -3460,7 +3676,9 @@ fn validate_weapon_event(
             let damage = i32::from_le_bytes(number(&event[22..26])?);
             if (-40960..=40960).contains(&slope)
                 && ([5, 10, 15].contains(&damage)
-                    || (pack && (2..=20).contains(&damage) && damage % 2 == 0))
+                    || (pack && (2..=20).contains(&damage) && damage % 2 == 0)
+                    // DSIM47: the berserk punch, x10 (p_pspr.c:476-479).
+                    || (plasma && (20..=200).contains(&damage) && damage % 20 == 0))
             {
                 Ok(())
             } else {
@@ -3490,7 +3708,7 @@ fn validate_projectile_event(
     event: &[u8],
     slots: u32,
     episode1: bool,
-    baron: bool,
+    (baron, plasma): (bool, bool),
 ) -> Result<(), DiagnosticError> {
     const FIREBALL: u16 = OriginalActorType::MT_TROOPSHOT.ordinal();
     // DSIM40: `A_BruisAttack`'s `P_SpawnMissile` names `MT_BRUISERSHOT` (16).
@@ -3499,7 +3717,10 @@ fn validate_projectile_event(
         // DSIM39: `P_SpawnPlayerMissile`'s rocket (aim kind 1, no destination).
         (Some(5), 17) if episode1 && event[14] == 1 => {
             validate_handle(&event[2..14], slots)?;
-            if u16::from_le_bytes(number(&event[15..17])?) != OriginalActorType::MT_ROCKET.ordinal()
+            let ty = u16::from_le_bytes(number(&event[15..17])?);
+            // DSIM47: `A_FirePlasma`'s `MT_PLASMA` (p_pspr.c:588).
+            if ty != OriginalActorType::MT_ROCKET.ordinal()
+                && !(plasma && ty == OriginalActorType::MT_PLASMA.ordinal())
             {
                 return Err(DiagnosticError::Identity);
             }
@@ -3532,7 +3753,7 @@ fn validate_player_event(
     event: &[u8],
     pack: bool,
     bonuses: bool,
-    episode1: bool,
+    (episode1, died): (bool, Option<(i32, u16)>),
     slots: u32,
 ) -> Result<(), DiagnosticError> {
     match event.get(1) {
@@ -3553,6 +3774,14 @@ fn validate_player_event(
                 1 => validate_handle(&event[7..19], slots),
                 _ => Err(DiagnosticError::Identity),
             }
+        }
+        // DSIM47 (`died`): the capture's frags and its ready weapon's one state.
+        Some(2) if event.len() == 8 && died.is_some() => {
+            let frags = i32::from_le_bytes(number(&event[2..6])?);
+            if died != Some((frags, u16::from_le_bytes([event[6], event[7]]))) {
+                return Err(DiagnosticError::Identity);
+            }
+            Ok(())
         }
         Some(2) if event.len() == 8 => {
             if i32::from_le_bytes(number(&event[2..6])?) < 0
@@ -3694,13 +3923,18 @@ fn validate_pickup_event(
     version: u32,
     slots: u32,
     e1: Option<Episode1Bounds>,
+    things: bool,
 ) -> Result<(), DiagnosticError> {
     let armor = matches!(version, 26..=40);
     let bonuses = matches!(version, 27..=40);
     // A ready (`pending` false) or pending (`pending` true: 10 is wp_nochange)
-    // weapon number; DSIM39 adds the launcher (4) and the chainsaw (7).
+    // weapon number; DSIM39 adds the launcher (4) and the chainsaw (7), DSIM47
+    // the plasma rifle (5).
     let weapon = |w: u8, pending: bool| {
-        w <= 3 || (pending && w == 10) || (matches!(version, 39 | 40) && matches!(w, 4 | 7))
+        w <= 3
+            || (pending && w == 10)
+            || (matches!(version, 39 | 40) && matches!(w, 4 | 7))
+            || (things && w == 5)
     };
     let policy = if version == 40 {
         OriginalExecutionProfile::PlayerMonstersEpisode1V2
@@ -3784,6 +4018,21 @@ fn validate_pickup_event(
                     ]
                     .map(OriginalSprite::ordinal)
                     .contains(&sprite))
+                // DSIM47: the cell, the cell pack, the plasma rifle, the skull keys,
+                // invulnerability and berserk.
+                || (things
+                    && [
+                        OriginalSprite::SPR_CELL,
+                        OriginalSprite::SPR_CELP,
+                        OriginalSprite::SPR_PLAS,
+                        OriginalSprite::SPR_BSKU,
+                        OriginalSprite::SPR_YSKU,
+                        OriginalSprite::SPR_RSKU,
+                        OriginalSprite::SPR_PINV,
+                        OriginalSprite::SPR_PSTR,
+                    ]
+                    .map(OriginalSprite::ordinal)
+                    .contains(&sprite))
         }
         Some(1) => {
             event.len() == 14
@@ -3813,11 +4062,19 @@ fn validate_pickup_event(
             }
         }
         Some(3) => {
-            // DSIM39 also gives the launcher (4) and the chainsaw (7).
-            let owned = if matches!(version, 39 | 40) { 0x9f } else { 15 };
+            // DSIM39 also gives the launcher (4) and the chainsaw (7), DSIM47 the
+            // plasma rifle (5).
+            let owned = if things {
+                0xbf
+            } else if matches!(version, 39 | 40) {
+                0x9f
+            } else {
+                15
+            };
             event.len() == 10
                 && (matches!(event[2], 2 | 3)
-                    || (matches!(version, 39 | 40) && matches!(event[2], 4 | 7)))
+                    || (matches!(version, 39 | 40) && matches!(event[2], 4 | 7))
+                    || (things && event[2] == 5))
                 && event[3] <= 1
                 && u16::from_le_bytes(number(get(4, 6)?)?) & !owned == 0
                 && u16::from_le_bytes(number(get(6, 8)?)?) & !owned == 0
@@ -3829,7 +4086,11 @@ fn validate_pickup_event(
                 && (matches!(event[2],1..=6|8..=9)
                     || (armor && matches!(event[2], 10..=11))
                     || (bonuses && matches!(event[2], 12..=13))
-                    || (matches!(version, 39 | 40) && matches!(event[2], 14..=29)))
+                    || (matches!(version, 39 | 40) && matches!(event[2], 14..=29))
+                    // DSIM47: GOTPLASMA, GOTCELL, GOTCELLBOX (wire 31 step 2), the
+                    // skull keys' GOTBLUESKUL to GOTREDSKULL (step 3), GOTINVUL and
+                    // GOTBERSERK (step 4).
+                    || (things && matches!(event[2], 31..=38)))
         }
         Some(5) => {
             event.len() == 10
@@ -3851,7 +4112,21 @@ fn validate_pickup_event(
         }
         // DSIM39: P_GiveCard, P_GivePower, the soulsphere and the backpack.
         Some(11) if matches!(version, 39 | 40) => {
-            event.len() == 4 && event[2] <= 2 && event[3] <= 1
+            // DSIM47: the skull keys are cards 3 to 5 (p_inter.c:444-466).
+            event.len() == 4 && (event[2] <= 2 || (things && event[2] <= 5)) && event[3] <= 1
+        }
+        // DSIM47: P_GivePower always gives invulnerability (INVULNTICS) and
+        // strength (1) (p_inter.c:294-298, 319-323).
+        Some(12) if things && event.len() == 12 && event[2] <= 1 => {
+            let before = i32::from_le_bytes(number(get(4, 8)?)?);
+            let after = i32::from_le_bytes(number(get(8, 12)?)?);
+            event[3] == 1
+                && before >= 0
+                && if event[2] == 0 {
+                    before <= crate::things::INVULNTICS && after == crate::things::INVULNTICS
+                } else {
+                    after == 1
+                }
         }
         Some(12) if matches!(version, 39 | 40) => {
             event.len() == 12 && matches!(event[2], 2..=5) && event[3] <= 1 && {
