@@ -2152,3 +2152,73 @@ fn admit_validates_the_registry_under_wire_31() {
     assert!(R::admit(own.registry().clone(), P::PlayerMonstersEpisode2V2).is_ok());
     assert!(R::admit(ActorRegistry::vanilla(), P::PlayerMonstersEpisode2V2).is_err());
 }
+
+/// A carried start is checked field by field in `CarriedField`'s order (carried_start.rs:167-194):
+/// a reborn player passes; health outside 1..=200, a plasma rifle among the weapons when the
+/// profile has none (`validate`, wire 26 to 30; `validate_for (true)`, wire 31, accepts it,
+/// g_game.c:779-794) and ammunition above its maximum are refused with the field named.
+/// Pins `CarriedStart::validate` (carried_start.rs:222), which its callers reach only through a
+/// level start that also refuses for other reasons.
+#[test]
+fn a_carried_start_is_checked_and_the_rifle_needs_wire_31() {
+    let reborn = crate::carried_start::reborn_player(0);
+    assert_eq!(reborn.validate(), Ok(()));
+    let refused = |c: CarriedStart, f| assert_eq!(c.validate(), Err(LevelStartError::Carried(f)));
+    refused(
+        CarriedStart {
+            health: 0,
+            ..reborn
+        },
+        CarriedField::Health,
+    );
+    refused(
+        CarriedStart {
+            health: 201,
+            ..reborn
+        },
+        CarriedField::Health,
+    );
+    refused(
+        CarriedStart {
+            ammo: [201, 0, 0, 0],
+            ..reborn
+        },
+        CarriedField::Ammo,
+    );
+    let rifle = CarriedStart {
+        weapons_owned: reborn.weapons_owned | 32,
+        ready_weapon: Weapon::Plasma,
+        ..reborn
+    };
+    refused(rifle, CarriedField::Weapons);
+    assert_eq!(rifle.validate_for(true), Ok(()));
+}
+
+/// The player's melee reaches a monster's perception under every profile from
+/// `PlayerDemonMeleeV1` on ("source-timed autonomous Demon physical melee", the profile's
+/// own comment) and under none before it, wire 31 included. Pins
+/// `PerceptionRoster::allows_player_melee` (player_roster.rs:137), which no public call asks.
+#[test]
+fn the_player_melee_roster_starts_at_the_melee_profile() {
+    use crate::original_registry::OriginalExecutionProfile as P;
+    let before = [
+        P::DemonNormalV1,
+        P::PlayerBodyLifecycleV1,
+        P::PlayerBodyKnockbackV1,
+        P::PlayerCommandMovementV1,
+        P::PlayerDemonAcquisitionV1,
+    ];
+    let from = [
+        P::PlayerDemonMeleeV1,
+        P::PlayerDemonPistolV1,
+        P::PlayerMonstersEpisode1V1,
+        P::PlayerMonstersEpisode2V1,
+        P::PlayerMonstersEpisode2V2,
+    ];
+    for p in before {
+        assert!(!crate::player_roster::PerceptionRoster::OriginalPlayer(p).allows_player_melee());
+    }
+    for p in from {
+        assert!(crate::player_roster::PerceptionRoster::OriginalPlayer(p).allows_player_melee());
+    }
+}
