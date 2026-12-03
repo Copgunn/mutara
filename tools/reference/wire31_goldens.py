@@ -14,7 +14,8 @@ dry, a cell and a second rifle from 0 cells, keys 2 and 6, in registered and ret
 memory (wire31_wad.install); step 3 adds KEYLOCK and KEYRED (the skull keys at the locks), step 4 BERTOGL, BERMID,
 BERMIDR, INVHIT and BERDIE (berserk and invulnerability), step 5 HANGFALL, HANGLOW, HANGCRSH, HANGSHOT, TELEHANG and
 ALL27 (the decorations), step 7 P20B, P20R and P22B (plats 20 and 22 blocked, decision J14, with T rows), the review fixes PLASDIE
-(a death with the plasma rifle ready). A NEW item has no e2_genuine.txt row: it runs in the strict, overflow and address builds
+(a death with the plasma rifle ready), the mutation step VISDIE (the light visor taken in the tic of death). A NEW item
+has no e2_genuine.txt row: it runs in the strict, overflow and address builds
 (each with wire 30's observer), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS
 (place `w31`), each of which must differ over DSIM47. Each run's captures (the load dump and every session tic) are projected
 by the DSIM47 encoder. V rows: every e2_genuine.txt V row of these items, its variant rebuilt (e2_build.variant over
@@ -91,6 +92,9 @@ NEW_VARIANTS = {
                    'strength counts up while dead'),
     'deadmap': G.v('p_user.c', 187, 'P_MovePsprites (player);', 'P_MovePsprites (player); player->fixedcolormap = 0;',
                    ['BERDIE'], 'a dead player\'s colour map is cleared'),
+    'deadcmap': G.v('p_user.c', 187, 'P_MovePsprites (player);',
+                    'P_MovePsprites (player); if (player->powers[pw_infrared] > 4*32 || (player->powers[pw_infrared]&8)) '
+                    'player->fixedcolormap = 1;', ['VISDIE'], 'a dead player\'s think lights the visor\'s colour map'),
     'zbelow': G.v('p_mobj.c', 428, '(mobj->z != mobj->floorz)', '(mobj->z > mobj->floorz)', ['HANGFALL', 'HANGCRSH'],
                   'P_ZMovement never runs for a thing below its floor'),
     'nopush': G.v('p_map.c', 550, 'if (thing->z+thing->height > thing->ceilingz)', 'if (0)', ['HANGFALL', 'HANGCRSH'],

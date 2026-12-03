@@ -27,7 +27,8 @@ with a damage flash on top, a bonus hidden under it and shown after it, and the 
 the eight pickup messages in one walk (p_inter.c:447-635). Step 7 (decision J14): an S1 20 and a W1 22 plat blocked on
 its way up, the 20 also parked by a WR 89 and restarted by a WR 87 (p_plats.c:52-129, 185-195, 258-286). Review fixes:
 a player killed on a 20-damage floor with the plasma rifle ready (P_DropWeapon sets its downstate, p_inter.c:707,
-p_pspr.c:265-270, d_items.c:98). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
+p_pspr.c:265-270, d_items.c:98). Mutation: the light visor taken and the player killed by his own rocket in one tic's
+thinkers (p_tick.c:150-152), the colour map 0 for good (p_user.c:256-260). Nothing in these paths reads the game mode (p_mobj.c, p_map.c, info.c; the two p_doors.c reads at 575 and
 721 are Doom II's sliding doors), so every step 5 item is registered.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
@@ -99,7 +100,7 @@ def key_red():
     return locks('keyred', [33], [(232, 40, WAD.REDSKULL), (352, 0, WAD.REDCARD), (480, 0, WAD.REDSKULL)])
 
 
-CHAINSAW, LIGHTAMP = 2005, 2045
+CHAINSAW, LIGHTAMP, LAUNCHER = 2005, 2045, 2003
 
 
 def ber_toggle():
@@ -316,6 +317,15 @@ def carry1():
                         extra=lambda p, s: p.switch(s, (448, 0), 11))
 
 
+def vis_die():
+    """VISDIE: the rocket launcher at the player's start (x 12), the light visor 36 north (just out of touch) and the east
+    wall at x 48: a rocket fired east explodes on it in its first move, 20 from the player (p_mobj.c:150-191)."""
+    p = WAD.Room('visdie', wall='M5WALLE')
+    WAD.hall(p, 'HALL', -64, 48)
+    for x, y, kind in ((12, 0, WAD.PLAYER), (12, 0, LAUNCHER), (12, 36, LIGHTAMP)): p.thing(x, y, WAD.E, kind)
+    return p
+
+
 ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}, 'w31k': {'E2M1': key_lock, 'E2M2': key_red},
          'w31p': {'E2M1': ber_toggle, 'E2M2': ber_mid, 'E2M3': inv_hit, 'E2M4': ber_die},
          'w31d': {'E2M1': hang_fall, 'E2M2': hang_low, 'E2M3': hang_crush, 'E2M4': hang_shot, 'E2M5': tele_hang,
@@ -323,7 +333,7 @@ ROOMS = {GROUP: {'E2M1': plas_dry, 'E2M2': plas_pack}, 'w31k': {'E2M1': key_lock
          'w31v': {'E2M1': god_vis, 'E2M2': ber_vis, 'E2M3': msg_vis, 'E2M4': plas_vis},
          'w31j': {'E2M1': lambda: plat20('plat20', True), 'E2M2': lambda: plat20('plat22', False)},
          'w31c': {'E2M1': carry1, 'E2M2': lambda: WAD.corridor('carry2', [], length=256)},
-         'w31f': {'E2M1': plas_die}}
+         'w31f': {'E2M1': plas_die}, 'w31q': {'E2M1': vis_die}}
 # The rifle picked up and raised; fire held past the 40th shot (40 x 3 tics); the pistol up; the cell; fire held past
 # the 20th; the pistol up; the second rifle; key 2, key 6.
 DRY = ['cmd 3 25 0 0 0', 'idle 35', 'cmd 125 0 0 0 ATTACK', 'idle 40', 'cmd 25 25 0 0 0', 'idle 40',
@@ -402,6 +412,12 @@ ITEMS = {
                      'never-written low; retail', mode='retail'),
     'PLASDIE': WAD.item('w31f', 1, DIE, 'a player killed on a 20-damage floor with the plasma rifle ready: the psprite '
                         'at S_PLASMADOWN; registered'),
+    # Mutation survivor (demon_expanded_map.rs:1017): a nudge back takes the launcher; fire, then 8 tics later
+    # (S_MISSILE1, info.c:196-197) a strafe of 2 to the left takes the visor in the tic the rocket kills the player.
+    'VISDIE': WAD.item('w31q', 1, ['cmd 1 -1 0 0 0', 'idle 50', 'cmd 1 0 0 0 ATTACK', 'idle 7', 'cmd 1 0 -2 0 0',
+                                   'idle 40'],
+                       'the light visor taken and the player killed by his own rocket in one tic\'s thinkers: the visor '
+                       'at 4200 and the colour map 0 for good (p_user.c:256-260); registered'),
 }
 
 # Step 6's rendered items (tools/reference/wire31_frames.py), kept out of ITEMS so that wire31_goldens.py's items are

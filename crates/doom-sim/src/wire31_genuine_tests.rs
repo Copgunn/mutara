@@ -282,7 +282,7 @@ const fn blocked(tic: usize) -> End {
 /// refused at the first read of their never-written `low` (decision J14,
 /// p_plats.c:109): P20B and P22B the tic after the blocked step, P20R the tic
 /// its 87 restarts it after an 89 parked it.
-const EXPECTED: [(&str, End); 33] = [
+const EXPECTED: [(&str, End); 34] = [
     ("PLASFIRE", End::Whole),
     ("PLASOUT", End::Whole),
     ("PLASKEY", End::Whole),
@@ -316,6 +316,7 @@ const EXPECTED: [(&str, End); 33] = [
     ("P20R", blocked(76)),
     ("P22B", blocked(58)),
     ("PLASDIE", End::Whole),
+    ("VISDIE", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -358,7 +359,7 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 8435);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 8536);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -390,6 +391,7 @@ fn the_wire_31_golden_lists_the_items_and_the_variants() {
             "cellclip",
             "celldbl",
             "cellsw",
+            "deadcmap",
             "deadmap",
             "deadstr",
             "gaveammo",
@@ -609,7 +611,8 @@ fn the_skull_key_faults_are_caught_at_their_variants_captures() {
 /// made pending though ready), `bermid` on both (the same line, a change under
 /// way left alone), `invthrust` on INVHIT (p_inter.c:806, no thrust for an
 /// invulnerable player), `deadstr` and `deadmap` on BERDIE (p_user.c:187,
-/// strength counting and the colour map cleared while dead). `deadmap`'s dead
+/// strength counting and the colour map cleared while dead), `deadcmap` on VISDIE
+/// (the colour map of a dead think, p_user.c:371-381). `deadmap`'s dead
 /// player with an unlit map and a lit visor is no state the original reaches
 /// (p_user.c:258-262): the DSIM47 reader refuses it at the variant's capture;
 /// nor is `inv1000`'s player killed through invulnerability (p_inter.c:847-852):
@@ -628,6 +631,7 @@ fn the_power_faults_are_caught_at_their_variants_captures() {
         (Fault::Bermid, "bermid", "BERMIDR"),
         (Fault::Invthrust, "invthrust", "INVHIT"),
         (Fault::Deadstr, "deadstr", "BERDIE"),
+        (Fault::Deadcmap, "deadcmap", "VISDIE"),
     ]);
     // `berserkx`'s punch of 4 to 40 by 4 is no damage the original deals (2 to
     // 20 by 2, or x10 with strength): the DSIM47 reader refuses its first shot

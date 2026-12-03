@@ -433,6 +433,10 @@ pub(crate) enum Fault {
     /// `plasdown`: the plasma rifle's downstate is the pistol's (d_items.c:98).
     #[cfg(test)]
     Plasdown,
+    /// `deadcmap`: a dead player's think lights the visor's colour map
+    /// (p_user.c:371-381 run after P_DeathThink's P_MovePsprites, 187).
+    #[cfg(test)]
+    Deadcmap,
 }
 #[cfg(test)]
 thread_local! {
