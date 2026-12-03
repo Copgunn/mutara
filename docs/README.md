@@ -209,6 +209,7 @@ original evidence and former guide contents with exact-byte copies and digests.
 - Wire 30, Episode 2's line specials and movers (draft PR #98): [observations](validation/WIRE30.md), [support](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers)
   and [DSIM46](STATE_FORMAT.md#dsim-v46--wire-30-episode-2s-line-specials-and-movers); the decisions and the census are in the
   [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).
+- Wire 31, the Episode 2 things (draft PR #101): [observations](validation/WIRE31.md), [support](COMPATIBILITY.md#wire-31-the-episode-2-things), [format](STATE_FORMAT.md#dsim-v47--wire-31-the-episode-2-things); the decisions L1–L15 are in the [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-31-step-plan-and-choices-taken-without-a-ruling-l1-onward).
 - Wire 29, Nightmare, respawn, fast and the original's pause (PR #89, merged 2026-11-28): [observations](validation/WIRE29.md),
   [support](COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause) and
   [DSIM45 and the session formats](STATE_FORMAT.md#dsim-v45--wire-29-nightmare-and-the-originals-pause).

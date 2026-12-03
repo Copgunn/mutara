@@ -502,6 +502,14 @@ pub(crate) fn move_z(actor: &mut Actor) -> Option<VerticalEvent> {
     if actor.z == actor.floor && actor.momz == Fixed::ZERO {
         return None;
     }
+    // `zbelow`: never run for a thing below its floor (p_mobj.c:428).
+    #[cfg(test)]
+    if crate::lines::planted(crate::lines::Fault::Zbelow)
+        && actor.z < actor.floor
+        && actor.momz == Fixed::ZERO
+    {
+        return None;
+    }
     let before = [actor.z, actor.momz];
     let mut event = VerticalEvent {
         before,

@@ -313,6 +313,134 @@ pub(crate) enum Fault {
     /// (p_ceilng.c:64).
     #[cfg(test)]
     Upabs,
+    /// Wire 31, `plasflash`: `A_FirePlasma` without the flash draw (p_pspr.c:586).
+    #[cfg(test)]
+    Plasflash,
+    /// `plasdmg`: `MT_PLASMA` damage 4 (info.c:2012).
+    #[cfg(test)]
+    Plasdmg,
+    /// `plasfirst`: `P_CheckAmmo` never chooses the plasma rifle (p_pspr.c:187).
+    #[cfg(test)]
+    Plasfirst,
+    /// `key6`: key 6 ignored (p_user.c:314).
+    #[cfg(test)]
+    Key6,
+    /// `cellclip`: a cell clip of 10 (p_inter.c:59).
+    #[cfg(test)]
+    Cellclip,
+    /// `celldbl`: Nightmare does not double `P_GiveAmmo` (p_inter.c:96).
+    #[cfg(test)]
+    Celldbl,
+    /// `babydbl`: skill 0 does not double `P_GiveAmmo` (p_inter.c:95).
+    #[cfg(test)]
+    Babydbl,
+    /// `nodown`: `P_CheckAmmo` does not set the down state (p_pspr.c:235).
+    #[cfg(test)]
+    Nodown,
+    /// `cellsw`: `P_GiveAmmo`'s cell switch from the fist only (p_inter.c:142).
+    #[cfg(test)]
+    Cellsw,
+    /// `packcell`: the backpack gives no cells (p_inter.c:597).
+    #[cfg(test)]
+    Packcell,
+    /// `gaveammo`: `P_GiveWeapon` refuses a weapon already owned whatever
+    /// ammunition it gave (p_inter.c:219).
+    #[cfg(test)]
+    Gaveammo,
+    /// `skulldoor`: the blue lock tests the card twice, not the skull
+    /// (p_doors.c:376).
+    #[cfg(test)]
+    Skulldoor,
+    /// `skull27`: the yellow lock likewise (p_doors.c:390).
+    #[cfg(test)]
+    Skull27,
+    /// `skull28`: the red lock likewise (p_doors.c:403).
+    #[cfg(test)]
+    Skull28,
+    /// `heldskull`: a blue or red skull already held assigns its message
+    /// (p_inter.c:446, 462).
+    #[cfg(test)]
+    Heldskull,
+    /// `berserkx`: the berserk punch multiplies by 2 (p_pspr.c:479).
+    #[cfg(test)]
+    Berserkx,
+    /// `inv1000`: invulnerability ignores damage below 1 only (p_inter.c:847).
+    #[cfg(test)]
+    Inv1000,
+    /// `invblink`: the invulnerability colour map blinks from `4*16` (p_user.c:365).
+    #[cfg(test)]
+    Invblink,
+    /// `strtoggle`: key 1 ignores strength (p_user.c:293).
+    #[cfg(test)]
+    Strtoggle,
+    /// `berfist`: berserk makes the fist pending when it is ready (p_inter.c:499).
+    #[cfg(test)]
+    Berfist,
+    /// `bermid`: berserk leaves a weapon change under way alone (p_inter.c:499).
+    #[cfg(test)]
+    Bermid,
+    /// `invthrust`: an invulnerable player is not pushed (p_inter.c:806).
+    #[cfg(test)]
+    Invthrust,
+    /// `deadstr`: strength counts up while dead (p_user.c:187).
+    #[cfg(test)]
+    Deadstr,
+    /// `deadmap`: a dead player's colour map is cleared (p_user.c:187).
+    #[cfg(test)]
+    Deadmap,
+    /// `spawnceil`: `P_SpawnMapThing` ignores `MF_SPAWNCEILING` (p_mobj.c:779-780).
+    #[cfg(test)]
+    Spawnceil,
+    /// `hangfloor`: `P_ThingHeightClip` puts every thing on its floor
+    /// (p_map.c:542).
+    #[cfg(test)]
+    Hangfloor,
+    /// `soulnull`: `S_SKULL_DIE6` loops instead of ending in `S_NULL`
+    /// (info.c:736).
+    #[cfg(test)]
+    Soulnull,
+    /// `zbelow`: `P_ZMovement` never runs for a thing below its floor
+    /// (p_mobj.c:428).
+    #[cfg(test)]
+    Zbelow,
+    /// `nopush`: `P_ThingHeightClip` never pushes a thing off the floor down
+    /// (p_map.c:550).
+    #[cfg(test)]
+    Nopush,
+    /// `spawnfit`: a ceiling spawn is kept above the floor (p_mobj.c:525).
+    #[cfg(test)]
+    Spawnfit,
+    /// `misspass`: a missile passes every thing that is not shootable
+    /// (p_map.c:319).
+    #[cfg(test)]
+    Misspass,
+    /// `solidpass`: `PIT_CheckThing` lets a mover pass every solid thing
+    /// (p_map.c:342).
+    #[cfg(test)]
+    Solidpass,
+    /// `twitch`: `S_BLOODYTWITCH2` lasts 14 tics (info.c:1025).
+    #[cfg(test)]
+    Twitch,
+    /// `plat20up`: a blocked `raiseToNearestAndChange` plat keeps going up
+    /// (p_plats.c:73).
+    #[cfg(test)]
+    Plat20up,
+    /// `diedrifle`: the `Died` event names `S_PISTOLDOWN` for the plasma rifle
+    /// (the port before the review fix; P_DropWeapon, p_pspr.c:265-270, its
+    /// P_SetPsprite call 267-269).
+    #[cfg(test)]
+    Diedrifle,
+    /// `plasdown`: the plasma rifle's downstate is the pistol's (d_items.c:98).
+    #[cfg(test)]
+    Plasdown,
+    /// `deadcmap`: a dead player's think lights the visor's colour map
+    /// (p_user.c:371-381 run after P_DeathThink's P_MovePsprites, 187).
+    #[cfg(test)]
+    Deadcmap,
+    /// `chgdown`: `P_DropWeapon` lowers the pending weapon of a change under
+    /// way (p_pspr.c:269 reads `readyweapon`).
+    #[cfg(test)]
+    Chgdown,
 }
 #[cfg(test)]
 thread_local! {

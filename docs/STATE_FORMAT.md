@@ -2655,6 +2655,57 @@ a plat's `status`, `type`, speed and wait agree with the type and the thinker fu
 
 **Frozen-reader rule:** the v45 reader and every older one refuse 46 (`Version`); the v46 reader reads 46 only. A DSIM46 writer is built only by the wire 30 constructor. The independent encoder is `tools/reference/level_snapshot_wire30.py`. The reader is fuzzed (`wire30_dsim46`). DSIM1-45 bytes, encoders and fixtures are unchanged.
 
+## DSIM v47 — wire 31: the Episode 2 things
+
+`PlayerMonstersEpisode2V2` captures are version 47 (wire 31, [rule](COMPATIBILITY.md#wire-31-the-episode-2-things),
+[evidence](validation/WIRE31.md)). **The layout is the DSIM46 layout field for field, plus one field; nothing is removed or reordered.** Every other
+difference is a wider set of values that a DSIM46 field may hold. The independent encoder's header (`tools/reference/level_snapshot_wire31.py`) is the
+line-by-line account.
+
+| Where | DSIM46 | DSIM47 |
+| --- | --- | --- |
+| version word, byte offset 4 | 46 | 47 |
+| `profile` value | 30 | 31 |
+| `context.schema` string | `PLAYER-MONSTERS-EPISODE2-1-v1` | `PLAYER-MONSTERS-EPISODE2-2-v1` (same length) |
+| **new** `original_player.0.fixed_colormap` (right after `original_player.0.backpack`) | absent | u8, `player->fixedcolormap`: 0, 1 or 32 (`INVERSECOLORMAP`, p_user.c:41) |
+| `original_player.0.weapons.ready` and `.pending`, `.owned` | weapons 0 to 4 and 7 (pending also 10) | also weapon 5, the plasma rifle (owned bit 5; doomdef.h:175-189; the pickup p_inter.c:630-635); wp_bfg 6 and wp_supershotgun 8 stay out |
+| `original_player.0.powers.0` (invulnerability) and `.powers.1` (strength) | 0 only | `powers.0` 0 to 1,050 (`INVULNTICS`, p_inter.c:294-298); `powers.1` 0 to `INT_MAX` (set to 1, then counted up with no bound, p_inter.c:319-323, p_user.c:339-340); the other powers as before |
+| `original_player.0.cards.3` to `.5` (blue, yellow and red skull) | 0 only | 0 or 1 (`P_GiveCard`, p_inter.c:274-283) |
+| `pickups.message` | codes 10 to 30 | also 31 to 38: plasma rifle 31, cell 32, cell pack 33, blue, yellow and red skull 34 to 36, invulnerability 37, berserk 38 (p_inter.c:447-633) |
+| thing types and states | those of wire 30 | also the 35 types of wire 31's scope: the plasma rifle (2004), cell (2047), cell pack (17), the three skulls (40, 39, 38), invulnerability (2022), berserk (2023), the 27 decorations and `MT_PLASMA`, each read by the rules of its role |
+
+Not added: the palette and the status bar are presentation and are not in the state; the intermission latches of a carried level are the session's (decision L12); the
+plat record of a blocked plat 20 or 22 is DSIM46's, with `low` the zero fill and a negative `count` kept outside the domain (decision J20).
+
+**`fixed_colormap`.** It is state, not a function of the same capture's powers. A live `P_PlayerThink` writes it after the countdowns (p_user.c:339-383: the inverse map while
+invulnerability is above 128 or has bit 3 set, else 1 for the light visor on the same rule, else 0); a pickup later in the same tic changes the powers and not the map
+(every player thinks before any thing moves, p_tick.c:148-152), so the inverse view starts one tic after the pickup. `P_SpawnPlayer` (p_mobj.c:682) and `G_PlayerFinishLevel` (g_game.c:789)
+clear it; a dead player's think returns before the update (p_user.c:258-262), so the map is kept at death. Only the renderer reads it.
+
+**What the v47 reader (`Diagnostic::decode_episode2_v2`) checks beyond v46's.**
+
+1. **The colour map rule** (`validate_wire31`, decision L13): `fixed_colormap` must be the map that the last live think could have written from the counters of the capture. The reader uses
+   its own transcription of p_user.c:362-383, not the simulation's function. A counter at `INVULNTICS` (1,050) or at the visor's `INFRATICS` (4,200) may have been set by a pickup after the
+   think, over any smaller value, so it stands for every smaller count (the reader tries 0, 1 and the count below); any other counter stands for itself. Examples: (32, invulnerability 100) is refused (C
+   gives 0); (1, invulnerability 500) is refused (C gives 32); (0, invulnerability 1,050) and (0, 1,050 with the visor at 4,000) are read. A dead player (`original_player.0.state` not 0) with any invulnerability is refused
+   (only damage of 1,000 or more kills through it, p_inter.c:847-852, decision L5); a dead player's visor counter may be nonzero with the map 0. **Looser than the C:** under a fresh pickup the reader accepts the map of any smaller count, and the counters are not tied
+   to the level's history (invulnerability 500 needs a pickup 550 tics before, which the reader does not check).
+2. **The died down-state rule** (ruling Q3): a player event of sub-kind 2 (death, `P_KillMobj`'s `P_DropWeapon`, p_inter.c:706-707) is read only with the player dead (`original_player.0.state` 1), a frags count
+   equal to the same capture's `original_player.0.frags` (never negative; frags change only at p_inter.c:690, 703 and g_game.c:481, decision L15), and the state `weaponinfo[readyweapon].downstate` of the capture's ready weapon (d_items.c:53-125: fist `S_PUNCHDOWN`, pistol `S_PISTOLDOWN`, shotgun `S_SGUNDOWN`,
+   chaingun `S_CHAINDOWN`, launcher `S_MISSILEDOWN`, rifle `S_PLASMADOWN`, chainsaw `S_SAWDOWN`); a capture without a weapons block has the pistol's. Another weapon's lowering state is refused. Older versions keep their own rule
+   (the pistol's state, and with the weapon pack the fist's, shotgun's and chaingun's).
+3. **The widened domains** above, each by the rules of its role: an actor of one of the 35 types is read by the field rules of its pickup, hanging or standing role (state on its own spawn loop, sprite, flags, height, floor span;
+   a decoration's `z` is its floor, or for a hanging one (`MF_SPAWNCEILING|MF_NOGRAVITY`) a position the C reaches, decision L8; thing 23 after its `S_NULL` is a pending removal with the state sentinel and `tics` 0). The
+   pickup events admit the new sprites, card indices 3 to 5, powers 0 and 1, messages 31 to 38, weapon 5 and the owned mask 0xbf; the weapon events admit the rifle's states, `A_FirePlasma`'s cell decrement and its flash draw as a
+   `Random` event of kind 0 (decision L2) and the flash light 1; the projectile events admit `MT_PLASMA` (the decisions L1 to L9 name each role's rules). A shot event's damage may also be 20 to 200 by 20 (the berserk punch, decision L6). A carried start group may
+   hold the rifle (`G_PlayerFinishLevel` keeps the weapons, g_game.c:779-794).
+4. **A DSIM46 frame is not read by the v47 reader as 46:** the v47 reader reads 47 only and requires the new field (a frame without it is refused, `Structure`; a value outside 0, 1 and 32 fails the colour map rule, `Identity`).
+
+**Frozen-reader rule:** the v46 reader and every older one refuse 47 (`Version`). **The older readers were not changed to refuse or to read anything differently:** a review found that the one branch added at first
+(refusing a frame that carries `original_player.0.fixed_colormap`) changed the older readers, and it was removed; a DSIM46 frame with the extra field decodes as it does at master (probed at `27cfea84`, DSIM46 only: the other older versions share the code path, read not run). A DSIM47
+writer is built only by the wire 31 constructor (`Simulation::original_player_episode2_v2_level_at`, the same load path as wire 30's with the wire 31 profile). The independent encoder is `tools/reference/level_snapshot_wire31.py`. The reader is fuzzed (`wire31_dsim47`).
+DSIM1-46 bytes, encoders and fixtures are unchanged.
+
 ## Session formats of wire 29 (`DSES` 4, `DDSP` 5, `DSND` 4, demo version 4)
 
 All four are written and read by the wire 29 configuration only (`Configuration::FinaleAndMeltWire29`). **Earlier versions keep their bytes
@@ -3161,6 +3212,18 @@ Digests come from the genuine runner's dumps through the independent encoder, ne
 | `tests/reference/wire30_inputs.txt` | `DOOM-WIRE30-INPUTS-v1` | `file,bytes,sha256` of each generated input of `tools/reference/wire30_wad.py` (synthetic WADs and demos; the first items' inputs are `e2_inputs.txt`'s) |
 
 Digests come from the genuine runner's dumps through the independent encoder, never from Rust output; the state digest leaves out `map.*` and `events.*`, and the map's own digest is the `I` row's `map_sha256` column, which the Rust test compares with the port's. Commands: [TESTING](TESTING.md#wire-30-episode-2s-line-specials-against-the-genuine-engine).
+
+## Wire 31 golden files
+
+| File | Schema | Rows |
+| --- | --- | --- |
+| `tests/reference/wire31_state.txt` | `DOOM-WIRE31-STATE-v1` | the wire 30 row kinds with DSIM47 digests: `I,item,game_mode,map,skill,tics,run_captures,dumps_sha256,captures,wads,map_sha256,sequence_sha256`; `C,item,capture,state_sha256`; `V,variant,item,e2_place,first_differing_capture,variant_state_sha256` (`e2_place` `w31` for the variants of this wire; `frames:N` for a presentation variant, every capture equal); `T,item,refusal_tic,fact` (the session tic at which a wire 31 port must refuse: the first capture in which a blocked plat 20 or 22's floor lowers) |
+| `tests/reference/wire31_carry.txt` | `DOOM-WIRE31-CARRY-v1` | the two-level items (`CARRY` registered, `CARRYR` retail): `I,item,game_mode,skill,tics,run_captures,dumps_sha256,wads`; `L,item,level,map,load_tic,start_gametic,p_random,attack_down,use_down,captures,map_sha256,sequence_sha256` (one per level; the latches are the intermission's last values); `C,item,level,capture,state_sha256`; `V,variant,item,level,first_differing_capture,variant_state_sha256` |
+| `tests/reference/wire31_frames.txt` and `tests/reference/wire31_frames/*.sb10.frames` | `DOOM-WIRE31-FRAMES-v1` | the rendered items at screen size 10: `I,item,mode,map,skill,tics,wads,frames_sha256,e2_frames_sha256`; `V,variant,item,first_differing_tic,variant_record`; `S,selftest,detail,pass`; the per-tic records are in the `.frames` files |
+| `tests/reference/wire31_inputs.txt` | `DOOM-WIRE31-INPUTS-v1` | `file,bytes,sha256` of each generated input of `tools/reference/wire31_wad.py` (synthetic WADs and demos) |
+
+Digests come from the genuine runner's dumps through the independent encoder, never from Rust output; the state digest leaves out `map.*` and `events.*` (the same framing as wire 30's). The
+first 13 items of `wire31_state.txt` are the phase 1 items of the investigation; the rest are `wire31_wad.py`'s. Commands: [TESTING](TESTING.md#wire-31-the-episode-2-things-against-the-genuine-engine).
 
 ## M6a golden files that hold state digests
 

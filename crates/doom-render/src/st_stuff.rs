@@ -8,6 +8,8 @@
 //! `ST_Responder`: cheats are outside the app (decision S1). Facts: M5b investigation §1.4.
 use crate::st_lib::{self, LARGEAMMO, ST_Y};
 use crate::v_video::{Canvas, DrawError, Patch, Screen};
+#[cfg(test)]
+use crate::wire31_frames_tests::{Fault, planted};
 use crate::{ResourceError, Resources};
 use doom_types::DoomRng;
 
@@ -229,6 +231,13 @@ pub fn palette_for(i: &StatusInputs) -> i32 {
     let strength = i.powers[1];
     if strength != 0 {
         let bzc = 12 - (strength >> 6);
+        // `bzc`: `>>5` (st_stuff.c:1013).
+        #[cfg(test)]
+        let bzc = if planted(Fault::Bzc) {
+            12 - (strength >> 5)
+        } else {
+            bzc
+        };
         if bzc > cnt {
             cnt = bzc;
         }
@@ -295,8 +304,18 @@ impl StatusBarState {
     /// `ST_updateWidgets`' ready-ammunition pointer and key boxes (st_stuff.c:932-958).
     pub(crate) fn tick_widgets(&mut self, p: &StatusInputs) {
         self.ready_ammo = WEAPON_AMMO[usize::from(p.readyweapon)];
+        // `readycell`: the rifle's ready ammunition is `largeammo` (st_stuff.c:932).
+        #[cfg(test)]
+        if p.readyweapon == 5 && planted(Fault::ReadyCell) {
+            self.ready_ammo = None;
+        }
         for i in 0..3 {
             self.keyboxes[i] = if p.cards[i] { i as i32 } else { -1 };
+            // `keybox`: no `keyboxes[i] = i+3` (st_stuff.c:957).
+            #[cfg(test)]
+            if planted(Fault::Keybox) {
+                continue;
+            }
             if p.cards[i + 3] {
                 self.keyboxes[i] = i as i32 + 3;
             }
@@ -381,7 +400,11 @@ impl StatusBarState {
                 }
             }
         }
-        if self.priority < 5 && (p.godmode || p.powers[0] != 0) {
+        let god = 5;
+        // `godprio`: `if (priority < 9)` (st_stuff.c:897).
+        #[cfg(test)]
+        let god = if planted(Fault::GodPrio) { 9 } else { god };
+        if self.priority < god && (p.godmode || p.powers[0] != 0) {
             self.priority = 4;
             self.faceindex = GODFACE;
             self.facecount = 1;
@@ -450,6 +473,13 @@ pub(crate) fn draw(
             let xy = [111 + (i as i32 % 3) * 12, 172 + (i as i32 / 3) * 10];
             let pair = [g.arms_gray[i], g.shortnum[i + 2]];
             let v = i32::from(p.weaponowned[i + 1]);
+            // `arms6`: digit 6 reads `weaponowned[4]` (st_stuff.c:1322).
+            #[cfg(test)]
+            let v = if i == 4 && planted(Fault::Arms6) {
+                i32::from(p.weaponowned[4])
+            } else {
+                v
+            };
             st_lib::update_multicon(c, refresh, xy, &mut s.arms_old[i], v, &pair)?;
         }
         st_lib::update_multicon(

@@ -816,8 +816,11 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
     // and DSIM44 (wire 28) the same layout under policy 28. DSIM45 (wire 29) is
     // DSIM44 under policy 29 plus `actors.parameters` and `level.gametic_lead`.
     // DSIM46 (wire 30) is DSIM45 under policy 30 with the wire-30 mover records
-    // and `map.texture_heights` (`crate::lines`).
-    let schema = if sim.player_policy().has_lines() {
+    // and `map.texture_heights` (`crate::lines`). DSIM47 (wire 31) is DSIM46 under
+    // policy 31 plus `original_player.0.fixed_colormap` (`crate::things`).
+    let schema = if sim.player_policy().has_things() {
+        47
+    } else if sim.player_policy().has_lines() {
         46
     } else if sim.player_policy().has_nightmare() {
         45
@@ -877,7 +880,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             ],
         );
     }
-    if matches!(schema, 45 | 46) {
+    if matches!(schema, 45..=47) {
         let p = sim.world.parameters.unwrap_or_default();
         field(
             &mut fields,
@@ -885,7 +888,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             [u8::from(p.respawn), u8::from(p.fast)],
         );
     }
-    if schema == 46 {
+    if matches!(schema, 46 | 47) {
         // DSIM46 (ruling R3): `GameMode_t`, 255 for none (the reader refuses it).
         let mode = sim.world.game_mode.map_or(255, |m| m as u8);
         field(&mut fields, "actors.game_mode", [mode]);
@@ -1310,6 +1313,10 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
     if matches!(version, 39 | 40) {
         episode1_player_fields(&mut fields, sim);
     }
+    if schema == 47 {
+        let fixed = sim.original_player.map_or(0, |p| p.fixed_colormap);
+        field(&mut fields, "original_player.0.fixed_colormap", [fixed]);
+    }
     if layout == 6 {
         weapon_fields(&mut fields, sim.weapon_player.as_ref());
     }
@@ -1322,7 +1329,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             field(&mut fields, format!("{prefix}.{i}"), event_bytes(event));
         }
     }
-    if matches!(schema, 41..=46) {
+    if matches!(schema, 41..=47) {
         for (prefix, records) in [
             ("events.sounds.last", &sim.sounds),
             ("events.sounds.pending", &sim.pending_sounds),
@@ -1337,7 +1344,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             }
         }
     }
-    if matches!(schema, 42..=46) {
+    if matches!(schema, 42..=47) {
         // DSIM42's reader requires the start group, so a wire-26 simulation with
         // no recorded start is never written: no public constructor builds one
         // (`with_original_registry` refuses wire 26), and one built inside the
@@ -1349,7 +1356,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
         for (path, value) in crate::carried_start::start_fields(start) {
             field(&mut fields, path, value);
         }
-        if matches!(schema, 45 | 46) {
+        if matches!(schema, 45..=47) {
             let lead = sim.gametic_lead.unwrap_or(start.gametic);
             field(&mut fields, "level.gametic_lead", lead.to_le_bytes());
         }

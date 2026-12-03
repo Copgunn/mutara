@@ -45,7 +45,7 @@ Not counted: pause commands inserted into the existing recordings, which changed
 The original C source is the ground truth. Each behavior runs in both the original and the Rust code, and the whole game state is
 compared after every tic. Expected results come from a separate program written from the C output alone, so Rust is never checked
 against itself; sanitizers, fuzzing and mutation testing (a mind-numbing amount of it:
-[more than 15,000](docs/TESTING.md#mutation-totals) deliberately planted bugs so far) back that up.
+[more than 16,000](docs/TESTING.md#mutation-totals) deliberately planted bugs so far) back that up.
 Anything not proven identical is refused, not guessed.
 
 Who writes the code, who decides and how each change is reviewed: [how it's built](docs/HOW_ITS_BUILT.md).

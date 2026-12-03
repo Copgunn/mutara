@@ -54,6 +54,8 @@ pub use player_monsters::{
 };
 mod lines;
 pub use lines::{GameMode, TextureHeights, Wire30Stop};
+mod things;
+pub use things::Wire31Stop;
 mod ceilings;
 mod episode2_floors;
 mod episode2_movers;
@@ -65,7 +67,7 @@ pub use carried_start::{
     CarriedField, CarriedStart, LevelExit, LevelFinish, LevelStart, LevelStartError,
     PLAYER_EPISODE1_V4_CONTEXT_SCHEMA, PLAYER_EPISODE1_V5_CONTEXT_SCHEMA,
     PLAYER_EPISODE1_V6_CONTEXT_SCHEMA, PLAYER_EPISODE1_V7_CONTEXT_SCHEMA,
-    PLAYER_EPISODE2_V1_CONTEXT_SCHEMA, StartKind,
+    PLAYER_EPISODE2_V1_CONTEXT_SCHEMA, PLAYER_EPISODE2_V2_CONTEXT_SCHEMA, StartKind,
 };
 mod player_commands;
 mod player_pistol;
@@ -350,10 +352,18 @@ pub enum SimError {
     /// result that depends on state the simulation does not hold (rulings K6,
     /// D2); no state is advanced.
     Wire30Stop(Wire30Stop),
+    /// Wire 31: the original's result is undefined in C (ruling K6); no state is
+    /// advanced.
+    Wire31Stop(Wire31Stop),
 }
 impl From<Wire30Stop> for SimError {
     fn from(e: Wire30Stop) -> Self {
         Self::Wire30Stop(e)
+    }
+}
+impl From<Wire31Stop> for SimError {
+    fn from(e: Wire31Stop) -> Self {
+        Self::Wire31Stop(e)
     }
 }
 impl fmt::Display for SimError {
@@ -1759,3 +1769,7 @@ mod wire30_reader_ceilings_tests;
 mod wire30_reader_rejections_tests;
 #[cfg(test)]
 mod wire30_tests;
+#[cfg(test)]
+mod wire31_genuine_tests;
+#[cfg(test)]
+mod wire31_tests;

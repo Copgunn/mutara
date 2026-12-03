@@ -7,6 +7,8 @@ use crate::r_data::{
 };
 use crate::r_main::{LIGHTLEVELS, LIGHTSCALESHIFT, MAXLIGHTSCALE, SCREENWIDTH};
 use crate::r_segs::{Clip, LIGHTSEGSHIFT, SIL_BOTTOM, SIL_TOP};
+#[cfg(test)]
+use crate::wire31_frames_tests::{Fault, planted};
 use crate::{Feature, RenderRefusal};
 use doom_sim::PlayerSlot;
 use doom_sim::identity::OriginalSprite;
@@ -472,11 +474,18 @@ impl crate::FrameContext<'_> {
             startfrac = startfrac.wrapping_add(xiscale.wrapping_mul(vx1 - x1));
         }
         // Light level (r_things.c:578-603), first match wins.
+        let (fixed, bright) = (f.fixedcolormap != 0, thing.frame & FF_FULLBRIGHT != 0);
+        // `invthing` and `thingbright`: either test fails (r_things.c:583, 588).
+        #[cfg(test)]
+        let (fixed, bright) = (
+            fixed && !planted(Fault::InvThing),
+            bright && !planted(Fault::ThingBright),
+        );
         let colormap = if thing.flags & MF_SHADOW != 0 {
             None
-        } else if f.fixedcolormap != 0 {
+        } else if fixed {
             Some(f.fixedcolormap as u8)
-        } else if thing.frame & FF_FULLBRIGHT != 0 {
+        } else if bright {
             Some(0)
         } else {
             let index = xscale >> (LIGHTSCALESHIFT - self.view.detailshift);
@@ -754,11 +763,15 @@ impl crate::FrameContext<'_> {
                 startfrac = startfrac.wrapping_add(xiscale.wrapping_mul(vx1 - x1));
             }
             // r_things.c:716-736, first match wins.
+            let bright = def.frame & FF_FULLBRIGHT != 0;
+            // `psprbright`: the test fails (r_things.c:727).
+            #[cfg(test)]
+            let bright = bright && !planted(Fault::PsprBright);
             let colormap = if invisibility > 4 * 32 || invisibility & 8 != 0 {
                 None
             } else if self.frame.fixedcolormap != 0 {
                 Some(self.frame.fixedcolormap as u8)
-            } else if def.frame & FF_FULLBRIGHT != 0 {
+            } else if bright {
                 Some(0)
             } else {
                 Some(self.view.scalelight[self.things.spritelights][MAXLIGHTSCALE - 1])

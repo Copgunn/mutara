@@ -43,6 +43,9 @@ pub const PLAYER_EPISODE1_V7_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-
 /// Explicit Episode 2 part 1 context (wire 30, DSIM46): wire 29's world with the
 /// Episode 2 line specials and movers.
 pub const PLAYER_EPISODE2_V1_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-1-v1";
+/// Explicit Episode 2 part 2 context (wire 31, DSIM47): wire 30's world with the
+/// Episode 2 things.
+pub const PLAYER_EPISODE2_V2_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-2-v1";
 
 /// The largest tic count a flash psprite can hold with a null state at a carried
 /// start: `P_SetupPsprites` nulls the state and keeps the count (p_pspr.c:836-837),
@@ -216,6 +219,11 @@ impl Error for LevelStartError {}
 impl CarriedStart {
     /// The checks of [`CarriedField`], in that order.
     pub fn validate(&self) -> Result<(), LevelStartError> {
+        self.validate_for(false)
+    }
+    /// [`Self::validate`], with the plasma rifle among the weapons under wire 31
+    /// (`plasma`: `G_PlayerFinishLevel` keeps the weapons, g_game.c:779-794).
+    pub(crate) fn validate_for(&self, plasma: bool) -> Result<(), LevelStartError> {
         let refuse = |f| Err(LevelStartError::Carried(f));
         if !(1..=200).contains(&self.health) {
             return refuse(CarriedField::Health);
@@ -234,7 +242,7 @@ impl CarriedStart {
             owned: self.weapons_owned,
             ammo: [0; 4],
         })
-        .validate_with(max, true)
+        .validate_weapons(max, true, plasma)
         .is_err()
         {
             return refuse(CarriedField::Weapons);
@@ -559,10 +567,55 @@ impl Simulation {
         start: LevelStart,
         gametic: u64,
     ) -> Result<Self, LevelStartError> {
+        Self::episode2_level_with(
+            OriginalExecutionProfile::PlayerMonstersEpisode2V1,
+            (map, map_number, skill, parameters),
+            (textures, game_mode),
+            context,
+            start,
+            gametic,
+        )
+    }
+    /// Wire 31 (`PlayerMonstersEpisode2V2`, M7a pull request 3):
+    /// [`Self::original_player_episode2_v1_level_at`] under wire 31, which is wire
+    /// 30 plus the Episode 2 things. Captures are DSIM47, read by
+    /// [`crate::Diagnostic::decode_episode2_v2`]: DSIM46 under policy 31 and
+    /// [`PLAYER_EPISODE2_V2_CONTEXT_SCHEMA`], with
+    /// `original_player.0.fixed_colormap`.
+    #[expect(clippy::too_many_arguments, reason = "wire 30's arguments")]
+    pub fn original_player_episode2_v2_level_at(
+        map: Map,
+        map_number: u8,
+        skill: Skill,
+        parameters: GameParameters,
+        textures: crate::TextureHeights,
+        game_mode: crate::GameMode,
+        context: MapContextOptions,
+        start: LevelStart,
+        gametic: u64,
+    ) -> Result<Self, LevelStartError> {
+        Self::episode2_level_with(
+            OriginalExecutionProfile::PlayerMonstersEpisode2V2,
+            (map, map_number, skill, parameters),
+            (textures, game_mode),
+            context,
+            start,
+            gametic,
+        )
+    }
+    /// The level load of wires 30 and 31 (`policy`).
+    fn episode2_level_with(
+        policy: OriginalExecutionProfile,
+        (map, map_number, skill, parameters): (Map, u8, Skill, GameParameters),
+        (textures, game_mode): (crate::TextureHeights, crate::GameMode),
+        context: MapContextOptions,
+        start: LevelStart,
+        gametic: u64,
+    ) -> Result<Self, LevelStartError> {
         crate::lines::admit_mode(game_mode, &textures, &map)
             .map_err(|e| LevelStartError::Setup(e.into()))?;
         let mut sim = Self::episode1_level_with(
-            OriginalExecutionProfile::PlayerMonstersEpisode2V1,
+            policy,
             (map, map_number, skill),
             Some(parameters),
             context,
@@ -614,7 +667,7 @@ impl Simulation {
             LevelStart::NewGame => reborn_player(0),
             LevelStart::Reborn { p_random } => reborn_player(p_random),
             LevelStart::Carried(carried) => {
-                carried.validate()?;
+                carried.validate_for(policy.has_things())?;
                 carried
             }
         };
@@ -889,12 +942,14 @@ pub(crate) const START_FIELDS: [&str; 26] = [
 /// `sfx_sawup` start at the player's body (unplaced, s_sound.c:304) when a carried
 /// ready weapon is the chainsaw and none otherwise; a `gametic` of at most
 /// `i32::MAX` (any kind: `G_InitNew` does not reset `gametic`, g_game.c:1365-1482);
-/// and no other `level.start.` field. `field` reads a field by name; `mo` is
+/// and no other `level.start.` field. `plasma` (DSIM47) admits a carried plasma
+/// rifle ([`CarriedStart::validate_for`]). `field` reads a field by name; `mo` is
 /// `original_player.0.mo`.
 pub(crate) fn validate_start_group<'a>(
     field: impl Fn(&str) -> Option<&'a [u8]>,
     mo: Option<&[u8]>,
     group_fields: usize,
+    plasma: bool,
 ) -> Result<(), DiagnosticError> {
     let get = |name: &str, width: usize| -> Result<&'a [u8], DiagnosticError> {
         let v = field(name).ok_or(DiagnosticError::Structure)?;
@@ -931,7 +986,7 @@ pub(crate) fn validate_start_group<'a>(
             points: int("level.start.armor_points")?,
         },
         weapons_owned: u16::from_le_bytes([owned[0], owned[1]]),
-        ready_weapon: Weapon::from_number_for(byte("level.start.ready_weapon")?, true)
+        ready_weapon: Weapon::from_number_with(byte("level.start.ready_weapon")?, true, plasma)
             .map_err(|_| DiagnosticError::Schema)?,
         ammo,
         max_ammo,
@@ -953,7 +1008,9 @@ pub(crate) fn validate_start_group<'a>(
         StartKind::Reborn if player != reborn_player(player.p_random) => {
             return Err(DiagnosticError::Schema);
         }
-        StartKind::Carried if player.validate().is_err() => return Err(DiagnosticError::Schema),
+        StartKind::Carried if player.validate_for(plasma).is_err() => {
+            return Err(DiagnosticError::Schema);
+        }
         _ => {}
     }
     let gametic = get("level.start.gametic", 8)?;
