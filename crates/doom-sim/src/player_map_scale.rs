@@ -782,9 +782,9 @@ pub(crate) const V_PRIME_MAX_HEIGHT_UNITS: i32 = 56;
 /// back under the ceiling every tic (p_mobj.c:283-311, 428-431) and no floor or
 /// ceiling lifts; only wire 31 admits such a type. Every operand is bounded by
 /// the `z` and height witnesses checked first, so no sum overflows. (g) A
-/// floater up to 24 units below its floor or `FLOATSPEED` past its ceiling
-/// ([`crate::floating::vertical_case`]); only the Episode 2 monster policy
-/// builds one.
+/// floater whose top is at most `FLOATSPEED` past its ceiling or whose `z` is
+/// within `FLOATSPEED` of its floor ([`crate::floating::vertical_case`]); only
+/// the Episode 2 monster policy builds one.
 pub(crate) fn v_prime_case(actor: &Actor, reach: [i32; 2], delta: i32) -> Option<char> {
     let (z, floor, ceiling, height) = (actor.z, actor.floor, actor.ceiling, actor.spec.height);
     let life = actor.life()?;

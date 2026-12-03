@@ -108,26 +108,28 @@ pub(crate) fn reads_target(flags: u32) -> bool {
     flags & (MF_SKULLFLY | MF_INFLOAT) == 0
 }
 
-/// The vertical invariant's case for a floater at a tic boundary: a move that
-/// succeeded can leave it up to 24 units below its new floor (`P_TryMove`'s step
-/// test, p_map.c:477-478, with `z` kept, p_enemy.c:332-333), and the float
-/// branch can raise it `FLOATSPEED` past its ceiling (p_enemy.c:301-302); its
-/// next `P_ZMovement` clips both (p_mobj.c:283-317, 328-335). A floater off its floor is
-/// also pressed down by a lowering ceiling to `ceilingz - height`, below its
-/// floor if the gap is lower than its height (`P_ThingHeightClip`,
-/// p_map.c:543-552), and its own `P_ZMovement` puts it back there after the
-/// floor clip while the gap stays lower (p_mobj.c:283-335): below its floor
-/// by any amount, its top under its ceiling.
+/// The vertical invariant's case for a floater at a tic boundary: its top at
+/// most `FLOATSPEED` past its ceiling, at any height, or its `z` within
+/// `FLOATSPEED` of its floor. A move that succeeds leaves a floater's `z` as it
+/// was, up to 24 units below its new floor with its top under its new ceiling
+/// (p_map.c:462-478, p_enemy.c:332-333); a lowering ceiling presses a floater off
+/// its floor to `ceilingz - height`, below its floor when the gap is lower than
+/// its height (`P_ThingHeightClip`, p_map.c:543-552), and its own `P_ZMovement`
+/// puts it back there after the floor clip (p_mobj.c:283-317, 328-335); a floor
+/// or ceiling that moves after the floater's turn leaves it below its floor
+/// with its top under its ceiling; and the float branch moves a floater
+/// `FLOATSPEED` up or down from any of these after a failed move
+/// (p_enemy.c:298-307), past its ceiling when it was pressed or crushed on its
+/// floor. Below its floor the C's depth depends on the plane heights at the
+/// press, which the state does not hold, so no depth bound is checked.
 pub(crate) fn vertical_case(actor: &Actor) -> bool {
     use crate::identity::OriginalActorType as T;
     let floater = actor.life.is_some_and(|l| {
         l.actor_type.0 == T::MT_HEAD.ordinal() || l.actor_type.0 == T::MT_SKULL.ordinal()
     });
-    let top = actor.z + actor.spec.height;
     floater
-        && ((actor.floor - Fixed::from_map_units(24) <= actor.z
-            && top <= actor.ceiling + FLOATSPEED)
-            || (actor.z < actor.floor && top <= actor.ceiling))
+        && (actor.z + actor.spec.height <= actor.ceiling + FLOATSPEED
+            || (actor.floor - FLOATSPEED <= actor.z && actor.z <= actor.floor + FLOATSPEED))
 }
 
 /// Faults a test plants in the floating paths, each the Rust side of one

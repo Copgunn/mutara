@@ -267,11 +267,8 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// equal; FLTFREE's Cacodemon reads its freed target in the float rule at its
 /// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP's, airborne
 /// with `MF_INFLOAT` when its target is freed, never reads it (p_mobj.c:268)
-/// and runs whole; FLTRISE is refused by the vertical invariant, checked before
-/// a tic runs, in the tic after the first whose float branch raises a
-/// Cacodemon pressed more than 24 units below its floor past its ceiling
-/// (p_enemy.c:298-307, p_map.c:543-552); the other Cacodemon items and
-/// the floating items, FLTCRUSH among them, run whole.
+/// and runs whole; the other Cacodemon items and the floating items, FLTCRUSH
+/// and FLTRISE among them, run whole.
 const EXPECTED: [(&str, End); 29] = [
     ("SKULLPL", LOST_SOUL),
     ("SKULLSHT", LOST_SOUL),
@@ -310,10 +307,7 @@ const EXPECTED: [(&str, End); 29] = [
     ("FLTCRUSH", End::Whole),
     ("CACOFACE", End::Whole),
     ("CACOSKY", End::Whole),
-    (
-        "FLTRISE",
-        End::Tic(203, SimError::MapScale(MapScaleError::Vertical)),
-    ),
+    ("FLTRISE", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -665,9 +659,10 @@ fn the_head_attack_and_ball_faults_are_caught_at_their_variants_captures() {
 /// (`P_ThingHeightClip`, p_map.c:543-552) and the port follows it at every
 /// capture (the equality test above); with the push down removed (`press`,
 /// p_map.c:550, the port's `nopush` fault) it first differs at the variant's
-/// capture and there equals it. Left above its ceiling by more than
-/// `FLOATSPEED`, a state the original never reaches, the Cacodemon is then
-/// refused by the vertical invariant.
+/// capture and there equals it. Its top then stays above its ceiling with its
+/// `z` within `FLOATSPEED` of its floor, which the vertical invariant admits
+/// for a floater (a Cacodemon crushed on its floor and moved by the float
+/// branch, p_enemy.c:298-307), so the run goes on to its end.
 #[test]
 #[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
 fn the_press_fault_is_caught_at_its_variants_capture() {
@@ -675,10 +670,7 @@ fn the_press_fault_is_caught_at_its_variants_capture() {
         crate::lines::with_fault(crate::lines::Fault::Nopush, || play(it))
     });
     assert_eq!(k, 119);
-    assert_eq!(
-        end,
-        End::Tic(148, SimError::MapScale(MapScaleError::Vertical))
-    );
+    assert_eq!(end, End::Whole);
 }
 
 /// `killfloat` (p_inter.c:675, a killed thing keeps `MF_FLOAT`) on FLTPUSH: no
