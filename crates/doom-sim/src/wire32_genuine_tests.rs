@@ -261,17 +261,19 @@ fn play_with(item: &Item, checked: fn(&Simulation) -> String) -> (End, Vec<Strin
 
 const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing(16)));
 /// Each item's end at this step: the first Cyberdemon in lump order refuses
-/// the load; SKULLFRE's barrel, killed by a Lost Soul's slam, reads its freed
-/// source in its `A_Explode` at its `T` row's tic (p_enemy.c:1600,
-/// p_inter.c:806-809) and is refused there; the other Lost Soul items run
-/// whole; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
+/// the load; SKULLFRE's barrel, slammed by a Lost Soul that is later killed
+/// and freed, passes it as its blast's source (p_enemy.c:1600), read for a
+/// victim at its `T` row's tic (p_inter.c:806-809), and is refused there;
+/// SOULATK's dead player turns toward his freed attacker in `P_DeathThink` at
+/// its `T` row's tic (p_user.c:200-205) and is refused there; the other Lost
+/// Soul items run whole; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
 /// session tic 70 and its `A_BossDeath` refuses there, every capture before
 /// equal; FLTFREE's Cacodemon reads its freed target in the float rule at its
 /// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP's, airborne
 /// with `MF_INFLOAT` when its target is freed, never reads it (p_mobj.c:268)
 /// and runs whole; the other Cacodemon items and the floating items, FLTCRUSH
 /// and FLTRISE among them, run whole.
-const EXPECTED: [(&str, End); 29] = [
+const EXPECTED: [(&str, End); 34] = [
     ("SKULLPL", End::Whole),
     ("SKULLSHT", End::Whole),
     ("SKULLWAL", End::Whole),
@@ -313,6 +315,17 @@ const EXPECTED: [(&str, End); 29] = [
     ("CACOFACE", End::Whole),
     ("CACOSKY", End::Whole),
     ("FLTRISE", End::Whole),
+    ("SOULSPL", End::Whole),
+    ("SOULSAW", End::Whole),
+    ("SOULTELE", End::Whole),
+    ("SOULGIB", End::Whole),
+    (
+        "SOULATK",
+        End::Tic(
+            1025,
+            SimError::FreedReadOf(FreedReadKind::DeathThinkAttacker),
+        ),
+    ),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -390,8 +403,8 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 /// twenty-one variants of the items of `wire32_wad.py`, place `w32`, each
 /// differing at some capture, and one, place `w32signal`, that dies by
 /// `SIGSEGV` before a capture),
-/// and two `T` rows: SKULLFRE's first read of a freed mobj at session tic 678
-/// and FLTFREE's at session tic 1153.
+/// and three `T` rows: SKULLFRE's first read of a freed mobj at session tic
+/// 678, FLTFREE's at session tic 1153 and SOULATK's at session tic 1025.
 #[test]
 fn the_wire_32_golden_lists_the_items_and_the_variants() {
     let (items, variants, pins) = golden();
@@ -403,7 +416,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 10848);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 13620);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -481,7 +494,8 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         pins,
         [
             ("SKULLFRE".to_owned(), 678, "stale_blast".to_owned()),
-            ("FLTFREE".to_owned(), 1153, "float_freed".to_owned())
+            ("FLTFREE".to_owned(), 1153, "float_freed".to_owned()),
+            ("SOULATK".to_owned(), 1025, "attacker_freed".to_owned())
         ]
     );
 }

@@ -19,13 +19,20 @@ plane distance and sight alone (p_enemy.c:173-191; A_HeadAttack, 950-962). Nothi
 The group w32c (FLTRISE): a floater whose target is NULL while it hovers (the float rule's pointer test, p_mobj.c:264),
 and one pressed far below its floor whose float branch raises it past its ceiling (p_enemy.c:298-307, p_map.c:543-552).
 
+Step 4 (the Lost Soul, group w32d): the second half of a split step after a slam (P_XYMovement's loop goes on with the
+halved move, p_mobj.c:150-191); the chainsaw on a charging soul (no thrust, p_inter.c:806-811, after the momenta are
+zeroed, 793-796); a charge through a teleport line (p_telept.c:125 zeroes the momenta and keeps MF_SKULLFLY, and the
+loop's second half starts from the destination); a dying soul crushed into giblets (p_map.c:1261-1275), which never
+reaches S_NULL; and a player killed by a soul that a crusher then kills and its removal frees, whose P_DeathThink reads
+it (p_user.c:200-205; the T row attacker_freed). Nothing in these paths reads the game mode, so every item is registered.
+
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
 committed: `files()` returns them, wire32_goldens.py writes them beside e2_wad.py's into its work directory, and
 tests/reference/wire32_inputs.txt (DOOM-WIRE32-INPUTS-v1) holds the SHA-256 of each, which --check compares byte for
 byte with a fresh generation.
 
-  w32.wad      an IWAD with the rooms of ROOMS['w32'] in Episode 2 map slots (w32b.wad and w32c.wad likewise).
+  w32.wad      an IWAD with the rooms of ROOMS['w32'] in Episode 2 map slots (w32b.wad, w32c.wad and w32d.wad likewise).
   <ITEM>.lmp   one version-110 demo per item (e2_wad.py's lump writer).
 
 `install()` registers ROOMS and ITEMS in e2_wad's tables in memory, for wire32_goldens.py.
@@ -45,6 +52,7 @@ import m6a_wad as W              # noqa: E402  the WAD writer (read-only)
 
 INPUTS, INPUTS_SCHEMA = ROOT / 'tests/reference/wire32_inputs.txt', 'DOOM-WIRE32-INPUTS-v1'
 LAUNCHER, ROCKETS = 2003, 2046   # info.c: the rocket launcher (MT_MISC27) and a box of rockets (MT_MISC19)
+CHAINSAW = 2005                  # info.c: the chainsaw (MT_MISC26)
 PILLAR = 48                      # info.c: the tall techno pillar (MT_MISC48), MF_SOLID, radius 16
 
 
@@ -282,11 +290,90 @@ def float_rise():
     return p
 
 
+def soul_split():
+    """SOULSPL: a Lost Soul charging east at the player through a row of stimpacks 64 apart, whose boxes (radius 20)
+    leave no gap for its own (radius 16): its momx of 20 is above MAXMOVE/2, so each tic's move is two halves of 10
+    (p_mobj.c:150-165); every charge after the first slams a stimpack in its first half (PIT_CheckThing slams any
+    MF_SPECIAL thing, p_map.c:257, 274-287; P_DamageMobj returns for a thing without MF_SHOOTABLE, p_inter.c:786-787),
+    and the second half, its momentum zeroed, still moves 10 through the stimpack (p_mobj.c:166-191). The player has full
+    health, so he picks up no stimpack (P_GiveBody, p_inter.c:233-234)."""
+    p = WAD.Room('soulspl', wall='M5WALLA')
+    WAD.hall(p, 'HALL', -64, 768, ceil=160)
+    p.thing(704, 0, WAD.WE, WAD.PLAYER)
+    for x in range(224, 609, 64): p.thing(x, 0, WAD.E, WAD.STIM)
+    p.thing(192, 0, WAD.E, WAD.SKULL)
+    return p
+
+
+def soul_saw():
+    """SOULSAW: the player picks up a chainsaw at his feet (P_GiveWeapon makes it the pending weapon, p_inter.c:216)
+    and holds attack; a Lost Soul charges east at him from beyond two stimpacks. A_Saw (p_pspr.c:502-543) runs in
+    P_PlayerThink before the thinkers (p_tick.c:150-152) and hits the charging soul: P_DamageMobj zeroes its momenta
+    (p_inter.c:793-796) and adds no thrust for the chainsaw (806-811), no pain while MF_SKULLFLY (894-895), and the soul's
+    own P_XYMovement then ends the charge (p_mobj.c:122-131)."""
+    p = WAD.Room('soulsaw', wall='M5WALLA')
+    WAD.hall(p, 'HALL', -64, 768, ceil=160)
+    p.thing(704, 0, WAD.WE, WAD.PLAYER)
+    p.thing(672, 0, WAD.E, CHAINSAW)
+    for x in range(416, 481, 64): p.thing(x, 0, WAD.E, WAD.STIM)
+    p.thing(384, 0, WAD.E, WAD.SKULL)
+    return p
+
+
+def soul_teleport():
+    """SOULTELE: a Lost Soul charging east crosses a WR 97 teleport line from its front side (monsters may use it,
+    p_spec.c:521-535; EV_Teleport, p_telept.c:47-131): the destination's momenta are zeroed and MF_SKULLFLY kept
+    (125), the second half of the split move goes on from the destination (p_mobj.c:150-191), and the soul's next
+    P_XYMovement ends the charge (122-131)."""
+    p = WAD.Room('soultele', wall='M5WALLA')
+    w = WAD.hall(p, 'WEST', -64, 320, ceil=160)
+    e = WAD.hall(p, 'EAST', 320, 768, ceil=160)
+    WAD.hall(p, 'DEST', 320, 768, 128, 384, ceil=160, tag=1, fpic='M5FLAT3')
+    p.special(w, e, (320, 0), 97, 1)
+    p.thing(704, 0, WAD.WE, WAD.PLAYER)
+    p.thing(544, 256, WAD.SO, WAD.TELEPORTMAN)
+    p.thing(0, 0, WAD.E, WAD.SKULL)
+    return p
+
+
+def soul_gibs():
+    """SOULGIB: a Lost Soul asleep in a niche 72 high that REJECT hides from the player's sectors (p_sight.c:312-325);
+    the player crosses a WR 77 line that starts a fast crusher there (no slowing while crushing, p_ceilng.c:147-154). The
+    crusher's damage kills the soul (p_map.c:1298-1300), whose height is quartered (p_inter.c:681), and before its death
+    states reach S_NULL the gap falls below that height: PIT_ChangeSector puts a thing with health at most 0 into S_GIBS
+    (p_map.c:1261-1275), whose duration is -1 (info.c:1031), so the soul is never removed."""
+    p = WAD.Room('soulgib', wall='M5WALLA')
+    a = WAD.hall(p, 'START', -64, 128, -64, 64, ceil=128)
+    b = WAD.hall(p, 'HALL', 128, 384, -64, 64, ceil=128)
+    n = WAD.hall(p, 'NICHE', 384, 448, -32, 32, ceil=72, tag=1, fpic='M5FLAT3')
+    p.special(a, b, (128, 0), 77, 1)
+    p.hide(n, a); p.hide(n, b)
+    p.thing(96, 0, WAD.E, WAD.PLAYER)
+    p.thing(416, 0, WAD.WE, WAD.SKULL)
+    return p
+
+
+def soul_attacker():
+    """SOULATK: the player crosses a WR 73 line that starts a slow crusher 1,024 high over both sectors and stands still;
+    a Lost Soul's slams kill him (player->attacker is the soul, p_inter.c:874; a dead player takes no more damage,
+    789-790), and long after, the crusher kills the soul hovering near his body; at S_NULL it is removed (p_mobj.c:65)
+    and P_RunThinkers frees it at its next turn (p_tick.c:107-113). P_DeathThink, which turns the dead player toward
+    his attacker every tic (p_user.c:200-205), then reads the freed soul: the T row attacker_freed."""
+    p = WAD.Room('soulatk', wall='M5WALLA')
+    a = WAD.hall(p, 'START', -128, 0, -64, 64, ceil=1024, tag=1)
+    b = WAD.hall(p, 'HALL', 0, 512, -128, 128, ceil=1024, tag=1, fpic='M5FLAT3')
+    p.special(a, b, (0, 0), 73, 1)
+    p.thing(-8, 0, WAD.E, WAD.PLAYER)
+    p.thing(384, 0, WAD.WE, WAD.SKULL)
+    return p
+
+
 ROOMS = {
     'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
             'E2M6': bite_high},
     'w32b': {'E2M1': float_free, 'E2M2': float_keep, 'E2M3': float_crush, 'E2M4': caco_face, 'E2M5': caco_sky},
     'w32c': {'E2M1': float_rise},
+    'w32d': {'E2M1': soul_split, 'E2M2': soul_saw, 'E2M3': soul_teleport, 'E2M4': soul_gibs, 'E2M5': soul_attacker},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -324,6 +411,21 @@ ITEMS = {
                         'a Cacodemon thrown off a ledge by a barrel\'s blast hovers with no target; a crusher stopped low '
                         'keeps it pressed below its floor, and woken, its float branch raises it past its ceiling; '
                         'registered'),
+    'SOULSPL': WAD.item('w32d', 1, ['idle 400'],
+                        'a charging Lost Soul slams a stimpack in the first half of a split move and the second half still '
+                        'moves it; registered'),
+    'SOULSAW': WAD.item('w32d', 2, ['cmd 3 25 0 0 0', 'cmd 400 0 0 0 ATTACK'],
+                        'the chainsaw hits a charging Lost Soul: momenta zeroed, no thrust, no pain, and the charge ends '
+                        'at its next turn; registered'),
+    'SOULTELE': WAD.item('w32d', 3, ['idle 400'],
+                         'a charging Lost Soul crosses a teleport line: momenta zeroed, MF_SKULLFLY kept, the second half of '
+                         'its move from the destination; registered'),
+    'SOULGIB': WAD.item('w32d', 4, ['cmd 10 25 0 0 0', 'idle 400'],
+                        'a fast crusher kills a Lost Soul and crushes it into giblets before S_NULL: never removed; '
+                        'registered'),
+    'SOULATK': WAD.item('w32d', 5, ['cmd 4 25 0 0 0', 'idle 1150'],
+                        'a Lost Soul kills the player; a crusher kills it and its removal frees it, and P_DeathThink reads '
+                        'the freed attacker; registered'),
 }
 
 

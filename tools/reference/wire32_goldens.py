@@ -72,7 +72,10 @@ ITEMS = ['SKULLPL', 'SKULLSHT', 'SKULLWAL', 'SKULLPK', 'SKULLFLR', 'SKULLCEI', '
 # (p_mobj.c:263-273, 428-436). The floater's fields are its previous dump's: exact for a floater with no x or y momentum
 # whose z and floorz are unchanged in the tic (both checked). The free is at the freed mobj's turn (p_tick.c:107-113):
 # in that tic it precedes the floater's read only if it comes earlier in the thinker list.
-PINS = {'SKULLFRE': 'stale_blast', 'FLTFREE': 'float_freed'}
+# attacker_freed, the first session tic that starts with the player dead (PST_DEAD) and his `attacker` naming a freed
+# mobj (the encoder's stale rule): P_PlayerThink runs P_DeathThink before P_RunThinkers (p_tick.c:150-152,
+# p_user.c:258-262), and it reads the attacker's x and y (p_user.c:200-205).
+PINS = {'SKULLFRE': 'stale_blast', 'FLTFREE': 'float_freed', 'SOULATK': 'attacker_freed'}
 NEW = list(W32.ITEMS)
 # Variants of the NEW items (e2_goldens.v's exact-once replacements in the genuine text; e2_goldens is not edited).
 NEW_VARIANTS = {
@@ -129,6 +132,7 @@ SIGNAL_VARIANTS = {
 }
 BUILDS = ('strict', 'overflow', 'address')
 MF_INFLOAT, MF_FLOAT, MF_SKULLFLY = 0x200000, 0x4000, 0x1000000
+PST_DEAD = 1                     # d_player.h:56-60: PST_LIVE, PST_DEAD, PST_REBORN
 S_BEXP4 = next(i for i, s in enumerate(L.STATES) if s['name'] == 'S_BEXP4')
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
 
@@ -178,6 +182,12 @@ def float_pin(proj, d, prev, stale_before):
     return False
 
 
+def attacker_pin(d, prev, stale_before):
+    """The attacker_freed fact of PINS at dump `d` (the previous dump `prev`; `stale_before` the projector's stale
+    references at `prev`)."""
+    return prev is not None and 'attacker' in stale_before and prev.players[0]['playerstate'] == PST_DEAD
+
+
 def project(name, r, inputs, perturb=None, emit=None, pins=True):
     """[capture digests], the map digest, the T-row tic or None. `perturb` (capture, function of the projector) alters
     one capture's projection in memory. With `pins` a float_freed fact in an item PINS does not name is fatal (a variant
@@ -201,6 +211,7 @@ def project(name, r, inputs, perturb=None, emit=None, pins=True):
         try: fields, _ = proj.step(d, following)
         finally: proj.episode = kept
         if PINS.get(name) == 'stale_blast' and pin is None and blast_pin(proj, d, prev): pin = d.h['tic']
+        if PINS.get(name) == 'attacker_freed' and pin is None and attacker_pin(d, prev, stale_before): pin = d.h['tic']
         if pin is None and float_pin(proj, d, prev, stale_before):
             if pins and PINS.get(name) != 'float_freed': sys.exit(f'{name}: a floater reads a freed target at session tic {d.h["tic"]}')
             pin = d.h['tic']
@@ -319,7 +330,8 @@ def state_text(recs, variants):
             '(wire32_goldens.NEW_VARIANTS)',
             '#columns,T,item,refusal_tic,fact (the session tic at which a wire 32 port must refuse, read from the strict '
             'run\'s dumps, wire32_goldens.PINS: stale_blast the first whose barrel with a stale target explodes and hurts; '
-            'float_freed the first in which a floater whose target was freed runs the float rule)']
+            'float_freed the first in which a floater whose target was freed runs the float rule; attacker_freed the first that '
+            'starts with the player dead and his attacker freed)']
     rows = []
     for r in recs:
         seq = sha(b''.join(bytes.fromhex(c) for c in r['captures']))
