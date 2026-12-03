@@ -140,6 +140,23 @@ NEW_VARIANTS = {
                      'P_ThingHeightClip checks the position with MF_SKULLFLY masked, so it never slams'),
     'platkeep': G.v('p_spec.c', 582, 'line->special = 0;', ';', ['SOULNEST'],
                     'P_CrossSpecialLine does not clear the W1 plat line 10'),
+    'clipheights': ({'p_map.c': [G.at('p_map.c', 536,
+                                      '    P_CheckPosition (thing, thing->x, thing->y);\t\n'
+                                      '    // what about stranding a monster partially off an edge?\n\t\n',
+                                      '    { int fly = thing->flags & MF_SKULLFLY; P_CheckPosition (thing, thing->x, thing->y);\n'
+                                      '    if (fly && !(thing->flags & MF_SKULLFLY)) { tmfloorz = thing->subsector->sector->floorheight; '
+                                      'tmceilingz = thing->subsector->sector->ceilingheight; } }\n', 3)]},
+                    ['SOULNEST'], 'p_map.c:536-539: after a slam in its check the clip stores the heights of the thing\'s own '
+                    'sector, not the last check\'s'),
+    'iterkeep': ({'p_maputl.c': [G.at('p_maputl.c', 529,
+                                      '    for (mobj = blocklinks[y*bmapwidth+x] ;\n\t mobj ;\n\t mobj = mobj->bnext)\n'
+                                      '    {\n\tif (!func( mobj ) )\n',
+                                      '    { mobj_t* next;\n    for (mobj = blocklinks[y*bmapwidth+x] ;\n\t mobj ;\n\t mobj = next)\n'
+                                      '    {\n\tnext = mobj->bnext;\n\tif (!func( mobj ) )\n', 5),
+                                 G.at('p_maputl.c', 534, '\t    return false;\n    }\n    return true;\n',
+                                      '\t    return false;\n    } }\n    return true;\n', 3)]},
+                 ['SOULNEST'], 'p_maputl.c:529-534: P_BlockThingsIterator reads each bnext before the call, so the list '
+                 'of a thing relinked by the call goes on from its old place'),
 }
 # Variants of the NEW items that make the genuine engine die by a signal (a read the C does not define): each must
 # produce, before it dies, the captures of the genuine run up to the one it does not reach, which its V row names

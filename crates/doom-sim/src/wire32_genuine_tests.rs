@@ -399,10 +399,10 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order on
-/// episode 2, a digest per run capture, the 50 `V` rows (each capture variant
+/// episode 2, a digest per run capture, the 52 `V` rows (each capture variant
 /// first differing at its e2 capture with a digest unlike the golden's there,
 /// `e1text`, the finale's text, f_finale.c, equal at every capture, the
-/// twenty-eight variants of the items of `wire32_wad.py`, place `w32`, each
+/// thirty variants of the items of `wire32_wad.py`, place `w32`, each
 /// differing at some capture, and one, place `w32signal`, that dies by
 /// `SIGSEGV` before a capture),
 /// and three `T` rows: SKULLFRE's first read of a freed mobj at session tic
@@ -459,6 +459,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "ceil",
             "ceilfloat",
             "clipcheck",
+            "clipheights",
             "cybcap",
             "deathturn",
             "dropfloat",
@@ -478,6 +479,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "immune",
             "inflt",
             "infset",
+            "iterkeep",
             "killfloat",
             "nolook",
             "nolook",
