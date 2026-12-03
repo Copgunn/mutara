@@ -440,11 +440,12 @@ VISUAL = {
 # Step 7's two-level item (tools/reference/wire31_carry.py), kept out of ITEMS likewise: E2M1's five pickups, the exit
 # switch once the rifle is up (a fist ready at a later load is the address build's declared stop in ST_createWidgets,
 # st_stuff.c:1292, e2_goldens.py), the intermission (e2_wad.INTER), then E2M2 with the rifle fired.
+CARRY_LINES = ['cmd 60 25 0 0 0', 'idle 40', 'cmd 1 0 0 0 USE'] + WAD.INTER + ['idle 20', 'cmd 4 0 0 0 ATTACK', 'idle 20']
 CARRY = {
-    'CARRY': WAD.item('w31c', 1, ['cmd 60 25 0 0 0', 'idle 40', 'cmd 1 0 0 0 USE'] + WAD.INTER
-                      + ['idle 20', 'cmd 4 0 0 0 ATTACK', 'idle 20'],
+    'CARRY': WAD.item('w31c', 1, CARRY_LINES,
                       'invulnerability, berserk, the blue skull, the rifle and cells taken on E2M1, which is left by its '
                       'exit switch; E2M2 starts with what G_PlayerFinishLevel kept; registered'),
+    'CARRYR': WAD.item('w31c', 1, CARRY_LINES, 'the same in retail (ruling Q5)', mode='retail'),
 }
 
 
