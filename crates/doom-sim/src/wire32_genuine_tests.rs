@@ -757,3 +757,62 @@ fn the_null_target_fault_stops_at_the_variants_signal() {
     assert_eq!((digests.len(), difference), (k, None));
     eprintln!("planted nulltgt: FLTRISE stopped at session tic {}", k - 1);
 }
+
+/// The state digest of a capture the DSIM48 reader is not asked to read: a
+/// planted fault may build a state the original cannot reach, which the
+/// reader refuses.
+fn unchecked(s: &Simulation) -> String {
+    digest(&s.snapshot())
+}
+
+/// The planted faults of the Lost Soul items (wire 32's e2_goldens variants):
+/// the slam's roll `P_Random()%7` (p_map.c:277), no spawn state after a slam
+/// (284), a slam of shootable things alone (275), `momz` kept when a charge
+/// ends without momentum (p_mobj.c:128), no bounce at the floor (292), a
+/// positive `momz` kept at the ceiling (331), a hit charging thing keeping its
+/// momentum (p_inter.c:795), `S_SKULL_DIE6` looping (info.c:736) and a dead
+/// Lost Soul losing `MF_NOGRAVITY` (p_inter.c:677): each caught at its
+/// variant's capture, every capture read by the DSIM48 reader but those of
+/// `walmomz`, whose Lost Soul keeps a `momz` the reader refuses without
+/// `MF_SKULLFLY`, and `soulgrav`, whose dead Lost Soul lacks the
+/// `MF_NOGRAVITY` the reader requires.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_lost_soul_faults_are_caught_at_their_variants_captures() {
+    use crate::floating::{Fault, with_fault};
+    for (fault, name, item, reader) in [
+        (Fault::Slamdmg, "slamdmg", "SKULLPL", true),
+        (Fault::Nolook, "nolook", "SKULLPL", true),
+        (Fault::Nolook, "nolook", "SKULLPK", true),
+        (Fault::Pickup, "pickup", "SKULLPK", true),
+        (Fault::Walmomz, "walmomz", "SKULLWAL", false),
+        (Fault::Bounce, "bounce", "SKULLFLR", true),
+        (Fault::Ceil, "ceil", "SKULLCEI", true),
+        (Fault::Shotfly, "shotfly", "SKULLSHT", true),
+        (Fault::Soulnull, "soulnull", "SKULLDIE", true),
+        (Fault::Soulgrav, "soulgrav", "SKULLDIE", false),
+    ] {
+        let digest = if reader { checked } else { unchecked };
+        let (_, end) = caught_with(name, item, |it| with_fault(fault, || play_with(it, digest)));
+        assert_eq!(end, End::Whole, "{name}: no refusal");
+    }
+}
+
+/// `soulswp` (p_mobj.c:65, every `target` naming a thing removed at `S_NULL`
+/// cleared first) on SKULLFRE: caught at its variant's capture, after which
+/// the port refuses the session tic that capture starts with a
+/// player-body consistency check on the swept state, which the original
+/// cannot reach. Its captures are not read by the DSIM48 reader, which refuses
+/// that state.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_target_sweep_fault_is_caught_at_its_variants_capture() {
+    use crate::floating::{Fault, with_fault};
+    let (_, end) = caught_with("soulswp", "SKULLFRE", |it| {
+        with_fault(Fault::Soulswp, || play_with(it, unchecked))
+    });
+    assert_eq!(
+        end,
+        End::Tic(411, SimError::PlayerBody(PlayerBodyError::Invariant))
+    );
+}
