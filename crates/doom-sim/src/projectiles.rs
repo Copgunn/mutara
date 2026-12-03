@@ -630,6 +630,10 @@ pub(crate) fn launch_missile<A: lifecycle::ActorAccess>(
     if ty != FIREBALL
         && !(original_registry::is_bruiser_shot(ty)
             && h.player.as_deref().is_some_and(|p| p.policy.has_baron()))
+        && !(original_registry::is_head_shot(ty)
+            && h.player
+                .as_deref()
+                .is_some_and(|p| p.policy.has_episode2_monsters()))
     {
         return Err(ProjectileError::UnsupportedType.into());
     }

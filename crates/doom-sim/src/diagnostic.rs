@@ -1308,7 +1308,7 @@ impl<'a> Diagnostic<'a> {
                         event,
                         self.slot_bound(),
                         matches!(self.version, 39 | 40),
-                        (self.version == 40, self.things),
+                        (self.version == 40, self.things, self.monsters),
                     )?;
                 }
                 // Validate identity-bearing payloads without interpreting nested
@@ -1428,6 +1428,16 @@ impl<'a> Diagnostic<'a> {
                                     OriginalActorType::MT_MISC46,
                                     OriginalActorType::MT_MISC51,
                                     OriginalActorType::MT_MISC60,
+                                ])
+                                .into_iter()
+                                .flatten(),
+                        )
+                        // DSIM48: the Cacodemon and its ball.
+                        .chain(
+                            self.monsters
+                                .then_some([
+                                    OriginalActorType::MT_HEAD,
+                                    OriginalActorType::MT_HEADSHOT,
                                 ])
                                 .into_iter()
                                 .flatten(),
@@ -2546,6 +2556,48 @@ impl<'a> Diagnostic<'a> {
     /// strength in Episode 1, invisibility and the suit at most 2,100 tics, the
     /// map 0 or 1, the visor at most 4,200); the skull keys are never held; and
     /// the player body carries `MF_SHADOW` exactly while invisible.
+    /// DSIM48 floater rules: `MF_INFLOAT` only on the two floating types the
+    /// reader admits, the Cacodemon and the Lost Soul (`P_Move` sets it on an
+    /// `MF_FLOAT` mover alone, p_enemy.c:298-306; info.c:1494, 1598); a
+    /// Cacodemon carries `MF_FLOAT` and `MF_NOGRAVITY` exactly while shootable
+    /// (`P_KillMobj` clears all three, p_inter.c:675-678), and its `momz` is 0
+    /// while shootable (nothing gives a live one vertical momentum: no gravity,
+    /// `P_DamageMobj` thrusts in x and y, p_inter.c:806-821, and `EV_Teleport`
+    /// zeroes it, p_telept.c:125) and at most 0 once dead (gravity alone,
+    /// p_mobj.c:309-315). Its `z` has no rule beyond the vertical bounds every
+    /// actor meets: the float rule and branch move it toward any height between
+    /// its floor and ceiling.
+    fn validate_floaters(&self) -> Result<(), DiagnosticError> {
+        use crate::original_player::{MF_FLOAT, MF_NOGRAVITY, MF_SHOOTABLE};
+        let (head, skull) = (
+            OriginalActorType::MT_HEAD.ordinal(),
+            OriginalActorType::MT_SKULL.ordinal(),
+        );
+        for slot in 0..self.slots()? {
+            let prefix = format!("actor.{slot}");
+            if self.required(&format!("{prefix}.occupied"))? != [1] {
+                continue;
+            }
+            let ty = u16::from_le_bytes(number(self.required(&format!("{prefix}.type"))?)?);
+            let flags = u32::from_le_bytes(number(self.required(&format!("{prefix}.flags"))?)?);
+            if flags & crate::floating::MF_INFLOAT != 0 && ty != head && ty != skull {
+                return Err(DiagnosticError::Identity);
+            }
+            if ty != head {
+                continue;
+            }
+            let shootable = flags & MF_SHOOTABLE != 0;
+            let momz = i32::from_le_bytes(number(self.required(&format!("{prefix}.momz"))?)?);
+            if (flags & MF_FLOAT != 0) != shootable
+                || (flags & MF_NOGRAVITY != 0) != shootable
+                || (shootable && momz != 0)
+                || momz > 0
+            {
+                return Err(DiagnosticError::Identity);
+            }
+        }
+        Ok(())
+    }
     fn validate_episode1(&self) -> Result<(), DiagnosticError> {
         let byte = |name: &str| -> Result<u8, DiagnosticError> {
             Ok(number::<1>(self.required(name)?)?[0])
@@ -2579,6 +2631,9 @@ impl<'a> Diagnostic<'a> {
         // DSIM48: `level.episode` (`gameepisode`) is 1 or 2.
         if self.monsters && !crate::episode2_monsters::EPISODES.contains(&byte("level.episode")?) {
             return Err(DiagnosticError::Structure);
+        }
+        if self.monsters {
+            self.validate_floaters()?;
         }
         // DSIM40: the telefrag's health domain. One `P_DamageMobj` of 10,000
         // (p_map.c:105) leaves a victim at no less than 1 − 10,000, and nothing
@@ -2925,13 +2980,16 @@ impl<'a> Diagnostic<'a> {
             let baron_ball = OriginalActorType::MT_BRUISERSHOT.ordinal().to_le_bytes();
             // DSIM47: the plasma ball likewise (p_mobj.c:174-182, wire 31).
             let plasma = OriginalActorType::MT_PLASMA.ordinal().to_le_bytes();
+            // DSIM48: the Cacodemon's ball likewise (p_mobj.c:174-182).
+            let headshot = OriginalActorType::MT_HEADSHOT.ordinal().to_le_bytes();
             let ty = self.field(&format!("{prefix}.type"));
             if self.field(&format!("{prefix}.occupied")) != Some(&[1])
                 || self.field(&format!("{prefix}.generation")) != Some(&event[6..14])
                 || !(ty == Some(&fireball)
                     || (matches!(self.version, 39 | 40) && ty == Some(&rocket))
                     || (self.version == 40 && ty == Some(&baron_ball))
-                    || (self.things && ty == Some(&plasma)))
+                    || (self.things && ty == Some(&plasma))
+                    || (self.monsters && ty == Some(&headshot)))
             {
                 return Err(DiagnosticError::Identity);
             }
@@ -3762,7 +3820,7 @@ fn validate_projectile_event(
     event: &[u8],
     slots: u32,
     episode1: bool,
-    (baron, plasma): (bool, bool),
+    (baron, plasma, head): (bool, bool, bool),
 ) -> Result<(), DiagnosticError> {
     const FIREBALL: u16 = OriginalActorType::MT_TROOPSHOT.ordinal();
     // DSIM40: `A_BruisAttack`'s `P_SpawnMissile` names `MT_BRUISERSHOT` (16).
@@ -3795,7 +3853,11 @@ fn validate_projectile_event(
             validate_handle(&event[2..14], slots)?;
             validate_handle(&event[15..27], slots)?;
             let ty = u16::from_le_bytes(number(&event[27..29])?);
-            if ty != FIREBALL && !(baron && ty == BARON_BALL) {
+            // DSIM48: `A_HeadAttack`'s `MT_HEADSHOT` (p_enemy.c:966).
+            if ty != FIREBALL
+                && !(baron && ty == BARON_BALL)
+                && !(head && ty == OriginalActorType::MT_HEADSHOT.ordinal())
+            {
                 return Err(DiagnosticError::Identity);
             }
             Ok(())

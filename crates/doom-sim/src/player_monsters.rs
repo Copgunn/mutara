@@ -696,6 +696,65 @@ fn bruis_attack_checked<A: ActorAccess>(
     )
 }
 
+/// `A_HeadAttack` (p_enemy.c:950-967): the Cacodemon's `S_HEAD_ATK3`. With a
+/// target it faces it (`A_FaceTarget`, 957), then bites one in melee range for
+/// `(P_Random()%6+1)*10` with no sound (958-962), else launches `MT_HEADSHOT`
+/// (966). Any late error is latched and discards the whole staged tic.
+pub(crate) fn head_attack<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) {
+    if let Err(error) = head_attack_checked(h, id) {
+        if !h.sight_failed() {
+            h.fail_sight(error);
+        }
+    }
+}
+fn head_attack_checked<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+) -> Result<(), SimError> {
+    if !h
+        .player
+        .as_deref()
+        .is_some_and(|p| p.policy.has_episode2_monsters())
+    {
+        return Err(PlayerBodyError::Unsupported.into());
+    }
+    // `if (!actor->target) return;` (954-955).
+    let Some(target) = readable_target(h, id)? else {
+        return Ok(());
+    };
+    crate::monsters::face(h, id);
+    // `P_CheckMeleeRange` (958; p_enemy.c:174-191): no draw.
+    if crate::monsters::melee_host(h, id) {
+        let draw = crate::monsters::draw(h, id, IMP_DAMAGE_DRAW);
+        let amount = (i32::from(draw) % HEAD_DAMAGE_CHOICES + 1) * BARON_DAMAGE_UNIT;
+        // `P_DamageMobj (actor->target, actor, actor, damage)` (961).
+        let plan = combat::DamagePlan::current_original(
+            h,
+            DamageRequest {
+                target,
+                inflictor: Some(id),
+                source: Some(id),
+                amount,
+            },
+        )?;
+        h.access.reserve(plan.spawn_count())?;
+        h.apply_damage(plan);
+        return Ok(());
+    }
+    if h.sight_failed() {
+        return Ok(());
+    }
+    // `P_SpawnMissile (actor, actor->target, MT_HEADSHOT)` (966).
+    projectiles::launch_missile(
+        h,
+        id,
+        target,
+        ActorTypeId(crate::identity::OriginalActorType::MT_HEADSHOT.ordinal()),
+    )
+}
+/// `A_HeadAttack`'s bite: `P_Random()%6` (p_enemy.c:960).
+const HEAD_DAMAGE_CHOICES: i32 = 6;
+
 /// A_CPosRefire with the checked expanded sight query; decision order is the
 /// shared source short-circuit in `chaingunner::decide`.
 pub(crate) fn refire<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId, work: &mut usize) {

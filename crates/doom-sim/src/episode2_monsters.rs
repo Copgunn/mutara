@@ -8,14 +8,14 @@
 //! wider (g_game.c:1386-1402), and the constructor refuses the rest
 //! (`LevelStartError::Episode`).
 //!
-//! Until each monster is built, what it would do is refused with the state kept
-//! ([`MonsterPending`]): a map thing of the three types refuses the load in lump
-//! order, as `P_LoadThings` spawns them (p_setup.c:301-345), and `A_BossDeath`
-//! refuses under an episode other than 1, whose rule (p_enemy.c:1636-1643, 1755)
-//! is not built yet. The two missiles, `MT_HEADSHOT` (`A_HeadAttack`,
-//! p_enemy.c:966) and the Cyberdemon's `MT_ROCKET` (`A_CyberAttack`,
-//! p_enemy.c:975), are spawned by their monsters alone, so the load refusal
-//! covers them.
+//! The Cacodemon is built (`A_HeadAttack`, p_enemy.c:950-967, and its
+//! `MT_HEADSHOT`; it floats, crate::floating). Until each other monster is built,
+//! what it would do is refused with the state kept ([`MonsterPending`]): a map
+//! thing of the Lost Soul or the Cyberdemon refuses the load in lump order, as
+//! `P_LoadThings` spawns them (p_setup.c:301-345), and `A_BossDeath` refuses
+//! under an episode other than 1, whose rule (p_enemy.c:1636-1643, 1755) is not
+//! built yet. The Cyberdemon's `MT_ROCKET` (`A_CyberAttack`, p_enemy.c:975) is
+//! spawned by its monster alone, so the load refusal covers it.
 
 use crate::Skill;
 use crate::episode1::Episode1Bounds;
@@ -24,18 +24,17 @@ use crate::identity::{OriginalActorType, OriginalState};
 /// The episodes the policy admits: `gameepisode` 1 or 2 (g_game.c:1448).
 pub(crate) const EPISODES: [u8; 2] = [1, 2];
 
-/// The doomednums of the three monsters (info.c: `MT_HEAD` 3005, `MT_SKULL`
-/// 3006, `MT_CYBORG` 16).
-const MONSTER_DOOMEDNUMS: [i16; 3] = [3005, 3006, 16];
+/// The doomednums of the monsters not built yet (info.c: `MT_SKULL` 3006,
+/// `MT_CYBORG` 16).
+const MONSTER_DOOMEDNUMS: [i16; 2] = [3006, 16];
 
 /// Something the original does under the Episode 2 monster policy that the
 /// simulation does not build yet; no state is advanced.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum MonsterPending {
-    /// A map thing of a monster not built yet (its doomednum: 3005 the
-    /// Cacodemon, 3006 the Lost Soul, 16 the Cyberdemon), refused at the load in
-    /// lump order.
+    /// A map thing of a monster not built yet (its doomednum: 3006 the Lost
+    /// Soul, 16 the Cyberdemon), refused at the load in lump order.
     Thing(i16),
     /// `A_BossDeath` under an episode other than 1 (p_enemy.c:1636-1643, 1755).
     BossDeath {
@@ -123,8 +122,27 @@ pub(crate) fn with_counted_monsters(
                 i16::from_le_bytes([r[6], r[7]]),
                 u16::from_le_bytes([r[8], r[9]]),
             );
-            matches!(kind, 3005 | 16) && options & 16 == 0 && options & bit != 0
+            counted(kind, options, bit)
         })
         .count();
     b
+}
+
+/// The simulation's bounds: [`with_counted_monsters`] over the THINGS records
+/// the policy loads.
+pub(crate) fn with_counted_loaded(
+    mut b: Episode1Bounds,
+    things: &[doom_map::Thing],
+    skill: Skill,
+) -> Episode1Bounds {
+    let bit = crate::episode1::skill_bit(skill);
+    b.monsters += things
+        .iter()
+        .filter(|t| counted(t.kind, t.options, bit))
+        .count();
+    b
+}
+
+fn counted(kind: i16, options: u16, bit: u16) -> bool {
+    matches!(kind, 3005 | 16) && options & 16 == 0 && options & bit != 0
 }
