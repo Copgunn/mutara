@@ -10,7 +10,10 @@ itself 4 units a move under a low doorway (the float branch's other arm), and fl
 the plane distance is below three times the height difference (P_ZMovement's float rule, p_mobj.c:263-279); one below a
 target on a balcony floats up; a hovering one hit by rockets drifts with no friction (p_mobj.c:204-205) and, killed,
 loses MF_NOGRAVITY and falls (p_inter.c:675-678); a hovering one that crosses a teleport line lands on its floor
-(p_telept.c:106) and, resting there, never floats again (p_mobj.c:428-436). Nothing in these paths reads the game mode
+(p_telept.c:106) and, resting there, never floats again (p_mobj.c:428-436).
+
+Step 3 (the Cacodemon): a Cacodemon on a ledge 64 high bites the player standing below, as P_CheckMeleeRange tests the
+plane distance and sight alone (p_enemy.c:173-191; A_HeadAttack, 950-962). Nothing in these paths reads the game mode
 (p_enemy.c, p_mobj.c, p_map.c, p_inter.c, p_telept.c), so every item is registered.
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
@@ -108,8 +111,21 @@ def float_teleport():
     return p
 
 
+def bite_high():
+    """CACOHIGH: a Cacodemon on a ledge 64 deep and 64 high (its bottom 8 units above the player's top) behind an
+    ML_BLOCKMONSTERS line; the player on the floor below, 50 units from it, facing it."""
+    p = WAD.Room('cacohigh', wall='M5WALLB')
+    ledge = WAD.hall(p, 'LEDGE', -160, -64, -32, 32, floor=64, ceil=256, fpic='M5FLAT4')
+    hall = WAD.hall(p, 'HALL', -64, 256, ceil=256)
+    p.style(ledge, hall, flags=WAD.ML_BLOCKMONSTERS)
+    p.thing(-46, 0, WAD.WE, WAD.PLAYER)
+    p.thing(-96, 0, WAD.E, WAD.CACO)
+    return p
+
+
 ROOMS = {
-    'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport},
+    'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
+            'E2M6': bite_high},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -122,6 +138,9 @@ ITEMS = {
                       'a Cacodemon off a ledge 64 high floats up toward the player on a balcony 128 high; registered'),
     'FLTPUSH': WAD.item('w32', 4, ['cmd 2 25 0 0 0', 'idle 150', 'cmd 300 0 0 0 ATTACK'],
                         'a hovering Cacodemon hit by rockets drifts with no friction, and killed it falls; registered'),
+    'CACOHIGH': WAD.item('w32', 6, ['idle 200'],
+                         'a Cacodemon whose bottom is above the player\'s top bites him: P_CheckMeleeRange has no height test; '
+                         'registered'),
     'FLTTELE': WAD.item('w32', 5, ['idle 250'],
                         'a hovering Cacodemon crosses a WR 97 teleport line, lands on its floor and stays there; '
                         'registered'),

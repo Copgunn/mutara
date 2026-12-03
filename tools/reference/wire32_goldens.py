@@ -17,7 +17,8 @@ capture, and one e2 caught in a stream only (`e1text`: the finale's text, f_fina
 genuine run at every capture ('-'), else the tool fails. T rows: the session tic at which a wire 32 port must refuse
 (ruling K5: the first read of a freed mobj), read from the strict run's dumps (PINS).
 
-NEW items: tools/reference/wire32_wad.py's (step 2: floating; its inputs' digests in tests/reference/wire32_inputs.txt).
+NEW items: tools/reference/wire32_wad.py's (step 2: floating; step 3: the Cacodemon's bite from above; its inputs'
+digests in tests/reference/wire32_inputs.txt).
 Each runs in the strict, overflow and address builds (each with wire 30's observer; the address runs with
 ASAN_OPTIONS=detect_leaks=0, leak detection disabled), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS (place w32), each of which must differ from the genuine run at some
 capture, else the tool fails. A NEW item's facts (the Cacodemon's z, floorz, MF_INFLOAT, momx and health where they
@@ -88,6 +89,10 @@ NEW_VARIANTS = {
                     'a killed Cacodemon keeps MF_NOGRAVITY'),
     'teleflr': G.v('p_telept.c', 106, 'thing->z = thing->floorz;', ';', ['FLTTELE'],
                    'EV_Teleport keeps the thing\'s height'),
+    'biteheight': G.v('p_enemy.c', 188, 'if (! P_CheckSight (actor, actor->target) )',
+                      'if (pl->z > actor->z + actor->height || actor->z > pl->z + pl->height '
+                      '|| ! P_CheckSight (actor, actor->target) )', ['CACOHIGH'],
+                      'P_CheckMeleeRange tests the heights'),
 }
 BUILDS = ('strict', 'overflow', 'address')
 MF_INFLOAT = 0x200000
