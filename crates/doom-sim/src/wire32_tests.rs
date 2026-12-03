@@ -507,6 +507,32 @@ fn a_freed_read_names_its_reader_under_the_episode_2_monster_policy_only() {
     }
 }
 
+/// An attack's read of a target that no longer resolves names its first read
+/// under the Episode 2 monster policy: `A_FaceTarget` for `A_PosAttack`,
+/// `A_SPosAttack`, `A_CPosAttack`, `A_CPosRefire` and `A_TroopAttack`
+/// (p_enemy.c:808-811, 830-833, 853-856, 868, 917-920, reading the target at
+/// 789-794) and `P_CheckMeleeRange` for `A_BruisAttack` (983-986, reading it at
+/// 182-183); the Episode 2 things policy before it keeps `MonsterError::Target`.
+/// Rust-only: a Lost Soul is freed 36 tics after its death (info.c:731-736),
+/// later than these attacks read the target after the `A_Chase` that required
+/// it shootable (info.c:320-321, 353-354, 589-591, 671-673), except the
+/// chaingunner's refire loop (info.c:552-555), which no item builds.
+#[test]
+fn an_attacks_unreadable_target_names_its_first_read_under_the_monster_policy() {
+    let monsters = level(Some(2), &[]).0.expect("loads");
+    let things = level(None, &[]).0.expect("loads");
+    for kind in [FreedReadKind::FaceTarget, FreedReadKind::MeleeTarget] {
+        assert_eq!(
+            crate::player_monsters::unreadable_target(&monsters.world, kind),
+            SimError::FreedReadOf(kind)
+        );
+        assert_eq!(
+            crate::player_monsters::unreadable_target(&things.world, kind),
+            SimError::from(crate::MonsterError::Target)
+        );
+    }
+}
+
 /// The DSIM48 reader refuses `MF_FLOAT` on any type but the Cacodemon and the
 /// Lost Soul (info.c:1494, 1598; nothing sets it later): a zombieman placed in
 /// the plats room is read, and refused with the flag.
