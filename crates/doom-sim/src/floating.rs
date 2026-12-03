@@ -213,6 +213,19 @@ pub(crate) enum Fault {
     Soulgrav,
     /// p_mobj.c:65 clears every `target` naming a thing removed at `S_NULL`.
     Soulswp,
+    /// p_mobj.c:189 ends `P_XYMovement`'s loop at a blocked try of a thing
+    /// that is neither a player nor a missile.
+    Splitstop,
+    /// p_inter.c:810 thrusts for the chainsaw too.
+    Sawthrust,
+    /// p_telept.c:125 keeps the horizontal momenta.
+    Telemom,
+    /// p_map.c:1269 does not crunch a dead Lost Soul to giblets.
+    Gibskull,
+    /// p_user.c:200 never turns a dead player toward his attacker.
+    Deathturn,
+    /// p_map.c:536 checks the clip's position with `MF_SKULLFLY` masked.
+    Clipcheck,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.

@@ -821,9 +821,11 @@ fn the_lost_soul_faults_are_caught_at_their_variants_captures() {
 
 /// `soulswp` (p_mobj.c:65, every `target` naming a thing removed at `S_NULL`
 /// cleared first) on SKULLFRE: caught at its variant's capture, after which
-/// the port refuses the session tic that capture starts with a
-/// player-body consistency check on the swept state, which the original
-/// cannot reach. Its captures are not read by the DSIM48 reader, which refuses
+/// the port refuses the session tic that capture starts with the barrel
+/// consistency check (reported as `PlayerBodyError::Invariant`): the slammed
+/// barrel keeps the threshold its wound gave it with its target swept away, a
+/// state the original cannot reach (p_inter.c:904-911; no barrel runs
+/// `A_Chase`). Its captures are not read by the DSIM48 reader, which refuses
 /// that state.
 #[test]
 #[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
@@ -836,4 +838,27 @@ fn the_target_sweep_fault_is_caught_at_its_variants_capture() {
         end,
         End::Tic(411, SimError::PlayerBody(PlayerBodyError::Invariant))
     );
+}
+
+/// The planted faults of the five Lost Soul items of `wire32_wad.py` and of
+/// SOULCLIP: `P_XYMovement`'s loop ended at a blocked try (p_mobj.c:189,
+/// SOULSPL), a thrust for the chainsaw (p_inter.c:810, SOULSAW), the
+/// horizontal momenta kept by a teleport (p_telept.c:125, SOULTELE), a dead
+/// Lost Soul not crunched to giblets (p_map.c:1269, SOULGIB), no turn of the
+/// dead player toward his attacker (p_user.c:200, SOULATK, which then never
+/// reads the freed soul) and the clip's position check with `MF_SKULLFLY`
+/// masked (p_map.c:536, SOULCLIP): each caught at its variant's capture, every
+/// capture read by the DSIM48 reader, and each item then runs whole.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_soul_item_faults_are_caught_at_their_variants_captures() {
+    use crate::floating::Fault;
+    faults_caught(&[
+        (Fault::Splitstop, "splitstop", "SOULSPL"),
+        (Fault::Sawthrust, "sawthrust", "SOULSAW"),
+        (Fault::Telemom, "telemom", "SOULTELE"),
+        (Fault::Gibskull, "gibskull", "SOULGIB"),
+        (Fault::Deathturn, "deathturn", "SOULATK"),
+        (Fault::Clipcheck, "clipcheck", "SOULCLIP"),
+    ]);
 }

@@ -232,7 +232,14 @@ pub(crate) fn ev_teleport<A: ActorAccess>(
         l.reaction_time = PLAYER_TELEPORT_FREEZE;
     }
     a.spec.angle = m.spec.angle;
-    a.spec.momentum = [Fixed::ZERO; 2];
+    // `telemom`: the horizontal momenta kept (p_telept.c:125).
+    #[cfg(test)]
+    let keep = crate::floating::planted(crate::floating::Fault::Telemom);
+    #[cfg(not(test))]
+    let keep = false;
+    if !keep {
+        a.spec.momentum = [Fixed::ZERO; 2];
+    }
     a.momz = Fixed::ZERO;
     h.events.push(Event::Mover(MoverEvent::Teleported {
         actor: id,

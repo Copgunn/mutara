@@ -429,7 +429,13 @@ impl<'b> PlaneHost<'_, 'b> {
                 .get(id)
                 .and_then(Actor::life)
                 .ok_or(crate::ActorError::InvalidType)?;
-            if life.health <= 0 {
+            // `gibskull`: a dead Lost Soul is not crunched (p_map.c:1269).
+            #[cfg(test)]
+            let gibs = !(crate::floating::planted(crate::floating::Fault::Gibskull)
+                && crate::original_registry::is_skull(life.actor_type));
+            #[cfg(not(test))]
+            let gibs = true;
+            if life.health <= 0 && gibs {
                 let gibs = crate::StateId(crate::identity::OriginalState::S_GIBS.ordinal());
                 self.life().enter(id, gibs);
                 let actor = self.access.get_mut(id).ok_or(StoreError::InvalidHandle)?;
@@ -522,7 +528,13 @@ impl<'b> PlaneHost<'_, 'b> {
                 access.get(i).copied()
             })
         };
-        if crate::skull::charging(&actor) {
+        // `clipcheck`: the clip's position check with `MF_SKULLFLY` masked
+        // (p_map.c:536), so it never slams.
+        #[cfg(test)]
+        let slams = !crate::floating::planted(crate::floating::Fault::Clipcheck);
+        #[cfg(not(test))]
+        let slams = true;
+        if slams && crate::skull::charging(&actor) {
             let access = &*self.access;
             if let Some(victim) =
                 crate::skull::slam_victim(id, &actor, &things, |i| access.get(i).copied())

@@ -509,6 +509,9 @@ impl DamagePlan {
                 .weapon
                 .and_then(crate::player_weapons::PlayerWeaponRuntime::pack)
                 .is_some_and(|w| w.ready == Weapon::Chainsaw));
+        // `sawthrust`: the chainsaw thrusts too (p_inter.c:810).
+        #[cfg(test)]
+        let thrust = thrust || crate::floating::planted(crate::floating::Fault::Sawthrust);
         let impulse = |origin: &Actor, mass: i32| {
             let airborne = origin
                 .life()

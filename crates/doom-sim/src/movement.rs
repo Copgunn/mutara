@@ -1042,6 +1042,11 @@ fn move_xy_profile<F: MotionAccess>(
                 mover.slide()?;
             } else {
                 mover.actor.spec.momentum = [Fixed::ZERO; 2];
+                // `splitstop`: the loop ends here (p_mobj.c:189).
+                #[cfg(test)]
+                if crate::floating::planted(crate::floating::Fault::Splitstop) {
+                    (x, y) = (0, 0);
+                }
             }
         }
         if x == 0 && y == 0 {
