@@ -69,24 +69,25 @@ Updated on 2026-12-02 (America/Los_Angeles; certificate audit 1 added one row, M
 - Added on 2026-11-29 (America/Los_Angeles) by M7a phase 1 (the Episode 2 investigation, [M7A](M7A_REFERENCE_INVESTIGATION.md); nothing built in Rust): 44 new rows on 18 C-file pages, counted above. 41 are `not yet ported`: the Lost Soul's charge and removal (Q-p_map-275, Q-p_map-284, Q-p_mobj-150-3, Q-p_mobj-189, Q-p_mobj-291, Q-p_inter-793, Q-info-736), floating (Q-p_mobj-204, Q-p_mobj-273, Q-p_mobj-428-2, Q-p_enemy-183, Q-p_enemy-298, Q-p_telept-106), the Cyberdemon wider than `MAXRADIUS` (Q-p_map-420), the pickups and decorations (Q-p_inter-421b, Q-p_inter-499, Q-p_pspr-169, Q-p_spec-1056, Q-info-736-2, Q-p_map-550), the line specials (Q-p_map-1113b, Q-p_map-1298-2, Q-p_map-1307-2, Q-p_floor-139, Q-p_floor-295, Q-p_floor-368, Q-p_floor-374, Q-p_floor-385, Q-p_floor-411, Q-p_floor-422, Q-p_plats-197, Q-p_plats-284, Q-p_ceilng-154, Q-p_ceilng-190, Q-p_doors-177, Q-p_lights-249) and the episode (Q-g_game-458, the retail sky; Q-g_game-1119, Q-d_main-998, Q-wi_stuff-568, Q-st_stuff-615); 22 of the 41 were run in the genuine engine on synthetic items, as each row says. Q-p_floor-411 (special 37's search bound) and Q-p_mobj-273 (the float rule uses the floater's own height) were found by the phase's independent review. One is `reproduced`, Q-p_inter-421a (a held key card picked up again, wire 23); two are `refused`: Q-wi_stuff-469 (the one-element splat array, refused by the intermission drawer) and Q-p_switch-189 (the 16 button slots, kept unreachable by the `MoverCount` load rule, which Episode 2's E2M5 fails). Q-p_map-1113 is split by status into Q-p_map-1113a (reproduced) and Q-p_map-1113b (not yet ported: the -1 line). Edited, no status changed: Q-p_inter-680 (the Lost Soul is removed at death), Q-p_doors-416 (the ceiling alias, run), Q-p_floor-242b (also reached through Q-p_floor-411), Q-wi_stuff-588 (Episode 2's animations make no draws), Q-p_switch-113c (the census and the retail switch, run). The g_game.c page's heading said 46 rows where its table held 48; it now says 50. Status counts: reproduced 308 + 1 = 309, refused 99 + 2 = 101, not yet ported 51 + 41 = 92, 517 + 44 = 561.
 - Added on 2026-12-01 (America/Los_Angeles) by wire 30 (draft PR #98; Episode 2's line specials and movers, built in Rust and compared with the genuine engine on synthetic items): 7 new rows on C-file pages, all counted above: Q-p_floor-374b (the signed overflow of a floor 30 above 0; refused), Q-p_floor-383a and Q-p_floor-383b (special 30 reads the bottom textures that a pressed switch changes, ruling D2: followed when the pair's heights are equal, refused otherwise), Q-p_floor-411b (special 37's search reading past `P_GroupLines`' buffer; refused), Q-p_doors-416b (a door use on a crusher writes -1 or 1 into its speed; reproduced), Q-p_spec-503c (a monster, barrel or crush blood crossing a W1 10 lowers the lift; reproduced) and Q-p_setup-375 (the inert linedef flag bits 9 to 15; reproduced): 570 + 7 = 577, and 561 + 7 = 568 on the C-file pages. Moved from `not yet ported` to `reproduced` (18 rows, counting the new ones as not moved): Q-p_ceilng-154, Q-p_ceilng-190, Q-p_ceilng-251, Q-p_floor-139, Q-p_floor-295, Q-p_floor-368, Q-p_floor-374a, Q-p_floor-385, Q-p_floor-411a, Q-p_floor-422, Q-p_doors-177, Q-p_lights-249, Q-p_plats-284, Q-p_map-1113b, Q-p_map-1298-2, Q-p_map-1307, Q-p_map-1307-2 and Q-p_switch-113c; to `refused`: Q-p_floor-242b and Q-p_plats-197. Updated with no status change (a sentence each): Q-p_floor-73, Q-p_spec-543, Q-p_spec-966, Q-p_map-141, Q-p_plats-298, Q-p_switch-189, Q-p_switch-113a, Q-p_switch-224b and Q-p_switch-228. Q-p_map-1307-2's text is corrected from what the genuine engine does (only the blood of a crush that kills a player moves). The status words are recounted from the rows: reproduced 309 + 22 = 331, refused 101 + 5 = 106, not yet ported 92 - 20 = 72, the others unchanged, total 568.
 - Added on 2026-12-02 (America/Los_Angeles) by wire 31 (draft PR #101; the Episode 2 things, built in Rust and compared with the genuine engine on synthetic items): 10 new rows on C-file pages, all counted above: Q-p_pspr-343 (the plasma rifle re-fires at once with fire held and drops the instant the last cell is gone), Q-p_pspr-582 (`A_FirePlasma`'s decrement has no test), Q-p_pspr-584 (the flash frame is a gameplay draw), Q-p_inter-140 (cells from 0 switch to the rifle from the fist or the pistol only), Q-p_inter-198 (a second rifle and `P_GiveAmmo`'s switch), Q-p_user-362 (the colour map starts one tic after the pickup), Q-p_map-85 (no telefrag of a solid hanging body), Q-p_map-554 (a hanging body on a rising floor pokes through the ceiling), Q-p_mobj-524 (a hanging body spawns through the floor of a low sector; all reproduced) and Q-g_game-458 split by status into Q-g_game-458a (reproduced in wire 31's frame comparisons) and Q-g_game-458b (the session; not yet ported): 568 + 10 = 578 on the C-file pages, 577 + 10 = 587 in all. Moved from `not yet ported` to `reproduced` (8 rows): Q-g_game-458a, Q-info-736-2, Q-p_inter-421b, Q-p_inter-499, Q-p_inter-806b (for invulnerability), Q-p_map-550, Q-r_plane-398b and Q-st_stuff-1010. Status counts: reproduced 331 + 8 + 9 = 348, not yet ported 72 - 8 + 1 = 65, the others unchanged. Updated with no status change (a sentence each): Q-p_pspr-169 (the plasma line of its function is reproduced; the BFG and super shotgun are not), Q-p_inter-281 (the skulls), Q-p_inter-820, Q-p_user-290, Q-p_user-258 (with its mirror case, item VISDIE), Q-p_plats-185 and Q-p_plats-197 (plats 20 and 22 refuse at the read of the never-written `low` under wire 31 and at the blocked step under wires 23 to 30, decision J14), Q-g_game-779-2 (Episode 2's carried level, items CARRY and CARRYR) and Q-st_stuff-1292. Not recorded as rows: berserk's strength even at full health (`P_GivePower` ignores `P_GiveBody`'s result, p_inter.c:319-323; read, no run), because no genuine item takes berserk at 100 health or more.
+- Added on 2026-12-03 (America/Los_Angeles) by wire 32 step 4 (the Lost Soul, built in Rust and compared with the genuine engine on synthetic items): 1 new row, Q-p_map-1269-2 (a Lost Soul crushed while dying becomes permanent giblets and is never removed; reproduced): 578 + 1 = 579. Status changed from not yet ported to reproduced: Q-p_map-275, Q-p_map-284, Q-p_mobj-150-3, Q-p_mobj-189, Q-p_mobj-291, Q-p_inter-793 and Q-info-736.
 - Corrected on 2026-11-25 (America/Los_Angeles) by the M6a part 2 closeout, with no row added or removed: the status table below said 287 reproduced and 50 not yet ported where the rows give 288 and 49. The row is Q-i_video-641a: commit `77a0b6b9` (2026-11-24) changed its status from not yet ported to reproduced (the fresh-segment case) and left the table as it was, and the follow-up's Q-f_finale-274b then raised the stale 49 to 50. The rows were right and the index wrong. The total under the per-file table said 491 where its lines sum to 493 (the follow-up's two f_finale.c rows had not been added to it). The nine rows that still called pull request #80 unmerged with the hand test pending now say it merged on 2026-11-25 after the hand test of 2026-11-24; no status changed.
 - The separate lists: [recorded in only one place and in no note](quirks/only-one-place.md) (12 whole or partial rows and a list of readings); [not traced to a C line](quirks/not-traced.md) (none left); [dropped, and why](quirks/dropped.md) (54 entries); [where the documents disagree](quirks/disagreements.md) (76 entries, 7 marked policy claim); [the 64-bit build only](quirks/64-bit-only.md) (9 rows).
 
 The 2026-11-22 follow-up split 24 more rows into 48 and classified 48 rows from the Rust code and existing tests. A separate refusal row records the historical endpoint policy for a stalled trace. A further audit split 19 remaining mixed-status rows into 38, distinguished the R4 flagged-column contract from a refusal, and settled the two 64-bit harness-exposure unknowns by reading the builders. The status counts below describe the current register.
 
-### Status of the 578 rows on the C-file pages
+### Status of the 579 rows on the C-file pages
 
 Each row carries one status. The 64-bit page records whether the reference harness is affected.
 
 | Status | Rows |
 | --- | ---: |
-| reproduced | 348 |
+| reproduced | 356 |
 | refused | 106 |
-| not yet ported | 65 |
+| not yet ported | 58 |
 | not reproduced (declared …) | 57 |
 | comment only | 1 |
 | not determined (the row says what is observed) | 1 |
-| Total | 578 |
+| Total | 579 |
 
 ## Rows by C file
 
@@ -116,7 +117,7 @@ One page per C file (a header counts as its own file); each page carries its own
 | [p_floor.c](quirks/p_floor.c.md) | 24 |
 | [p_inter.c](quirks/p_inter.c.md) | 34 |
 | [p_lights.c](quirks/p_lights.c.md) | 3 |
-| [p_map.c](quirks/p_map.c.md) | 50 |
+| [p_map.c](quirks/p_map.c.md) | 51 |
 | [p_maputl.c](quirks/p_maputl.c.md) | 24 |
 | [p_mobj.c](quirks/p_mobj.c.md) | 52 |
 | [p_plats.c](quirks/p_plats.c.md) | 6 |
@@ -149,7 +150,7 @@ One page per C file (a header counts as its own file); each page carries its own
 | [w_wad.c](quirks/w_wad.c.md) | 2 |
 | [wi_stuff.c](quirks/wi_stuff.c.md) | 8 |
 
-| **Total** | **578** |
+| **Total** | **579** |
 
 No page: p_local.h (its two rows were joined into rows of p_map.c and p_maputl.c; see the lists below).
 

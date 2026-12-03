@@ -2720,20 +2720,22 @@ reordered.** Every other difference is a wider set of values that a DSIM47 field
 | `context.schema` string | `PLAYER-MONSTERS-EPISODE2-2-v1` | `PLAYER-MONSTERS-EPISODE2-3-v1` (same length) |
 | **new** `level.episode` (right after `level.map`) | absent | u8, `gameepisode` (g_game.c:1448): 1 or 2; read in play by `A_BossDeath` alone (p_enemy.c:1627, 1729) |
 | thing types and states | those of wire 31 | also `MT_HEAD`, `MT_SKULL`, `MT_CYBORG` and `MT_HEADSHOT`, each in a state its mobjinfo record reaches by `nextstate` from its spawn, see, pain, melee, missile, death and extreme-death states (not `raisestate`); the three monsters also in `S_GIBS`, which `PIT_ChangeSector` sets on a dead thing that does not fit after a sector moved (p_map.c:1261-1275), with the giblets' rule every type keeps: height and radius 0, health at most 0, `MF_SOLID` clear |
-| `level.total_kills` bound | the counted things of wire 31 | also the placed Cacodemons and Cyberdemons (`MF_COUNTKILL`, info.c:1494, 1676; the Lost Soul has none, info.c:1598) |
+| `level.total_kills` bound | the counted things of wire 31 | also the placed Cacodemons and Cyberdemons (`MF_COUNTKILL`, info.c:1494, 1676; the Lost Soul has none, info.c:1598): the total is compared with `K` less the placed Lost Souls, which `K` counts (Y12) |
 | `original_player.0.attacker` | the player or a monster of wire 31 | also one of the three monsters |
 | `events.last` | the events of wire 31 | also the Cacodemon's and its ball's state entries, `A_HeadAttack`'s `P_SpawnMissile` of `MT_HEADSHOT` (p_enemy.c:966) and that ball removed against the sky (p_mobj.c:174-182) |
 
-Fields whose values widen without a reader rule yet (the encoder writes them already; later steps of the wire add the rules): `flags` with `MF_SKULLFLY`, the Lost
-Soul's `z` and `momz`, the Cyberdemon's radius 40, a removed Lost Soul (pending removal, then its slot free with the next generation), `level.exit`
+Fields whose values widen without a reader rule yet (the encoder writes them already; later steps of the wire add the rules): the Lost Soul's `z` (no rule
+beyond every actor's bounds), the Cyberdemon's radius 40, a removed Lost Soul (pending removal, then its slot free with the next generation), `level.exit`
 from `A_BossDeath` on E2M8, and a reference that outlives the mobj it named: a `target` or the player's `attacker` holding a freed mobj is the stale handle of that
 mobj (wire 29's representation), kept also after the zone gives the block to another thinker, until the C writes the reference (the encoder's header gives the rule).
 
 **What the v48 reader (`Diagnostic::decode_episode2_v3`) checks beyond v47's:** `level.episode` is present, one byte, 1 or 2 (else `Structure`), and the rows above.
 The Cacodemon is a monster of the policy, checked as wire 31's monsters are, with the floater rules (ruling-free choice Y6 in the investigation's section 9):
 `MF_FLOAT` and `MF_INFLOAT` only on a Cacodemon or a Lost Soul (info.c:1494, 1598; p_enemy.c:298-306); a Cacodemon carries `MF_FLOAT` and `MF_NOGRAVITY` exactly while shootable
-(p_inter.c:675-678), its `momz` is 0 while shootable and at most 0 once dead; its `z` has no rule beyond every actor's bounds. The Lost Soul, the Cyberdemon
-and their own fields carry no rule of their own yet (Y1).
+(p_inter.c:675-678), its `momz` is 0 while shootable and at most 0 once dead; its `z` has no rule beyond every actor's bounds. The Lost Soul is a monster of
+the policy too (Y12): `MF_SKULLFLY` only on a Lost Soul and only while shootable (p_enemy.c:1429, p_inter.c:675); a Lost Soul carries `MF_FLOAT` exactly while
+shootable and `MF_NOGRAVITY` always (p_inter.c:675-678), and its `momz` is 0 without `MF_SKULLFLY` (p_enemy.c:1441; p_mobj.c:128, p_map.c:282,
+p_inter.c:795, p_telept.c:125). The Cyberdemon and its own fields carry no rule of their own yet (Y1).
 
 **Frozen-reader rule:** the v47 reader and every older one refuse 48 (`Version`), and the v48 reader refuses 47. The older readers were not changed: a DSIM47
 frame, with or without an extra `level.episode`, decodes as it does at master (probed at `3bb61d4c`). A DSIM48 writer is built only by

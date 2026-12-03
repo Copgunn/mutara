@@ -550,7 +550,8 @@ open is named under the table.
 | A sector special value the C does not name (`PursuitError::Specials`) | 18 to 32 | such a sector | ignored at load (p_spec.c:1276-1331); the game stops with `I_Error` only when a player stands on that floor (p_spec.c:1016-1017, 1065-1068), a defined stop. Read | M3h7 note §4.2 |
 | The donut whose outer sector is its inner one (`DonutGeometry`) | 23 to 32 | a special 9 sector whose first line has it on both sides | both floors are started on the one sector and the second replaces the first; defined when the ring line found is two-sided (p_spec.c:1184-1217). Read | M4a decision H8 |
 | `Wire30Stop::GameMode` for shareware | 30 to 32 | a shareware game | shareware keeps the Episode 1 switch list, as retail does (p_switch.c:113-119, 130). Read | J6 |
-| `MonsterPending::Thing`, temporary (removed by the step that builds each monster: 3006 by step 4, 16 by step 5; 3005 removed by step 3) | 32 | a map with a Lost Soul (3006) or a Cyberdemon (16) that the skill spawns; the first in lump order is named | `P_LoadThings` spawns them like any monster (p_setup.c:301-345; p_mobj.c:708-797). Run: the 13 genuine wire 32 items with one of them (`tests/reference/wire32_state.txt`) | the M7a note, [section 10](M7A_REFERENCE_INVESTIGATION.md#10-step-plan-and-size) |
+| `MonsterPending::Thing`, temporary (removed by the step that builds each monster: 16 by step 5; 3005 removed by step 3, 3006 by step 4) | 32 | a map with a Cyberdemon (16) that the skill spawns; the first in lump order is named | `P_LoadThings` spawns them like any monster (p_setup.c:301-345; p_mobj.c:708-797). Run: the genuine wire 32 items with one of them (`tests/reference/wire32_state.txt`) | the M7a note, [section 10](M7A_REFERENCE_INVESTIGATION.md#10-step-plan-and-size) |
+| `MonsterPending::ClipSlam` | 32 | a charging Lost Soul overlapping a thing it would slam when a moving plane clips it | `P_ThingHeightClip`'s `P_CheckPosition` runs the slam, whose nested `A_Chase` may overwrite the heights the clip then stores (p_map.c:274-287, 536-539). Read | Y11 |
 | `LevelStartError::Episode` (constructor argument) | 32 | an episode other than 1 or 2 | `G_InitNew` clamps to 1-4 in retail and 1-3 in registered (g_game.c:1386-1402) and loads that episode's maps. Read | Y5 |
 | The single-room rules of the first wires (`Walls`, `Lines`, axis-aligned `Geometry`, one sector) | 2 to 16 | any map that is not that kind of room | `P_SetupLevel` loads every lump with no such test (p_setup.c:649-664). Read | the M3h3 to M3h5 notes |
 
@@ -1079,7 +1080,7 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 
 | What | C files | Status |
 | --- | --- | --- |
-| The Lost Soul | `p_enemy.c:1419` (`A_SkullAttack`) | in M7a (phase 1 investigated and run in the genuine engine; not built) |
+| The Lost Soul | `p_enemy.c:1419` (`A_SkullAttack`) | in M7a (built at wire 32 step 4 and compared with the genuine engine; draft) |
 | The Cacodemon | `p_enemy.c:950` (`A_HeadAttack`) | in M7a (phase 1 investigated and run in the genuine engine; not built) |
 | The Cyberdemon | `p_enemy.c:969`, `p_enemy.c:1759`, `p_enemy.c:1765` | in M7a (phase 1 investigated and run in the genuine engine; not built) |
 | The Spider Mastermind | `p_enemy.c:821`, `p_enemy.c:882`, `p_enemy.c:1765` | not started |
