@@ -1854,3 +1854,156 @@ fn berserk_heals_below_100_health_only() {
         assert_eq!(int(&f, "original_player.0.health"), after, "from {before}");
     }
 }
+
+/// The DSIM47 reader's bounds count wire 31's things as `P_SpawnMapThing` places them
+/// (p_mobj.c:743-751, 791-792; L1): a single-player record (no bit 16) whose options hold the
+/// skill's bit (1 for baby and easy, 2 medium, 4 hard and nightmare) counts one pickup (a skull
+/// key also one keycard, invulnerability and berserk also one `MF_COUNTITEM`) or one static
+/// decoration; any other record counts nothing. Pins `Episode1Bounds::with_wire31`
+/// (episode1.rs:152-162), reached by the reader only through `from_thing_records_wire31`.
+#[test]
+fn the_dsim47_bounds_count_wire_31_things_by_skill_and_single_player() {
+    use crate::episode1::Episode1Bounds as B;
+    let records = |things: &[(i16, u16)]| {
+        let mut bytes = Vec::new();
+        for (kind, options) in things {
+            for v in [0_i16, 0, 0, *kind, *options as i16] {
+                bytes.extend(v.to_le_bytes());
+            }
+        }
+        bytes
+    };
+    let count = |things: &[(i16, u16)], skill| {
+        B::from_thing_records_wire31(&records(things), skill).expect("whole records")
+    };
+    let none = B::default();
+    let pick = B { pickups: 1, ..none };
+    for kind in crate::things::WIRE31_PICKUPS {
+        let skull = crate::things::WIRE31_SKULLS.contains(&kind);
+        let item = [2022, 2023].contains(&kind);
+        let want = B {
+            keycards: usize::from(skull),
+            countitems: usize::from(item),
+            ..pick
+        };
+        assert_eq!(count(&[(kind, 7)], Skill::Medium), want, "{kind}");
+    }
+    for kind in &crate::things::WIRE31_THINGS[8..] {
+        let want = B { statics: 1, ..none };
+        assert_eq!(count(&[(*kind, 7)], Skill::Medium), want, "{kind}");
+    }
+    // The filter: bit 16 (not single player), the skill's bit, the type.
+    for (what, things, skill, want) in [
+        (
+            "multiplayer only",
+            vec![(2004, 16 | 7)],
+            Skill::Medium,
+            none,
+        ),
+        (
+            "multiplayer only, decoration",
+            vec![(50, 16 | 7)],
+            Skill::Medium,
+            none,
+        ),
+        ("medium needs bit 2", vec![(2004, 1)], Skill::Medium, none),
+        ("medium takes bit 2", vec![(2004, 2)], Skill::Medium, pick),
+        ("hard needs bit 4", vec![(2004, 2)], Skill::Hard, none),
+        ("hard takes bit 4", vec![(2004, 4)], Skill::Hard, pick),
+        ("baby takes bit 1", vec![(2004, 1)], Skill::Baby, pick),
+        (
+            "nightmare takes bit 4",
+            vec![(2004, 4)],
+            Skill::Nightmare,
+            pick,
+        ),
+        (
+            "a decoration needs the bit too",
+            vec![(50, 1)],
+            Skill::Hard,
+            none,
+        ),
+        ("another type", vec![(9999, 7)], Skill::Medium, none),
+        (
+            "three things add up",
+            vec![(40, 7), (38, 7), (50, 7)],
+            Skill::Medium,
+            B {
+                pickups: 2,
+                keycards: 2,
+                statics: 1,
+                ..none
+            },
+        ),
+    ] {
+        assert_eq!(count(&things, skill), want, "{what}");
+    }
+}
+
+/// [`map`] with the ceiling of `sector` set to `ceiling`.
+fn map_ceiling(extra: &[[i16; 5]], sector: usize, ceiling: i16) -> doom_map::Map {
+    let bytes = reference("m4a_wads/plats.wad");
+    let u32at = |at: usize| u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    let (count, directory) = (u32at(4), u32at(8));
+    let mut out = bytes[..12].to_vec();
+    let mut entries = Vec::new();
+    for i in 0..count {
+        let at = directory + 16 * i;
+        let offset = out.len();
+        out.extend_from_slice(&bytes[u32at(at)..u32at(at) + u32at(at + 4)]);
+        match &bytes[at + 8..at + 16] {
+            b"THINGS\0\0" => out.extend(extra.iter().flatten().flat_map(|v| v.to_le_bytes())),
+            b"SECTORS\0" => {
+                let at = offset + 26 * sector + 2;
+                out[at..at + 2].copy_from_slice(&ceiling.to_le_bytes());
+            }
+            _ => {}
+        }
+        entries.extend((offset as u32).to_le_bytes());
+        entries.extend(((out.len() - offset) as u32).to_le_bytes());
+        entries.extend_from_slice(&bytes[at + 8..at + 16]);
+    }
+    let directory = out.len() as u32;
+    out[8..12].copy_from_slice(&directory.to_le_bytes());
+    out.extend(entries);
+    let wad = doom_wad::Wad::parse(&out, doom_wad::Limits::default()).expect("wad");
+    doom_map::Map::from_wad(&wad, "E1M1", doom_map::MapLimits::default()).expect("map")
+}
+
+/// The fit rule at load (L7; p_mobj.c:515-527, 779-782): a decoration, hanging or not, and a
+/// monster are spawned however low their sector is (no fit test in `P_SpawnMapThing`), so long
+/// as the sector's floor is not above its ceiling; a barrel is not exempt and a decoration in
+/// an inverted sector is still refused (L7, a rule stricter than the C). Pins the exemption's
+/// conditions in `Simulation::spawn_map_things` (spawning.rs:673-675).
+#[test]
+fn the_load_fit_exemption_is_for_decorations_and_monsters_in_sectors_with_a_floor_below_the_ceiling()
+ {
+    // Sector 4 is an alcove at x 96 to 192, y 256 to 352, floor 0.
+    let load = |thing: i16, ceiling: i16| {
+        let lmp = reference("m4a_scripts/PLATS1.lmp");
+        let (h, _) = demo::parse_demo_episode1_v4(&lmp, 1).expect("PLATS1");
+        Simulation::original_player_episode2_v2_level_at(
+            map_ceiling(&[[144, 304, 0, thing, 7]], 4, ceiling),
+            1,
+            Skill::Medium,
+            h.parameters,
+            textures(),
+            GameMode::Registered,
+            MapContextOptions::default(),
+            LevelStart::NewGame,
+            0,
+        )
+        .is_ok()
+    };
+    for (what, thing, ceiling, loads) in [
+        ("hanging body (84 high) in 40", 50, 40, true),
+        ("floor decoration (16 high) in 8", 23, 8, true),
+        ("a zombieman (56 high) in 40", 3004, 40, true),
+        ("a barrel (42 high) in 40", 2035, 40, false),
+        ("a barrel (42 high) in 128", 2035, 128, true),
+        ("hanging body in an inverted sector", 50, -8, false),
+        ("a zombieman in an inverted sector", 3004, -8, false),
+    ] {
+        assert_eq!(load(thing, ceiling), loads, "{what}");
+    }
+}
