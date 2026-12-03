@@ -2586,3 +2586,79 @@ fn the_active_roster_is_for_the_acquisition_profile_and_later_ones() {
     let wire31 = level(true, &[]).0.expect("loads");
     assert!(wire31.uses_active_player_roster());
 }
+
+/// Ruling 3 of 2026-12-02 (review 2, finding 9): `P_DropWeapon` lowers the ready weapon
+/// to `weaponinfo[readyweapon].downstate` (p_inter.c:706-707, p_pspr.c:265-270,
+/// d_items.c:53-125). Killed on a 20-damage floor (special 16) with each weapon wire 31
+/// admits ready, the port names that weapon's own down state and the DSIM47 reader reads
+/// the death capture; the same capture naming any other weapon's down state is refused.
+#[test]
+fn a_death_event_names_the_down_state_of_the_ready_weapon_and_no_other() {
+    use OriginalState as S;
+    let downs = [
+        S::S_PUNCHDOWN,
+        S::S_PISTOLDOWN,
+        S::S_SGUNDOWN,
+        S::S_CHAINDOWN,
+        S::S_MISSILEDOWN,
+        S::S_PLASMADOWN,
+        S::S_BFGDOWN,
+        S::S_SAWDOWN,
+        S::S_DSGUNDOWN,
+    ];
+    let lmp = reference("m4a_scripts/PLATS1.lmp");
+    let (h, _) = demo::parse_demo_episode1_v4(&lmp, 1).expect("PLATS1");
+    for (ready, down) in [
+        (Weapon::Fist, S::S_PUNCHDOWN),
+        (Weapon::Pistol, S::S_PISTOLDOWN),
+        (Weapon::Shotgun, S::S_SGUNDOWN),
+        (Weapon::Chaingun, S::S_CHAINDOWN),
+        (Weapon::Rocket, S::S_MISSILEDOWN),
+        (Weapon::Plasma, S::S_PLASMADOWN),
+        (Weapon::Chainsaw, S::S_SAWDOWN),
+    ] {
+        let start = LevelStart::Carried(CarriedStart {
+            weapons_owned: 0xbf,
+            ready_weapon: ready,
+            ammo: [50, 8, 20, 2],
+            ..crate::carried_start::reborn_player(0)
+        });
+        let mut s = Simulation::original_player_episode2_v2_level_at(
+            map_special(&[], Some(16)),
+            1,
+            Skill::Medium,
+            h.parameters,
+            textures(),
+            GameMode::Registered,
+            MapContextOptions::default(),
+            start,
+            0,
+        )
+        .expect("loads");
+        let none = TicCommand::default();
+        let f = (0..400)
+            .find_map(|_| {
+                s.advance([none; 4]).expect("a tic");
+                let f = fields(&s);
+                f.iter()
+                    .any(|(p, v)| p.starts_with("events.last.") && v.starts_with(&[22, 2]))
+                    .then_some(f)
+            })
+            .expect("a death");
+        let at = f
+            .iter()
+            .position(|(p, v)| p.starts_with("events.last.") && v.starts_with(&[22, 2]))
+            .expect("the event");
+        assert_eq!(f[at].1[6..8], state_id(down), "{ready:?}: the port's event");
+        for other in downs {
+            let mut g = f.clone();
+            g[at].1[6..8].copy_from_slice(&state_id(other));
+            let want = if other == down {
+                Ok(47)
+            } else {
+                Err(DiagnosticError::Identity)
+            };
+            assert_eq!(read47(&g), want, "{ready:?} lowered as {other:?}");
+        }
+    }
+}
