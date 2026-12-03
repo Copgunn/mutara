@@ -139,6 +139,8 @@ pub(crate) enum Fault {
     Headfast,
     /// p_mobj.c:428 runs `P_ZMovement` for a floater resting on its floor.
     Floatrest,
+    /// p_enemy.c:188 adds a height test to `P_CheckMeleeRange`.
+    Biteheight,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.

@@ -265,7 +265,7 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// order refuses the load; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
 /// session tic 70 and its `A_BossDeath` refuses there, every capture before
 /// equal; the Cacodemon items and the floating items run whole.
-const EXPECTED: [(&str, End); 22] = [
+const EXPECTED: [(&str, End); 23] = [
     ("SKULLPL", LOST_SOUL),
     ("SKULLSHT", LOST_SOUL),
     ("SKULLWAL", LOST_SOUL),
@@ -293,6 +293,7 @@ const EXPECTED: [(&str, End); 22] = [
     ("FLTLEDGE", End::Whole),
     ("FLTUP", End::Whole),
     ("FLTPUSH", End::Whole),
+    ("CACOHIGH", End::Whole),
     ("FLTTELE", End::Whole),
 ];
 
@@ -365,10 +366,11 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order on
-/// episode 2, a digest per run capture, the 31 `V` rows (each capture variant
+/// episode 2, a digest per run capture, the 32 `V` rows (each capture variant
 /// first differing at its e2 capture with a digest unlike the golden's there,
-/// `e1text`, the finale's text, f_finale.c, equal at every capture, and the ten
-/// variants of the floating items, place `w32`, each differing at some capture),
+/// `e1text`, the finale's text, f_finale.c, equal at every capture, and the
+/// eleven variants of the floating items and CACOHIGH, place `w32`, each
+/// differing at some capture),
 /// and one `T` row: SKULLFRE's first read of a freed mobj at session tic 678.
 #[test]
 fn the_wire_32_golden_lists_the_items_and_the_variants() {
@@ -381,7 +383,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 6730);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 6931);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -407,6 +409,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         seen,
         [
             "airfrict",
+            "biteheight",
             "biteroll",
             "bossalive",
             "bossany",
@@ -535,4 +538,15 @@ fn the_cacodemon_faults_are_caught_at_their_variants_captures() {
         (Fault::Headfast, "headfast", "CACOATK"),
         (Fault::Floatrest, "floatrest", "CACOFLR"),
     ]);
+}
+
+/// CACOHIGH: a Cacodemon on a ledge 64 high bites the player below
+/// (`P_CheckMeleeRange` has no height test, p_enemy.c:173-191; Q-p_enemy-183),
+/// and the planted height test (`biteheight`, p_enemy.c:188) is caught at its
+/// variant's capture.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_bite_from_above_fault_is_caught_at_its_variants_capture() {
+    use crate::floating::Fault;
+    faults_caught(&[(Fault::Biteheight, "biteheight", "CACOHIGH")]);
 }
