@@ -65,8 +65,7 @@ pub(crate) fn move_z(
         let Some((position, z)) = target else {
             return;
         };
-        let flags = mo.life.map_or(0, |l| l.flags);
-        if flags & (MF_SKULLFLY | MF_INFLOAT) != 0 {
+        if !reads_target(mo.life.map_or(0, |l| l.flags)) {
             return;
         }
         let p = mo.spec.position;
@@ -91,6 +90,13 @@ pub(crate) fn move_z(
             mo.z = mo.z + FLOATSPEED;
         }
     })
+}
+
+/// Whether the float rule, given a target, reads it with these flags: neither
+/// `MF_SKULLFLY` nor `MF_INFLOAT` (p_mobj.c:267-268).
+#[inline]
+pub(crate) fn reads_target(flags: u32) -> bool {
+    flags & (MF_SKULLFLY | MF_INFLOAT) == 0
 }
 
 /// The vertical invariant's case for a floater at a tic boundary: a move that

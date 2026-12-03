@@ -509,10 +509,12 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
     }
 }
 /// The target a floater's float rule reads (p_mobj.c:263-279): its position and
-/// `z`, or none without a target. The rule runs only when `P_ZMovement` does
-/// (p_mobj.c:428-436), and reads the target through a raw pointer: a target
-/// already freed is zone memory whose contents the C leaves to the allocator, so
-/// the tic is refused ([`SimError::FreedRead`]).
+/// `z`, or none when the rule reads nothing. The rule runs only when
+/// `P_ZMovement` does (p_mobj.c:428-436), tests the target pointer (264) and
+/// then the flags, reading the target only without `MF_SKULLFLY` and
+/// `MF_INFLOAT` (267-268); it reads through a raw pointer: a target already
+/// freed is zone memory whose contents the C leaves to the allocator, so the
+/// tic is refused ([`SimError::FreedRead`]).
 #[cold]
 fn float_target(
     actor: &Actor,
@@ -521,9 +523,15 @@ fn float_target(
     if actor.z == actor.floor && actor.momz == Fixed::ZERO && !floating::rests_moving(actor) {
         return Ok(None);
     }
-    let Some(target) = actor.life.and_then(|l| l.target) else {
+    let Some(life) = actor.life else {
         return Ok(None);
     };
+    let Some(target) = life.target else {
+        return Ok(None);
+    };
+    if !floating::reads_target(life.flags) {
+        return Ok(None);
+    }
     let t = get(target).ok_or(SimError::FreedRead)?;
     Ok(Some((t.spec.position, t.z)))
 }

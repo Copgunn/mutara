@@ -265,10 +265,10 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// order refuses the load; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
 /// session tic 70 and its `A_BossDeath` refuses there, every capture before
 /// equal; FLTFREE's Cacodemon reads its freed target in the float rule at its
-/// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP is refused
-/// where the original plays on (the float rule is skipped with `MF_INFLOAT`,
-/// p_mobj.c:268), and FLTCRUSH where a crusher presses the Cacodemon more
-/// than 24 units below its floor (p_map.c:543-552), both to be followed; the
+/// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP's, airborne
+/// with `MF_INFLOAT` when its target is freed, never reads it (p_mobj.c:268)
+/// and runs whole; FLTCRUSH is refused where a crusher presses the Cacodemon
+/// more than 24 units below its floor (p_map.c:543-552), to be followed; the
 /// other Cacodemon items and the floating items run whole.
 const EXPECTED: [(&str, End); 28] = [
     ("SKULLPL", LOST_SOUL),
@@ -301,7 +301,7 @@ const EXPECTED: [(&str, End); 28] = [
     ("CACOHIGH", End::Whole),
     ("FLTTELE", End::Whole),
     ("FLTFREE", End::Tic(1153, SimError::FreedRead)),
-    ("FLTKEEP", End::Tic(1697, SimError::FreedRead)),
+    ("FLTKEEP", End::Whole),
     (
         "FLTCRUSH",
         End::Tic(147, SimError::MapScale(MapScaleError::Vertical)),
