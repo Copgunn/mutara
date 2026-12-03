@@ -133,8 +133,8 @@ def stims(p, k, x0=752):
 def float_free():
     """FLTFREE: a Cacodemon on a ledge 24 high in a corridor 64 wide (it can move only east and west); an imp at the west
     end behind an ML_BLOCKMONSTERS line; the player at the east end behind another, invulnerable, with REJECT hiding his
-    sector from the Cacodemon's three (p_sight.c:300-312), so the Cacodemon never sees him, and he never fires (no sound
-    target, p_enemy.c:614-617). The imp's fireball at the player hits the Cacodemon, which takes the imp as its target
+    sector from the Cacodemon's three (p_sight.c:312-325), so the Cacodemon never sees him, and he never fires (A_Look's sound
+    target, p_enemy.c:609-614, is set only by P_NoiseAlert, p_pspr.c:256). The imp's fireball at the player hits the Cacodemon, which takes the imp as its target
     (p_inter.c:904-911), leaves the ledge at its height (p_enemy.c:332-333), kills the imp and, finding no player, goes
     back to its spawn state still in the air (p_enemy.c:704-712), where P_ZMovement's float rule reads the corpse every
     tic (p_mobj.c:263-279, 428-436). With respawnparm the corpse respawns (p_mobj.c:450-470), is removed (p_mobj.c:408)
@@ -222,7 +222,7 @@ def caco_face():
 def caco_sky():
     """CACOSKY: a Cacodemon behind an ML_BLOCKMONSTERS line under a sky ceiling (128); a window sector 32 deep whose
     ceiling is 32; the player, invulnerable, beyond it. A ball at height 32 meets the window's line while its centre is
-    still under the sky: the line limits tmceilingz (p_map.c:214-217, 400), its back sector (the higher sector index)
+    still under the sky: the line limits tmceilingz and sets ceilingline (p_map.c:227-231, 400), its back sector (the higher sector index)
     has the sky ceiling, so P_XYMovement removes the ball with no explosion (p_mobj.c:173-187)."""
     p = WAD.Room('cacosky', wall='M5WALLB')
     WAD.hall(p, 'WINDOW', 0, 32, -64, 64, ceil=32, fpic='M5FLAT3')
