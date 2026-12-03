@@ -2719,7 +2719,7 @@ reordered.** Every other difference is a wider set of values that a DSIM47 field
 | `profile` value | 31 | 32 |
 | `context.schema` string | `PLAYER-MONSTERS-EPISODE2-2-v1` | `PLAYER-MONSTERS-EPISODE2-3-v1` (same length) |
 | **new** `level.episode` (right after `level.map`) | absent | u8, `gameepisode` (g_game.c:1448): 1 or 2; read in play by `A_BossDeath` alone (p_enemy.c:1627, 1729) |
-| thing types and states | those of wire 31 | also `MT_HEAD`, `MT_SKULL`, `MT_CYBORG` and `MT_HEADSHOT`, each in a state its mobjinfo record reaches by `nextstate` from its spawn, see, pain, melee, missile, death and extreme-death states (not `raisestate`) |
+| thing types and states | those of wire 31 | also `MT_HEAD`, `MT_SKULL`, `MT_CYBORG` and `MT_HEADSHOT`, each in a state its mobjinfo record reaches by `nextstate` from its spawn, see, pain, melee, missile, death and extreme-death states (not `raisestate`); the three monsters also in `S_GIBS`, which `PIT_ChangeSector` sets on a dead thing that does not fit after a sector moved (p_map.c:1261-1275), with the giblets' rule every type keeps: height and radius 0, health at most 0, `MF_SOLID` clear |
 | `level.total_kills` bound | the counted things of wire 31 | also the placed Cacodemons and Cyberdemons (`MF_COUNTKILL`, info.c:1494, 1676; the Lost Soul has none, info.c:1598) |
 | `original_player.0.attacker` | the player or a monster of wire 31 | also one of the three monsters |
 
