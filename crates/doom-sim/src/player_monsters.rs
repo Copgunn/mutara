@@ -435,6 +435,18 @@ fn readable_target<A: ActorAccess>(
     Ok(target)
 }
 
+/// Whether `id` names a target that no longer resolves: a corpse
+/// `P_NightmareRespawn` removed and `P_RunThinkers` freed (p_mobj.c:408,
+/// p_tick.c:107-112).
+#[cold]
+pub(crate) fn freed_target<A: ActorAccess>(h: &LifeHost<'_, A>, id: ActorId) -> bool {
+    h.access
+        .get(id)
+        .and_then(|a| a.life)
+        .and_then(|l| l.target)
+        .is_some_and(|t| h.access.get(t).is_none())
+}
+
 fn attack_checked<A: ActorAccess>(
     h: &mut LifeHost<'_, A>,
     id: ActorId,
@@ -718,7 +730,11 @@ fn head_attack_checked<A: ActorAccess>(
     {
         return Err(PlayerBodyError::Unsupported.into());
     }
-    // `if (!actor->target) return;` (954-955).
+    // `if (!actor->target) return;` (954-955); a freed target is first read by
+    // `A_FaceTarget` (957, p_enemy.c:789-794).
+    if freed_target(h, id) {
+        return Err(SimError::FreedReadOf(FreedReadKind::FaceTarget));
+    }
     let Some(target) = readable_target(h, id)? else {
         return Ok(());
     };

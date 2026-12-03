@@ -1688,7 +1688,17 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                 match OriginalAction::of(action) {
                     Some(OriginalAction::FaceTarget) => {
                         assert!(self.perception.is_some_and(|p| p.monsters));
-                        crate::monsters::face(self, id);
+                        // Under the Episode 2 monster policy a freed target is
+                        // refused at its read (p_enemy.c:789-794).
+                        if self.world.episode.is_some()
+                            && crate::player_monsters::freed_target(self, id)
+                        {
+                            self.fail_sight(crate::SimError::FreedReadOf(
+                                crate::FreedReadKind::FaceTarget,
+                            ));
+                        } else {
+                            crate::monsters::face(self, id);
+                        }
                     }
                     Some(OriginalAction::SargAttack) => {
                         assert!(self.perception.is_some_and(|p| p.demon));

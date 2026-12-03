@@ -429,7 +429,10 @@ pub(crate) fn hell_cap<A: ActorAccess>(
 fn freed_source<A: ActorAccess>(host: &LifeHost<'_, A>, live: bool) -> Result<(), SimError> {
     match (host.world.parameters.is_some(), live) {
         (false, _) => Err(PlayerBodyError::Invariant.into()),
-        (true, true) => Err(SimError::FreedRead),
+        (true, true) => Err(SimError::freed_read(
+            host.world,
+            FreedReadKind::DamageSource,
+        )),
         (true, false) => Ok(()),
     }
 }

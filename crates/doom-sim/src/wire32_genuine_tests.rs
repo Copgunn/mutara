@@ -300,7 +300,10 @@ const EXPECTED: [(&str, End); 28] = [
     ("FLTPUSH", End::Whole),
     ("CACOHIGH", End::Whole),
     ("FLTTELE", End::Whole),
-    ("FLTFREE", End::Tic(1153, SimError::FreedRead)),
+    (
+        "FLTFREE",
+        End::Tic(1153, SimError::FreedReadOf(FreedReadKind::FloatTarget)),
+    ),
     ("FLTKEEP", End::Whole),
     ("FLTCRUSH", End::Whole),
     ("CACOFACE", End::Whole),
@@ -625,7 +628,10 @@ fn the_float_branch_and_gate_faults_are_caught_at_their_variants_captures() {
         with_fault(Fault::Floatgate, || play(it))
     });
     assert_eq!(k, 805);
-    assert_eq!(end, End::Tic(1697, SimError::FreedRead));
+    assert_eq!(
+        end,
+        End::Tic(1697, SimError::FreedReadOf(FreedReadKind::FloatTarget))
+    );
 }
 
 /// `A_HeadAttack` without its `A_FaceTarget` (p_enemy.c:957) and `MT_HEADSHOT`

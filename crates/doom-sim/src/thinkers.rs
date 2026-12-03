@@ -528,7 +528,8 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
 /// then the flags, reading the target only without `MF_SKULLFLY` and
 /// `MF_INFLOAT` (267-268); it reads through a raw pointer: a target already
 /// freed is zone memory whose contents the C leaves to the allocator, so the
-/// tic is refused ([`SimError::FreedRead`]).
+/// tic is refused ([`FreedReadKind::FloatTarget`]; only the Episode 2 monster
+/// policy builds a floater).
 #[cold]
 fn float_target(
     actor: &Actor,
@@ -546,7 +547,7 @@ fn float_target(
     if !floating::reads_target(life.flags) {
         return Ok(None);
     }
-    let t = get(target).ok_or(SimError::FreedRead)?;
+    let t = get(target).ok_or(SimError::FreedReadOf(FreedReadKind::FloatTarget))?;
     Ok(Some((t.spec.position, t.z)))
 }
 /// Records a refused visit: in the checked transaction's failure, which discards the

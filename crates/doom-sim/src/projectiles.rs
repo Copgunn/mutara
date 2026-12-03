@@ -222,7 +222,8 @@ fn explode<W: MissileWorld>(w: &mut W, id: ActorId) {
 fn try_move<W: MissileWorld>(w: &mut W, id: ActorId, target: [Fixed; 2]) -> (bool, Option<u16>) {
     let (attempt, hit, freed) = w.contact(id, target);
     if freed {
-        w.refuse(SimError::FreedRead);
+        let error = SimError::freed_read(w.world(), FreedReadKind::MissileOwner);
+        w.refuse(error);
     }
     if let Some(victim) = hit {
         let life = w.missile(id).life.unwrap();

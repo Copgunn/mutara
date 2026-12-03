@@ -362,6 +362,43 @@ pub enum SimError {
     /// Under the Episode 2 monster policy, the original would run something the
     /// simulation does not build yet ([`MonsterPending`]); no state is advanced.
     MonsterPending(MonsterPending),
+    /// Under the Episode 2 monster policy, [`SimError::FreedRead`] with the
+    /// reader that would read the freed mobj ([`FreedReadKind`]); no state is
+    /// advanced.
+    FreedReadOf(FreedReadKind),
+}
+/// The reader of a freed mobj that refuses a tic ([`SimError::FreedReadOf`]):
+/// each reads a pointer to a corpse that `P_NightmareRespawn` removed
+/// (p_mobj.c:408) and `P_RunThinkers` has since freed (p_tick.c:107-112).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FreedReadKind {
+    /// `A_Chase` reads its `target` (p_enemy.c:683-705).
+    ChaseTarget,
+    /// `A_FaceTarget` reads its `target` (p_enemy.c:789-794), also as the
+    /// first read of `A_HeadAttack` (p_enemy.c:957).
+    FaceTarget,
+    /// `P_ZMovement`'s float rule reads its `target` (p_mobj.c:263-273).
+    FloatTarget,
+    /// `P_DeathThink` reads the player's `attacker` (p_user.c:200-207).
+    DeathThinkAttacker,
+    /// `P_DamageMobj` reads its `source` (p_inter.c:806-809).
+    DamageSource,
+    /// `PIT_CheckThing` reads a missile's `target`, its owner (p_map.c:298-301).
+    MissileOwner,
+}
+impl SimError {
+    /// The refusal of a read of a freed mobj by `kind`: [`SimError::FreedReadOf`]
+    /// under the Episode 2 monster policy (the only one whose world records the
+    /// episode), the unit [`SimError::FreedRead`] under the older ones.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn freed_read(world: &geometry::StaticWorld, kind: FreedReadKind) -> Self {
+        if world.episode.is_some() {
+            Self::FreedReadOf(kind)
+        } else {
+            Self::FreedRead
+        }
+    }
 }
 impl From<Wire30Stop> for SimError {
     fn from(e: Wire30Stop) -> Self {
