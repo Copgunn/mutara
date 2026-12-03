@@ -405,6 +405,41 @@ fn a_floater_below_its_floor_or_past_its_ceiling_is_v_prime_case_g() {
     assert_eq!(case(&walker), None, "a walker below its floor");
 }
 
+/// V′ case (g) for a floater far from its floor: pressed far below it and
+/// raised by the float branch, its top up to `FLOATSPEED` past its ceiling and
+/// no further (p_map.c:543-552, p_enemy.c:298-307; FLTRISE reaches it against
+/// the genuine engine); crushed on its floor (case (d)) and stepped
+/// `FLOATSPEED` up or down by the float branch, and no further (read, not
+/// run). Rust-only.
+#[test]
+fn a_floater_pressed_or_crushed_and_stepped_by_the_float_branch_is_v_prime_case_g() {
+    let (caco, reach, delta) = cacodemon();
+    let case = |a: &Actor| player_map_scale::v_prime_case(a, reach, delta);
+    let units = Fixed::from_map_units;
+    let mut pressed = caco;
+    pressed.floor = pressed.z + units(41);
+    pressed.ceiling = pressed.z + pressed.spec.height - units(4);
+    assert_eq!(case(&pressed), Some('g'), "raised 4 past its ceiling");
+    pressed.ceiling = pressed.ceiling - Fixed::from_bits(1);
+    assert_eq!(case(&pressed), None, "more than 4 past its ceiling");
+    let mut crushed = caco;
+    crushed.ceiling = crushed.floor + units(40);
+    assert_eq!(case(&crushed), Some('d'), "crushed on its floor");
+    for step in [units(4), -units(4)] {
+        let mut stepped = crushed;
+        stepped.z = crushed.floor + step;
+        assert_eq!(case(&stepped), Some('g'), "stepped {step:?}");
+    }
+    for step in [
+        units(4) + Fixed::from_bits(1),
+        -units(4) - Fixed::from_bits(1),
+    ] {
+        let mut stepped = crushed;
+        stepped.z = crushed.floor + step;
+        assert_eq!(case(&stepped), None, "stepped {step:?}");
+    }
+}
+
 /// `P_ZMovement`'s float rule (p_mobj.c:263-279): 4 units toward a target whose
 /// middle height differs by more than a third of the `P_AproxDistance`; none at
 /// a third exactly, none under `MF_INFLOAT`, none without a target; and the

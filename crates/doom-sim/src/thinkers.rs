@@ -542,6 +542,10 @@ fn float_target(
         return Ok(None);
     };
     let Some(target) = life.target else {
+        #[cfg(test)]
+        if floating::planted(floating::Fault::Nulltgt) && floating::reads_target(life.flags) {
+            return Err(SimError::Monster(MonsterError::Target));
+        }
         return Ok(None);
     };
     if !floating::reads_target(life.flags) {

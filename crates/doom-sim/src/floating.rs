@@ -41,6 +41,12 @@ pub(crate) fn float_branch(actor: &mut Actor, tmfloorz: Fixed) {
     );
     #[cfg(not(test))]
     let (up, down) = (FLOATSPEED, FLOATSPEED);
+    #[cfg(test)]
+    let tmfloorz = if planted(Fault::Floatlow) {
+        Fixed::from_bits(i32::MIN)
+    } else {
+        tmfloorz
+    };
     actor.z = if actor.z < tmfloorz {
         actor.z + up
     } else {
@@ -179,6 +185,11 @@ pub(crate) enum Fault {
     Headline,
     /// p_mobj.c:176 explodes a missile against the sky.
     Headsky,
+    /// p_enemy.c:301 always lowers in the float branch.
+    Floatlow,
+    /// p_mobj.c:264 runs the float rule without testing the target pointer:
+    /// the C dereferences NULL, so the tic is refused.
+    Nulltgt,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.

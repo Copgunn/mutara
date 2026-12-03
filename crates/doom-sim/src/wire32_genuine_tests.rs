@@ -718,3 +718,37 @@ fn the_float_rule_refusal_is_at_its_t_row() {
         .1;
     assert!(matches!(end, End::Tic(t, _) if t == tic), "{end:?}");
 }
+
+/// `floatlow` (p_enemy.c:301, the float branch always lowers) on FLTRISE: the
+/// Cacodemon pressed below its floor and woken lowers where the original
+/// raises it past its ceiling; caught at the variant's capture.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_floatlow_fault_is_caught_at_its_variants_capture() {
+    use crate::floating::Fault;
+    faults_caught(&[(Fault::Floatlow, "floatlow", "FLTRISE")]);
+}
+
+/// `nulltgt` (p_mobj.c:264 without the test of the target pointer) on
+/// FLTRISE, whose Cacodemon hovers with a NULL target after a barrel's blast
+/// with no source threw it off a ledge: the genuine variant dereferences NULL
+/// and dies by `SIGSEGV` before the capture its `V` row names (place
+/// `w32signal`); with the port's hook the float rule refuses the tic that
+/// would read the missing target, that same session tic, with every capture
+/// before it equal to the genuine engine's.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_null_target_fault_stops_at_the_variants_signal() {
+    use crate::floating::{Fault, with_fault};
+    let (k, signal) = variant_row("nulltgt", "FLTRISE");
+    assert_eq!(signal, "SIGSEGV");
+    let (items, _, _) = golden();
+    let it = items.iter().find(|i| i.name == "FLTRISE").expect("FLTRISE");
+    let (end, digests, difference) = with_fault(Fault::Nulltgt, || play(it));
+    assert_eq!(
+        end,
+        End::Tic(k - 1, SimError::Monster(MonsterError::Target))
+    );
+    assert_eq!((digests.len(), difference), (k, None));
+    eprintln!("planted nulltgt: FLTRISE stopped at session tic {}", k - 1);
+}
