@@ -36,12 +36,6 @@ pub enum MonsterPending {
     /// A map thing of a monster not built yet (its doomednum: 16 the
     /// Cyberdemon), refused at the load in lump order.
     Thing(i16),
-    /// A charging Lost Soul whose box overlaps a thing `PIT_CheckThing` would
-    /// slam when a moving plane clips it: `P_ThingHeightClip`'s
-    /// `P_CheckPosition` (p_map.c:536) runs the slam (274-287), whose state
-    /// entry may run `A_Chase` and its `P_TryMove`, which overwrites the
-    /// `tmfloorz` and `tmceilingz` the clip then reads (538-539).
-    ClipSlam,
     /// `A_BossDeath` under an episode other than 1 (p_enemy.c:1636-1643, 1755).
     BossDeath {
         /// The run's `gameepisode`.

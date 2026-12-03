@@ -265,10 +265,8 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// and freed, passes it as its blast's source (p_enemy.c:1600), read for a
 /// victim at its `T` row's tic (p_inter.c:806-809), and is refused there;
 /// SOULATK's dead player turns toward his freed attacker in `P_DeathThink` at
-/// its `T` row's tic (p_user.c:200-205) and is refused there; SOULCLIP's
-/// soul, charging over a stimpack when a crusher's clip checks its position,
-/// slams it there (p_map.c:536, 274-287), which this step refuses at that
-/// tic; the other Lost Soul items run whole; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
+/// its `T` row's tic (p_user.c:200-205) and is refused there; the other Lost
+/// Soul items, SOULCLIP's slam inside a crusher's clip among them, run whole; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
 /// session tic 70 and its `A_BossDeath` refuses there, every capture before
 /// equal; FLTFREE's Cacodemon reads its freed target in the float rule at its
 /// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP's, airborne
@@ -328,10 +326,7 @@ const EXPECTED: [(&str, End); 35] = [
             SimError::FreedReadOf(FreedReadKind::DeathThinkAttacker),
         ),
     ),
-    (
-        "SOULCLIP",
-        End::Tic(217, SimError::MonsterPending(MonsterPending::ClipSlam)),
-    ),
+    ("SOULCLIP", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this

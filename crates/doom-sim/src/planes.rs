@@ -317,7 +317,13 @@ impl<'b> PlaneHost<'_, 'b> {
             }
         }
         let mut nofit = false;
-        for id in visit {
+        // Only the Episode 2 monster policy builds a charging thing, whose clip
+        // can slam and move it (`height_clip`).
+        let slams = self.world.episode.is_some();
+        let mut k = 0;
+        while k < visit.len() {
+            let id = visit[k];
+            k += 1;
             if self.access.store().is_pending(id) != Some(false) {
                 continue;
             }
@@ -331,8 +337,17 @@ impl<'b> PlaneHost<'_, 'b> {
             {
                 continue;
             }
+            let charging = slams
+                .then(|| self.access.get(id).copied())
+                .flatten()
+                .filter(crate::skull::charging);
             if self.change_thing::<CRUSH>(id, leveltime)? == ClipOutcome::NoFit {
                 nofit = true;
+            }
+            if let Some(before) = charging {
+                if !self.access.get(id).is_some_and(crate::skull::charging) {
+                    self.rest_after_slam(&mut visit, k, id, &before, &bbox)?;
+                }
             }
         }
         self.events
@@ -341,6 +356,63 @@ impl<'b> PlaneHost<'_, 'b> {
                 nofit,
             }));
         Ok(nofit)
+    }
+
+    /// The things `P_ChangeSector` still visits after the clip of `id`, which was
+    /// charging as `before` and is no longer: its slam may have moved it
+    /// (`P_TryMove` relinks it at the head of its new cell, p_map.c:495,
+    /// p_maputl.c:436-441) and its damage spawned a drop. `P_BlockThingsIterator`
+    /// reads `id->bnext` after the call (p_maputl.c:529-534), so the visit goes
+    /// on along the list `id` is now linked in, and then the outer loop resumes
+    /// with the cell after the one it was in (p_map.c:1332-1334), each read live.
+    /// `visit[..k]` is kept; the rest is replaced.
+    #[cold]
+    #[inline(never)]
+    fn rest_after_slam(
+        &mut self,
+        visit: &mut Vec<ActorId>,
+        k: usize,
+        id: ActorId,
+        before: &Actor,
+        bbox: &crate::multisector::SectorBlockBox,
+    ) -> Result<(), SimError> {
+        let [w, h] = self.world.map().blockmap().dimensions().map(i32::from);
+        let outer = movement::cell(self.world, before.position());
+        let now = *self.access.get(id).ok_or(StoreError::InvalidHandle)?;
+        let here = movement::cell(self.world, now.position());
+        let linked = crate::lifecycle::blocks_cell_index(&now)
+            && (0..w).contains(&here[0])
+            && (0..h).contains(&here[1]);
+        visit.truncate(k);
+        let cell_of = |actor: &Actor| {
+            crate::lifecycle::blocks_cell_index(actor)
+                .then(|| movement::cell(self.world, actor.position()))
+        };
+        let at = self.spatial.order.iter().position(|e| *e == id);
+        if let (true, Some(at)) = (linked, at) {
+            for &other in &self.spatial.order[at + 1..] {
+                let a = self.access.get(other).ok_or(StoreError::InvalidHandle)?;
+                if cell_of(a) == Some(here) {
+                    visit.try_reserve(1).map_err(|_| StoreError::Capacity)?;
+                    visit.push(other);
+                }
+            }
+        }
+        for x in bbox.left..=bbox.right {
+            for y in bbox.bottom..=bbox.top {
+                if x < outer[0] || (x == outer[0] && y <= outer[1]) {
+                    continue;
+                }
+                for &other in &self.spatial.order {
+                    let a = self.access.get(other).ok_or(StoreError::InvalidHandle)?;
+                    if cell_of(a) == Some([x, y]) {
+                        visit.try_reserve(1).map_err(|_| StoreError::Capacity)?;
+                        visit.push(other);
+                    }
+                }
+            }
+        }
+        Ok(())
     }
 
     /// p_map.c `PIT_ChangeSector` (1257–1311); the crush branch is wire 30's.
@@ -452,11 +524,10 @@ impl<'b> PlaneHost<'_, 'b> {
         };
         if crate::skull::charging(&actor) {
             let access = &*self.access;
-            if crate::skull::slam_victim(id, &actor, &things, |i| access.get(i).copied()).is_some()
+            if let Some(victim) =
+                crate::skull::slam_victim(id, &actor, &things, |i| access.get(i).copied())
             {
-                return Err(SimError::MonsterPending(
-                    crate::episode2_monsters::MonsterPending::ClipSlam,
-                ));
+                return self.clip_slam(id, victim, onfloor);
             }
         }
         let player = self.player.as_ref().is_some_and(|p| p.mo == Some(id));
@@ -525,6 +596,97 @@ impl<'b> PlaneHost<'_, 'b> {
         #[cfg(test)]
         if !onfloor && crate::lines::planted(crate::lines::Fault::Nopush) {
             actor.z = before;
+        }
+        *self.access.get_mut(id).ok_or(StoreError::InvalidHandle)? = actor;
+        Ok(actor.ceiling - actor.floor >= height)
+    }
+}
+
+impl PlaneHost<'_, '_> {
+    /// `P_ThingHeightClip` of a charging thing whose position check slams
+    /// `victim` (p_map.c:274-287, from 536): the slam runs there, its state
+    /// entry's `A_Look` and `A_Chase` included, and `PIT_CheckThing` stops the
+    /// check before the lines, so `tmfloorz` and `tmceilingz` are those of the
+    /// thing's subsector (p_map.c:406-407) unless the nested chase checked a
+    /// position since: then the last check's, which an accepted move has also
+    /// stored as the thing's own (p_map.c:492-493), as has a teleport it crossed
+    /// (p_map.c:148-149, 169-170); a teleport refused by its stomp leaves its
+    /// landing subsector's (p_map.c:148-149, 101-102). The clip stores them and
+    /// goes on as for any thing (p_map.c:538-556), with `onfloor` read before.
+    #[cold]
+    #[inline(never)]
+    fn clip_slam(&mut self, id: ActorId, victim: ActorId, onfloor: bool) -> Result<bool, SimError> {
+        let start = self.events.len();
+        {
+            let mut life = self.life();
+            crate::skull::slam(&mut life, id, victim)?;
+            if let Some(error) = life
+                .perception
+                .and_then(|p| p.checked)
+                .and_then(|c| c.failure.get())
+            {
+                return Err(error);
+            }
+        }
+        let mut actor = *self.access.get(id).ok_or(StoreError::InvalidHandle)?;
+        let mut last = None;
+        for event in self.events[start..].iter().rev() {
+            last = match event {
+                Event::SectorMovement { actor: a, attempt } if *a == id => {
+                    Some(if attempt.allowed() {
+                        Ok([actor.floor, actor.ceiling])
+                    } else {
+                        Ok([attempt.floor, attempt.ceiling])
+                    })
+                }
+                Event::Mover(crate::MoverEvent::Teleported { actor: a, .. }) if *a == id => {
+                    Some(Ok([actor.floor, actor.ceiling]))
+                }
+                Event::Mover(crate::MoverEvent::TeleportNotTaken {
+                    actor: a,
+                    line,
+                    reason: 2,
+                }) if *a == id => Some(Err(*line)),
+                _ => continue,
+            };
+            break;
+        }
+        let at = match last {
+            Some(Ok(_)) => None,
+            Some(Err(line)) => {
+                let landing = crate::teleport::find_landing(&self.life(), line)?
+                    .ok_or(crate::GeometryError::InvalidReference)?;
+                Some(
+                    self.access
+                        .get(landing)
+                        .ok_or(StoreError::InvalidHandle)?
+                        .position(),
+                )
+            }
+            None => Some(actor.position()),
+        };
+        let last = match (last, at) {
+            (Some(Ok(heights)), _) => heights,
+            (_, Some(position)) => {
+                let location = self.world.locate_validated(position);
+                let sector = self
+                    .writes
+                    .view(self.committed, self.committed_lines)
+                    .get(usize::from(location.sector))
+                    .copied()
+                    .ok_or(crate::GeometryError::InvalidReference)?;
+                [sector.floor, sector.ceiling]
+            }
+            _ => return Err(crate::GeometryError::InvalidReference.into()),
+        };
+        let [floor, ceiling] = last;
+        actor.floor = floor;
+        actor.ceiling = ceiling;
+        let height = actor.spec.height;
+        if onfloor {
+            actor.z = actor.floor;
+        } else if actor.z + height > actor.ceiling {
+            actor.z = actor.ceiling - height;
         }
         *self.access.get_mut(id).ok_or(StoreError::InvalidHandle)? = actor;
         Ok(actor.ceiling - actor.floor >= height)

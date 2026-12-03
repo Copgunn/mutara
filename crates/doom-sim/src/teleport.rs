@@ -280,7 +280,7 @@ fn latched<A: ActorAccess>(h: &LifeHost<'_, A>) -> Option<SimError> {
 /// before any mutation of the teleport. A pending (removed) thinker is skipped, as
 /// the source skips a thinker whose function is −1 (p_tick.c:80–84); a landing is
 /// never removed.
-fn find_landing<A: ActorAccess>(
+pub(crate) fn find_landing<A: ActorAccess>(
     h: &LifeHost<'_, A>,
     line: u16,
 ) -> Result<Option<ActorId>, SimError> {
