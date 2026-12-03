@@ -1230,15 +1230,15 @@ impl<'a> Diagnostic<'a> {
                     }
                 }
                 if tag == 22 {
-                    let down = match (self.things, event.get(1)) {
-                        (true, Some(2)) => Some(self.died_down_state()?),
+                    let died = match (self.things, event.get(1), event.len()) {
+                        (true, Some(2), 8) => Some(self.died_event()?),
                         _ => None,
                     };
                     validate_player_event(
                         event,
                         matches!(self.version, 24..=40),
                         matches!(self.version, 27..=40),
-                        (matches!(self.version, 39 | 40), down),
+                        (matches!(self.version, 39 | 40), died),
                         self.slot_bound(),
                     )?;
                 }
@@ -3215,8 +3215,10 @@ impl<'a> Diagnostic<'a> {
     /// d_items.c:53-125); a dead player's `A_Lower` keeps that weapon ready
     /// (p_pspr.c:396-402) and `PST_REBORN` comes from a later tic's `P_DeathThink`
     /// (p_user.c:228, 258-262), so the capture's player is dead with that weapon.
-    /// No weapons block (the port's pistol player) is the pistol's.
-    fn died_down_state(&self) -> Result<u16, DiagnosticError> {
+    /// No weapons block (the port's pistol player) is the pistol's. With the
+    /// capture's frags, which change only at p_inter.c:690, 703 and g_game.c:481
+    /// (decision L15), the `(frags, state)` the event must hold.
+    fn died_event(&self) -> Result<(i32, u16), DiagnosticError> {
         use OriginalState as S;
         const DOWN: [OriginalState; 9] = [
             S::S_PUNCHDOWN,
@@ -3236,8 +3238,9 @@ impl<'a> Diagnostic<'a> {
             [1] => number::<1>(self.required("original_player.0.weapons.ready")?)?[0],
             _ => 1,
         };
+        let frags = i32::from_le_bytes(number(self.required("original_player.0.frags")?)?);
         DOWN.get(usize::from(ready))
-            .map(|s| s.ordinal())
+            .map(|s| (frags, s.ordinal()))
             .ok_or(DiagnosticError::Identity)
     }
     fn validate_pistol(&self) -> Result<(), DiagnosticError> {
@@ -3750,7 +3753,7 @@ fn validate_player_event(
     event: &[u8],
     pack: bool,
     bonuses: bool,
-    (episode1, down): (bool, Option<u16>),
+    (episode1, died): (bool, Option<(i32, u16)>),
     slots: u32,
 ) -> Result<(), DiagnosticError> {
     match event.get(1) {
@@ -3772,11 +3775,10 @@ fn validate_player_event(
                 _ => Err(DiagnosticError::Identity),
             }
         }
-        // DSIM47 (`down`): the one state of the capture's ready weapon.
-        Some(2) if event.len() == 8 && down.is_some() => {
-            if i32::from_le_bytes(number(&event[2..6])?) < 0
-                || down != Some(u16::from_le_bytes([event[6], event[7]]))
-            {
+        // DSIM47 (`died`): the capture's frags and its ready weapon's one state.
+        Some(2) if event.len() == 8 && died.is_some() => {
+            let frags = i32::from_le_bytes(number(&event[2..6])?);
+            if died != Some((frags, u16::from_le_bytes([event[6], event[7]]))) {
                 return Err(DiagnosticError::Identity);
             }
             Ok(())

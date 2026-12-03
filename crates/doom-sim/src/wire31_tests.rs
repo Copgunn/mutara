@@ -2660,8 +2660,11 @@ fn a_death_event_names_the_down_state_of_the_ready_weapon_and_no_other() {
             };
             assert_eq!(read47(&g), want, "{ready:?} lowered as {other:?}");
         }
-        // The frags count: 0 after a monster's kill (p_inter.c:683-703), never below.
-        for (frags, want) in [(0, Ok(47)), (-1, Err(DiagnosticError::Identity))] {
+        // The frags count: the capture's, 1 after the floor's kill (p_inter.c:701-703, L15).
+        for (frags, want) in [
+            (0, Err(DiagnosticError::Identity)),
+            (-1, Err(DiagnosticError::Identity)),
+        ] {
             let mut g = f.clone();
             g[at].1[2..6].copy_from_slice(&i32::to_le_bytes(frags));
             assert_eq!(read47(&g), want, "{ready:?} frags {frags}");
