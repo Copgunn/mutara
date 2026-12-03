@@ -2556,9 +2556,11 @@ impl<'a> Diagnostic<'a> {
     /// strength in Episode 1, invisibility and the suit at most 2,100 tics, the
     /// map 0 or 1, the visor at most 4,200); the skull keys are never held; and
     /// the player body carries `MF_SHADOW` exactly while invisible.
-    /// DSIM48 floater rules: `MF_INFLOAT` only on the two floating types the
-    /// reader admits, the Cacodemon and the Lost Soul (`P_Move` sets it on an
-    /// `MF_FLOAT` mover alone, p_enemy.c:298-306; info.c:1494, 1598); a
+    /// DSIM48 floater rules: `MF_FLOAT` and `MF_INFLOAT` only on the two
+    /// floating types the reader admits, the Cacodemon and the Lost Soul (no
+    /// other admitted type is spawned with `MF_FLOAT`, info.c:1494, 1598, and
+    /// nothing sets it later; `P_Move` sets `MF_INFLOAT` on an `MF_FLOAT` mover
+    /// alone, p_enemy.c:298-306); a
     /// Cacodemon carries `MF_FLOAT` and `MF_NOGRAVITY` exactly while shootable
     /// (`P_KillMobj` clears all three, p_inter.c:675-678), and its `momz` is 0
     /// while shootable (nothing gives a live one vertical momentum: no gravity,
@@ -2580,7 +2582,7 @@ impl<'a> Diagnostic<'a> {
             }
             let ty = u16::from_le_bytes(number(self.required(&format!("{prefix}.type"))?)?);
             let flags = u32::from_le_bytes(number(self.required(&format!("{prefix}.flags"))?)?);
-            if flags & crate::floating::MF_INFLOAT != 0 && ty != head && ty != skull {
+            if flags & (MF_FLOAT | crate::floating::MF_INFLOAT) != 0 && ty != head && ty != skull {
                 return Err(DiagnosticError::Identity);
             }
             if ty != head {
