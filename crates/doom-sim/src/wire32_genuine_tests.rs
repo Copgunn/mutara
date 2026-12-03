@@ -267,10 +267,12 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// equal; FLTFREE's Cacodemon reads its freed target in the float rule at its
 /// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP's, airborne
 /// with `MF_INFLOAT` when its target is freed, never reads it (p_mobj.c:268)
-/// and runs whole; FLTCRUSH is refused where a crusher presses the Cacodemon
-/// more than 24 units below its floor (p_map.c:543-552), to be followed; the
-/// other Cacodemon items and the floating items run whole.
-const EXPECTED: [(&str, End); 28] = [
+/// and runs whole; FLTRISE is refused by the vertical invariant, checked before
+/// a tic runs, in the tic after the first whose float branch raises a
+/// Cacodemon pressed more than 24 units below its floor past its ceiling
+/// (p_enemy.c:298-307, p_map.c:543-552); the other Cacodemon items and
+/// the floating items, FLTCRUSH among them, run whole.
+const EXPECTED: [(&str, End); 29] = [
     ("SKULLPL", LOST_SOUL),
     ("SKULLSHT", LOST_SOUL),
     ("SKULLWAL", LOST_SOUL),
@@ -308,6 +310,10 @@ const EXPECTED: [(&str, End); 28] = [
     ("FLTCRUSH", End::Whole),
     ("CACOFACE", End::Whole),
     ("CACOSKY", End::Whole),
+    (
+        "FLTRISE",
+        End::Tic(203, SimError::MapScale(MapScaleError::Vertical)),
+    ),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -379,11 +385,12 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order on
-/// episode 2, a digest per run capture, the 41 `V` rows (each capture variant
+/// episode 2, a digest per run capture, the 43 `V` rows (each capture variant
 /// first differing at its e2 capture with a digest unlike the golden's there,
-/// `e1text`, the finale's text, f_finale.c, equal at every capture, and the
-/// twenty variants of the items of `wire32_wad.py`, place `w32`, each
-/// differing at some capture),
+/// `e1text`, the finale's text, f_finale.c, equal at every capture, the
+/// twenty-one variants of the items of `wire32_wad.py`, place `w32`, each
+/// differing at some capture, and one, place `w32signal`, that dies by
+/// `SIGSEGV` before a capture),
 /// and two `T` rows: SKULLFRE's first read of a freed mobj at session tic 678
 /// and FLTFREE's at session tic 1153.
 #[test]
@@ -397,7 +404,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 10496);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 10848);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -414,6 +421,10 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             None if place == "w32" => {
                 let k = first.expect(variant);
                 assert!(hex(digest) && *digest != item.captures[k], "{variant}");
+            }
+            None if place == "w32signal" => {
+                let k = first.expect(variant);
+                assert!(k < item.captures.len() && digest == "SIGSEGV", "{variant}");
             }
             _ => panic!("{variant}: {place}"),
         }
@@ -439,6 +450,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "floatdist",
             "floatgate",
             "floatgate",
+            "floatlow",
             "floatrest",
             "floatret",
             "floatup",
@@ -452,6 +464,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "killfloat",
             "nolook",
             "nolook",
+            "nulltgt",
             "pickup",
             "press",
             "shotfly",

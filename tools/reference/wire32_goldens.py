@@ -23,7 +23,8 @@ target, read or not read; a crusher pressing a Cacodemon below its floor; A_Head
 inputs' digests in tests/reference/wire32_inputs.txt).
 Each runs in the strict, overflow and address builds (each with wire 30's observer; the address runs with
 ASAN_OPTIONS=detect_leaks=0, leak detection disabled), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS (place w32), each of which must differ from the genuine run at some
-capture, else the tool fails. A NEW item's facts (the Cacodemon's z, floorz, MF_INFLOAT, momx and health where they
+capture, else the tool fails; SIGNAL_VARIANTS must instead die by a signal after writing an unchanged prefix of the
+genuine run's dumps (a NULL read the C does not define: the variant cannot differ in a capture, only stop). A NEW item's facts (the Cacodemon's z, floorz, MF_INFLOAT, momx and health where they
 change) are printed, not pinned.
 
 Tic convention (owner): a session tic is the 0-based index of a G_Ticker; capture j is the state after j session tics.
@@ -41,7 +42,7 @@ whole DSIM48 bytes as DIR/<item>/<capture>.bin, for a local reader check; nothin
 
     wire32_goldens.py [--check] [--selftest] [--only ITEM[,ITEM]] [--work DIR] [--cc CC] [--emit DIR]
 """
-import argparse, hashlib, shutil, sys
+import argparse, hashlib, shutil, signal, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -116,6 +117,15 @@ NEW_VARIANTS = {
                     'P_CrossSpecialLine lets MT_HEADSHOT cross special lines as a monster'),
     'headsky': G.v('p_mobj.c', 176, 'if (ceilingline &&', 'if (0 && ceilingline &&', ['CACOSKY'],
                    'P_XYMovement explodes a missile against the sky'),
+    'floatlow': G.v('p_enemy.c', 301, 'if (actor->z < tmfloorz)', 'if (0)', ['FLTRISE'],
+                    'P_Move\'s float branch always lowers'),
+}
+# Variants of the NEW items that make the genuine engine die by a signal (a read the C does not define): each must
+# produce, before it dies, the captures of the genuine run up to the one it does not reach, which its V row names
+# (e2_place w32signal, the signal's name in place of a digest).
+SIGNAL_VARIANTS = {
+    'nulltgt': G.v('p_mobj.c', 264, '&& mo->target)', ')', ['FLTRISE'],
+                   'P_ZMovement\'s float rule runs without testing the target pointer (NULL is dereferenced)'),
 }
 BUILDS = ('strict', 'overflow', 'address')
 MF_INFLOAT, MF_FLOAT, MF_SKULLFLY = 0x200000, 0x4000, 0x1000000
@@ -242,7 +252,8 @@ def new_record(name, bins, inputs, work, emit=None):
     shutil.rmtree(work / 'runs', ignore_errors=True)
     return dict(name=name, mode=W30G.game_mode(s), episode=data[2], map=data[3], skill=data[1], tics=tics,
                 run_captures=len(s['digests']), dumps=sha(''.join(s['digests'])), captures=caps, mapg=mapg,
-                wads=';'.join(WAD.wads(name)), pin=(tic, PINS[name]) if tic is not None else None, facts=facts)
+                wads=';'.join(WAD.wads(name)), pin=(tic, PINS[name]) if tic is not None else None, facts=facts,
+                run_digests=s['digests'])
 
 
 def variant_rows(work, cc, inputs, recs):
@@ -271,6 +282,19 @@ def variant_rows(work, cc, inputs, recs):
             if k is None: sys.exit(f'variant {v}: {name} equals the genuine run over DSIM48')
             out.append((v, name, 'w32', k, caps[k]))
             shutil.rmtree(work / 'runs', ignore_errors=True)
+    for v, (reps, items, _what) in SIGNAL_VARIANTS.items():
+        if not set(items) & set(recs): continue
+        binary = B.variant(v, reps, work / 'build', cc)
+        for name in [n for n in items if n in recs]:
+            r = W30G.run(binary, name, inputs, work, f'_{v}')
+            if r['code'] >= 0: sys.exit(f'variant {v}: {name} ended with code {r["code"]}, not a signal')
+            # The observer's buffered rows of the last tics are lost with the process, so the dumps themselves are
+            # compared: every one the variant wrote must be byte for byte the genuine run's.
+            k, genuine = len(r['digests']), recs[name]['run_digests']
+            if k >= len(genuine) or r['digests'] != genuine[:k]:
+                sys.exit(f'variant {v}: {name} differs from the genuine run before it dies, or does not die early')
+            out.append((v, name, 'w32signal', k, signal.Signals(-r['code']).name))
+            shutil.rmtree(work / 'runs', ignore_errors=True)
     return out
 
 
@@ -287,6 +311,9 @@ def state_text(recs, variants):
             '#columns,C,item,capture,state_sha256',
             '#columns,V,variant,item,e2_place,first_differing_capture,variant_state_sha256 (e2_place: stream:place of '
             'e2_genuine.txt; a capture variant differs over DSIM48 at that capture; a stream variant is - , every capture equal)',
+            '#signal,a V row with e2_place w32signal is a wire32_goldens.SIGNAL_VARIANTS variant that died by the named '
+            'signal: first_differing_capture is the first capture it did not produce, every dump before it byte for byte '
+            'the genuine run\'s',
             '#new,the items after the first 17 are tools/reference/wire32_wad.py\'s (digests in tests/reference/wire32_inputs.txt): '
             'dumps_sha256 is their strict run\'s, the overflow and address runs identical; their V rows have e2_place w32 '
             '(wire32_goldens.NEW_VARIANTS)',

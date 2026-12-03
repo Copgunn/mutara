@@ -16,13 +16,16 @@ Step 3 (the Cacodemon): a Cacodemon on a ledge 64 high bites the player standing
 plane distance and sight alone (p_enemy.c:173-191; A_HeadAttack, 950-962). Nothing in these paths reads the game mode
 (p_enemy.c, p_mobj.c, p_map.c, p_inter.c, p_telept.c), so every item is registered.
 
+The group w32c (FLTRISE): a floater whose target is NULL while it hovers (the float rule's pointer test, p_mobj.c:264),
+and one pressed far below its floor whose float branch raises it past its ceiling (p_enemy.c:298-307, p_map.c:543-552).
+
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
 committed: `files()` returns them, wire32_goldens.py writes them beside e2_wad.py's into its work directory, and
 tests/reference/wire32_inputs.txt (DOOM-WIRE32-INPUTS-v1) holds the SHA-256 of each, which --check compares byte for
 byte with a fresh generation.
 
-  w32.wad      an IWAD with the rooms of ROOMS['w32'] in Episode 2 map slots.
+  w32.wad      an IWAD with the rooms of ROOMS['w32'] in Episode 2 map slots (w32b.wad and w32c.wad likewise).
   <ITEM>.lmp   one version-110 demo per item (e2_wad.py's lump writer).
 
 `install()` registers ROOMS and ITEMS in e2_wad's tables in memory, for wire32_goldens.py.
@@ -42,6 +45,7 @@ import m6a_wad as W              # noqa: E402  the WAD writer (read-only)
 
 INPUTS, INPUTS_SCHEMA = ROOT / 'tests/reference/wire32_inputs.txt', 'DOOM-WIRE32-INPUTS-v1'
 LAUNCHER, ROCKETS = 2003, 2046   # info.c: the rocket launcher (MT_MISC27) and a box of rockets (MT_MISC19)
+PILLAR = 48                      # info.c: the tall techno pillar (MT_MISC48), MF_SOLID, radius 16
 
 
 def float_step():
@@ -236,10 +240,53 @@ def caco_sky():
     return p
 
 
+def float_rise():
+    """FLTRISE: a sleeping Cacodemon on a ledge 64 high beside a niche holding a barrel under a slow crusher (73, tag 1);
+    a corridor 64 wide at floor 24 east of the ledge, crossed by a strip 16 wide at floor 24 under a fast crusher (77,
+    tag 2; ceiling 193, odd, so the 2-unit steps never put the Cacodemon's z on its floor); a pillar beyond the strip; the
+    player behind an ML_BLOCKMONSTERS line, REJECT hiding his sectors from the Cacodemon's (p_sight.c:312-325). The
+    crusher kills the barrel (P_DamageMobj(thing,NULL,NULL,10), p_map.c:1298-1300, so its target stays NULL), the barrel
+    dies with a quarter of its height (p_inter.c:681) and is not gibbed before its A_Explode (p_map.c:1260-1278; the
+    crusher slows to CEILSPEED/8 while crushing, p_ceilng.c:147-154), which passes the NULL target as the source
+    (p_enemy.c:1600): the blast thrusts the Cacodemon off the ledge (p_inter.c:806-821) and leaves its target NULL
+    (p_inter.c:904-910), so it hovers with no target, and P_ZMovement's float rule tests the pointer and reads nothing
+    (p_mobj.c:263-264). It drifts with no friction (p_mobj.c:204-205) until the pillar stops it with its box 4 units into
+    the strip. The player stops the barrel's crusher (74, tag 1), starts the strip's, and stops it (74, tag 2, stasis)
+    when it has pressed the Cacodemon 45 units below its floor (P_ThingHeightClip, p_map.c:543-552); his pistol shot
+    wakes it (P_NoiseAlert, p_pspr.c:256; A_Look, p_enemy.c:609-614). Its move east fails with no opening and its move
+    west, out of the strip and over the ledge, has the opening but not the step (p_map.c:462-478), so the float branch
+    raises it 4 units (p_enemy.c:298-307): more than 24 below its floor with its top above its ceiling, until its next
+    P_ZMovement puts it back (p_mobj.c:283-335), every third tic."""
+    p = WAD.Room('fltrise', wall='M5WALLB')
+    niche = WAD.hall(p, 'NICHE', -80, -48, -16, 16, floor=64, ceil=128, tag=1, fpic='M5FLAT3')
+    ledge = WAD.hall(p, 'LEDGE', -48, 0, -32, 32, floor=64, ceil=192, fpic='M5FLAT4')
+    hall = WAD.hall(p, 'HALL', 0, 64, -32, 32, floor=24, ceil=192)
+    strip = WAD.hall(p, 'STRIP', 64, 80, -32, 32, floor=24, ceil=193, tag=2, fpic='M5FLAT3')
+    hall2 = WAD.hall(p, 'HALL2', 80, 128, -32, 32, floor=24, ceil=192)
+    pa = WAD.hall(p, 'PA', 128, 176, -64, 64, ceil=192)
+    pb = WAD.hall(p, 'PB', 176, 224, -64, 64, ceil=192)
+    pb2 = WAD.hall(p, 'PB2', 224, 240, -64, 64, ceil=192)
+    pc = WAD.hall(p, 'PC', 240, 288, -64, 64, ceil=192)
+    pd = WAD.hall(p, 'PD', 288, 416, -64, 64, ceil=192)
+    p.style(hall2, pa, flags=WAD.ML_BLOCKMONSTERS)
+    p.special(pc, pd, (288, 0), 73, 1)
+    p.special(pb2, pc, (240, 0), 74, 1)
+    p.special(pb, pb2, (224, 0), 77, 2)
+    p.special(pa, pb, (176, 0), 74, 2)
+    for s in (niche, ledge, hall, strip, hall2):
+        for q in (pa, pb, pb2, pc, pd): p.hide(s, q)
+    p.thing(304, 0, WAD.WE, WAD.PLAYER)
+    p.thing(-56, 0, WAD.E, WAD.BARREL)
+    p.thing(84, 0, WAD.E, PILLAR)
+    p.thing(-1, 0, WAD.WE, WAD.CACO)
+    return p
+
+
 ROOMS = {
     'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
             'E2M6': bite_high},
     'w32b': {'E2M1': float_free, 'E2M2': float_keep, 'E2M3': float_crush, 'E2M4': caco_face, 'E2M5': caco_sky},
+    'w32c': {'E2M1': float_rise},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -272,6 +319,11 @@ ITEMS = {
     'CACOSKY': WAD.item('w32b', 5, ['cmd 2 25 0 0 0', 'idle 150'],
                         'a Cacodemon ball meets a line whose back sector has a sky ceiling and is removed with no '
                         'explosion; registered'),
+    'FLTRISE': WAD.item('w32c', 1, ['cmd 6 25 0 0 0', 'idle 100', 'cmd 6 25 0 0 0', 'idle 74', 'cmd 6 25 0 0 0', 'idle 8',
+                                    'cmd 1 0 0 0 ATTACK', 'idle 150'],
+                        'a Cacodemon thrown off a ledge by a barrel\'s blast hovers with no target; a crusher stopped low '
+                        'keeps it pressed below its floor, and woken, its float branch raises it past its ceiling; '
+                        'registered'),
 }
 
 
