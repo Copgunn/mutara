@@ -161,7 +161,7 @@ pub enum OriginalExecutionProfile {
     /// keys, berserk, invulnerability and the 27 decorations. Captures are DSIM47,
     /// read by `Diagnostic::decode_episode2_v2`.
     PlayerMonstersEpisode2V2,
-    /// Episode 2, part 3: `PlayerMonstersEpisode2V2` in every respect, plus the
+    /// The Episode 2 monster policy: `PlayerMonstersEpisode2V2` in every respect, plus the
     /// episode number taken by the constructor (`gameepisode`, read by
     /// `A_BossDeath`, p_enemy.c:1627, 1729) and the Episode 2 monsters
     /// (`has_episode2_monsters`), each refused until it is built
@@ -831,23 +831,25 @@ impl OriginalExecutionProfile {
                 | Self::PlayerMonstersEpisode2V3
         )
     }
-    /// Wire 31 alone (M7a pull request 3): the Episode 2 things on top of wire 30,
-    /// DSIM47 and the `PLAYER-MONSTERS-EPISODE2-2-v1` context; a site that selects
-    /// a schema tests this before [`Self::has_lines`]. Every older policy keeps its
-    /// things, schema and refusals byte for byte. The Episode 2 monster policy
-    /// inherits the things unchanged.
+    /// Wires 31 and 32: the Episode 2 things on top of wire 30. Under wire 31 they
+    /// come with DSIM47 and the `PLAYER-MONSTERS-EPISODE2-2-v1` context; a site
+    /// that selects a schema tests this before [`Self::has_lines`], and
+    /// [`Self::has_episode2_monsters`] (wire 32, DSIM48) before this. Every older
+    /// policy keeps its things, schema and refusals byte for byte.
     pub(crate) const fn has_things(self) -> bool {
         matches!(
             self,
             Self::PlayerMonstersEpisode2V2 | Self::PlayerMonstersEpisode2V3
         )
     }
-    /// The Episode 2 monster policy alone: the episode number in the simulation
-    /// (`gameepisode`, read by `A_BossDeath`, p_enemy.c:1627, 1729) and the
-    /// Cacodemon, the Lost Soul and the Cyberdemon with their missiles on top of
-    /// the things, DSIM48 and the `PLAYER-MONSTERS-EPISODE2-3-v1` context; a site
-    /// that selects a schema tests this before [`Self::has_things`]. Every older
-    /// policy keeps its monsters, schema and refusals byte for byte.
+    /// The Episode 2 monster policy alone: on top of the things, the episode
+    /// number in the simulation (`gameepisode`, read by `A_BossDeath`,
+    /// p_enemy.c:1627, 1729), DSIM48 and the `PLAYER-MONSTERS-EPISODE2-3-v1`
+    /// context, and the place of the Cacodemon, the Lost Soul and the Cyberdemon
+    /// with their missiles: each monster not built yet refuses the load
+    /// ([`crate::MonsterPending`]). A site that selects a schema tests this
+    /// before [`Self::has_things`]. Every older policy keeps its monsters, schema
+    /// and refusals byte for byte.
     pub(crate) const fn has_episode2_monsters(self) -> bool {
         matches!(self, Self::PlayerMonstersEpisode2V3)
     }

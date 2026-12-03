@@ -62,12 +62,20 @@ const READER_TYPES: [OriginalActorType; 4] = [
 /// for no state): one of [`READER_TYPES`] in a state its mobjinfo record
 /// reaches, following `nextstate` from the spawn, see, pain, melee, missile,
 /// death and extreme-death states (info.c; only the Arch-vile's `A_VileChase`
-/// enters a `raisestate`, p_enemy.c:1213). The fields of such an actor carry no further
-/// rule of their own until its behaviour is built.
+/// enters a `raisestate`, p_enemy.c:1213), or one of the three monsters in
+/// `S_GIBS`: `PIT_ChangeSector` crunches any thing with health at most 0 that
+/// does not fit after a sector moved to giblets (p_map.c:1261-1275), and the
+/// monsters are shootable, so they can die. The giblets' dimensions (height
+/// and radius 0, `MF_SOLID` clear, health at most 0) are checked for every
+/// type by the movers rule of the reader. The other fields of such an actor
+/// carry no further rule of their own until its behaviour is built.
 pub(crate) fn reader_admits(ty: u16, state: Option<u16>) -> bool {
     let Some(t) = READER_TYPES.into_iter().find(|t| t.ordinal() == ty) else {
         return false;
     };
+    if state == Some(OriginalState::S_GIBS.ordinal()) {
+        return is_monster(t);
+    }
     let s = t.descriptor().states;
     state.is_none_or(|wanted| {
         [
@@ -99,7 +107,7 @@ pub(crate) fn is_monster(ty: OriginalActorType) -> bool {
 
 /// The DSIM48 reader's bounds: `b` with the placed Cacodemons and Cyberdemons
 /// of `records` (`map.things`, ten bytes a record) in `K`, under the same
-/// single-player filter and skill bit (p_mobj.c:743-751). They carry
+/// single-player filter (p_mobj.c:740-741) and skill bit (743-751). They carry
 /// `MF_COUNTKILL` (info.c:1494, 1676) and `P_SpawnMapThing` counts them in
 /// `totalkills` (p_mobj.c:789-790); the Lost Soul does not (info.c:1598).
 pub(crate) fn with_counted_monsters(

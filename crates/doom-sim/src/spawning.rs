@@ -595,8 +595,10 @@ impl Simulation {
                             .map_err(|_| MonsterError::Definition)?
                 {
                     // A monster of the Episode 2 monster policy not built yet
-                    // refuses the load in lump order; tested only on the refusal
-                    // branch, so older policies run nothing new.
+                    // refuses the load in lump order, the order in which
+                    // `P_LoadThings` spawns the things (p_setup.c:301-345);
+                    // tested only on the refusal branch, so older policies run
+                    // nothing new.
                     if self.player_policy().has_episode2_monsters()
                         && crate::episode2_monsters::pending_thing(thing.kind)
                     {

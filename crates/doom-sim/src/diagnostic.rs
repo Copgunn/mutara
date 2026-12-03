@@ -481,13 +481,17 @@ impl<'a> Diagnostic<'a> {
     ) -> Result<Self, DiagnosticError> {
         Self::decode_selected(bytes, limits, Some(47))
     }
-    /// Explicit DSIM48 Episode 2 part 3 reader; every earlier reader rejects 48
-    /// and this reader rejects every earlier version. DSIM48 is DSIM47 with every
-    /// DSIM47 rule, under policy 32 and the `PLAYER-MONSTERS-EPISODE2-3-v1`
-    /// context, plus `level.episode` (u8, after `level.map`: 1 or 2,
-    /// `gameepisode`, g_game.c:1448), except that the Cacodemon, the Lost Soul,
-    /// the Cyberdemon and the Cacodemon's missile are admitted as actors in the
-    /// states their mobjinfo records reach (`episode2_monsters::reader_admits`).
+    /// Explicit DSIM48 reader of the Episode 2 monster policy; every earlier
+    /// reader rejects 48 and this reader rejects every earlier version. DSIM48 is
+    /// DSIM47 with every DSIM47 rule, under policy 32 and the
+    /// `PLAYER-MONSTERS-EPISODE2-3-v1` context, plus `level.episode` (u8, after
+    /// `level.map`: 1 or 2, `gameepisode`, g_game.c:1448), except that the
+    /// Cacodemon, the Lost Soul, the Cyberdemon and the Cacodemon's missile are
+    /// admitted as actors in the states their mobjinfo records reach and the
+    /// three monsters in `S_GIBS` (`episode2_monsters::reader_admits`), the
+    /// placed Cacodemons and Cyberdemons are counted in the kill bound
+    /// (`MF_COUNTKILL`, info.c:1494, 1676; p_mobj.c:789-790), and the three
+    /// monsters are admitted as the player's `attacker` (p_inter.c:874).
     pub fn decode_episode2_v3(
         bytes: &'a [u8],
         limits: DiagnosticLimits,
