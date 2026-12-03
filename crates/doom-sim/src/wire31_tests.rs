@@ -1093,7 +1093,7 @@ fn action_id(name: &str) -> [u8; 2] {
 /// frame carrying it (`events.last` replaced by that one event).
 fn event_rows(f: &Fields, rows: &[(&str, Vec<u8>, bool, bool)]) {
     for (what, event, ok47, ok46) in rows {
-        let g = with_events(f, "events.last", &[event.clone()]);
+        let g = with_events(f, "events.last", std::slice::from_ref(event));
         assert_eq!(read47(&g).is_ok(), *ok47, "DSIM47: {what} {event:?}");
         let bytes46 = as46(&g);
         let r46 = Diagnostic::decode_episode2_v1(&bytes46, DiagnosticLimits::default());
@@ -1103,7 +1103,7 @@ fn event_rows(f: &Fields, rows: &[(&str, Vec<u8>, bool, bool)]) {
 /// [`event_rows`] for DSIM47 alone (a frame that holds a plasma ball has no DSIM46 form).
 fn event_rows47(f: &Fields, rows: &[(&str, Vec<u8>, bool)]) {
     for (what, event, ok) in rows {
-        let g = with_events(f, "events.last", &[event.clone()]);
+        let g = with_events(f, "events.last", std::slice::from_ref(event));
         assert_eq!(read47(&g).is_ok(), *ok, "DSIM47: {what} {event:?}");
     }
 }
@@ -2220,5 +2220,188 @@ fn the_player_melee_roster_starts_at_the_melee_profile() {
     }
     for p in from {
         assert!(crate::player_roster::PerceptionRoster::OriginalPlayer(p).allows_player_melee());
+    }
+}
+
+/// The shape test of the 27 decorations (investigation §3.7, info.c): true for exactly the 27
+/// types of [`WIRE31_THINGS`] among every original actor type, and the colour of the definition
+/// (health 1000, radius, flags, heights) is the whole of it. Pins
+/// `things::decoration_definition` (things.rs:68-92), which only the registry's validation
+/// calls, and only with the 27, so no loaded map could tell its `&&` from `||`.
+#[test]
+fn the_decoration_shape_is_true_for_exactly_the_27_among_all_types() {
+    let listed: Vec<OriginalActorType> = crate::things::WIRE31_THINGS[8..]
+        .iter()
+        .map(|n| {
+            OriginalActorType::all()
+                .find(|t| t.descriptor().doomed_number == i32::from(*n))
+                .expect("a type")
+        })
+        .collect();
+    assert_eq!(listed.len(), 27);
+    // The written shape (investigation §3.7): health 1000, flags only `MF_SOLID`,
+    // `MF_SPAWNCEILING`, `MF_NOGRAVITY`, no action in the spawn chain. A type that breaks any of
+    // the three is no decoration: monsters, missiles, pickups, the player, the barrel.
+    let allowed = crate::original_player::MF_SOLID | crate::things::HANGING;
+    for t in OriginalActorType::all() {
+        let d = t.descriptor();
+        let states = crate::e1m1_rules::decoration_states(t);
+        let acts = states.iter().any(|s| s.descriptor().action.is_some());
+        let plain = d.spawn_health == 1000 && d.flags & !allowed == 0 && !acts;
+        if listed.contains(&t) {
+            assert!(crate::things::decoration_definition(t), "{t:?}");
+        } else if !plain {
+            assert!(!crate::things::decoration_definition(t), "{t:?}");
+        }
+    }
+}
+
+/// A pickup event of sub 11 (`P_GiveCard`: DSIM39 on) is not read in a DSIM38 capture, whose
+/// pickups end at sub 6 (the DSIM39 comment on `validate_pickup_event`, diagnostic.rs:4069);
+/// the same event is refused there and accepted by the DSIM47 reader. Pins the version guard
+/// of the sub 11 arm (diagnostic.rs:4070).
+#[test]
+fn a_card_pickup_event_is_not_read_before_dsim39() {
+    let case = &crate::barrels_replay::cases()[0];
+    let room = crate::barrels_replay::room(case.map);
+    let lumps = crate::diagonal_room::Lumps {
+        lumps: room.lumps.clone(),
+    };
+    let mut start = Vec::new();
+    for v in [case.position[0], case.position[1], 0, 1, 7] {
+        start.extend(v.to_le_bytes());
+    }
+    let mut lumps = lumps;
+    lumps
+        .lumps
+        .iter_mut()
+        .find(|(n, _)| n == "THINGS")
+        .unwrap()
+        .1
+        .splice(0..0, start);
+    let mut s = Simulation::original_player_level_map(
+        lumps.map(),
+        MapContextOptions {
+            initial_rng: DoomRng::from_indices(case.seed, 0),
+            respawn_monsters: false,
+        },
+    )
+    .expect("wire 22");
+    s.spawn_map_things().expect("things");
+    s.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
+        .expect("weapons");
+    s.spawn_level_specials().expect("specials");
+    let f = fields(&s);
+    let card = vec![23, 11, 0, 1];
+    let g = with_events(&f, "events.last", std::slice::from_ref(&card));
+    let read = |f: &Fields| {
+        Diagnostic::decode_level(&encode(38, f), DiagnosticLimits::default()).map(|d| d.version())
+    };
+    assert!(read(&f).is_ok());
+    assert!(read(&g).is_err());
+    let quiet = quiet_frame();
+    assert!(read47(&with_events(&quiet, "events.last", &[card])).is_ok());
+}
+
+/// The removal of a monster's fireball against the sky (tag 25 sub 1) is read for the imp's
+/// and the baron's, as for the rifle's and the launcher's (p_mobj.c:174-182: any missile,
+/// whoever fired it): a monster 300 units off, woken by the pistol, fires within 600 tics and
+/// the sky row for its ball is accepted by the DSIM47 reader. Pins the imp and baron arms of
+/// `validate_sky_event` (diagnostic.rs:2877-2878), which no wire 31 test fired before.
+#[test]
+fn the_dsim47_reader_holds_the_sky_events_of_monster_fireballs() {
+    let none = TicCommand::default();
+    let fire = TicCommand {
+        buttons: BT_ATTACK,
+        ..none
+    };
+    for (what, monster, ball) in [
+        ("baron", 3003, OriginalActorType::MT_BRUISERSHOT),
+        ("imp", 3001, OriginalActorType::MT_TROOPSHOT),
+    ] {
+        let mut s = level(true, &[[300, -100, 180, monster, 7]])
+            .0
+            .expect("loads");
+        let found = (0..600).find_map(|tic| {
+            let c = if tic < 20 && tic % 2 == 0 { fire } else { none };
+            s.advance([c, none, none, none]).expect("advances");
+            let f = fields(&s);
+            actor_of(&f, ball).map(|p| (f, p))
+        });
+        let (f, prefix) = found.unwrap_or_else(|| panic!("no {what} fireball"));
+        assert_eq!(read47(&f), Ok(47), "{what}");
+        let slot = prefix.trim_start_matches("actor.").parse::<u32>().unwrap();
+        let generation = u64::from_le_bytes(
+            value(&f, &format!("{prefix}.generation"))
+                .try_into()
+                .unwrap(),
+        );
+        let mut e = vec![25, 1];
+        e.extend(handle(slot, generation));
+        e.extend(0_u16.to_le_bytes());
+        event_rows47(&f, &[(what, e, true)]);
+    }
+}
+
+/// `P_DropWeapon` lowers whichever weapon is ready to its own down state (p_pspr.c:265-270,
+/// d_items.c): killed on a 20-damage floor (special 16) with the fist, shotgun or chaingun
+/// ready, the `Died` event names `S_PUNCHDOWN`, `S_SGUNDOWN` or `S_CHAINDOWN`, not the
+/// pistol's. Pins the shotgun arm of `apply_damage`'s down-state table (combat.rs:1258),
+/// which the sibling tests of the fist, chainsaw and launcher leave to the pistol's fall-through.
+#[test]
+fn a_death_names_the_down_state_of_the_ready_shotgun_chaingun_and_fist() {
+    for (ready, owned, down) in [
+        (Weapon::Shotgun, 3 | 4, OriginalState::S_SGUNDOWN),
+        (Weapon::Chaingun, 3 | 8, OriginalState::S_CHAINDOWN),
+        (Weapon::Fist, 3, OriginalState::S_PUNCHDOWN),
+    ] {
+        let lmp = reference("m4a_scripts/PLATS1.lmp");
+        let (h, _) = demo::parse_demo_episode1_v4(&lmp, 1).expect("PLATS1");
+        let start = LevelStart::Carried(CarriedStart {
+            weapons_owned: owned,
+            ready_weapon: ready,
+            ammo: [50, 8, 0, 0],
+            ..crate::carried_start::reborn_player(0)
+        });
+        let mut s = Simulation::original_player_episode2_v2_level_at(
+            map_special(&[], Some(16)),
+            1,
+            Skill::Medium,
+            h.parameters,
+            textures(),
+            GameMode::Registered,
+            MapContextOptions::default(),
+            start,
+            0,
+        )
+        .expect("loads");
+        let none = TicCommand::default();
+        let mut died = None;
+        for _ in 0..400 {
+            s.advance([none; 4]).expect("a tic");
+            died = s.events().iter().find_map(|e| match e {
+                Event::PlayerBody(PlayerBodyEvent::Died { weapon_down, .. }) => Some(*weapon_down),
+                _ => None,
+            });
+            if died.is_some() {
+                break;
+            }
+        }
+        assert_eq!(died, Some(down), "{ready:?}");
+    }
+}
+
+/// `wp_plasma` is weapon number 5 under wire 31 alone (doomdef.h:175-189): the number is
+/// refused as a ready or pending weapon before it, with or without the Episode 1 weapons.
+/// Pins `Weapon::from_number_with`'s guard (weapons.rs:66), whose callers hand it numbers a
+/// frame or a start already validated, so no load or capture asks for a rifle under wire 30.
+#[test]
+fn weapon_number_5_is_the_rifle_only_under_wire_31() {
+    for episode1 in [false, true] {
+        assert_eq!(
+            Weapon::from_number_with(5, episode1, true),
+            Ok(Weapon::Plasma)
+        );
+        assert!(Weapon::from_number_with(5, episode1, false).is_err());
     }
 }
