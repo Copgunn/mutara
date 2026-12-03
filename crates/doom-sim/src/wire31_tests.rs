@@ -1042,3 +1042,498 @@ fn a_hanging_body_below_its_floor_is_v_prime_case_f() {
     zombie.ceiling = zombie.z + zombie.spec.height;
     assert_eq!(case(&zombie), None, "a monster below its floor");
 }
+
+// ---------------------------------------------------------------------------------------------
+// Mutation survivors of the DSIM47 reader's event rules (wire 31 step 8b). Every row below is
+// a rule the reader's own comments state (the plasma rifle's states, flash, `A_FirePlasma`,
+// cells, berserk punch and ball: info.c:210-216, p_pspr.c:477-479, 577-589, d_items.c:98) or
+// the same rule one step further (the first state of no weapon, a ball of another type). They
+// go through the public reader on a genuine frame whose `events.last` is replaced by one forged
+// event; DSIM46 (no plasma) is the control. `validate_weapon_event` and its siblings are
+// private to `diagnostic.rs` and a frame cannot reach them any other way.
+// ---------------------------------------------------------------------------------------------
+
+/// `f` with the list `prefix` ("events.last") replaced by `events`.
+fn with_events(f: &Fields, prefix: &str, events: &[Vec<u8>]) -> Fields {
+    let mut out = Vec::new();
+    for (p, v) in f {
+        if !p.starts_with(&format!("{prefix}.")) {
+            out.push((p.clone(), v.clone()));
+        } else if *p == format!("{prefix}.count") {
+            out.push((p.clone(), (events.len() as u64).to_le_bytes().to_vec()));
+            for (i, e) in events.iter().enumerate() {
+                out.push((format!("{prefix}.{i}"), e.clone()));
+            }
+        }
+    }
+    out
+}
+/// A quiet frame of the plats room under wire 31, after two idle tics.
+fn quiet_frame() -> Fields {
+    let mut s = level(true, &[]).0.expect("loads");
+    let none = TicCommand::default();
+    for _ in 0..2 {
+        s.advance([none; 4]).expect("idle");
+    }
+    let f = fields(&s);
+    assert_eq!(read47(&f), Ok(47));
+    f
+}
+fn state_id(s: OriginalState) -> [u8; 2] {
+    s.ordinal().to_le_bytes()
+}
+fn action_id(name: &str) -> [u8; 2] {
+    let at = crate::lifecycle::SOURCE_ACTIONS
+        .iter()
+        .position(|n| *n == name)
+        .expect(name);
+    (at as u16).to_le_bytes()
+}
+/// The events of `rows`, each with whether the DSIM47 reader and the DSIM46 reader accept the
+/// frame carrying it (`events.last` replaced by that one event).
+fn event_rows(f: &Fields, rows: &[(&str, Vec<u8>, bool, bool)]) {
+    for (what, event, ok47, ok46) in rows {
+        let g = with_events(f, "events.last", &[event.clone()]);
+        assert_eq!(read47(&g).is_ok(), *ok47, "DSIM47: {what} {event:?}");
+        let bytes46 = as46(&g);
+        let r46 = Diagnostic::decode_episode2_v1(&bytes46, DiagnosticLimits::default());
+        assert_eq!(r46.is_ok(), *ok46, "DSIM46: {what} {event:?}");
+    }
+}
+/// [`event_rows`] for DSIM47 alone (a frame that holds a plasma ball has no DSIM46 form).
+fn event_rows47(f: &Fields, rows: &[(&str, Vec<u8>, bool)]) {
+    for (what, event, ok) in rows {
+        let g = with_events(f, "events.last", &[event.clone()]);
+        assert_eq!(read47(&g).is_ok(), *ok, "DSIM47: {what} {event:?}");
+    }
+}
+/// A handle's 12 bytes: slot, then generation.
+fn handle(slot: u32, generation: u64) -> Vec<u8> {
+    let mut h = slot.to_le_bytes().to_vec();
+    h.extend(generation.to_le_bytes());
+    h
+}
+
+/// Weapon events (tag 14) of the plasma rifle: state, flash, action, cells, ready ammunition
+/// and the berserk punch's damage. Pins `validate_weapon_event`'s state, flash and action
+/// lists, the ammunition and damage windows and its guards (diagnostic.rs:3526-3650), and
+/// `player_weapons::weapon_state` and `plasma_flash_light` through them.
+#[test]
+fn the_dsim47_reader_holds_the_weapon_events_of_the_plasma_rifle() {
+    let f = quiet_frame();
+    let st = |kind: u8, s: OriginalState| {
+        let [a, b] = state_id(s);
+        vec![14, 0, 0, kind, a, b]
+    };
+    let ac = |kind: u8, name: &str| {
+        let [a, b] = action_id(name);
+        vec![14, 1, 0, kind, a, b]
+    };
+    let ammo = |kind: u8, before: i32, after: i32| {
+        let mut e = vec![14, 2, 0, kind];
+        e.extend(before.to_le_bytes());
+        e.extend(after.to_le_bytes());
+        e
+    };
+    let ready = |kind: u8, n: i32| {
+        let mut e = vec![14, 4, 0, kind];
+        e.extend(n.to_le_bytes());
+        e
+    };
+    let mo = value(&f, "original_player.0.mo")[1..13].to_vec();
+    let punch = |slope: i32, damage: i32| {
+        let mut e = vec![14, 5];
+        e.extend(&mo);
+        e.extend(0_i32.to_le_bytes());
+        e.extend(slope.to_le_bytes());
+        e.extend(damage.to_le_bytes());
+        e
+    };
+    use OriginalState as S;
+    event_rows(
+        &f,
+        &[
+            ("pistol state", st(0, S::S_PISTOL), true, true),
+            ("fist state", st(0, S::S_PUNCH), true, true),
+            ("chainsaw state", st(0, S::S_SAW), true, true),
+            ("rifle state", st(0, S::S_PLASMA), true, false),
+            ("rifle last state", st(0, S::S_PLASMA2), true, false),
+            ("rocket actor state", st(0, S::S_ROCKET), false, false),
+            (
+                "rifle flash as a weapon state",
+                st(0, S::S_PLASMAFLASH1),
+                false,
+                false,
+            ),
+            ("no such state", vec![14, 0, 0, 0, 255, 255], false, false),
+            ("pistol flash", st(1, S::S_PISTOLFLASH), true, true),
+            ("missile flash", st(1, S::S_MISSILEFLASH4), true, true),
+            ("rifle flash 1", st(1, S::S_PLASMAFLASH1), true, false),
+            ("rifle flash 2", st(1, S::S_PLASMAFLASH2), true, false),
+            ("flash done", st(1, S::S_LIGHTDONE), true, true),
+            ("pistol as a flash", st(1, S::S_PISTOL), false, false),
+            ("rifle as a flash", st(1, S::S_PLASMA), false, false),
+            ("punch action", ac(0, "A_Punch"), true, true),
+            ("saw action", ac(0, "A_Saw"), true, true),
+            ("rifle action", ac(0, "A_FirePlasma"), true, false),
+            ("raise action", ac(0, "A_Raise"), true, true),
+            ("light as a weapon action", ac(0, "A_Light1"), false, false),
+            ("chase as a weapon action", ac(0, "A_Chase"), false, false),
+            ("light flash action", ac(1, "A_Light1"), true, true),
+            ("light 2 flash action", ac(1, "A_Light2"), true, true),
+            (
+                "ready as a flash action",
+                ac(1, "A_WeaponReady"),
+                false,
+                false,
+            ),
+            (
+                "rifle as a flash action",
+                ac(1, "A_FirePlasma"),
+                false,
+                false,
+            ),
+            ("bullets 400 to 399", ammo(0, 400, 399), true, true),
+            ("bullets 401", ammo(0, 401, 400), false, false),
+            ("bullets 0", ammo(0, 0, -1), false, false),
+            ("bullets after not before - 1", ammo(0, 10, 8), false, false),
+            ("shells 100", ammo(1, 100, 99), true, true),
+            ("shells 101", ammo(1, 101, 100), false, false),
+            ("cells 600 to 599", ammo(2, 600, 599), true, false),
+            ("cells 601", ammo(2, 601, 600), false, false),
+            ("cells 1", ammo(2, 1, 0), true, false),
+            ("cells 0", ammo(2, 0, -1), false, false),
+            ("rockets 100", ammo(3, 100, 99), true, true),
+            ("no fifth ammunition", ammo(4, 5, 4), false, false),
+            (
+                "ammunition event of another channel",
+                {
+                    let mut e = ammo(0, 5, 4);
+                    e[2] = 1;
+                    e
+                },
+                false,
+                false,
+            ),
+            (
+                "ammunition event one byte short",
+                ammo(0, 5, 4)[..11].to_vec(),
+                false,
+                false,
+            ),
+            ("ready fist", ready(1, 0), true, true),
+            ("ready shotgun maximum", ready(3, i32::MAX), true, true),
+            ("ready negative", ready(1, -1), false, false),
+            ("ready chainsaw", ready(7, 5), true, true),
+            ("ready rifle", ready(5, 50), true, false),
+            ("ready weapon 6", ready(6, 5), false, false),
+            ("ready weapon 8", ready(8, 5), false, false),
+            ("punch 5", punch(0, 5), true, true),
+            ("punch 20", punch(0, 20), true, true),
+            ("berserk punch 40", punch(0, 40), true, false),
+            ("berserk punch 200", punch(0, 200), true, false),
+            (
+                "punch 22 (even, not a multiple of 20)",
+                punch(0, 22),
+                false,
+                false,
+            ),
+            ("punch 30", punch(0, 30), false, false),
+            ("punch 220", punch(0, 220), false, false),
+            ("punch 0", punch(0, 0), false, false),
+            ("punch 3", punch(0, 3), false, false),
+            ("punch slope too steep", punch(40961, 5), false, false),
+            ("punch slope at the bound", punch(-40960, 5), true, true),
+        ],
+    );
+}
+
+/// Player (tag 22), projectile (tag 15) and pickup (tag 23) events of the wire 31 things:
+/// the lowered rifle, `A_FirePlasma`'s ball (p_pspr.c:588), the sprites of the eight pickups,
+/// the ready and pending weapon 5, the skull keys as cards 3 to 5 (p_inter.c:444-466), the
+/// messages 31 to 38 and `P_GivePower`'s invulnerability and strength (p_inter.c:294-298,
+/// 319-323). Pins `validate_player_event`, `validate_projectile_event` and
+/// `validate_pickup_event` (diagnostic.rs:3685, 3721-3800, 3891-4086).
+#[test]
+fn the_dsim47_reader_holds_the_player_projectile_and_pickup_events_of_wire_31() {
+    use crate::identity::OriginalSprite as P;
+    use OriginalState as S;
+    let f = quiet_frame();
+    let h = handle(0, 1);
+    let fill = |mut e: Vec<u8>, n: usize| {
+        e.resize(n, 0);
+        e
+    };
+    let lower = |count: i32, s: S| {
+        let mut e = vec![22, 2];
+        e.extend(count.to_le_bytes());
+        e.extend(state_id(s));
+        e
+    };
+    let ball = |ty: OriginalActorType| {
+        let mut e = vec![15, 5];
+        e.extend(&h);
+        e.extend([1]);
+        e.extend(ty.ordinal().to_le_bytes());
+        e
+    };
+    let sprite = |p: P| {
+        let mut e = vec![23, 0];
+        e.extend(&h);
+        e.extend(&h);
+        e.extend(p.ordinal().to_le_bytes());
+        fill(e, 40)
+    };
+    let ammo = |kind: u8, ready: u8, pending: u8| {
+        let mut e = vec![23, 1, kind, 0];
+        e.extend(5_i32.to_le_bytes());
+        e.extend(6_i32.to_le_bytes());
+        e.extend([ready, pending]);
+        e
+    };
+    let weapon = |w: u8, owned: u16, ready: u8, pending: u8| {
+        let mut e = vec![23, 3, w, 0];
+        e.extend(owned.to_le_bytes());
+        e.extend(owned.to_le_bytes());
+        e.extend([ready, pending]);
+        e
+    };
+    let message = |m: u8| vec![23, 4, m];
+    let card = |c: u8, flag: u8| vec![23, 11, c, flag];
+    let power = |kind: u8, flag: u8, before: i32, after: i32| {
+        let mut e = vec![23, 12, kind, flag];
+        e.extend(before.to_le_bytes());
+        e.extend(after.to_le_bytes());
+        e
+    };
+    use OriginalActorType as T;
+    event_rows(
+        &f,
+        &[
+            ("pistol lowered", lower(0, S::S_PISTOLDOWN), true, true),
+            ("rifle lowered", lower(0, S::S_PLASMADOWN), true, false),
+            (
+                "rifle ready is not lowered",
+                lower(0, S::S_PLASMA),
+                false,
+                false,
+            ),
+            (
+                "lowered with a negative count",
+                lower(-1, S::S_PISTOLDOWN),
+                false,
+                false,
+            ),
+            ("rocket ball", ball(T::MT_ROCKET), true, true),
+            ("plasma ball", ball(T::MT_PLASMA), true, false),
+            (
+                "imp ball is not a player's",
+                ball(T::MT_TROOPSHOT),
+                false,
+                false,
+            ),
+            ("stimpack sprite", sprite(P::SPR_STIM), true, true),
+            ("cell sprite", sprite(P::SPR_CELL), true, false),
+            ("cell pack sprite", sprite(P::SPR_CELP), true, false),
+            ("rifle sprite", sprite(P::SPR_PLAS), true, false),
+            ("blue skull sprite", sprite(P::SPR_BSKU), true, false),
+            ("yellow skull sprite", sprite(P::SPR_YSKU), true, false),
+            ("red skull sprite", sprite(P::SPR_RSKU), true, false),
+            ("invulnerability sprite", sprite(P::SPR_PINV), true, false),
+            ("berserk sprite", sprite(P::SPR_PSTR), true, false),
+            ("a monster's sprite", sprite(P::SPR_TROO), false, false),
+            ("ammunition, ready 5", ammo(2, 5, 5), true, false),
+            ("ammunition, ready 4 and 7", ammo(2, 4, 7), true, true),
+            ("ammunition, pending 10", ammo(2, 3, 10), true, true),
+            ("ammunition, ready 10", ammo(2, 10, 3), false, false),
+            ("ammunition, ready 9", ammo(2, 9, 3), false, false),
+            ("ammunition, pending 9", ammo(2, 3, 9), false, false),
+            ("ammunition, ready 6", ammo(2, 6, 3), false, false),
+            ("weapon given: rifle", weapon(5, 0x23, 5, 5), true, false),
+            ("weapon given: launcher", weapon(4, 0x13, 4, 4), true, true),
+            ("weapon given: shotgun", weapon(2, 3, 1, 1), true, true),
+            ("weapon given: 6", weapon(6, 3, 1, 1), false, false),
+            ("weapon given: 0", weapon(0, 3, 1, 1), false, false),
+            ("weapon given: 8", weapon(8, 3, 1, 1), false, false),
+            (
+                "weapon given, one byte short",
+                weapon(2, 3, 1, 1)[..9].to_vec(),
+                false,
+                false,
+            ),
+            (
+                "weapon given with owned bit 6",
+                weapon(2, 0x43, 1, 1),
+                false,
+                false,
+            ),
+            ("message 30", message(30), false, false),
+            ("message 31", message(31), true, false),
+            ("message 38", message(38), true, false),
+            ("message 39", message(39), false, false),
+            ("message 29", message(29), true, true),
+            ("message 7", message(7), false, false),
+            ("message 0", message(0), false, false),
+            ("card 2", card(2, 1), true, true),
+            ("skull card 3", card(3, 1), true, false),
+            ("skull card 5", card(5, 0), true, false),
+            ("card 6", card(6, 1), false, false),
+            ("card 5, flag 2", card(5, 2), false, false),
+            (
+                "card one byte short",
+                card(2, 1)[..3].to_vec(),
+                false,
+                false,
+            ),
+            (
+                "invulnerability 0 to 1050",
+                power(0, 1, 0, 1050),
+                true,
+                false,
+            ),
+            (
+                "invulnerability from 1050",
+                power(0, 1, 1050, 1050),
+                true,
+                false,
+            ),
+            (
+                "invulnerability from a negative count",
+                power(0, 1, -1, 1050),
+                false,
+                false,
+            ),
+            (
+                "invulnerability to 1049",
+                power(0, 1, 100, 1049),
+                false,
+                false,
+            ),
+            (
+                "invulnerability from 2000 to 1050",
+                power(0, 1, 2000, 1050),
+                false,
+                false,
+            ),
+            (
+                "invulnerability, flag 0",
+                power(0, 0, 100, 1050),
+                false,
+                false,
+            ),
+            ("strength to 1", power(1, 1, 0, 1), true, false),
+            ("strength to 2", power(1, 1, 0, 2), false, false),
+            (
+                "strength from a negative count",
+                power(1, 1, -1, 1),
+                false,
+                false,
+            ),
+        ],
+    );
+}
+
+/// A frame after the carried weapon `ready` (owned with `owned`, ammunition `ammo`) has fired
+/// until an actor of type `ty` is live, and that actor's slot prefix.
+fn frame_with_shot(
+    owned: u16,
+    ready: Weapon,
+    ammo: [i32; 4],
+    ty: OriginalActorType,
+) -> (Fields, String) {
+    let start = LevelStart::Carried(CarriedStart {
+        weapons_owned: owned,
+        ready_weapon: ready,
+        ammo,
+        ..crate::carried_start::reborn_player(0)
+    });
+    let mut s = level_from(true, &[], start).0.expect("loads");
+    let fire = TicCommand {
+        buttons: BT_ATTACK,
+        ..TicCommand::default()
+    };
+    let none = TicCommand::default();
+    // The launcher fires on a press, not on a held button (`A_WeaponReady`, p_pspr.c:
+    // 312-327), so the button is released every other tic.
+    for tic in 0..80 {
+        let command = if tic % 2 == 0 { fire } else { none };
+        s.advance([command, none, none, none]).expect("fires");
+        let f = fields(&s);
+        if let Some(prefix) = actor_of(&f, ty) {
+            return (f, prefix);
+        }
+    }
+    panic!("no {ty:?} within 80 tics");
+}
+
+/// Sky events (tag 25, DSIM34; the plasma ball removed against the sky, p_mobj.c:174-182):
+/// the removal names an occupied missile of the generation it carries, of a type the rifle,
+/// the launcher or an imp may fire, on a line the map has; a sky shot's line is bounded too.
+/// Pins `Diagnostic::validate_sky_event` (diagnostic.rs:2853-2884), which is private; no
+/// accepting row for the imp's fireball or the baron's: no wire 31 frame holds one.
+#[test]
+fn the_dsim47_reader_holds_the_sky_events_of_missiles() {
+    let sky = |slot: u32, generation: u64, line: u16| {
+        let mut e = vec![25, 1];
+        e.extend(handle(slot, generation));
+        e.extend(line.to_le_bytes());
+        e
+    };
+    let shot = |reason: u8, line: u16| {
+        let mut e = vec![25, 2, reason];
+        e.extend(line.to_le_bytes());
+        e.extend(0_i32.to_le_bytes());
+        e
+    };
+    let slot_of = |prefix: &str| prefix.trim_start_matches("actor.").parse::<u32>().unwrap();
+    let generation = |f: &Fields, prefix: &str| {
+        u64::from_le_bytes(
+            value(f, &format!("{prefix}.generation"))
+                .try_into()
+                .unwrap(),
+        )
+    };
+    for (what, (f, prefix)) in [
+        (
+            "plasma ball",
+            frame_with_shot(
+                3 | 32,
+                Weapon::Plasma,
+                [50, 0, 40, 0],
+                OriginalActorType::MT_PLASMA,
+            ),
+        ),
+        (
+            "rocket",
+            frame_with_shot(
+                3 | 16,
+                Weapon::Rocket,
+                [50, 0, 0, 10],
+                OriginalActorType::MT_ROCKET,
+            ),
+        ),
+    ] {
+        assert_eq!(read47(&f), Ok(47), "{what}");
+        let lines = (value(&f, "map.linedefs").len() / 14) as u16;
+        let (slot, gen_) = (slot_of(&prefix), generation(&f, &prefix));
+        let mo = value(&f, "original_player.0.mo");
+        let (mo_slot, mo_gen) = (
+            u32::from_le_bytes(mo[1..5].try_into().unwrap()),
+            u64::from_le_bytes(mo[5..13].try_into().unwrap()),
+        );
+        event_rows47(
+            &f,
+            &[
+                (what, sky(slot, gen_, 0), true),
+                ("the last line", sky(slot, gen_, lines - 1), true),
+                ("a line past the last", sky(slot, gen_, lines), false),
+                ("another generation", sky(slot, gen_ + 1, 0), false),
+                ("the player's own body", sky(mo_slot, mo_gen, 0), false),
+                ("a sky shot", shot(0, 0), true),
+                ("a sky shot, reason 1, last line", shot(1, lines - 1), true),
+                ("a sky shot on a line past the last", shot(0, lines), false),
+                ("a sky shot, reason 2", shot(2, 0), false),
+            ],
+        );
+    }
+}
