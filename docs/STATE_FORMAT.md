@@ -2731,7 +2731,7 @@ mobj (wire 29's representation), kept also after the zone gives the block to ano
 
 **What the v48 reader (`Diagnostic::decode_episode2_v3`) checks beyond v47's:** `level.episode` is present, one byte, 1 or 2 (else `Structure`), and the rows above.
 The Cacodemon is a monster of the policy, checked as wire 31's monsters are, with the floater rules (ruling-free choice Y6 in the investigation's section 9):
-`MF_INFLOAT` only on a Cacodemon or a Lost Soul (p_enemy.c:298-306); a Cacodemon carries `MF_FLOAT` and `MF_NOGRAVITY` exactly while shootable
+`MF_FLOAT` and `MF_INFLOAT` only on a Cacodemon or a Lost Soul (info.c:1494, 1598; p_enemy.c:298-306); a Cacodemon carries `MF_FLOAT` and `MF_NOGRAVITY` exactly while shootable
 (p_inter.c:675-678), its `momz` is 0 while shootable and at most 0 once dead; its `z` has no rule beyond every actor's bounds. The Lost Soul, the Cyberdemon
 and their own fields carry no rule of their own yet (Y1).
 
