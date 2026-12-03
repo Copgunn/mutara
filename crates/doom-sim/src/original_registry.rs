@@ -1578,15 +1578,53 @@ pub(crate) const fn is_fireball(ty: ActorTypeId) -> bool {
 pub(crate) const fn is_impact(ty: ActorTypeId) -> bool {
     ty.0 == OriginalActorType::MT_PUFF.ordinal() || ty.0 == OriginalActorType::MT_BLOOD.ordinal()
 }
-/// Original (non-owner-slot) roster definition with a registry-derived closure.
-pub(crate) fn is_extended_monster(ty: ActorTypeId) -> bool {
-    is_former_human(ty)
-        || is_imp(ty)
-        || is_spectre(ty)
-        || is_bruiser(ty)
-        || is_head(ty)
-        || is_skull(ty)
+/// Original (non-owner-slot) roster definition with a registry-derived closure:
+/// the former humans, the imp, the spectre, the Baron, the Cacodemon and the
+/// Lost Soul, one bit each.
+pub(crate) const fn is_extended_monster(ty: ActorTypeId) -> bool {
+    ty.0 < 64 && EXTENDED_MONSTERS >> ty.0 & 1 != 0
 }
+const EXTENDED_MONSTERS: u64 = {
+    let types = [
+        FORMER_HUMANS[0],
+        FORMER_HUMANS[1],
+        FORMER_HUMANS[2],
+        OriginalActorType::MT_TROOP,
+        OriginalActorType::MT_SHADOWS,
+        OriginalActorType::MT_BRUISER,
+        OriginalActorType::MT_HEAD,
+        OriginalActorType::MT_SKULL,
+    ];
+    let mut mask = 0u64;
+    let mut i = 0;
+    while i < types.len() {
+        assert!(types[i].ordinal() < 64);
+        mask |= 1 << types[i].ordinal();
+        i += 1;
+    }
+    mask
+};
+// The mask agrees with the six predicates on every ordinal.
+const _: () = {
+    assert!(FORMER_HUMANS.len() == 3);
+    let mut t = 0u16;
+    while t < 256 {
+        let ty = ActorTypeId(t);
+        let former = t == FORMER_HUMANS[0].ordinal()
+            || t == FORMER_HUMANS[1].ordinal()
+            || t == FORMER_HUMANS[2].ordinal();
+        assert!(
+            is_extended_monster(ty)
+                == (former
+                    || is_imp(ty)
+                    || is_spectre(ty)
+                    || is_bruiser(ty)
+                    || is_head(ty)
+                    || is_skull(ty))
+        );
+        t += 1;
+    }
+};
 /// Autonomous monster definitions executable by the selected player policy.
 pub(crate) fn is_policy_monster(policy: OriginalExecutionProfile, ty: ActorTypeId) -> bool {
     ty == owner_slot()

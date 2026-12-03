@@ -57,7 +57,7 @@ pub(crate) fn slam_victim(
 
 /// The slam (p_map.c:274-287): `((P_Random()%8)+1)*damage` of the mover's type
 /// to `victim` through `P_DamageMobj` with the mover as inflictor and source,
-/// which returns at once for a thing without `MF_SHOOTABLE` (p_inter.c:786-787);
+/// which returns at once for a thing without `MF_SHOOTABLE` (p_inter.c:787-788);
 /// then `MF_SKULLFLY` cleared, the three momenta zeroed and the spawn state
 /// entered, whose `A_Look` runs at once (and the see state's `A_Chase` if it
 /// finds a target). The caller's move then fails.
