@@ -302,10 +302,7 @@ const EXPECTED: [(&str, End); 28] = [
     ("FLTTELE", End::Whole),
     ("FLTFREE", End::Tic(1153, SimError::FreedRead)),
     ("FLTKEEP", End::Whole),
-    (
-        "FLTCRUSH",
-        End::Tic(147, SimError::MapScale(MapScaleError::Vertical)),
-    ),
+    ("FLTCRUSH", End::Whole),
     ("CACOFACE", End::Whole),
     ("CACOSKY", End::Whole),
 ];

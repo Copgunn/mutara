@@ -103,15 +103,22 @@ pub(crate) fn reads_target(flags: u32) -> bool {
 /// succeeded can leave it up to 24 units below its new floor (`P_TryMove`'s step
 /// test, p_map.c:477-478, with `z` kept, p_enemy.c:332-333), and the float
 /// branch can raise it `FLOATSPEED` past its ceiling (p_enemy.c:301-302); its
-/// next `P_ZMovement` clips both (p_mobj.c:283-311).
+/// next `P_ZMovement` clips both (p_mobj.c:283-311). A floater off its floor is
+/// also pressed down by a lowering ceiling to `ceilingz - height`, below its
+/// floor if the gap is lower than its height (`P_ThingHeightClip`,
+/// p_map.c:543-552), and its own `P_ZMovement` puts it back there after the
+/// floor clip while the gap stays lower (p_mobj.c:283-335): below its floor
+/// by any amount, its top under its ceiling.
 pub(crate) fn vertical_case(actor: &Actor) -> bool {
     use crate::identity::OriginalActorType as T;
     let floater = actor.life.is_some_and(|l| {
         l.actor_type.0 == T::MT_HEAD.ordinal() || l.actor_type.0 == T::MT_SKULL.ordinal()
     });
+    let top = actor.z + actor.spec.height;
     floater
-        && actor.floor - Fixed::from_map_units(24) <= actor.z
-        && actor.z + actor.spec.height <= actor.ceiling + FLOATSPEED
+        && ((actor.floor - Fixed::from_map_units(24) <= actor.z
+            && top <= actor.ceiling + FLOATSPEED)
+            || (actor.z < actor.floor && top <= actor.ceiling))
 }
 
 /// Faults a test plants in the floating paths, each the Rust side of one
