@@ -437,7 +437,7 @@ fn readable_target<A: ActorAccess>(
 
 /// Whether `id` names a target that no longer resolves: a corpse
 /// `P_NightmareRespawn` removed and `P_RunThinkers` freed (p_mobj.c:408,
-/// p_tick.c:107-112).
+/// p_tick.c:107-113).
 #[cold]
 pub(crate) fn freed_target<A: ActorAccess>(h: &LifeHost<'_, A>, id: ActorId) -> bool {
     h.access

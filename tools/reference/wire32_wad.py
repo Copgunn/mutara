@@ -142,7 +142,7 @@ def float_free():
     (p_inter.c:904-911), leaves the ledge at its height (p_enemy.c:332-333), kills the imp and, finding no player, goes
     back to its spawn state still in the air (p_enemy.c:704-712), where P_ZMovement's float rule reads the corpse every
     tic (p_mobj.c:263-279, 428-436). With respawnparm the corpse respawns (p_mobj.c:450-470), is removed (p_mobj.c:408)
-    and freed at its next turn (p_tick.c:107-112); the float rule then reads freed memory."""
+    and freed at its next turn (p_tick.c:107-113); the float rule then reads freed memory."""
     p = WAD.Room('fltfree', wall='M5WALLB')
     isec = WAD.hall(p, 'ISEC', -384, -256, -32, 32, ceil=256, fpic='M5FLAT3')
     h1 = WAD.hall(p, 'HALL1', -256, 384, -32, 32, ceil=256)

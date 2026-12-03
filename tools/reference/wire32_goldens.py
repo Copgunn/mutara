@@ -70,7 +70,7 @@ ITEMS = ['SKULLPL', 'SKULLSHT', 'SKULLWAL', 'SKULLPK', 'SKULLFLR', 'SKULLCEI', '
 # float_freed, the first session tic in which a floater whose `target` names a freed mobj (the encoder's stale rule)
 # runs P_ZMovement's float rule: neither MF_SKULLFLY nor MF_INFLOAT and z != floorz or momz != 0 at its turn
 # (p_mobj.c:263-273, 428-436). The floater's fields are its previous dump's: exact for a floater with no x or y momentum
-# whose z and floorz are unchanged in the tic (both checked). The free is at the freed mobj's turn (p_tick.c:107-112):
+# whose z and floorz are unchanged in the tic (both checked). The free is at the freed mobj's turn (p_tick.c:107-113):
 # in that tic it precedes the floater's read only if it comes earlier in the thinker list.
 PINS = {'SKULLFRE': 'stale_blast', 'FLTFREE': 'float_freed'}
 NEW = list(W32.ITEMS)
