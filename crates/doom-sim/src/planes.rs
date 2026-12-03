@@ -450,6 +450,15 @@ impl<'b> PlaneHost<'_, 'b> {
                 access.get(i).copied()
             })
         };
+        if crate::skull::charging(&actor) {
+            let access = &*self.access;
+            if crate::skull::slam_victim(id, &actor, &things, |i| access.get(i).copied()).is_some()
+            {
+                return Err(SimError::MonsterPending(
+                    crate::episode2_monsters::MonsterPending::ClipSlam,
+                ));
+            }
+        }
         let player = self.player.as_ref().is_some_and(|p| p.mo == Some(id));
         if player
             && self

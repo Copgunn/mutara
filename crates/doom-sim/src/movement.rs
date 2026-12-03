@@ -634,6 +634,21 @@ pub(crate) trait MotionAccess {
     ) -> Result<(), Self::Error> {
         Ok(())
     }
+    /// `PIT_CheckThing`'s slam of a charging mover (p_map.c:274-287), run after
+    /// the things pass of each attempt: whether the mover slammed a thing, which
+    /// fails the attempt before its lines are checked. Only an access whose
+    /// movers can charge (the teleport policy's, which the Episode 2 monster
+    /// policy uses) overrides it.
+    fn slam(
+        &mut self,
+        _id: ActorId,
+        _actor: &mut Actor,
+        _attempt: &ActorMoveAttempt,
+        _spatial: &mut SpatialIndex,
+        _events: &mut Vec<MotionEvent>,
+    ) -> Result<bool, Self::Error> {
+        Ok(false)
+    }
     /// Called once a projected slide move (`P_HitSlideLine` then `P_TryMove`) has
     /// been accepted, with the actor at its new position: the diagonal policy's
     /// escape witness (M3h5 note §4.5). No-op elsewhere.
@@ -738,6 +753,12 @@ impl<F: MotionAccess> Mover<'_, F> {
             self.spatial,
             &|id| self.access.get(id),
         );
+        if self
+            .access
+            .slam(self.id, self.actor, &things, self.spatial, &mut self.events)?
+        {
+            return Ok(false);
+        }
         self.access
             .contacts(self.id, self.actor, &things, self.spatial, &mut self.events)?;
         if let Some(sectors) = self.profile.sectors {
@@ -1031,6 +1052,10 @@ fn move_xy_profile<F: MotionAccess>(
     #[cfg(not(test))]
     let airborne = mover.actor.z > mover.actor.floor;
     if mover.profile.sectors.is_some() && airborne {
+        return Ok(mover.events);
+    }
+    // No friction for a charging thing (p_mobj.c:201-202).
+    if crate::skull::charging(mover.actor) {
         return Ok(mover.events);
     }
     if mover

@@ -457,7 +457,10 @@ impl ActorRegistry {
                                 && self.action_name(action) == Some("A_BossDeath"))
                             // The Cacodemon's own callback at its one state (info.c:642).
                             || (id.0 == crate::identity::OriginalState::S_HEAD_ATK3.ordinal()
-                                && self.action_name(action) == Some("A_HeadAttack"))))
+                                && self.action_name(action) == Some("A_HeadAttack"))
+                            // The Lost Soul's own callback at its one state (info.c:726).
+                            || (id.0 == crate::identity::OriginalState::S_SKULL_ATK2.ordinal()
+                                && self.action_name(action) == Some("A_SkullAttack"))))
                     && !(specialized == SpecialActions::Barrel
                         && id.0 == crate::identity::OriginalState::S_BEXP4.ordinal()
                         && self.action_name(action) == Some("A_Explode"))
@@ -1005,7 +1008,9 @@ impl ActorRegistry {
                 &mut BTreeSet::new(),
                 &mut 0,
                 Admission {
-                    // The Cacodemon also carries `MF_FLOAT` (info.c:1494).
+                    // The Cacodemon also carries `MF_FLOAT` (info.c:1494), the Lost
+                    // Soul `MF_FLOAT` and, charging, `MF_SKULLFLY` (info.c:1598,
+                    // p_enemy.c:1429).
                     flags: ALLOWED_FLAGS
                         | 64
                         | 128
@@ -1014,6 +1019,8 @@ impl ActorRegistry {
                         | 4194304
                         | if crate::original_registry::is_head(ty) {
                             crate::original_player::MF_FLOAT
+                        } else if crate::original_registry::is_skull(ty) {
+                            crate::original_player::MF_FLOAT | crate::original_player::MF_SKULLFLY
                         } else {
                             0
                         },
@@ -1610,8 +1617,37 @@ impl<A: ActorAccess> LifeHost<'_, A> {
             }
             *work += 1;
             assert!(*work <= ENTRY_LIMIT, "validated state-entry bound");
+            // `soulnull`: `S_SKULL_DIE6` loops instead of ending in `S_NULL`
+            // (info.c:736).
+            #[cfg(test)]
+            if state.0 == 0
+                && crate::floating::planted(crate::floating::Fault::Soulnull)
+                && self
+                    .access
+                    .get(id)
+                    .and_then(|a| a.life)
+                    .and_then(|l| l.state)
+                    == Some(StateId(
+                        crate::identity::OriginalState::S_SKULL_DIE6.ordinal(),
+                    ))
+            {
+                state = StateId(crate::identity::OriginalState::S_SKULL_DIE6.ordinal());
+            }
             self.observe(ActorStateEvent::Entered { actor: id, state });
             if state.0 == 0 {
+                // `soulswp`: every live thing's `target` naming it is cleared
+                // first (p_mobj.c:65).
+                #[cfg(test)]
+                if crate::floating::planted(crate::floating::Fault::Soulswp) {
+                    for other in self.access.live_order().unwrap_or_default() {
+                        if let Some(life) = self.access.get_mut(other).and_then(|a| a.life.as_mut())
+                        {
+                            if life.target == Some(id) {
+                                life.target = None;
+                            }
+                        }
+                    }
+                }
                 self.access
                     .get_mut(id)
                     .expect("pending storage remains readable")
@@ -1742,6 +1778,11 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                     Some(OriginalAction::HeadAttack) => {
                         assert!(crate::player_monsters::uses_current_monsters(self));
                         crate::player_monsters::head_attack(self, id);
+                    }
+                    // The Lost Soul's role admits it at its one state.
+                    Some(OriginalAction::SkullAttack) => {
+                        assert!(crate::player_monsters::uses_current_monsters(self));
+                        crate::player_monsters::skull_attack(self, id);
                     }
                     Some(OriginalAction::CPosAttack) => {
                         assert!(self.perception.is_some_and(|p| p.chaingunner));

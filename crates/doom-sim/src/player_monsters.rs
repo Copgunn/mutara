@@ -782,6 +782,68 @@ fn head_attack_checked<A: ActorAccess>(
         ActorTypeId(crate::identity::OriginalActorType::MT_HEADSHOT.ordinal()),
     )
 }
+/// `A_SkullAttack` (p_enemy.c:1419-1442): with a target, `MF_SKULLFLY` set,
+/// the attack sound, `A_FaceTarget`, then momentum `SKULLSPEED` along the new
+/// angle and a vertical momentum that reaches the target's middle height in
+/// the whole number of `SKULLSPEED` steps its distance takes, at least one.
+pub(crate) fn skull_attack<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) {
+    if let Err(error) = skull_attack_checked(h, id) {
+        if !h.sight_failed() {
+            h.fail_sight(error);
+        }
+    }
+}
+fn skull_attack_checked<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+) -> Result<(), SimError> {
+    if !h
+        .player
+        .as_deref()
+        .is_some_and(|p| p.policy.has_episode2_monsters())
+    {
+        return Err(PlayerBodyError::Unsupported.into());
+    }
+    // `if (!actor->target) return;` (1425-1426); a freed target is first read by
+    // `A_FaceTarget` (1432, p_enemy.c:789-794), after the flag and the sound.
+    if freed_target(h, id) {
+        return Err(SimError::FreedReadOf(FreedReadKind::FaceTarget));
+    }
+    let Some(target) = readable_target(h, id)? else {
+        return Ok(());
+    };
+    let actor = h.access.get_mut(id).ok_or(CombatError::Reference)?;
+    let life = actor.life.as_mut().ok_or(MonsterError::Definition)?;
+    life.flags |= crate::original_player::MF_SKULLFLY;
+    let ty = life.actor_type;
+    let sound = h
+        .registry
+        .actor_type(ty)
+        .ok_or(MonsterError::Definition)?
+        .sounds()[1];
+    h.sound(Some(id), sound);
+    crate::monsters::face(h, id);
+    let actor = *h.access.get(id).ok_or(CombatError::Reference)?;
+    let dest = *h.access.get(target).ok_or(MonsterError::Target)?;
+    let an = (actor.angle() >> 19) as usize;
+    let speed = Fixed::from_map_units(SKULLSPEED_UNITS);
+    let momentum = [
+        speed * Fixed::from_bits(crate::FINE_SINE[an + 2048]),
+        speed * Fixed::from_bits(crate::FINE_SINE[an]),
+    ];
+    let distance = crate::movement::approx_distance([
+        dest.position()[0] - actor.position()[0],
+        dest.position()[1] - actor.position()[1],
+    ]);
+    let steps = (distance.bits() / speed.bits()).max(1);
+    let rise = dest.z() + Fixed::from_bits(dest.spec.height.bits() >> 1) - actor.z();
+    let a = h.access.get_mut(id).ok_or(CombatError::Reference)?;
+    a.spec.momentum = momentum;
+    a.momz = Fixed::from_bits(rise.bits() / steps);
+    Ok(())
+}
+/// `SKULLSPEED`, `20*FRACUNIT` (p_enemy.c:1417).
+const SKULLSPEED_UNITS: i16 = 20;
 /// `A_HeadAttack`'s bite: `P_Random()%6` (p_enemy.c:960).
 const HEAD_DAMAGE_CHOICES: i32 = 6;
 /// `A_HeadAttack`'s bite unit: `(P_Random()%6+1)*10` (p_enemy.c:960).

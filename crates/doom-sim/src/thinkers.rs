@@ -172,6 +172,36 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     }
                     return;
                 }
+                if floaters
+                    && crate::skull::charging(&actor)
+                    && actor.momentum() == [Fixed::ZERO; 2]
+                {
+                    // `P_XYMovement` of a charging thing without momentum
+                    // (p_mobj.c:122-131): its charge ends in the spawn state.
+                    if let Err(error) = charge_end(
+                        id,
+                        &mut actor,
+                        &mut lifecycle::LifeHost {
+                            specials: specials.as_deref(),
+                            buttons: None,
+                            player: player.as_deref_mut(),
+                            statistics: statistics.as_mut(),
+                            perception: perception_inputs,
+                            access: &mut *context,
+                            registry: registry.as_deref().unwrap(),
+                            world,
+                            sectors,
+                            options,
+                            rng,
+                            spatial,
+                            bindings: live_bindings,
+                            events,
+                        },
+                    ) {
+                        refuse(perception_inputs, &mut refused, error);
+                        return;
+                    }
+                }
                 let had_xy_momentum = actor.momentum().iter().any(|m| *m != Fixed::ZERO);
                 let source_player = player.as_ref().is_some_and(|p| p.mo == Some(id));
                 if profile == Profile::Foundation {
@@ -521,6 +551,36 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
             "no admitted policy runs movers or sector thinkers outside the checked plan: {error}"
         );
     }
+}
+/// The end of a charge without momentum (p_mobj.c:122-131) for `actor`, the
+/// thinker's record, synchronised with the store around the state entry.
+#[cold]
+#[inline(never)]
+fn charge_end(
+    id: ActorId,
+    actor: &mut Actor,
+    host: &mut lifecycle::LifeHost<'_, &mut ThinkerContext<'_, Actor>>,
+) -> Result<(), SimError> {
+    *host.access.get_mut(id).ok_or(StoreError::InvalidHandle)? = *actor;
+    let ty = actor.life.ok_or(MonsterError::Definition)?.actor_type;
+    let spawn = host
+        .registry
+        .actor_type(ty)
+        .ok_or(MonsterError::Definition)?
+        .states()[0];
+    #[cfg(test)]
+    let momz = actor.momz;
+    crate::skull::stop(host, id, spawn)?;
+    // `walmomz`: `momz` kept (p_mobj.c:128).
+    #[cfg(test)]
+    if floating::planted(floating::Fault::Walmomz) {
+        host.access
+            .get_mut(id)
+            .ok_or(StoreError::InvalidHandle)?
+            .momz = momz;
+    }
+    *actor = *host.access.get(id).ok_or(StoreError::InvalidHandle)?;
+    Ok(())
 }
 /// The target a floater's float rule reads (p_mobj.c:263-279): its position and
 /// `z`, or none when the rule reads nothing. The rule runs only when

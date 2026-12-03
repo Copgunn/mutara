@@ -118,6 +118,7 @@ pub use monsters::{MonsterError, MonsterEvent, RangeDecision};
 pub use pursuit::{PursuitError, PursuitEvent, PursuitOperation, PursuitSetup};
 mod intercept_vector;
 mod sight;
+mod skull;
 pub use perception::{PerceptionError, PerceptionEvent, PerceptionPlayer};
 pub use sight::{SightResult, SightVisit};
 mod projectiles;

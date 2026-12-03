@@ -72,6 +72,9 @@ pub(crate) fn move_z(
     actor: &mut Actor,
     target: Option<([Fixed; 2], Fixed)>,
 ) -> Option<VerticalEvent> {
+    if crate::skull::charging(actor) {
+        return crate::skull::move_z(actor);
+    }
     multisector::move_z_with(actor, |mo| {
         let Some((position, z)) = target else {
             return;
@@ -190,6 +193,26 @@ pub(crate) enum Fault {
     /// p_mobj.c:264 runs the float rule without testing the target pointer:
     /// the C dereferences NULL, so the tic is refused.
     Nulltgt,
+    /// p_map.c:277 rolls the slam's damage with `P_Random()%7`.
+    Slamdmg,
+    /// p_map.c:284 does not enter the spawn state after a slam.
+    Nolook,
+    /// p_mobj.c:128 keeps `momz` when a charge stops without momentum.
+    Walmomz,
+    /// p_map.c:275 slams only a thing with `MF_SHOOTABLE`.
+    Pickup,
+    /// p_mobj.c:292 does not negate `momz` at the floor.
+    Bounce,
+    /// p_mobj.c:331 does not zero a positive `momz` at the ceiling.
+    Ceil,
+    /// p_inter.c:795 keeps a charging thing's momentum when it is hit.
+    Shotfly,
+    /// info.c:736 loops `S_SKULL_DIE6` instead of ending in `S_NULL`.
+    Soulnull,
+    /// p_inter.c:677 clears `MF_NOGRAVITY` on a killed Lost Soul.
+    Soulgrav,
+    /// p_mobj.c:65 clears every `target` naming a thing removed at `S_NULL`.
+    Soulswp,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.

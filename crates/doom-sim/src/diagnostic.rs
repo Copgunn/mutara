@@ -663,7 +663,7 @@ impl<'a> Diagnostic<'a> {
             return None;
         }
         if self.monsters {
-            // DSIM48: the Cacodemon and the Cyberdemon in `K` too.
+            // DSIM48: the Cacodemon, the Lost Soul and the Cyberdemon in `K` too.
             let records = self.loaded_things().ok()?;
             let b = Episode1Bounds::from_thing_records_wire31(records, self.v40_skill())?;
             return Some(crate::episode2_monsters::with_counted_monsters(
@@ -1432,12 +1432,13 @@ impl<'a> Diagnostic<'a> {
                                 .into_iter()
                                 .flatten(),
                         )
-                        // DSIM48: the Cacodemon and its ball.
+                        // DSIM48: the Cacodemon and its ball, and the Lost Soul.
                         .chain(
                             self.monsters
                                 .then_some([
                                     OriginalActorType::MT_HEAD,
                                     OriginalActorType::MT_HEADSHOT,
+                                    OriginalActorType::MT_SKULL,
                                 ])
                                 .into_iter()
                                 .flatten(),
@@ -2568,9 +2569,17 @@ impl<'a> Diagnostic<'a> {
     /// zeroes it, p_telept.c:125) and at most 0 once dead (gravity alone,
     /// p_mobj.c:320-326). Its `z` has no rule beyond the vertical bounds every
     /// actor meets: the float rule and branch move it toward any height between
-    /// its floor and ceiling.
+    /// its floor and ceiling. `MF_SKULLFLY` is the Lost Soul's alone
+    /// (`A_SkullAttack` sets it, p_enemy.c:1429) and only while shootable; a
+    /// Lost Soul carries `MF_FLOAT` exactly while shootable and `MF_NOGRAVITY`
+    /// always (`P_KillMobj` keeps it for the type, p_inter.c:675-678), and its
+    /// `momz` is 0 without `MF_SKULLFLY`: only `A_SkullAttack` gives it one
+    /// (p_enemy.c:1441), and every end of a charge zeroes it (p_mobj.c:127-128,
+    /// p_map.c:282, p_inter.c:793-796, before `P_KillMobj`; p_telept.c:125
+    /// zeroes it with the flag kept), the floor and ceiling zero only a `momz`
+    /// toward them (p_mobj.c:296-305, 329-332) and nothing else adds one.
     fn validate_floaters(&self) -> Result<(), DiagnosticError> {
-        use crate::original_player::{MF_FLOAT, MF_NOGRAVITY, MF_SHOOTABLE};
+        use crate::original_player::{MF_FLOAT, MF_NOGRAVITY, MF_SHOOTABLE, MF_SKULLFLY};
         let (head, skull) = (
             OriginalActorType::MT_HEAD.ordinal(),
             OriginalActorType::MT_SKULL.ordinal(),
@@ -2585,11 +2594,25 @@ impl<'a> Diagnostic<'a> {
             if flags & (MF_FLOAT | crate::floating::MF_INFLOAT) != 0 && ty != head && ty != skull {
                 return Err(DiagnosticError::Identity);
             }
-            if ty != head {
+            if flags & MF_SKULLFLY != 0 && ty != skull {
+                return Err(DiagnosticError::Identity);
+            }
+            if ty != head && ty != skull {
                 continue;
             }
             let shootable = flags & MF_SHOOTABLE != 0;
             let momz = i32::from_le_bytes(number(self.required(&format!("{prefix}.momz"))?)?);
+            if ty == skull {
+                let charging = flags & MF_SKULLFLY != 0;
+                if (flags & MF_FLOAT != 0) != shootable
+                    || flags & MF_NOGRAVITY == 0
+                    || (charging && !shootable)
+                    || (!charging && momz != 0)
+                {
+                    return Err(DiagnosticError::Identity);
+                }
+                continue;
+            }
             if (flags & MF_FLOAT != 0) != shootable
                 || (flags & MF_NOGRAVITY != 0) != shootable
                 || (shootable && momz != 0)
@@ -3062,8 +3085,15 @@ impl<'a> Diagnostic<'a> {
                 },
             );
             // DSIM39: every Episode 1 monster is COUNTKILL; `K` bounds the total.
+            // DSIM48: the Lost Soul is in `K` but not in the total (info.c:1598).
+            let souls = match self.monsters {
+                true => {
+                    crate::episode2_monsters::placed_souls(self.loaded_things()?, self.v40_skill())
+                }
+                false => 0,
+            };
             let (placed, roster) = match self.e1() {
-                Some(b) => (b.monsters, b.monsters),
+                Some(b) => (b.monsters - souls, b.monsters),
                 None => (placed, MAX_PLAYER_MONSTERS),
             };
             // DSIM45 (ruling N10): kills of respawned monsters may pass the total,

@@ -259,10 +259,12 @@ fn play_with(item: &Item, checked: fn(&Simulation) -> String) -> (End, Vec<Strin
     (end, digests, difference)
 }
 
-const LOST_SOUL: End = End::Load(SimError::MonsterPending(MonsterPending::Thing(3006)));
 const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing(16)));
-/// Each item's end at this step: the first Lost Soul or Cyberdemon in lump
-/// order refuses the load; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
+/// Each item's end at this step: the first Cyberdemon in lump order refuses
+/// the load; SKULLFRE's barrel, killed by a Lost Soul's slam, reads its freed
+/// source in its `A_Explode` at its `T` row's tic (p_enemy.c:1600,
+/// p_inter.c:806-809) and is refused there; the other Lost Soul items run
+/// whole; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
 /// session tic 70 and its `A_BossDeath` refuses there, every capture before
 /// equal; FLTFREE's Cacodemon reads its freed target in the float rule at its
 /// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP's, airborne
@@ -270,14 +272,17 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// and runs whole; the other Cacodemon items and the floating items, FLTCRUSH
 /// and FLTRISE among them, run whole.
 const EXPECTED: [(&str, End); 29] = [
-    ("SKULLPL", LOST_SOUL),
-    ("SKULLSHT", LOST_SOUL),
-    ("SKULLWAL", LOST_SOUL),
-    ("SKULLPK", LOST_SOUL),
-    ("SKULLFLR", LOST_SOUL),
-    ("SKULLCEI", LOST_SOUL),
-    ("SKULLDIE", LOST_SOUL),
-    ("SKULLFRE", LOST_SOUL),
+    ("SKULLPL", End::Whole),
+    ("SKULLSHT", End::Whole),
+    ("SKULLWAL", End::Whole),
+    ("SKULLPK", End::Whole),
+    ("SKULLFLR", End::Whole),
+    ("SKULLCEI", End::Whole),
+    ("SKULLDIE", End::Whole),
+    (
+        "SKULLFRE",
+        End::Tic(678, SimError::FreedReadOf(FreedReadKind::DamageSource)),
+    ),
     ("CACOATK", End::Whole),
     ("CACOBITE", End::Whole),
     ("CACOFLR", End::Whole),

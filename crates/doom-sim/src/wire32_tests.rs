@@ -191,10 +191,10 @@ fn the_constructor_admits_episodes_1_and_2() {
     }
 }
 
-/// Each of the monsters not built (3006 the Lost Soul, 16 the Cyberdemon)
-/// refuses the load under the monster policy with `MonsterPending::Thing`, the
-/// first in lump order; one filtered out by its skill bits (p_mobj.c:740-751)
-/// does not; the Cacodemon (3005), built, loads. The Episode 2 things policy
+/// The monster not built (16 the Cyberdemon) refuses the load under the
+/// monster policy with `MonsterPending::Thing`, the first in lump order; one
+/// filtered out by its skill bits (p_mobj.c:740-751) does not; the Cacodemon
+/// (3005) and the Lost Soul (3006), built, load. The Episode 2 things policy
 /// refuses all three as before (`MapSpawnError::UnsupportedType`).
 #[test]
 fn the_three_monsters_refuse_the_load_until_built() {
@@ -207,7 +207,7 @@ fn the_three_monsters_refuse_the_load_until_built() {
     for kind in [3005, 3006, 16] {
         assert_eq!(
             refusal(Some(2), &[at(kind, 7)]),
-            (kind != 3005).then_some(SimError::MonsterPending(MonsterPending::Thing(kind))),
+            (kind == 16).then_some(SimError::MonsterPending(MonsterPending::Thing(kind))),
             "{kind}"
         );
         assert_eq!(
@@ -221,10 +221,7 @@ fn the_three_monsters_refuse_the_load_until_built() {
         refusal(Some(2), &[at(16, 7), at(3006, 7)]),
         Some(SimError::MonsterPending(MonsterPending::Thing(16)))
     );
-    assert_eq!(
-        refusal(Some(2), &[at(3005, 7), at(3006, 7)]),
-        Some(SimError::MonsterPending(MonsterPending::Thing(3006)))
-    );
+    assert_eq!(refusal(Some(2), &[at(3005, 7), at(3006, 7)]), None);
     // Another type outside the policy keeps its refusal (7: the Spider
     // Mastermind, info.c MT_SPIDER).
     assert_eq!(
@@ -328,6 +325,11 @@ fn the_dsim48_reader_admits_the_monsters_crunched_to_giblets() {
         OriginalActorType::MT_CYBORG,
     ] {
         let g = as_type(&crunched, t);
+        // A Lost Soul keeps `MF_NOGRAVITY` at its death (p_inter.c:677).
+        let g = match t {
+            OriginalActorType::MT_SKULL => set(&g, "flags", (dead | 0x200).to_le_bytes().to_vec()),
+            _ => g,
+        };
         assert_eq!(read48(&g), Ok(48), "{t:?}");
         // The giblets' dimensions and flags are those PIT_ChangeSector sets.
         for (name, value) in [

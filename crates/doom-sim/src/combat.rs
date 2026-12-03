@@ -1093,6 +1093,19 @@ impl Simulation {
         }
     }
 }
+/// `P_DamageMobj` of a charging thing: its three momenta zeroed
+/// (p_inter.c:793-796).
+#[cold]
+#[inline(never)]
+fn charge_hit<A: ActorAccess>(host: &mut LifeHost<'_, A>, id: ActorId) {
+    #[cfg(test)]
+    if crate::floating::planted(crate::floating::Fault::Shotfly) {
+        return;
+    }
+    let a = host.access.get_mut(id).unwrap();
+    a.spec.momentum = [Fixed::ZERO; 2];
+    a.momz = Fixed::ZERO;
+}
 pub(crate) fn pain_decision(draw: u8, chance: i32) -> bool {
     i32::from(draw) < chance
 }
@@ -1131,6 +1144,10 @@ impl<A: ActorAccess> LifeHost<'_, A> {
         let old = *self.access.get(id).unwrap();
         let life = old.life.unwrap();
         let info = self.registry.actor_type(life.actor_type).unwrap().clone();
+        // A charging thing stops (p_inter.c:793-796) before the thrust.
+        if life.flags & MF_SKULLFLY != 0 {
+            charge_hit(self, id);
+        }
         // Wire 31: `damage < 1000 && invulnerability` (p_inter.c:847-852), read
         // after the thrust and its fall-forward draw (806-832).
         let invulnerable = self
@@ -1229,7 +1246,11 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                 && lifecycle::source_type_is(life.actor_type, "MT_HEAD");
             #[cfg(not(test))]
             let keep = false;
-            if !lifecycle::source_type_is(life.actor_type, "MT_SKULL") && !keep {
+            let clear = !lifecycle::source_type_is(life.actor_type, "MT_SKULL") && !keep;
+            // `soulgrav`: a killed Lost Soul loses `MF_NOGRAVITY` (p_inter.c:677).
+            #[cfg(test)]
+            let clear = clear || crate::floating::planted(crate::floating::Fault::Soulgrav);
+            if clear {
                 life.flags &= !MF_NOGRAVITY;
             }
             life.flags |= MF_CORPSE | MF_DROPOFF;
@@ -1346,7 +1367,10 @@ impl<A: ActorAccess> LifeHost<'_, A> {
             return result;
         }
         let random = self.combat_random(1);
-        if pain_decision(random, info.pain_chance()) {
+        // No pain for a charging thing (p_inter.c:894-895).
+        if pain_decision(random, info.pain_chance())
+            && self.access.get(id).unwrap().life.unwrap().flags & MF_SKULLFLY == 0
+        {
             result.pain = true;
             self.access
                 .get_mut(id)

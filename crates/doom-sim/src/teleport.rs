@@ -433,6 +433,58 @@ impl crate::movement::MotionAccess for Motion<'_, '_, '_> {
             Mover::Barrel | Mover::Other => Ok(()),
         }
     }
+    fn slam(
+        &mut self,
+        id: ActorId,
+        actor: &mut crate::Actor,
+        attempt: &crate::ActorMoveAttempt,
+        spatial: &mut crate::movement::SpatialIndex,
+        events: &mut Vec<crate::movement::MotionEvent>,
+    ) -> Result<bool, SimError> {
+        if self.mover != Mover::Other || !crate::skull::charging(actor) {
+            return Ok(false);
+        }
+        let Some(victim) =
+            crate::skull::slam_victim(id, actor, attempt, |t| self.access.get(t).copied())
+        else {
+            return Ok(false);
+        };
+        // The store holds the mover's record as of the tic's start; the slam's
+        // damage reads its position as the inflictor's, and its state entry may
+        // move it (`A_Look`, then `A_Chase`'s `P_Move`), so it is synchronised
+        // around the call.
+        *self.access.get_mut(id).ok_or(StoreError::InvalidHandle)? = *actor;
+        let mut out = Vec::new();
+        let mut host = LifeHost {
+            statistics: self.statistics.as_deref_mut(),
+            player: self.player.as_deref_mut(),
+            perception: self.perception,
+            access: &mut *self.access,
+            registry: self.registry,
+            world: self.world,
+            sectors: self.sectors,
+            options: self.options,
+            rng: &mut *self.rng,
+            spatial,
+            bindings: &mut *self.bindings,
+            events: &mut out,
+            buttons: None,
+            specials: self.specials.as_deref(),
+        };
+        let result = crate::skull::slam(&mut host, id, victim).and_then(|()| {
+            match host
+                .perception
+                .and_then(|p| p.checked)
+                .and_then(|c| c.failure.get())
+            {
+                Some(error) => Err(error),
+                None => Ok(()),
+            }
+        });
+        *actor = *self.access.get(id).ok_or(StoreError::InvalidHandle)?;
+        events.extend(out.into_iter().map(crate::movement::MotionEvent::Outer));
+        result.map(|()| true)
+    }
     fn after_slide(&mut self, actor: &crate::Actor) -> Result<(), SimError> {
         match self.mover {
             Mover::Player => self.contacts()?.after_slide(actor),
