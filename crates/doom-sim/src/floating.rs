@@ -1,8 +1,9 @@
 //! Floating monsters: the `MF_FLOAT` paths of `P_Move`, `P_TryMove` and
 //! `P_ZMovement` (docs/M7A_REFERENCE_INVESTIGATION.md explains the evidence).
-//! Only the Episode 2 monster policy builds a type with `MF_FLOAT` (the
-//! Cacodemon and the Lost Soul, info.c:1494, 1598), so every other policy
-//! never reaches these paths.
+//! Only the Episode 2 monster policy admits a type with `MF_FLOAT` (the
+//! Cacodemon, built, and the Lost Soul, info.c:1494, 1598, whose map things
+//! are refused at the load until it is built), so every other policy never
+//! reaches these paths.
 use crate::Fixed;
 use crate::actor::Actor;
 use crate::multisector::{self, VerticalEvent};
@@ -111,7 +112,7 @@ pub(crate) fn reads_target(flags: u32) -> bool {
 /// succeeded can leave it up to 24 units below its new floor (`P_TryMove`'s step
 /// test, p_map.c:477-478, with `z` kept, p_enemy.c:332-333), and the float
 /// branch can raise it `FLOATSPEED` past its ceiling (p_enemy.c:301-302); its
-/// next `P_ZMovement` clips both (p_mobj.c:283-311). A floater off its floor is
+/// next `P_ZMovement` clips both (p_mobj.c:283-317, 328-335). A floater off its floor is
 /// also pressed down by a lowering ceiling to `ceilingz - height`, below its
 /// floor if the gap is lower than its height (`P_ThingHeightClip`,
 /// p_map.c:543-552), and its own `P_ZMovement` puts it back there after the

@@ -1487,7 +1487,7 @@ pub(crate) const fn is_head_shot(ty: ActorTypeId) -> bool {
 /// A missile whose flight the checked thinker pass owns: the Imp fireball
 /// (`PlayerMonstersImpV1` and its supersets), the rocket (Episode 1 policy) and
 /// the Baron's fireball (wire 24), the plasma ball (wire 31) and the Cacodemon's
-/// ball (wire 32). Policy-free:
+/// ball (the Episode 2 monster policy). Policy-free:
 /// each type exists only where its role admits it, and no reader of an older
 /// version consults this predicate.
 ///

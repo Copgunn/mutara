@@ -2566,7 +2566,7 @@ impl<'a> Diagnostic<'a> {
     /// while shootable (nothing gives a live one vertical momentum: no gravity,
     /// `P_DamageMobj` thrusts in x and y, p_inter.c:806-821, and `EV_Teleport`
     /// zeroes it, p_telept.c:125) and at most 0 once dead (gravity alone,
-    /// p_mobj.c:309-315). Its `z` has no rule beyond the vertical bounds every
+    /// p_mobj.c:320-326). Its `z` has no rule beyond the vertical bounds every
     /// actor meets: the float rule and branch move it toward any height between
     /// its floor and ceiling.
     fn validate_floaters(&self) -> Result<(), DiagnosticError> {

@@ -103,7 +103,8 @@ pub struct SectorMoveAttempt {
     pub ceiling: Fixed,
     /// Lowest contacted floor across openings.
     pub dropoff: Fixed,
-    /// Source floatok flag (not implemented floating-monster behavior).
+    /// Source `floatok` flag (p_map.c:462-471), read by a floater's `P_Move`
+    /// (p_enemy.c:298).
     pub float_ok: bool,
     /// First rejection or None.
     pub failure: MoveFailure,

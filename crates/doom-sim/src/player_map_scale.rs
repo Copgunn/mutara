@@ -820,7 +820,7 @@ pub(crate) fn v_prime_case(actor: &Actor, reach: [i32; 2], delta: i32) -> Option
 }
 /// The vertical invariant V′ of the movers policy at a tic boundary (M3h8 note
 /// §4.1, decision N2), replacing [`vertical_admitted`] for that policy only: the
-/// `z` and `momz` witnesses of the heights policy, then one of the cases (a)–(f)
+/// `z` and `momz` witnesses of the heights policy, then one of the cases (a)–(g)
 /// of [`v_prime_case`] with the actor's own `floorz`/`ceilingz`.
 pub(crate) fn v_prime_admitted(
     actor: &Actor,

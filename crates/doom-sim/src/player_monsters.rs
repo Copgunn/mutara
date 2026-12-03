@@ -756,7 +756,7 @@ fn head_attack_checked<A: ActorAccess>(
         };
         #[cfg(not(test))]
         let choices = HEAD_DAMAGE_CHOICES;
-        let amount = (i32::from(draw) % choices + 1) * BARON_DAMAGE_UNIT;
+        let amount = (i32::from(draw) % choices + 1) * HEAD_DAMAGE_UNIT;
         // `P_DamageMobj (actor->target, actor, actor, damage)` (961).
         let plan = combat::DamagePlan::current_original(
             h,
@@ -784,6 +784,8 @@ fn head_attack_checked<A: ActorAccess>(
 }
 /// `A_HeadAttack`'s bite: `P_Random()%6` (p_enemy.c:960).
 const HEAD_DAMAGE_CHOICES: i32 = 6;
+/// `A_HeadAttack`'s bite unit: `(P_Random()%6+1)*10` (p_enemy.c:960).
+const HEAD_DAMAGE_UNIT: i32 = 10;
 
 /// A_CPosRefire with the checked expanded sight query; decision order is the
 /// shared source short-circuit in `chaingunner::decide`.
