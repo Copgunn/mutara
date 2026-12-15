@@ -2998,10 +2998,12 @@ impl<'a> Diagnostic<'a> {
                 event[16] <= 2
             }
             // DSIM40: the Baron, outcome 0 not map 8, 1 no live player, 2 another
-            // Baron alive, 3 the tag-666 floor call.
+            // Baron alive, 3 the tag-666 floor call; DSIM48 adds 4 not the
+            // episode's boss type and 5 the `G_ExitLevel` call (p_enemy.c:1633-1642,
+            // 1755).
             17 => {
                 validate_handle(&event[2..14], self.slot_bound())?;
-                event[14] <= 3
+                event[14] <= 3 || (self.monsters && event[14] <= 5)
             }
             _ => false,
         };

@@ -22,6 +22,10 @@
 //! sectors tagged 666 (one floor each, in the sector-thinker class the Episode 1
 //! policy already sizes for one mover per sector). A refusal latches its error and
 //! the staged tic is discarded, as for every other mid-tic refusal.
+//!
+//! Under the Episode 2 monster policy the action reads the episode
+//! ([`episode_rule`]): the Baron's rule on episode 1 and the Cyberdemon's on
+//! episode 2, whose last step is `G_ExitLevel` (p_enemy.c:1627-1643, 1755).
 use crate::lifecycle::{ActorAccess, LifeHost};
 use crate::{
     ActorId, Event, MoverEvent, PlayerBodyError, SimError, StoreError, identity::OriginalActorType,
@@ -41,6 +45,10 @@ pub(crate) enum Outcome {
     OtherBossAlive = 2,
     /// The tag-666 `EV_DoFloor (lowerFloorToLowest)` call was made.
     FloorCalled = 3,
+    /// The type is not the episode's boss (p_enemy.c:1633-1634, 1641-1642).
+    NotBossType = 4,
+    /// `G_ExitLevel` was called (p_enemy.c:1755).
+    ExitCalled = 5,
 }
 
 /// `A_BossDeath` (wire 24). Any refusal is latched and discards the staged tic.
@@ -60,11 +68,9 @@ fn boss_death_checked<A: ActorAccess>(
     if !player.policy.has_boss_death() {
         return Err(PlayerBodyError::Unsupported.into());
     }
-    if player.policy.has_episode2_monsters() && h.world.episode != Some(1) {
-        // `switch (gameepisode)` (p_enemy.c:1627-1643, 1729-1755): only the
-        // episode 1 rule is built.
-        let episode = h.world.episode.ok_or(PlayerBodyError::Profile)?;
-        return Err(crate::MonsterPending::BossDeath { episode }.into());
+    if player.policy.has_episode2_monsters() {
+        let health = player.health;
+        return episode_rule(h, id, health);
     }
     let map = h.world.map_number.ok_or(PlayerBodyError::Profile)?;
     let life = h
@@ -73,14 +79,6 @@ fn boss_death_checked<A: ActorAccess>(
         .and_then(crate::Actor::life)
         .ok_or(PlayerBodyError::Invariant)?;
     let ty = life.actor_type;
-    if crate::original_registry::is_cyborg(ty) {
-        // The Cyberdemon's call (info.c:836): episode 1 returns at
-        // `gamemap != 8` or the type test (p_enemy.c:1629-1635), the other
-        // episodes' rules (1636-1643) are not built; refused under every
-        // episode, the state of the tic before kept.
-        let episode = h.world.episode.ok_or(PlayerBodyError::Profile)?;
-        return Err(crate::MonsterPending::BossDeath { episode }.into());
-    }
     if ty.0 != OriginalActorType::MT_BRUISER.ordinal() {
         // Only `S_BOSS_DIE7` names the action among the admitted types.
         return Err(PlayerBodyError::Unsupported.into());
@@ -106,6 +104,121 @@ fn boss_death_checked<A: ActorAccess>(
         outcome: outcome as u8,
     }));
     Ok(outcome)
+}
+
+/// `A_BossDeath` under the Episode 2 monster policy, `player_health` being the
+/// player's `health` when the action runs (p_enemy.c:1683-1684). The first
+/// `switch (gameepisode)` names the boss and its map (p_enemy.c:1627-1643):
+/// the Baron on episode 1 and the Cyberdemon on episode 2, both on map 8 (the
+/// policy admits no other episode). Then a live player (1682-1688) and no other
+/// live mobj of the dying one's type (1692-1705). The second switch acts on the
+/// episode (1729-1755): episode 1 lowers the tag-666 floor and returns, episode
+/// 2 falls through to `G_ExitLevel` (g_game.c:1002-1006), recorded as the
+/// tic's exit before the action's own record. The game mode is registered or
+/// retail, never commercial, so the tests at p_enemy.c:1616 and 1708 take the
+/// other branch in both.
+fn episode_rule<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+    player_health: i32,
+) -> Result<Outcome, SimError> {
+    let episode = h.world.episode.ok_or(PlayerBodyError::Profile)?;
+    let map = h.world.map_number.ok_or(PlayerBodyError::Profile)?;
+    let ty = h
+        .access
+        .get(id)
+        .and_then(crate::Actor::life)
+        .ok_or(PlayerBodyError::Invariant)?
+        .actor_type;
+    // The first switch's episode; `bossswap` reads the other one (p_enemy.c:1627).
+    let rule = episode;
+    #[cfg(test)]
+    let rule = if crate::floating::planted(crate::floating::Fault::Bossswap) {
+        3 - episode
+    } else {
+        rule
+    };
+    let boss = match rule {
+        1 => OriginalActorType::MT_BRUISER,
+        2 => OriginalActorType::MT_CYBORG,
+        _ => return Err(PlayerBodyError::Profile.into()),
+    };
+    #[cfg(test)]
+    let boss = if rule == 2 && crate::floating::planted(crate::floating::Fault::Bossmap) {
+        OriginalActorType::MT_BRUISER
+    } else {
+        boss
+    };
+    let map_test = map != BOSS_MAP;
+    #[cfg(test)]
+    let map_test =
+        map_test && !(rule == 2 && crate::floating::planted(crate::floating::Fault::Bossany));
+    let live = player_health > 0;
+    #[cfg(test)]
+    let live = live || crate::floating::planted(crate::floating::Fault::Bossalive);
+    let outcome = if map_test {
+        Outcome::NotBossMap
+    } else if ty.0 != boss.ordinal() {
+        Outcome::NotBossType
+    } else if !live {
+        Outcome::NoLivePlayer
+    } else if other_boss_alive(h, id, ty)? {
+        Outcome::OtherBossAlive
+    } else if episode == 1 {
+        let listener = h.listener();
+        let store = h.access.movers().ok_or(StoreError::UnsupportedThinker)?;
+        let mut starter = crate::movers::Starter {
+            world: h.world,
+            sectors: h.sectors,
+            store,
+            events: &mut *h.events,
+            specials: None,
+            player: None,
+            listener,
+        };
+        starter.boss_floor()?;
+        Outcome::FloorCalled
+    } else {
+        h.events
+            .push(Event::Mover(MoverEvent::Exit { secret: false }));
+        Outcome::ExitCalled
+    };
+    h.events.push(Event::Mover(MoverEvent::BossDeath {
+        actor: id,
+        outcome: outcome as u8,
+    }));
+    Ok(outcome)
+}
+
+/// [`other_alive`] with the two test faults of the walk: `bossnone` never finds
+/// another boss and `bosscorpse` counts one with health above -10000
+/// (p_enemy.c:1700).
+fn other_boss_alive<A: ActorAccess>(
+    h: &LifeHost<'_, A>,
+    id: ActorId,
+    ty: crate::ActorTypeId,
+) -> Result<bool, SimError> {
+    #[cfg(test)]
+    {
+        use crate::floating::{Fault, planted};
+        if planted(Fault::Bossnone) {
+            return Ok(false);
+        }
+        if planted(Fault::Bosscorpse) {
+            let order = h
+                .access
+                .live_order()
+                .ok_or(StoreError::UnsupportedThinker)?;
+            return Ok(order.into_iter().any(|other| {
+                other != id
+                    && h.access
+                        .get(other)
+                        .and_then(crate::Actor::life)
+                        .is_some_and(|l| l.actor_type == ty && l.health > -10_000)
+            }));
+        }
+    }
+    other_alive(h, id, ty)
 }
 
 /// The source's checks in order (p_enemy.c:1629–1705): the map, then the live

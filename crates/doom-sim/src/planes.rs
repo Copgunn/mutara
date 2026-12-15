@@ -949,12 +949,16 @@ pub enum MoverEvent {
         reason: u8,
     },
     /// Sub-tag 17 (DSIM40, wire 24): `A_BossDeath` ran, on the Baron's entry into
-    /// `S_BOSS_DIE7`; for outcome 3 after the floor call's sub-tag 5 and 6 records.
+    /// `S_BOSS_DIE7` (and, under the Episode 2 monster policy, the Cyberdemon's
+    /// into `S_CYBER_DIE10`, info.c:836); for outcome 3 after the floor call's
+    /// sub-tag 5 and 6 records, for outcome 5 after the exit's sub-tag 13 record.
     BossDeath {
-        /// The Baron.
+        /// The dying mobj.
         actor: ActorId,
-        /// 0 `level.map` is not 8, 1 no live player, 2 another Baron alive, 3 the
-        /// tag-666 floor call was made.
+        /// 0 `level.map` is not 8, 1 no live player, 2 another of its type alive,
+        /// 3 the tag-666 floor call was made; DSIM48 adds 4 the type is not the
+        /// episode's boss and 5 `G_ExitLevel` was called (p_enemy.c:1627-1643,
+        /// 1755).
         outcome: u8,
     },
     /// Sub-tag 12: a sound request with a sector or button origin.

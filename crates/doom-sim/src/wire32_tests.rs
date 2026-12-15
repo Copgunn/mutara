@@ -260,36 +260,6 @@ fn only_the_cyberdemon_is_admitted_wider_than_maxradius() {
     );
 }
 
-/// The Cyberdemon's `A_BossDeath` (info.c:836) is refused under episode 1 as
-/// under 2 (`MonsterPending::BossDeath`), the state of the tic before kept:
-/// episode 1 returns at `gamemap != 8` or the type test (p_enemy.c:1629-1635),
-/// and the other episodes' rules (1636-1643) are not built.
-#[test]
-fn the_cyberdemons_boss_death_is_refused_under_every_episode() {
-    for episode in [1, 2] {
-        let mut s = level(Some(episode), &[[64, 0, 0, 16, 7]]).0.expect("loads");
-        let id = s
-            .actors
-            .order()
-            .find(|id| {
-                s.actor(*id)
-                    .and_then(|a| a.life)
-                    .is_some_and(|l| l.actor_type.0 == OriginalActorType::MT_CYBORG.ordinal())
-            })
-            .expect("the Cyberdemon");
-        let before = s.snapshot();
-        let refused = s.checked_demon_operation(|host| crate::boss::boss_death(host, id));
-        assert_eq!(
-            refused,
-            Err(SimError::MonsterPending(MonsterPending::BossDeath {
-                episode
-            })),
-            "{episode}"
-        );
-        assert_eq!(s.snapshot(), before, "{episode}");
-    }
-}
-
 /// The DSIM48 reader's `level.episode`: present, one byte, 1 or 2.
 #[test]
 fn the_dsim48_reader_holds_the_episode() {

@@ -1095,10 +1095,27 @@ impl Simulation {
         // 25 has, this is its result (sector 11 precedes the use lines in
         // `P_PlayerThink`, p_user.c:274-275, 322-328).
         if self.player_policy().has_carried_start() {
-            if let Some(secret) = plan.events.iter().rev().find_map(|e| match e {
+            let exit = plan.events.iter().rev().find_map(|e| match e {
                 Event::Mover(MoverEvent::Exit { secret }) => Some(*secret),
                 _ => None,
-            }) {
+            });
+            // The `deathexit` fault: a death after the tic's last exit call
+            // cancels it (p_inter.c:706 setting `gameaction = ga_nothing`).
+            #[cfg(test)]
+            let exit = exit.filter(|_| {
+                !crate::floating::planted(crate::floating::Fault::Deathexit)
+                    || plan
+                        .events
+                        .iter()
+                        .rev()
+                        .find_map(|e| match e {
+                            Event::Mover(MoverEvent::Exit { .. }) => Some(true),
+                            Event::PlayerBody(crate::PlayerBodyEvent::Died { .. }) => Some(false),
+                            _ => None,
+                        })
+                        .unwrap_or(true)
+            });
+            if let Some(secret) = exit {
                 plan.exit = true;
                 plan.secret_exit = secret;
             }

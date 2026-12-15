@@ -259,14 +259,6 @@ fn play_with(item: &Item, checked: fn(&Simulation) -> String) -> (End, Vec<Strin
     (end, digests, difference)
 }
 
-/// The Cyberdemon's `A_BossDeath` on its entry into `S_CYBER_DIE10` (info.c:836)
-/// at session tic `tic`, refused under every episode until its rule is built.
-const fn cyber_boss_death(tic: usize) -> End {
-    End::Tic(
-        tic,
-        SimError::MonsterPending(MonsterPending::BossDeath { episode: 2 }),
-    )
-}
 /// Each item's end at this step: CYBATK's and CYBRANGE's Cyberdemons run whole;
 /// BOSSE2M8's, BOSSE2M7's and BOSSDEAD's die and their `A_BossDeath` refuses
 /// at the tic they enter `S_CYBER_DIE10`, every capture before equal; SKULLFRE's barrel, slammed by a Lost Soul that is later killed
@@ -296,7 +288,7 @@ const fn cyber_boss_death(tic: usize) -> End {
 /// body: all run whole; CYBFREE's Cyberdemon turns toward the freed Lost Soul
 /// it killed at its `T` row's tic (`A_CyberAttack`, p_enemy.c:971-974) and is
 /// refused there.
-const EXPECTED: [(&str, End); 46] = [
+const EXPECTED: [(&str, End); 53] = [
     ("SKULLPL", End::Whole),
     ("SKULLSHT", End::Whole),
     ("SKULLWAL", End::Whole),
@@ -313,16 +305,10 @@ const EXPECTED: [(&str, End); 46] = [
     ("CACOFLR", End::Whole),
     ("CYBATK", End::Whole),
     ("CYBRANGE", End::Whole),
-    ("BOSSE2M8", cyber_boss_death(132)),
-    ("BOSSE2M7", cyber_boss_death(132)),
-    (
-        "BARONM8",
-        End::Tic(
-            70,
-            SimError::MonsterPending(MonsterPending::BossDeath { episode: 2 }),
-        ),
-    ),
-    ("BOSSDEAD", cyber_boss_death(229)),
+    ("BOSSE2M8", End::Whole),
+    ("BOSSE2M7", End::Whole),
+    ("BARONM8", End::Whole),
+    ("BOSSDEAD", End::Whole),
     ("FLTSTEP", End::Whole),
     ("FLTLEDGE", End::Whole),
     ("FLTUP", End::Whole),
@@ -367,6 +353,13 @@ const EXPECTED: [(&str, End); 46] = [
         "CYBFREE",
         End::Tic(170, SimError::FreedReadOf(FreedReadKind::FaceTarget)),
     ),
+    ("BOSSLATE", End::Whole),
+    ("BOSSSOON", End::Whole),
+    ("BOSSTWO", End::Whole),
+    ("BOSSRET", End::Whole),
+    ("CYBE1M8", End::Whole),
+    ("BOSSE1M8", End::Whole),
+    ("BERFULL", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this

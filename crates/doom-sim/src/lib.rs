@@ -56,12 +56,11 @@ mod lines;
 pub use lines::{GameMode, TextureHeights, Wire30Stop};
 mod things;
 pub use things::Wire31Stop;
-mod episode2_monsters;
-mod floating;
-pub use episode2_monsters::MonsterPending;
 mod ceilings;
 mod episode2_floors;
+mod episode2_monsters;
 mod episode2_movers;
+mod floating;
 pub use ceilings::{Ceiling, CeilingKind};
 mod nightmare;
 pub use nightmare::{BT_SPECIAL, GameParameters, save_command, toggles_pause};
@@ -360,9 +359,6 @@ pub enum SimError {
     /// Wire 31: the original's result is undefined in C (ruling K6); no state is
     /// advanced.
     Wire31Stop(Wire31Stop),
-    /// Under the Episode 2 monster policy, the original would run something the
-    /// simulation does not build yet ([`MonsterPending`]); no state is advanced.
-    MonsterPending(MonsterPending),
     /// Under the Episode 2 monster policy, [`SimError::FreedRead`] with the
     /// reader that would read the freed mobj ([`FreedReadKind`]); no state is
     /// advanced.
@@ -414,11 +410,6 @@ impl From<Wire30Stop> for SimError {
 impl From<Wire31Stop> for SimError {
     fn from(e: Wire31Stop) -> Self {
         Self::Wire31Stop(e)
-    }
-}
-impl From<MonsterPending> for SimError {
-    fn from(e: MonsterPending) -> Self {
-        Self::MonsterPending(e)
     }
 }
 impl fmt::Display for SimError {

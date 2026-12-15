@@ -259,6 +259,21 @@ pub(crate) enum Fault {
     Cybdead,
     /// p_enemy.c:974 does not face the target in `A_CyberAttack`.
     Cybface,
+    /// p_inter.c:706 cancels an exit requested earlier in the tic when the
+    /// player dies.
+    Deathexit,
+    /// p_enemy.c:1641 names the Baron as episode 2's boss.
+    Bossmap,
+    /// p_enemy.c:1638 lets episode 2's rule run on any map.
+    Bossany,
+    /// p_enemy.c:1687 runs on with no live player.
+    Bossalive,
+    /// p_enemy.c:1627 reads the other episode's boss and map.
+    Bossswap,
+    /// p_enemy.c:1700 never finds another boss alive.
+    Bossnone,
+    /// p_enemy.c:1700 counts a boss with health above -10000 as alive.
+    Bosscorpse,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.

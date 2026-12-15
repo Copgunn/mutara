@@ -165,8 +165,8 @@ pub enum OriginalExecutionProfile {
     /// episode number taken by the constructor (`gameepisode`, read by
     /// `A_BossDeath`, p_enemy.c:1627, 1729) and the Episode 2 monsters
     /// (`has_episode2_monsters`): the Cacodemon, the Lost Soul and the
-    /// Cyberdemon, whose `A_BossDeath` is refused under every episode
-    /// ([`crate::MonsterPending`]). Captures are DSIM48, read by
+    /// Cyberdemon, with `A_BossDeath` under either episode's rule
+    /// (p_enemy.c:1627-1643, 1729-1755). Captures are DSIM48, read by
     /// `Diagnostic::decode_episode2_v3`.
     PlayerMonstersEpisode2V3,
 }
@@ -847,8 +847,8 @@ impl OriginalExecutionProfile {
     /// number in the simulation (`gameepisode`, read by `A_BossDeath`,
     /// p_enemy.c:1627, 1729), DSIM48 and the `PLAYER-MONSTERS-EPISODE2-3-v1`
     /// context, and the place of the Cacodemon, the Lost Soul and the Cyberdemon
-    /// with their missiles; [`crate::MonsterPending`] holds only the refusal of
-    /// `A_BossDeath` (p_enemy.c:1627-1643). A site that selects a schema tests this
+    /// with their missiles, and `A_BossDeath` under the episode's rule
+    /// (p_enemy.c:1627-1643, 1729-1755). A site that selects a schema tests this
     /// before [`Self::has_things`]. Every older policy keeps its monsters, schema
     /// and refusals byte for byte.
     pub(crate) const fn has_episode2_monsters(self) -> bool {

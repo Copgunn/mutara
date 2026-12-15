@@ -13,10 +13,9 @@
 //! p_enemy.c:1419-1442, and its charge, crate::skull) and the Cyberdemon
 //! (`A_Hoof`, `A_Metal` and `A_CyberAttack`, p_enemy.c:969-976, 1759-1769, with
 //! the player's `MT_ROCKET`; its radius of 40 is wider than `MAXRADIUS`,
-//! p_local.h:51, and the block searches that can miss it are followed). What is
-//! not built yet is refused with the state kept ([`MonsterPending`]):
-//! `A_BossDeath` under an episode other than 1, whose rule (p_enemy.c:1636-1643,
-//! 1755) is not built yet, and the Cyberdemon's under any episode.
+//! p_local.h:51, and the block searches that can miss it are followed), and
+//! `A_BossDeath` reads the episode (p_enemy.c:1627-1643, 1729-1755,
+//! crate::boss).
 
 use crate::Skill;
 use crate::episode1::Episode1Bounds;
@@ -24,19 +23,6 @@ use crate::identity::{OriginalActorType, OriginalState};
 
 /// The episodes the policy admits: `gameepisode` 1 or 2 (g_game.c:1448).
 pub(crate) const EPISODES: [u8; 2] = [1, 2];
-
-/// Something the original does under the Episode 2 monster policy that the
-/// simulation does not build yet; no state is advanced.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-#[non_exhaustive]
-pub enum MonsterPending {
-    /// `A_BossDeath` under an episode other than 1 (p_enemy.c:1636-1643, 1755),
-    /// or the Cyberdemon's under any episode (p_enemy.c:1627-1643).
-    BossDeath {
-        /// The run's `gameepisode`.
-        episode: u8,
-    },
-}
 
 /// The four actor types the DSIM48 reader admits beyond DSIM47's: the three
 /// monsters and the Cacodemon's missile (info.c:1472, 1576, 1654, 1940).
