@@ -22,7 +22,8 @@ NEW items: tools/reference/wire32_wad.py's (floating; the Cacodemon's bite from 
 target, read or not read; a crusher pressing a Cacodemon below its floor; A_HeadAttack's turn; a ball and the sky; the
 Lost Soul's split step, chainsaw, teleport, giblets and freed attacker; a slam inside P_ThingHeightClip, at a step with
 a W1 line; a monster in its spawn state reading a freed target; a slam that wakes its victim into a chase step, in a
-move and in a clip; its inputs' digests in tests/reference/wire32_inputs.txt).
+move and in a clip; a sleeping monster woken by the player's damage outside its own turn into a chase step across a
+W1 line; its inputs' digests in tests/reference/wire32_inputs.txt).
 Each runs in the strict, overflow and address builds (each with wire 30's observer; the address runs with
 ASAN_OPTIONS=detect_leaks=0, leak detection disabled), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS (place w32), each of which must differ from the genuine run at some
 capture, else the tool fails; SIGNAL_VARIANTS must instead die by a signal after writing an unchanged prefix of the
@@ -144,7 +145,7 @@ NEW_VARIANTS = {
                      '{ int f = thing->flags; thing->flags &= ~MF_SKULLFLY; P_CheckPosition (thing, thing->x, thing->y); '
                      'thing->flags = f; }', ['SOULCLIP'],
                      'P_ThingHeightClip checks the position with MF_SKULLFLY masked, so it never slams'),
-    'platkeep': G.v('p_spec.c', 582, 'line->special = 0;', ';', ['SOULNEST'],
+    'platkeep': G.v('p_spec.c', 582, 'line->special = 0;', ';', ['SOULNEST', 'WAKEHIT', 'WAKEROCK'],
                     'P_CrossSpecialLine does not clear the W1 plat line 10'),
     'clipheights': ({'p_map.c': [G.at('p_map.c', 536,
                                       '    P_CheckPosition (thing, thing->x, thing->y);\t\n'

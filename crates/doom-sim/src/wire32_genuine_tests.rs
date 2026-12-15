@@ -277,8 +277,12 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// pain and its `A_Chase` reads the soul at its `T` row's tic (p_enemy.c:704-705)
 /// and is refused there; SOULWAKE's and SOULWCLP's slams, which wake a Demon
 /// into a chase step so that the epilogue stops the Demon and the soul keeps its
-/// charge, in a move and in a crusher's clip, run whole.
-const EXPECTED: [(&str, End); 39] = [
+/// charge, in a move and in a crusher's clip, run whole; WAKEHIT's and
+/// WAKEROCK's Barons, woken in their spawn state by the pistol in the players
+/// phase and by a rocket in its turn, cross a W1 plat line in their chase step
+/// (p_inter.c:912-914), which reads 0 from then on (p_spec.c:579-583), and run
+/// whole.
+const EXPECTED: [(&str, End); 41] = [
     ("SKULLPL", End::Whole),
     ("SKULLSHT", End::Whole),
     ("SKULLWAL", End::Whole),
@@ -339,6 +343,8 @@ const EXPECTED: [(&str, End); 39] = [
     ),
     ("SOULWAKE", End::Whole),
     ("SOULWCLP", End::Whole),
+    ("WAKEHIT", End::Whole),
+    ("WAKEROCK", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -430,7 +436,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 14833);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 15549);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -498,6 +504,8 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "nolook",
             "nulltgt",
             "pickup",
+            "platkeep",
+            "platkeep",
             "platkeep",
             "press",
             "sawthrust",

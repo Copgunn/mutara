@@ -35,6 +35,11 @@ victim into a chase step, so that PIT_CheckThing's epilogue acts on the victim, 
 left (p_map.c:47, 279-284, 388), and the soul keeps its charge; in a moving sector's clip, the clip also stores the
 victim's last check's heights as the soul's (p_map.c:536-539).
 
+The group w32i (WAKEHIT, WAKEROCK): a sleeping Baron woken by the player's damage outside its own turn, by the pistol in
+the players phase and by a rocket in the rocket's turn: in its spawn state the wake runs its see state's A_Chase at once
+(p_inter.c:912-914), whose step crosses a W1 plat line (10), cleared at once (p_spec.c:579-583), so the line reads 0 when
+the Baron crosses back.
+
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
 committed: `files()` returns them, wire32_goldens.py writes them beside e2_wad.py's into its work directory, and
@@ -487,6 +492,33 @@ def soul_wake_clip():
     return p
 
 
+def wake_line(launcher=False):
+    """WAKEHIT and WAKEROCK: halls A, B, C, D west to east; a W1 plat line (10, tag 1) between C and D at x 64, the lift
+    north of D; a sleeping Baron (painchance 50) in C 4 units west of the line, facing east, away from the player at the
+    west end of A. Two ML_SOUNDBLOCK lines (A|B, B|C) keep the weapon's P_NoiseAlert out of C and D (p_enemy.c:141-147),
+    and REJECT hides C, D and the lift from A and B, so the Baron never sees the player: A_Chase's P_CheckMeleeRange and
+    P_CheckMissileRange fail without a draw (p_enemy.c:188, 201; p_sight.c:320), and P_NewChaseDir, the turnaround (west)
+    refused, tries the Baron's old movedir, east, zeroed by P_SpawnMobj (p_enemy.c:378-379, 416-418, 441-444; p_mobj.c:491). A hit in
+    the Baron's first stand frame (S_BOSS_STND, its spawn state) wakes it. With `launcher` a rocket launcher lies in the
+    player's path."""
+    p = WAD.Room('wakeline', wall='M5WALLA')
+    a = WAD.hall(p, 'A', -512, -320)
+    b = WAD.hall(p, 'B', -320, -192)
+    c = WAD.hall(p, 'C', -192, 64)
+    d = WAD.hall(p, 'D', 64, 512)
+    lift = WAD.hall(p, 'LIFT', 128, 256, 128, 192, floor=64, ceil=192, tag=1, fpic='M5FLAT3')
+    p.style(a, b, flags=WAD.ML_SOUNDBLOCK)
+    p.style(b, c, flags=WAD.ML_SOUNDBLOCK)
+    p.special(c, d, (64, 0), 10, 1)
+    for s in (c, d, lift):
+        for q in (a, b): p.hide(s, q)
+    p.thing(-480, 0, WAD.E, WAD.PLAYER)
+    if launcher:
+        p.thing(-456, 0, WAD.E, LAUNCHER)
+    p.thing(60, 0, WAD.E, WAD.BARON)
+    return p
+
+
 ROOMS = {
     'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
             'E2M6': bite_high},
@@ -497,6 +529,7 @@ ROOMS = {
     'w32f': {'E2M1': soul_nest},
     'w32g': {'E2M1': chase_freed},
     'w32h': {'E2M1': soul_wake, 'E2M2': soul_wake_clip},
+    'w32i': {'E2M1': wake_line, 'E2M2': lambda: wake_line(launcher=True)},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -566,6 +599,12 @@ ITEMS = {
                          'a crusher\'s clip slams a sleeping Demon under a charging Lost Soul and wakes it into a chase '
                          'step: the epilogue stops the Demon, the soul keeps its charge and takes the Demon\'s heights; '
                          'fastparm; registered', fast=1),
+    'WAKEHIT': WAD.item('w32i', 1, ['idle 30', 'cmd 1 0 0 0 ATTACK', 'idle 420'],
+                        'a sleeping Baron shot by the pistol in its spawn state wakes in the players phase; its chase step '
+                        'crosses a W1 plat line, which reads 0 when it crosses back; registered'),
+    'WAKEROCK': WAD.item('w32i', 2, ['cmd 2 25 0 0 0', 'idle 60', 'cmd 1 0 0 0 ATTACK', 'idle 200'],
+                         'a sleeping Baron hit by a rocket in its spawn state wakes in the rocket\'s turn; its chase step '
+                         'crosses a W1 plat line, cleared at once; registered'),
 }
 
 
