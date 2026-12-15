@@ -561,3 +561,72 @@ fn the_dsim48_reader_refuses_mf_float_outside_the_two_floaters() {
     let floating = with(&f, &path, (flags | 0x4000).to_le_bytes().to_vec());
     assert_eq!(read48(&floating), Err(DiagnosticError::Identity));
 }
+
+/// The DSIM48 reader admits a target handle the store issued, live or freed
+/// since (a Lost Soul's `P_RemoveMobj` leaves its handle in the targets that
+/// held it, p_mobj.c:545-569, p_tick.c:107-113), and refuses one that never
+/// named a thing: a slot past the store's, a generation past the slot's, or a
+/// vacant slot's own generation, which the store has not issued. Rust-only:
+/// one of two zombiemen placed in the plats room is removed and freed, and the
+/// other's target set to each handle.
+#[test]
+fn the_dsim48_reader_admits_freed_target_handles_and_refuses_unissued_ones() {
+    let (s, _) = level(Some(2), &[[64, 0, 0, 3004, 7], [128, 0, 0, 3004, 7]]);
+    let mut s = s.expect("loads");
+    let zombie = OriginalActorType::MT_POSSESSED.ordinal().to_le_bytes();
+    let slots = |s: &Simulation| -> Vec<String> {
+        fields(s)
+            .into_iter()
+            .filter(|(p, v)| p.ends_with(".type") && v[..] == zombie)
+            .map(|(p, _)| p.strip_suffix(".type").unwrap().to_owned())
+            .collect()
+    };
+    let slot_of = |prefix: &str| -> u32 {
+        prefix
+            .strip_prefix("actor.")
+            .and_then(|r| r.split('.').next())
+            .and_then(|n| n.parse().ok())
+            .expect("an actor slot")
+    };
+    let placed = slots(&s);
+    let [gone, kept] = <[String; 2]>::try_from(placed[placed.len() - 2..].to_vec())
+        .expect("the two zombiemen placed");
+    let freed = ActorId::from_parts(slot_of(&gone), 1);
+    s.mark_remove(freed).expect("removed");
+    s.advance([TicCommand::default(); 4]).expect("a tic");
+    let f = fields(&s);
+    let read = |name: &str| -> Vec<u8> { f.iter().find(|(p, _)| p == name).expect(name).1.clone() };
+    let slot = freed.slot();
+    assert_eq!(read(&format!("actor.{slot}.occupied")), [0]);
+    assert_eq!(
+        read(&format!("actor.{slot}.generation")),
+        2_u64.to_le_bytes()
+    );
+    let count = u32::try_from(u64::from_le_bytes(
+        read("store.slot_count")[..].try_into().unwrap(),
+    ))
+    .unwrap();
+    let target = format!("{kept}.target");
+    let handle = |slot: u32, generation: u64| {
+        let mut b = vec![1];
+        b.extend(slot.to_le_bytes());
+        b.extend(generation.to_le_bytes());
+        with(&f, &target, b)
+    };
+    let live = ActorId::from_parts(slot_of(&kept), 1);
+    assert_eq!(read48(&f), Ok(48));
+    assert_eq!(read48(&handle(slot, 1)), Ok(48), "the freed thing");
+    assert_eq!(read48(&handle(live.slot(), 1)), Ok(48), "a live thing");
+    for (slot, generation, what) in [
+        (slot, 2, "the vacant slot's own generation"),
+        (slot, 3, "past the slot's generation"),
+        (live.slot(), 2, "past a live slot's generation"),
+        (count, 1, "past the store's slots"),
+    ] {
+        assert_eq!(
+            read48(&handle(slot, generation)),
+            Err(DiagnosticError::Identity),
+            "{what}"
+        );
+    }
+}
