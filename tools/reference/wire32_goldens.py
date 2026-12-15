@@ -21,8 +21,8 @@ looked for in every item and is fatal in one PINS does not name it for.
 NEW items: tools/reference/wire32_wad.py's (floating; the Cacodemon's bite from above; a floater keeping a freed
 target, read or not read; a crusher pressing a Cacodemon below its floor; A_HeadAttack's turn; a ball and the sky; the
 Lost Soul's split step, chainsaw, teleport, giblets and freed attacker; a slam inside P_ThingHeightClip, at a step with
-a W1 line; its inputs'
-digests in tests/reference/wire32_inputs.txt).
+a W1 line; a monster in its spawn state reading a freed target; a slam that wakes its victim into a chase step, in a
+move and in a clip; its inputs' digests in tests/reference/wire32_inputs.txt).
 Each runs in the strict, overflow and address builds (each with wire 30's observer; the address runs with
 ASAN_OPTIONS=detect_leaks=0, leak detection disabled), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS (place w32), each of which must differ from the genuine run at some
 capture, else the tool fails; SIGNAL_VARIANTS must instead die by a signal after writing an unchanged prefix of the
@@ -163,6 +163,15 @@ NEW_VARIANTS = {
                                       '\t    return false;\n    } }\n    return true;\n', 3)]},
                  ['SOULNEST'], 'p_maputl.c:529-534: P_BlockThingsIterator reads each bnext before the call, so the list '
                  'of a thing relinked by the call goes on from its old place'),
+    'slamself': G.v('p_map.c', 279, 'P_DamageMobj (thing, tmthing, tmthing, damage);',
+                    '{ mobj_t* fly = tmthing; P_DamageMobj (thing, fly, fly, damage); tmthing = fly; }',
+                    ['SOULWAKE', 'SOULWCLP'], 'PIT_CheckThing\'s epilogue (281-284) acts on the charging mover, not on the '
+                    'global tmthing a P_CheckPosition inside the damage left'),
+    'clipother': G.v('p_map.c', 536, 'P_CheckPosition (thing, thing->x, thing->y);',
+                     'P_CheckPosition (thing, thing->x, thing->y); if (tmthing != thing) { tmfloorz = '
+                     'thing->subsector->sector->floorheight; tmceilingz = thing->subsector->sector->ceilingheight; }',
+                     ['SOULWCLP'], 'P_ThingHeightClip stores the heights of the thing\'s own sector when the last '
+                     'P_CheckPosition was another thing\'s'),
 }
 # Variants of the NEW items that make the genuine engine die by a signal (a read the C does not define): each must
 # produce, before it dies, the captures of the genuine run up to the one it does not reach, which its V row names

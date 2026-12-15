@@ -275,8 +275,10 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// and FLTRISE among them, run whole; CHASEFRE's Baron, in its spawn state with
 /// the freed Lost Soul as its target, enters its see state after a crusher's
 /// pain and its `A_Chase` reads the soul at its `T` row's tic (p_enemy.c:704-705)
-/// and is refused there.
-const EXPECTED: [(&str, End); 37] = [
+/// and is refused there; SOULWAKE's and SOULWCLP's slams, which wake a Demon
+/// into a chase step so that the epilogue stops the Demon and the soul keeps its
+/// charge, in a move and in a crusher's clip, run whole.
+const EXPECTED: [(&str, End); 39] = [
     ("SKULLPL", End::Whole),
     ("SKULLSHT", End::Whole),
     ("SKULLWAL", End::Whole),
@@ -335,6 +337,8 @@ const EXPECTED: [(&str, End); 37] = [
         "CHASEFRE",
         End::Tic(168, SimError::FreedReadOf(FreedReadKind::ChaseTarget)),
     ),
+    ("SOULWAKE", End::Whole),
+    ("SOULWCLP", End::Whole),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this
@@ -406,10 +410,10 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order on
-/// episode 2, a digest per run capture, the 52 `V` rows (each capture variant
+/// episode 2, a digest per run capture, the 55 `V` rows (each capture variant
 /// first differing at its e2 capture with a digest unlike the golden's there,
 /// `e1text`, the finale's text, f_finale.c, equal at every capture, the
-/// thirty variants of the items of `wire32_wad.py`, place `w32`, each
+/// thirty-three variants of the items of `wire32_wad.py`, place `w32`, each
 /// differing at some capture, and one, place `w32signal`, that dies by
 /// `SIGSEGV` before a capture),
 /// and four `T` rows: SKULLFRE's first read of a freed mobj at session tic
@@ -426,7 +430,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 14547);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 14833);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -468,6 +472,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "ceilfloat",
             "clipcheck",
             "clipheights",
+            "clipother",
             "cybcap",
             "deathturn",
             "dropfloat",
@@ -498,6 +503,8 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "sawthrust",
             "shotfly",
             "slamdmg",
+            "slamself",
+            "slamself",
             "soulgrav",
             "soulnull",
             "soulswp",

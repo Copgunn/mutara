@@ -30,7 +30,10 @@ The group w32e (SOULCLIP): a slam inside a moving sector's P_ThingHeightClip (p_
 started its charge over a stimpack. The group w32f (SOULNEST): the same against a step, where the clip stores a failed
 nested attempt's heights, a nested move relinks the soul into another block during P_ChangeSector, and crosses a W1
 line. The group w32g (CHASEFRE): A_Chase reads a freed target (p_enemy.c:704-705), a Baron in its spawn state having
-kept a Lost Soul it killed, after a crusher's pain.
+kept a Lost Soul it killed, after a crusher's pain. The group w32h (SOULWAKE, SOULWCLP): a slam whose damage wakes the
+victim into a chase step, so that PIT_CheckThing's epilogue acts on the victim, the global tmthing its P_CheckPosition
+left (p_map.c:47, 279-284, 388), and the soul keeps its charge; in a moving sector's clip, the clip also stores the
+victim's last check's heights as the soul's (p_map.c:536-539).
 
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
@@ -441,6 +444,49 @@ def chase_freed():
     return p
 
 
+def soul_wake():
+    """SOULWAKE: a Lost Soul at the west end of a hall, the player at the east end, and between them a sleeping Demon 40
+    units north of the soul's line, facing west, away from the player. The soul's charge east is blocked by the Demon's
+    box (blockdist 46, p_map.c:257-264) while their centres are more than 46 apart on x; the slam's damage misses its
+    pain draw (p_inter.c:894-899) and, the Demon being in its spawn state, sends it to its see state (p_inter.c:904-914),
+    whose A_Chase finds the soul outside P_CheckMeleeRange's 60 (p_enemy.c:173-191) and moves through P_NewChaseDir
+    (p_enemy.c:764-767): that P_CheckPosition makes the Demon tmthing (p_map.c:388), so PIT_CheckThing's epilogue zeroes
+    the Demon's momenta, wiping the slam's thrust, and puts it back in its spawn state, whose A_Look resets its threshold
+    (p_map.c:279-284, p_enemy.c:608); the soul keeps MF_SKULLFLY and its momz, its momx zeroed by the failed move
+    (p_mobj.c:189-190), and its charge ends at its next turn (p_mobj.c:122-131). A later slam whose pain draw hits is the
+    ordinary epilogue on the soul. No first attack state of a monster spawns a missile (A_FaceTarget, info.c:621, 640,
+    673, 725), so a woken victim's chase step never makes a missile tmthing."""
+    p = WAD.Room('soulwake', wall='M5WALLA')
+    WAD.hall(p, 'HALL', -64, 768, -128, 128, ceil=160)
+    p.thing(420, 0, WAD.WE, WAD.PLAYER)
+    p.thing(300, 40, WAD.WE, WAD.DEMON)
+    p.thing(0, 0, WAD.E, WAD.SKULL)
+    return p
+
+
+def soul_wake_clip():
+    """SOULWCLP: a Lost Soul in a corner sector 48 square at floor 0 under a slow crusher 1,024 high (WR 73, tag 1, crossed
+    by the player at once), boxed in by the two walls and a sleeping Demon whose box overlaps its own (placed so; floor 16
+    around the corner), facing away from the player; fastparm, so A_Chase's movecount does not hold back the charge
+    (p_enemy.c:738-742). The soul's A_SkullAttack sets MF_SKULLFLY (p_enemy.c:1429) and the crusher's thinker, later that
+    tic, clips it: P_ThingHeightClip's P_CheckPosition at its own position slams the Demon (p_map.c:536, 274-287), whose
+    missed pain draw sends it to its see state and a chase step east (p_inter.c:894-914, p_enemy.c:764-767). The epilogue
+    acts on the Demon (tmthing, p_map.c:279-284); the soul keeps MF_SKULLFLY and its charge momenta, and the clip stores
+    the Demon's last check's tmfloorz and tmceilingz as the soul's (p_map.c:538-539): floorz 16, and the soul, on its
+    floor, rises to it (p_map.c:543-546). One stimpack far east sets the random index."""
+    p = WAD.Room('soulwclp', wall='M5WALLA')
+    WAD.hall(p, 'CORNER', 0, 48, 0, 48, ceil=1024, tag=1, fpic='M5FLAT3')
+    p.sector('R', [(48, 0, 320, 48), (0, 48, 320, 320)], floor=16, ceil=1024, light=192, fpic='M5FLAT1', cpic='M5FLAT2')
+    a = WAD.hall(p, 'P1', 320, 448, 0, 320, floor=16, ceil=1024)
+    b = WAD.hall(p, 'P2', 448, 576, 0, 320, floor=16, ceil=1024)
+    p.special(a, b, (448, 160), 73, 1)
+    p.thing(456, 200, WAD.WE, WAD.PLAYER)
+    p.thing(56, 56, 225, WAD.DEMON)
+    p.thing(16, 16, 45, WAD.SKULL)
+    p.thing(560, 300, WAD.WE, WAD.STIM)
+    return p
+
+
 ROOMS = {
     'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
             'E2M6': bite_high},
@@ -450,6 +496,7 @@ ROOMS = {
     'w32e': {'E2M1': soul_clip},
     'w32f': {'E2M1': soul_nest},
     'w32g': {'E2M1': chase_freed},
+    'w32h': {'E2M1': soul_wake, 'E2M2': soul_wake_clip},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -512,6 +559,13 @@ ITEMS = {
     'CHASEFRE': WAD.item('w32g', 1, ['idle 75', 'cmd 16 50 0 0 0', 'cmd 16 0 -40 0 0', 'idle 150'],
                          'a Baron in its spawn state keeps a Lost Soul it killed as its target; the soul is freed; a '
                          'crusher\'s pain sends the Baron to A_Chase, which reads the freed soul; registered'),
+    'SOULWAKE': WAD.item('w32h', 1, ['idle 160'],
+                         'a Lost Soul\'s slam wakes a sleeping Demon into a chase step: the epilogue stops the Demon and '
+                         'the soul keeps its charge; registered'),
+    'SOULWCLP': WAD.item('w32h', 2, ['cmd 4 25 0 0 0', 'idle 120'],
+                         'a crusher\'s clip slams a sleeping Demon under a charging Lost Soul and wakes it into a chase '
+                         'step: the epilogue stops the Demon, the soul keeps its charge and takes the Demon\'s heights; '
+                         'fastparm; registered', fast=1),
 }
 
 
