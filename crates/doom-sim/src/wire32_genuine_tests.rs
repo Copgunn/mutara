@@ -438,15 +438,15 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order on
-/// episode 2, a digest per run capture, the 55 `V` rows (each capture variant
+/// episode 2, a digest per run capture, the 63 `V` rows (each capture variant
 /// first differing at its e2 capture with a digest unlike the golden's there,
 /// `e1text`, the finale's text, f_finale.c, equal at every capture, the
-/// thirty-three variants of the items of `wire32_wad.py`, place `w32`, each
+/// forty-one variants of the items of `wire32_wad.py`, place `w32`, each
 /// differing at some capture, and one, place `w32signal`, that dies by
 /// `SIGSEGV` before a capture),
-/// and four `T` rows: SKULLFRE's first read of a freed mobj at session tic
-/// 678, FLTFREE's at session tic 1153, SOULATK's at session tic 1025 and
-/// CHASEFRE's at session tic 168.
+/// and five `T` rows: SKULLFRE's first read of a freed mobj at session tic
+/// 678, FLTFREE's at session tic 1153, SOULATK's at session tic 1025,
+/// CHASEFRE's at session tic 168 and CYBFREE's at session tic 170.
 #[test]
 fn the_wire_32_golden_lists_the_items_and_the_variants() {
     let (items, variants, pins) = golden();
@@ -458,7 +458,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 15549);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 16210);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -502,6 +502,9 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "clipheights",
             "clipother",
             "cybcap",
+            "cybdead",
+            "cybdead",
+            "cybface",
             "deathturn",
             "dropfloat",
             "e1text",
@@ -522,6 +525,9 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "infset",
             "iterkeep",
             "killfloat",
+            "maxrad",
+            "maxrad",
+            "maxrad",
             "nolook",
             "nolook",
             "nulltgt",
@@ -552,7 +558,8 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             ("SKULLFRE".to_owned(), 678, "stale_blast".to_owned()),
             ("FLTFREE".to_owned(), 1153, "float_freed".to_owned()),
             ("SOULATK".to_owned(), 1025, "attacker_freed".to_owned()),
-            ("CHASEFRE".to_owned(), 168, "chase_freed".to_owned())
+            ("CHASEFRE".to_owned(), 168, "chase_freed".to_owned()),
+            ("CYBFREE".to_owned(), 170, "face_freed".to_owned())
         ]
     );
 }
@@ -968,4 +975,65 @@ fn the_wake_clear_faults_are_caught_at_their_variants_captures() {
         (Fault::Platkeep, "platkeep", "WAKEHIT"),
         (Fault::Platkeep, "platkeep", "WAKEROCK"),
     ]);
+}
+
+/// The planted faults of the Cyberdemon: `MAXRADIUS` 40 (p_local.h:51, the
+/// port's thing search and sector block boxes) on CYBEDGE, CYBBOX and
+/// CYBSTOMP, where the player walks into its box, a floor rises under its edge
+/// unclipped and a teleport lands in its box without a telefrag;
+/// `A_CyberAttack` without its `A_FaceTarget` (p_enemy.c:974) and returning
+/// for a dead target (971) on CYBVOLL; and the Phase 1 variants of CYBATK and
+/// CYBRANGE, the Cyberdemon hurt by the blast (p_map.c:1175-1176) and its
+/// missile distance capped at 100 (p_enemy.c:249-250). Each is caught at its
+/// variant's capture, every capture read by the DSIM48 reader, and the item
+/// then runs whole. On CYBFREE `cybdead` is caught where the volley stops at
+/// the dying Lost Soul, and the run is then refused at the `T` row's tic, where
+/// `A_CyberAttack` reads the freed soul before any test of its health.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_cyberdemon_faults_are_caught_at_their_variants_captures() {
+    use crate::floating::{Fault, with_fault};
+    faults_caught(&[
+        (Fault::Maxradius, "maxrad", "CYBEDGE"),
+        (Fault::Maxradius, "maxrad", "CYBBOX"),
+        (Fault::Maxradius, "maxrad", "CYBSTOMP"),
+        (Fault::Cybface, "cybface", "CYBVOLL"),
+        (Fault::Cybdead, "cybdead", "CYBVOLL"),
+        (Fault::Immune, "immune", "CYBATK"),
+        (Fault::Cybcap, "cybcap", "CYBRANGE"),
+    ]);
+    let (k, end) = caught_with("cybdead", "CYBFREE", |it| {
+        with_fault(Fault::Cybdead, || play(it))
+    });
+    assert_eq!(k, 147);
+    assert_eq!(
+        end,
+        End::Tic(170, SimError::FreedReadOf(FreedReadKind::FaceTarget))
+    );
+}
+
+/// CYBFREE's end in [`EXPECTED`] is the refusal at its `T` row's tic, the
+/// first in which its Cyberdemon, the Lost Soul it killed freed, ends a state
+/// whose next state's `A_CyberAttack` tests only the pointer and turns toward
+/// it (p_enemy.c:971-974, reading the target at 789-792), computed from the
+/// genuine engine's dumps; the equality test proves every capture before it
+/// equal, so the volley held the freed target through the tics before
+/// without a refusal.
+#[test]
+fn the_cyberdemons_face_refusal_is_at_its_t_row() {
+    let (_, _, pins) = golden();
+    let (_, tic, fact) = pins
+        .iter()
+        .find(|p| p.0 == "CYBFREE")
+        .expect("CYBFREE's T row");
+    assert_eq!(fact, "face_freed");
+    let end = &EXPECTED
+        .iter()
+        .find(|e| e.0 == "CYBFREE")
+        .expect("CYBFREE")
+        .1;
+    assert!(
+        matches!(end, End::Tic(t, SimError::FreedReadOf(FreedReadKind::FaceTarget)) if t == tic),
+        "{end:?}"
+    );
 }

@@ -226,6 +226,70 @@ fn the_three_monsters_load_under_the_monster_policy() {
     );
 }
 
+/// The Cyberdemon alone is admitted wider than `MAXRADIUS` (32, p_local.h:51):
+/// its radius of 40 (info.c:1671) passes the type admission of the monster
+/// policy's registry and 41 is refused (`ActorError::Dimensions`); the
+/// Cacodemon made 40 wide is refused, as is every type above 32. Below the
+/// public API: no loaded map can carry an altered type.
+#[test]
+fn only_the_cyberdemon_is_admitted_wider_than_maxradius() {
+    use crate::original_registry::{OriginalExecutionProfile as P, OriginalExecutionRegistry as R};
+    let own = R::new(P::PlayerMonstersEpisode2V3).expect("the monster policy's package");
+    let genuine = own.registry();
+    let sim = level(Some(2), &[]).0.expect("loads");
+    let sectors = sim.dimension_sectors();
+    let wide = |t: OriginalActorType, units: i32| {
+        let ty = ActorTypeId(t.ordinal());
+        let mut types = genuine.types().to_vec();
+        types[usize::from(ty.0)].properties[16] = units << 16;
+        ActorRegistry::new(genuine.states().to_vec(), types)
+            .expect("builds")
+            .validate_type_original(ty, sectors)
+    };
+    let cyborg = ActorTypeId(OriginalActorType::MT_CYBORG.ordinal());
+    assert_eq!(genuine.validate_type_original(cyborg, sectors), Ok(()));
+    assert_eq!(wide(OriginalActorType::MT_CYBORG, 40), Ok(()));
+    assert_eq!(
+        wide(OriginalActorType::MT_CYBORG, 41),
+        Err(ActorError::Dimensions)
+    );
+    assert_eq!(wide(OriginalActorType::MT_HEAD, 32), Ok(()));
+    assert_eq!(
+        wide(OriginalActorType::MT_HEAD, 40),
+        Err(ActorError::Dimensions)
+    );
+}
+
+/// The Cyberdemon's `A_BossDeath` (info.c:836) is refused under episode 1 as
+/// under 2 (`MonsterPending::BossDeath`), the state of the tic before kept:
+/// episode 1 returns at `gamemap != 8` or the type test (p_enemy.c:1629-1635),
+/// and the other episodes' rules (1636-1643) are not built.
+#[test]
+fn the_cyberdemons_boss_death_is_refused_under_every_episode() {
+    for episode in [1, 2] {
+        let mut s = level(Some(episode), &[[64, 0, 0, 16, 7]]).0.expect("loads");
+        let id = s
+            .actors
+            .order()
+            .find(|id| {
+                s.actor(*id)
+                    .and_then(|a| a.life)
+                    .is_some_and(|l| l.actor_type.0 == OriginalActorType::MT_CYBORG.ordinal())
+            })
+            .expect("the Cyberdemon");
+        let before = s.snapshot();
+        let refused = s.checked_demon_operation(|host| crate::boss::boss_death(host, id));
+        assert_eq!(
+            refused,
+            Err(SimError::MonsterPending(MonsterPending::BossDeath {
+                episode
+            })),
+            "{episode}"
+        );
+        assert_eq!(s.snapshot(), before, "{episode}");
+    }
+}
+
 /// The DSIM48 reader's `level.episode`: present, one byte, 1 or 2.
 #[test]
 fn the_dsim48_reader_holds_the_episode() {
