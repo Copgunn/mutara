@@ -43,9 +43,9 @@ original updates its row in the register (this index and the pages under
 
 ## Totals
 
-Updated on 2026-12-15 (America/Los_Angeles; certificate audit 1 added one row, M6b phase 1 ten, M6b phase 2 seven, M7a phase 1 forty-four, wire 30 seven, wire 31 ten and wire 32 seven, below).
+Updated on 2026-12-15 (America/Los_Angeles; certificate audit 1 added one row, M6b phase 1 ten, M6b phase 2 seven, M7a phase 1 forty-four, wire 30 seven, wire 31 ten and wire 32 eight, below).
 
-- **Rows: 594**, of which 585 are on the 54 C-file pages and 9 are on the [64-bit build only](quirks/64-bit-only.md) page.
+- **Rows: 595**, of which 586 are on the 54 C-file pages and 9 are on the [64-bit build only](quirks/64-bit-only.md) page.
 - How the number came about: the sweep wrote 890 raw entries; the merge made 443 rows; the first assembly (commit 2c2ee84) joined 23 pairs into 420 rows; the revision after the independent review and the owner's rulings joined 10 more (listed below), split 10 of the 11 mixed-status rows into 23 rows by status (one row per status; the 11th, Q-p_setup-536, became a row of the 64-bit page), moved 3 rows to the 64-bit page and added 6 rows there: 420 - 10 + 13 + 6 = 429. The later 2026-11-22 splits and additions raised it to 474, the M6a pull request to 486, M6a part 2 to 489 and then, by splitting seven rows by status, to 496, and wire 27 to 500 (below).
 - Added on 2026-11-22 (America/Los_Angeles) at the owner's ruling: one row, Q-g_game-779 (the stale `attacker` pointer across a level exit; status not reproduced (declared)), one more row on the C-file pages (included in the counts here).
 - Added on 2026-11-22 (America/Los_Angeles) by the M6a pull request (#65, the "U8" quirk list of the playable level chain): 11 new rows on the C-file pages (Q-g_game-611, Q-g_game-779-2, Q-g_game-1033, Q-g_game-1039, Q-wi_stuff-749, Q-wi_stuff-1338, Q-wi_stuff-1413, Q-p_pspr-145, Q-s_sound-209, Q-p_user-227 and Q-f_finale-207, which opens the f_finale.c page) and one row split by status (Q-g_game-472, below): 12 more rows, 474 + 12 = 486. Four existing rows changed status because the session now runs what they describe: Q-wi_stuff-588, Q-wi_stuff-1482 and Q-g_game-660 (from not yet ported to reproduced) and, by the split, Q-g_game-472 (reproduced in the session, still refused in the single-level configurations). The carried status-bar face of the session (U8's extra item 13) is already covered by Q-st_stuff-384a and Q-st_stuff-384b, whose statuses were not re-examined here. The twelve U8 quirks, each with its status, are listed in [COMPATIBILITY](COMPATIBILITY.md#episode-1-as-one-session-m6a).
@@ -74,24 +74,25 @@ Updated on 2026-12-15 (America/Los_Angeles; certificate audit 1 added one row, M
 - Added on 2026-12-15 (America/Los_Angeles) by wire 32 (the wake items; draft PR #103): 1 new row, Q-p_switch-212 (a line the player used or shot is spent at once, so a monster the player's shot wakes later in the same players phase finds no special on it; reproduced under wire 32 by Rust-only tests, read, not run, decision Y17; wires 30 and 31 keep it, a known gap): 583 + 1 = 584 on the C-file pages, 592 + 1 = 593 in all. Updated with no status change: Q-p_spec-582 now also covers a monster woken outside its own turn, by the player's shot or a rocket's blast, whose first chase step crosses the W1 10 (run: WAKEHIT and WAKEROCK equal the genuine engine under wire 32; wires 30 and 31 keep the line, a known gap in [compatibility](COMPATIBILITY.md#silent-divergence-in-wires-30-and-31-a-line-crossed-or-cleared-outside-a-monsters-own-turn)). Status counts, recounted from the rows: reproduced 359 + 1 = 360, the others unchanged.
 - Added on 2026-12-15 (America/Los_Angeles) by wire 32 step 5 (the Cyberdemon; draft PR #103): 1 new row, Q-p_enemy-971 (`A_CyberAttack` tests only the pointer, so a volley's later rockets go at a target the first killed; reproduced: CYBVOLL equals the genuine engine and the planted `cybdead` is caught): 584 + 1 = 585 on the C-file pages, 593 + 1 = 594 in all. Status changed: Q-p_map-420 (`MAXRADIUS` smaller than the Cyberdemon's radius) from not yet ported to reproduced (CYBEDGE, CYBBOX and CYBSTOMP equal the genuine engine; the planted `maxrad` is caught). Updated with no status change: Q-info-736b names `A_CyberAttack`'s read of a freed target (CYBFREE at 170, `FaceTarget`). Status counts, recounted from the rows: reproduced 360 + 2 = 362, not yet ported 58 - 1 = 57, the others unchanged.
 - Updated on 2026-12-15 (America/Los_Angeles) by wire 32 step 6 (`A_BossDeath` by episode; draft PR #103), no row added and no status changed: Q-p_enemy-1682 (the E2M8 form, items BOSSDEAD, BOSSSOON and BOSSLATE: a player killed in the boss's last tic stops the exit only when killed before the boss's turn), Q-p_enemy-1692 (the E2M8 form, item BOSSTWO) and Q-g_game-1033a (E2M8's exit in the simulation; its victory is the session's).
+- Added on 2026-12-15 (America/Los_Angeles) by wire 32 step 7 (a berserk pack at full health; draft PR #103): 1 new row, Q-p_inter-321 (`P_GivePower` ignores `P_GiveBody`'s result, so berserk is taken at full health with no health and resets the strength counter; reproduced: BERFULL equals the genuine engine under policies 31 and 32, and the planted `bergive`, `berstr` and `berclamp` are caught): 585 + 1 = 586 on the C-file pages, 594 + 1 = 595 in all. This is the row wire 31's entry above left out for want of a genuine item. Status counts, recounted from the rows: reproduced 362 + 1 = 363, the others unchanged.
 - Corrected on 2026-11-25 (America/Los_Angeles) by the M6a part 2 closeout, with no row added or removed: the status table below said 287 reproduced and 50 not yet ported where the rows give 288 and 49. The row is Q-i_video-641a: commit `77a0b6b9` (2026-11-24) changed its status from not yet ported to reproduced (the fresh-segment case) and left the table as it was, and the follow-up's Q-f_finale-274b then raised the stale 49 to 50. The rows were right and the index wrong. The total under the per-file table said 491 where its lines sum to 493 (the follow-up's two f_finale.c rows had not been added to it). The nine rows that still called pull request #80 unmerged with the hand test pending now say it merged on 2026-11-25 after the hand test of 2026-11-24; no status changed.
 - The separate lists: [recorded in only one place and in no note](quirks/only-one-place.md) (12 whole or partial rows and a list of readings); [not traced to a C line](quirks/not-traced.md) (none left); [dropped, and why](quirks/dropped.md) (54 entries); [where the documents disagree](quirks/disagreements.md) (76 entries, 7 marked policy claim); [the 64-bit build only](quirks/64-bit-only.md) (9 rows).
 
 The 2026-11-22 follow-up split 24 more rows into 48 and classified 48 rows from the Rust code and existing tests. A separate refusal row records the historical endpoint policy for a stalled trace. A further audit split 19 remaining mixed-status rows into 38, distinguished the R4 flagged-column contract from a refusal, and settled the two 64-bit harness-exposure unknowns by reading the builders. The status counts below describe the current register.
 
-### Status of the 585 rows on the C-file pages
+### Status of the 586 rows on the C-file pages
 
 Each row carries one status. The 64-bit page records whether the reference harness is affected.
 
 | Status | Rows |
 | --- | ---: |
-| reproduced | 362 |
+| reproduced | 363 |
 | refused | 107 |
 | not yet ported | 57 |
 | not reproduced (declared …) | 57 |
 | comment only | 1 |
 | not determined (the row says what is observed) | 1 |
-| Total | 585 |
+| Total | 586 |
 
 ## Rows by C file
 
@@ -119,7 +120,7 @@ One page per C file (a header counts as its own file); each page carries its own
 | [p_doors.c](quirks/p_doors.c.md) | 8 |
 | [p_enemy.c](quirks/p_enemy.c.md) | 32 |
 | [p_floor.c](quirks/p_floor.c.md) | 24 |
-| [p_inter.c](quirks/p_inter.c.md) | 34 |
+| [p_inter.c](quirks/p_inter.c.md) | 35 |
 | [p_lights.c](quirks/p_lights.c.md) | 3 |
 | [p_map.c](quirks/p_map.c.md) | 53 |
 | [p_maputl.c](quirks/p_maputl.c.md) | 24 |
@@ -154,7 +155,7 @@ One page per C file (a header counts as its own file); each page carries its own
 | [w_wad.c](quirks/w_wad.c.md) | 2 |
 | [wi_stuff.c](quirks/wi_stuff.c.md) | 8 |
 
-| **Total** | **585** |
+| **Total** | **586** |
 
 No page: p_local.h (its two rows were joined into rows of p_map.c and p_maputl.c; see the lists below).
 
