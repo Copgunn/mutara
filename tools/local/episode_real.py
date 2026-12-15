@@ -13,8 +13,8 @@ Runs (--episode N):
   --synthetic: the two-level items CHAIN2 (E2M1 to E2M2) and SECRET2 (E2M5's secret exit to E2M9, back to E2M6, on to
       E2M7) of tools/reference/e2_wad.py, generated under --work, no IWAD. Their WADs (an IWAD of ours and the WAD set
       every Episode 2 item loads) are written as ONE file with every lump in load order, so that the runner and the
-      Rust side read one WAD: W_AddFile appends each file's lumps (w_wad.c:146-238) and a name resolves to its last
-      lump (W_CheckNumForName, w_wad.c:300-344), so the lump list is the same. --selftest also requires each item's
+      Rust side read one WAD: W_AddFile appends each file's lumps (w_wad.c:141-226) and a name resolves to its last
+      lump (W_CheckNumForName, w_wad.c:351-390), so the lump list is the same. --selftest also requires each item's
       dump set from that file to be the one pinned in tests/reference/e2_genuine.txt.
 Kinds (--kind; header bytes set in a copy of each recording under --work): own (unchanged), skill0, skill1, skill2,
 skill4 (byte 1), respawn (byte 5), fast (byte 6), both (5 and 6); skills above 4 play as 4 (g_game.c:1379-1380).
@@ -109,7 +109,27 @@ def runs_of(a, work):
     else:
         out = [dict(name=f"E2M{r['map']}_{r['name']}", map=r['map'], demo=lambda d, r=r: r['lmp'], wads=None, mode=None)
                for r in manifest_runs()]
+        # the IWAD's own Episode 2 recording, extracted under --work and never committed (version 109 played as 110, as
+        # tools/local/m5a_real.py plays DEMO1: the 110 reader reads the same 13-byte header, g_game.c:1589-1606)
+        out.append(dict(name='E2M2_DEMO2', map=2, demo=lambda d: iwad_demo(iwad_of(a, 'retail'), 'DEMO2', 2, 2, d), wads=None,
+                        mode=None))
     return [r for r in out if (not only or r['name'] in only) and (not maps or r['map'] in maps)]
+
+
+def iwad_demo(iwad, name, episode, map_number, d):
+    """The IWAD's demo lump `name` with its version byte 109 made 110, written under `d`; its header must name the map."""
+    data = Path(iwad).read_bytes()
+    count, offset = struct.unpack_from('<ii', data, 4)
+    for k in range(count):
+        pos, size, lump = struct.unpack_from('<ii8s', data, offset + 16 * k)
+        if lump.rstrip(b'\0') == name.encode():
+            demo = bytearray(data[pos:pos + size])
+            if demo[0] != 109 or (demo[2], demo[3]) != (episode, map_number) or demo[-1] != 0x80 or (size - 14) % 4:
+                sys.exit(f'{name}: not a version 109 demo of E{episode}M{map_number}')
+            demo[0] = 110
+            out = d / f'{name}.lmp'; out.write_bytes(bytes(demo))
+            return out
+    sys.exit(f'no {name} lump in the IWAD')
 
 
 def iwad_of(a, mode):
