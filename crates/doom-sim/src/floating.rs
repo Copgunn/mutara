@@ -274,6 +274,12 @@ pub(crate) enum Fault {
     Bossnone,
     /// p_enemy.c:1700 counts a boss with health above -10000 as alive.
     Bosscorpse,
+    /// p_inter.c:321 leaves a berserk pack at full health.
+    Bergive,
+    /// p_inter.c:322 keeps a running strength counter.
+    Berstr,
+    /// p_inter.c:233 caps health above 100 down to 100.
+    Berclamp,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.

@@ -1145,3 +1145,25 @@ fn the_boss_items_outcomes_and_exits_follow_the_episode() {
         }
     }
 }
+
+/// The planted faults of BERFULL's berserk packs taken at full health
+/// (p_inter.c:229-242, 319-323): the pack left when `P_GiveBody` gives nothing
+/// (`bergive`, 321), a second pack keeping the running strength counter
+/// (`berstr`, 322) and health above 100 cut to 100 (`berclamp`, 233). Each is
+/// caught at its variant's capture (the first pack's, the second's and the
+/// third's) and the item then runs whole. The captures of `berstr` and
+/// `berclamp` are not given to the DSIM48 reader: their pickup records give
+/// the strength counter a value other than 1 (p_inter.c:322) and heal a
+/// player at 100 health (233), which the reader refuses.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_berserk_faults_are_caught_at_their_variants_captures() {
+    use crate::floating::{Fault, with_fault};
+    faults_caught(&[(Fault::Bergive, "bergive", "BERFULL")]);
+    for (fault, name) in [(Fault::Berstr, "berstr"), (Fault::Berclamp, "berclamp")] {
+        let (_, end) = caught_with(name, "BERFULL", |it| {
+            with_fault(fault, || play_with(it, unchecked))
+        });
+        assert_eq!(end, End::Whole, "{name}: no refusal");
+    }
+}

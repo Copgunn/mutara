@@ -1,6 +1,7 @@
 //! The wake items of `tools/reference/wire32_wad.py` (WAKEHIT, WAKEROCK) under
 //! policies 30 (`PlayerMonstersEpisode2V1`, DSIM46) and 31
-//! (`PlayerMonstersEpisode2V2`, DSIM47) against the genuine engine.
+//! (`PlayerMonstersEpisode2V2`, DSIM47) against the genuine engine, and its
+//! berserk item (BERFULL) under policy 31.
 //!
 //! A sleeping Baron woken by damage in its spawn state runs its see state's
 //! `A_Chase` at once (p_inter.c:912-914): by the pistol in the players phase
@@ -14,6 +15,9 @@
 //! engine with the clear removed (the `platkeep` variant, p_spec.c:582), so
 //! they fail if the behaviour of either policy changes. Policy 32 applies
 //! both clears (`wire32_genuine_tests`).
+//!
+//! BERFULL takes berserk packs at full health (p_inter.c:229-242, 319-323), a
+//! wire 31 thing; policy 31 must play it as the genuine engine does.
 //!
 //! The goldens, `tests/reference/wire32_wake_state.txt`, come from
 //! `tools/reference/wire32_wake_goldens.py`: the genuine Episode 2 runner and
@@ -42,8 +46,9 @@ struct Item {
     skill: Skill,
     wads: Vec<String>,
     captures: Vec<String>,
-    /// The `platkeep` variant's first differing capture and its digest there.
-    variant: (usize, String),
+    /// The `platkeep` variant's first differing capture and its digest there
+    /// (the wake items).
+    variant: Option<(usize, String)>,
 }
 
 fn golden() -> Vec<Item> {
@@ -71,7 +76,7 @@ fn golden() -> Vec<Item> {
                 skill: SKILLS[f[5].parse::<usize>().expect(line)],
                 wads: f[10].split(';').map(str::to_owned).collect(),
                 captures: Vec::new(),
-                variant: (0, String::new()),
+                variant: None,
             }),
             "C" => {
                 let item = items.last_mut().expect("an I row first");
@@ -85,7 +90,7 @@ fn golden() -> Vec<Item> {
                     .iter_mut()
                     .find(|i| i.name == f[2] && i.version == version(f[3]))
                     .expect(line);
-                item.variant = (f[4].parse().expect(line), f[5].to_owned());
+                item.variant = Some((f[4].parse().expect(line), f[5].to_owned()));
             }
             _ => panic!("row {line}"),
         }
@@ -248,11 +253,14 @@ fn play(item: &Item) -> (Option<(usize, SimError)>, Vec<String>, Option<usize>) 
 #[test]
 #[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
 fn policies_30_and_31_keep_the_line_a_monster_woken_outside_its_turn_crosses() {
-    let items = golden();
+    let items: Vec<Item> = golden()
+        .into_iter()
+        .filter(|i| i.variant.is_some())
+        .collect();
     assert_eq!(items.len(), 4);
     for item in items {
         let (refusal, digests, difference) = play(&item);
-        let (k, d) = &item.variant;
+        let (k, d) = item.variant.as_ref().expect("a wake item");
         let what = format!("{} DSIM{}", item.name, item.version);
         assert_eq!(refusal, None, "{what}: no refusal");
         assert_eq!(digests.len(), item.captures.len(), "{what}: run whole");
@@ -269,27 +277,53 @@ fn policies_30_and_31_keep_the_line_a_monster_woken_outside_its_turn_crosses() {
     }
 }
 
-/// The golden's shape, without the inputs: both items in both formats, one
-/// capture per session tic, and the `platkeep` rows at the crossings.
+/// The golden's shape, without the inputs: both wake items in both formats and
+/// BERFULL over DSIM47, one capture per session tic, and the `platkeep` rows
+/// at the crossings.
 #[test]
 fn the_wake_golden_lists_the_items_and_the_variant() {
     let items = golden();
-    let rows: Vec<(&str, u32, usize, usize)> = items
+    let rows: Vec<(&str, u32, usize, Option<usize>)> = items
         .iter()
-        .map(|i| (i.name.as_str(), i.version, i.captures.len(), i.variant.0))
+        .map(|i| {
+            let k = i.variant.as_ref().map(|v| v.0);
+            (i.name.as_str(), i.version, i.captures.len(), k)
+        })
         .collect();
     assert_eq!(
         rows,
         [
-            ("WAKEHIT", 46, 452, 35),
-            ("WAKEHIT", 47, 452, 35),
-            ("WAKEROCK", 46, 264, 94),
-            ("WAKEROCK", 47, 264, 94),
+            ("WAKEHIT", 46, 452, Some(35)),
+            ("WAKEHIT", 47, 452, Some(35)),
+            ("WAKEROCK", 46, 264, Some(94)),
+            ("WAKEROCK", 47, 264, Some(94)),
+            ("BERFULL", 47, 146, None),
         ]
     );
     let hex = |d: &str| d.len() == 64 && d.bytes().all(|b| b.is_ascii_hexdigit());
     for item in &items {
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
-        assert!(hex(&item.variant.1) && item.variant.1 != item.captures[item.variant.0]);
+        if let Some((k, d)) = &item.variant {
+            assert!(hex(d) && *d != item.captures[*k]);
+        }
     }
+}
+
+/// Policy 31 plays BERFULL as the genuine engine does: three berserk packs at
+/// 100, 100 and 200 health (the soulsphere between), each taken with no health
+/// (`P_GiveBody` returns at once, p_inter.c:233-234, and `P_GivePower` ignores
+/// it, 321), the second resetting the strength counter to 1 (322); run whole,
+/// equal at every capture over DSIM47.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn policy_31_takes_berserk_at_full_health_as_the_genuine_engine_does() {
+    let item = golden()
+        .into_iter()
+        .find(|i| i.name == "BERFULL")
+        .expect("BERFULL");
+    assert_eq!(item.version, 47);
+    let (refusal, digests, difference) = play(&item);
+    assert_eq!(refusal, None);
+    assert_eq!(digests.len(), item.captures.len());
+    assert_eq!(difference, None);
 }
