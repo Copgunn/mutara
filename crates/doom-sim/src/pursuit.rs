@@ -184,8 +184,7 @@ pub(crate) fn move_actor<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -
     // The movers policy's spechit (empty for every other policy's view). Under
     // the Episode 2 monster policy a line cleared earlier in the tic reads 0
     // (p_map.c:239-244), so it is neither an entry nor a ninth one.
-    let cleared = cleared_for_spechit(h, &attempt);
-    let Ok(hit) = line_triggers::spechit(h.sectors, &attempt, &cleared) else {
+    let Ok(hit) = move_spechit(h.world, h.sectors, &attempt, h.events) else {
         h.events.push(Event::SectorMovement { actor: id, attempt });
         h.fail_sight(MapScaleError::SpecialCross.into());
         end(h, id, PursuitOperation::Move, false);
@@ -329,22 +328,29 @@ fn use_lines_uncleared<A: ActorAccess>(
 fn cleared_in_turn<A: ActorAccess>(h: &LifeHost<'_, A>) -> Vec<u16> {
     line_triggers::cleared_in_view(h.events, |line| h.sectors.line_special(line))
 }
-/// The cleared lines `spechit` leaves out under the Episode 2 monster policy
-/// ([`cleared_in_turn`]), looked for only when the attempt met a line the view
-/// shows with a special; empty for every other policy.
-fn cleared_for_spechit<A: ActorAccess>(
-    h: &LifeHost<'_, A>,
+/// `P_Move`'s `spechit` for `attempt` (p_map.c:239-244). Under the Episode 2
+/// monster policy the lines `events` record as cleared earlier in the tic that
+/// the view still shows ([`line_triggers::cleared_in_view`]) read 0, so they
+/// are neither entries nor a ninth one; they are looked for only when the
+/// attempt met a line the view shows with a special. Every other policy reads
+/// the view alone.
+pub(crate) fn move_spechit(
+    world: &crate::StaticWorld,
+    sectors: crate::staging::Sectors<'_>,
     attempt: &multisector::SectorMoveAttempt,
-) -> Vec<u16> {
-    if h.world.episode.is_none()
+    events: &[Event],
+) -> Result<line_triggers::SpecHit, line_triggers::SpecialCrossOverflow> {
+    let cleared = if world.episode.is_none()
         || attempt
             .openings
             .iter()
-            .all(|visit| h.sectors.line_special(visit.line) == 0)
+            .all(|visit| sectors.line_special(visit.line) == 0)
     {
-        return Vec::new();
-    }
-    cleared_in_turn(h)
+        Vec::new()
+    } else {
+        line_triggers::cleared_in_view(events, |line| sectors.line_special(line))
+    };
+    line_triggers::spechit(sectors, attempt, &cleared)
 }
 /// The body of [`use_lines_blocked`].
 fn use_lines<A: ActorAccess>(
