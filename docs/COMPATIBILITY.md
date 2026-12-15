@@ -4141,6 +4141,24 @@ The choices taken without a ruling are L1 to L15 in the [note](M7A_REFERENCE_INV
 - **Formats:** [DSIM47](STATE_FORMAT.md#dsim-v47--wire-31-the-episode-2-things). The independent encoder is `tools/reference/level_snapshot_wire31.py`; the reader is fuzzed (`wire31_dsim47`).
 - **Evidence and its limits:** genuine-engine items, planted faults, registered and retail runs, frames, fuzzing, mutation testing and three independent reads are in the [wire 31 record](validation/WIRE31.md); every item is synthetic. Rust-only: a strength at `INT_MAX`, the reader's rejecting rows, the 7 by 9 death states, a constructed visor taken in the tic of death (also run by VISDIE). Not covered: a real Episode 2 map's play, the BFG, shareware and commercial, the session, the sound of the new things beyond the tic's draws.
 
+### Silent divergence in wires 30 and 31: a line crossed or cleared outside a monster's own turn
+
+**Status: a known gap, unpatched by rule** (wires 30 and 31 are frozen; wire 32 follows the original). Wires 30 and 31 apply a monster's
+line clears only from its own turn in the thinker list, so two cases differ from the original with no refusal:
+
+- A monster woken from its spawn state by the player's shot in the players phase, or by a rocket's blast in the rocket's turn
+  (p_inter.c:912-914), takes its first `A_Chase` step there. When that step crosses a W1 10, the original starts the plat and clears the
+  line at once (p_spec.c:579-583); these wires start the plat and leave the line's special in place, so a later crossing can start the
+  plat again. Run against the genuine engine with the items `WAKEHIT` and `WAKEROCK`
+  ([goldens](../tests/reference/wire32_wake_state.txt)): wires 30 and 31 first differ at captures 35 and 94, equal there to the
+  `platkeep` variant (the line kept), and never equal the genuine engine again; wire 32 equals it at every capture
+  (quirk Q-p_spec-582 on the [p_spec.c page](quirks/p_spec.c.md)).
+- A line the player used (S1, D1) or shot (the gun line 24) earlier in the players phase (p_switch.c:211-212, p_doors.c:477-482,
+  p_spec.c:982-984; the use block runs before the weapon, p_user.c:326, 334) still has its special for a monster the player's shot
+  wakes in the same phase: a blocked `P_Move` with that line alone in `spechit` sets `DI_NODIR` where the original keeps `movedir`
+  (p_enemy.c:310-313). Read, not run: no genuine item builds it (decision Y17 in the
+  [M7a note](M7A_REFERENCE_INVESTIGATION.md#9-decisions-for-the-owner)).
+
 ## Known gap: THING loading stops at the first Doom II type outside commercial mode
 
 `P_LoadThings` (linuxdoom-1.10/p_setup.c:317-337) tests, when `gamemode != commercial`, each THING's type
