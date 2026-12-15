@@ -6,7 +6,9 @@
 //! (p_mobj.c:150-191), a later slam's nested move and a later `P_Move`
 //! blocked against it (p_enemy.c:310-311) see no special. The port stages a
 //! crossing's clear when the turn ends, so these reads take the crossings'
-//! own records into account. No genuine engine runs here: a recrossing
+//! own records into account, and the records of the lines the player's use
+//! and shots cleared earlier in the players phase (p_switch.c:211-212,
+//! p_spec.c:982-984), which the phase stages when it ends. No genuine engine runs here: a recrossing
 //! differs only in the event record (the tagged sector is busy, p_plats.c:
 //! 168), which the genuine digest leaves out.
 use super::*;
@@ -89,4 +91,79 @@ fn a_slams_host_is_seeded_with_the_motions_clearing_records() {
     assert_eq!(out, [crossed(4, 10, 0), crossed(9, 10, 0)]);
     assert_eq!(cleared_by(&out).collect::<Vec<_>>(), [4, 9]);
     assert_eq!(seed_clears(&[], &mut out), 0);
+}
+
+fn used(line: u16, before: i16, after: i16) -> Event {
+    Event::Mover(MoverEvent::SpecialUse {
+        user: ActorId::from_parts(1, 1),
+        line,
+        side: 0,
+        before,
+        result: true,
+        after,
+    })
+}
+
+fn floor_call(line: u16) -> Event {
+    Event::Mover(MoverEvent::Call {
+        function: crate::planes::MoverFunction::DoFloor,
+        line,
+        argument: 3,
+        result: 1,
+        created: 1,
+    })
+}
+
+/// The specials of a view in which lines 6 and 9 hold the gun line's 24, line
+/// 7 a switch's 18 and every other line its own number.
+fn view(line: u16) -> i16 {
+    match line {
+        6 | 9 => 24,
+        7 => 18,
+        l => l as i16,
+    }
+}
+
+/// A use recorded with its special at exit 0 clears its line
+/// (p_switch.c:211-212, p_doors.c:477-482); one that kept it (a DR, a switch
+/// whose call failed) or found it 0 does not. A floor call clears its line
+/// only while the view reads the gun line's 24 there (p_spec.c:982-984); a
+/// switch's floor call names an 18. A crossing is not the player's.
+#[test]
+fn a_cleared_use_and_a_gun_shot_are_the_players_clears() {
+    let events = [
+        used(3, 18, 0),
+        used(4, 1, 1),
+        used(5, 0, 0),
+        floor_call(6),
+        floor_call(7),
+        crossed(8, 10, 0),
+        used(11, 18, 18),
+    ];
+    assert_eq!(cleared_by_player(&events, view).collect::<Vec<_>>(), [3, 6]);
+    assert_eq!(cleared_by_player(&[], view).count(), 0);
+}
+
+/// The lines a later check of the tic leaves out: the crossings' clears, then
+/// the player's, each only while the view still shows a special there (a
+/// clear already staged reads 0 and is left to the view).
+#[test]
+fn the_lines_left_out_are_every_clear_the_view_still_shows() {
+    let events = [
+        used(3, 18, 0),
+        crossed(8, 10, 0),
+        floor_call(6),
+        floor_call(9),
+        used(4, 1, 1),
+    ];
+    assert_eq!(cleared_in_view(&events, view), [8, 3, 6, 9]);
+    let staged = |line| {
+        if line == 3 || line == 9 {
+            0
+        } else {
+            view(line)
+        }
+    };
+    assert_eq!(cleared_in_view(&events, staged), [8, 6]);
+    assert!(cleared_in_view(&[used(4, 1, 1), floor_call(7)], view).is_empty());
 }
