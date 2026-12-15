@@ -1834,3 +1834,5 @@ mod wire32_genuine_tests;
 mod wire32_reader_boundary_tests;
 #[cfg(test)]
 mod wire32_tests;
+#[cfg(test)]
+mod wire32_wake_genuine_tests;
