@@ -686,6 +686,16 @@ impl PlaneHost<'_, '_> {
         } else {
             last
         };
+        // `clipother`: the heights of the thing's own sector when the last check
+        // was another thing's (p_map.c:536-539).
+        #[cfg(test)]
+        let last = if crate::floating::planted(crate::floating::Fault::Clipother)
+            && crate::skull::last_checker(&self.events[start..]).is_some_and(|a| a != id)
+        {
+            None
+        } else {
+            last
+        };
         let at = match last {
             Some(Ok(_)) => None,
             Some(Err(line)) => {

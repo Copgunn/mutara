@@ -233,6 +233,12 @@ pub(crate) enum Fault {
     Clipheights,
     /// p_maputl.c:529-534 read each `bnext` before the call.
     Iterkeep,
+    /// p_map.c:279-284 run the slam's epilogue on the charging mover, not on
+    /// the global `tmthing`.
+    Slamself,
+    /// p_map.c:536-539 store the thing's own sector's heights when the last
+    /// position check was another thing's.
+    Clipother,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.

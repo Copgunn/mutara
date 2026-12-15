@@ -895,7 +895,11 @@ fn the_target_sweep_fault_is_caught_at_its_variants_capture() {
 /// masked (p_map.c:536, SOULCLIP), and of SOULNEST: the W1 plat line its nested
 /// chase step crosses inside the clip kept (p_spec.c:582), the clip storing the
 /// soul's own sector's heights after its slam (p_map.c:536-539) and the
-/// iterator reading each `bnext` before the call (p_maputl.c:529-534): each caught at its
+/// iterator reading each `bnext` before the call (p_maputl.c:529-534), and of
+/// SOULWAKE and SOULWCLP: the slam's epilogue run on the soul where the
+/// damage left the woken Demon `tmthing` (p_map.c:279-284, both items), and
+/// the clip keeping the soul's own sector's heights where the Demon's chase
+/// step was the last check (p_map.c:536-539, SOULWCLP): each caught at its
 /// variant's capture, every capture read by the DSIM48 reader, and each item
 /// then runs whole.
 #[test]
@@ -912,5 +916,8 @@ fn the_soul_item_faults_are_caught_at_their_variants_captures() {
         (Fault::Platkeep, "platkeep", "SOULNEST"),
         (Fault::Clipheights, "clipheights", "SOULNEST"),
         (Fault::Iterkeep, "iterkeep", "SOULNEST"),
+        (Fault::Slamself, "slamself", "SOULWAKE"),
+        (Fault::Slamself, "slamself", "SOULWCLP"),
+        (Fault::Clipother, "clipother", "SOULWCLP"),
     ]);
 }

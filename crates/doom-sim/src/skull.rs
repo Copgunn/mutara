@@ -109,6 +109,13 @@ pub(crate) fn slam<A: ActorAccess>(
         }
     }
     let checker = last_checker(&h.events[mark..]).unwrap_or(id);
+    // `slamself`: the epilogue acts on the mover (p_map.c:281-284).
+    #[cfg(test)]
+    let checker = if planted(Fault::Slamself) {
+        id
+    } else {
+        checker
+    };
     #[cfg(test)]
     if planted(Fault::Nolook) {
         let a = h
