@@ -1,0 +1,5 @@
+# output: E23NOUSE.lmp
+# E23NOUSE: E2M3, seed 20261318, 2,100 tics of the fixed-seed generator without USE. Tier 1 of the nine maps (docs/TESTING.md, "The nine maps of
+# Episode 2"); tools/local/episode_real.py plays it with header byte 1 (the skill) set to 3.
+map E2M3
+seed 20261318 chaos 2100 nouse
