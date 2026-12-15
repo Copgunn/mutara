@@ -1100,7 +1100,8 @@ impl Simulation {
                 _ => None,
             });
             // The `deathexit` fault: a death after the tic's last exit call
-            // cancels it (p_inter.c:706 setting `gameaction = ga_nothing`).
+            // cancels it (the fault adds `gameaction = ga_nothing` at
+            // p_inter.c:706).
             #[cfg(test)]
             let exit = exit.filter(|_| {
                 !crate::floating::planted(crate::floating::Fault::Deathexit)

@@ -31,17 +31,21 @@ use crate::{
     ActorId, Event, MoverEvent, PlayerBodyError, SimError, StoreError, identity::OriginalActorType,
 };
 
-/// The map whose last Baron's death lowers the tag-666 floor (p_enemy.c:1630).
+/// The map of the boss death: episode 1's last Baron lowers the tag-666
+/// floor there (p_enemy.c:1630), episode 2's last Cyberdemon ends the level
+/// there (p_enemy.c:1638).
 pub(crate) const BOSS_MAP: u8 = 8;
 
-/// What one `A_BossDeath` call did (DSIM40 mover sub-tag 17).
+/// What one `A_BossDeath` call did (mover sub-tag 17: 0 to 3 from DSIM40,
+/// 4 and 5 in DSIM48 only).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Outcome {
     /// `gamemap != 8`.
     NotBossMap = 0,
     /// No player in game has `health > 0`.
     NoLivePlayer = 1,
-    /// Another Baron in the thinker list has `health > 0`.
+    /// Another thing of the dying boss's type in the thinker list has
+    /// `health > 0` (p_enemy.c:1692-1705).
     OtherBossAlive = 2,
     /// The tag-666 `EV_DoFloor (lowerFloorToLowest)` call was made.
     FloorCalled = 3,
