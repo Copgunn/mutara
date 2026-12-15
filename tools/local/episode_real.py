@@ -45,7 +45,7 @@ the swap used.
     episode_real.py --work DIR --summary
     episode_real.py --check-scripts
 """
-import argparse, concurrent.futures as cf, functools, hashlib, json, multiprocessing as mp, os, re, shutil, struct, \
+import argparse, concurrent.futures as cf, fcntl, functools, hashlib, json, multiprocessing as mp, os, re, shutil, struct, \
     subprocess, sys, threading, time
 from collections import Counter
 from pathlib import Path
@@ -332,12 +332,13 @@ def summary(work):
     for f in sorted((work / 'logs').glob('*.jsonl')):
         for line in f.read_text().splitlines():
             r = json.loads(line)
-            last[(r['kind'], r['mode'], r['name'])] = r
+            last[(r['episode'], r['kind'], r['mode'], r['name'])] = r
     recs = list(last.values())
-    print('| Mode | Kind | Runs | Captures equal | Complete | End at a typed stop | Failures |\n| --- | --- | ---: | ---: | ---: | ---: | ---: |')
-    for (mode, kind), n in sorted(Counter((r['mode'], r['kind']) for r in recs).items()):
-        mine = [r for r in recs if (r['mode'], r['kind']) == (mode, kind)]
-        print(f"| {mode} | {kind} | {n} | {sum(r.get('equal', 0) for r in mine)} | "
+    print('| Episode | Mode | Kind | Runs | Captures equal | Complete | End at a typed stop | Failures |\n'
+          '| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |')
+    for (episode, mode, kind), n in sorted(Counter((r['episode'], r['mode'], r['kind']) for r in recs).items()):
+        mine = [r for r in recs if (r['episode'], r['mode'], r['kind']) == (episode, mode, kind)]
+        print(f"| {episode} | {mode} | {kind} | {n} | {sum(r.get('equal', 0) for r in mine)} | "
               f"{sum('fail' not in r and 'witness' not in r for r in mine)} | {sum('witness' in r for r in mine)} | "
               f"{sum('fail' in r for r in mine)} |")
     freed = Counter()
@@ -402,6 +403,9 @@ def main():
     if not a.example.is_file(): sys.exit('build it first: cargo build --release -p doom-sim --example episode_real')
     jobs = max(1, a.jobs if a.cap_trial else min(a.jobs, JOBS_CAP))
     work.mkdir(parents=True, exist_ok=True); (work / 'logs').mkdir(exist_ok=True)
+    lock = (work / 'lock').open('w')
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)      # the runner is rebuilt below: one process per --work
+    except BlockingIOError: sys.exit(f'another episode_real.py is using {work}')
     guard(a, work)
     binary = EGEN.build(work / 'runner', a.cc)
     runs = runs_of(a, work)
@@ -414,7 +418,7 @@ def main():
     for kind in kinds:
         for mode in modes:
             guard(a, work)
-            log = (work / 'logs' / f"{kind}_{mode or 'synthetic'}.jsonl").open('a')
+            log = (work / 'logs' / f"{kind}_{mode or 'synthetic'}_e{'s' if a.synthetic else a.episode}.jsonl").open('a')
             recs = []
             with cf.ProcessPoolExecutor(jobs, mp_context=mp.get_context('fork')) as ex:
                 for rec in ex.map(functools.partial(job, kind, mode), range(len(runs))):

@@ -235,8 +235,7 @@ def main():
             lmp = d / Path(r['lmp']).name; lmp.write_bytes(bytes(data))
             for mode in modes: jobs.append((binary, a.iwad_dir / IWAD_NAME[mode], lmp, mode, work / 'limits_runs' / f'{kind}_{mode}_{lmp.stem}'))
     with cf.ProcessPoolExecutor(max(1, a.jobs)) as ex: recs = list(ex.map(run, jobs))
-    (work / 'logs').mkdir(exist_ok=True)
-    (work / 'logs' / 'limits.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in recs))
+    (work / 'limits.jsonl').write_text(''.join(json.dumps(r) + '\n' for r in recs))
     print(f"{len(recs)} runs ({a.kind}; {', '.join(modes)}), {sum(not r['clean'] for r in recs)} not clean")
     print('| Limit | Mode | Highest | Map | Limit in the C |\n| --- | --- | ---: | --- | ---: |')
     for mode in modes:
