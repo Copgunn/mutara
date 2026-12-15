@@ -58,15 +58,35 @@ impl SpecHit {
 /// each reads 0 in the original from then on, while a staged view taken before
 /// the crossing still shows it until the clears are staged.
 pub(crate) fn cleared_by(events: &[Event]) -> impl Iterator<Item = u16> + '_ {
-    events.iter().filter_map(|event| match event {
-        Event::Mover(MoverEvent::Crossed {
-            line,
-            before,
-            after: 0,
-            ..
-        }) if *before != 0 => Some(*line),
+    events
+        .iter()
+        .filter(|e| clears_line(e))
+        .filter_map(|event| match event {
+            Event::Mover(MoverEvent::Crossed { line, .. }) => Some(*line),
+            _ => None,
+        })
+}
+
+/// Whether `event` records a crossing that cleared its line.
+fn clears_line(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::Mover(MoverEvent::Crossed { before, after: 0, .. }) if *before != 0
+    )
+}
+
+/// Appends to `out` the records of `events` (a motion's) that cleared a line:
+/// the crossings' own and those of earlier nested moves. Returns how many it
+/// appended, which the caller takes out again.
+#[cold]
+#[inline(never)]
+pub(crate) fn seed_clears(events: &[crate::movement::MotionEvent], out: &mut Vec<Event>) -> usize {
+    let before = out.len();
+    out.extend(events.iter().filter_map(|event| match event {
+        crate::movement::MotionEvent::Outer(e) if clears_line(e) => Some(e.clone()),
         _ => None,
-    })
+    }));
+    out.len() - before
 }
 
 /// The ninth `spechit` write of one position check.

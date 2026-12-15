@@ -462,6 +462,15 @@ impl crate::movement::MotionAccess for Motion<'_, '_, '_> {
         // around the call.
         *self.access.get_mut(id).ok_or(StoreError::InvalidHandle)? = *actor;
         let mut out = Vec::new();
+        // Under the Episode 2 monster policy the slam's nested moves read the
+        // lines this motion's earlier crossings cleared as 0, as the original
+        // does (p_spec.c:579-583): those records head the nested host's list
+        // and are taken out after the call.
+        let seeded = if self.world.episode.is_some() {
+            crate::line_triggers::seed_clears(events, &mut out)
+        } else {
+            0
+        };
         let mut host = LifeHost {
             statistics: self.statistics.as_deref_mut(),
             player: self.player.as_deref_mut(),
@@ -489,7 +498,11 @@ impl crate::movement::MotionAccess for Motion<'_, '_, '_> {
             }
         });
         *actor = *self.access.get(id).ok_or(StoreError::InvalidHandle)?;
-        events.extend(out.into_iter().map(crate::movement::MotionEvent::Outer));
+        events.extend(
+            out.into_iter()
+                .skip(seeded)
+                .map(crate::movement::MotionEvent::Outer),
+        );
         result.map(|()| true)
     }
     fn after_slide(&mut self, actor: &crate::Actor) -> Result<(), SimError> {
