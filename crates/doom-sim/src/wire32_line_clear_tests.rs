@@ -167,3 +167,81 @@ fn the_lines_left_out_are_every_clear_the_view_still_shows() {
     assert_eq!(cleared_in_view(&events, staged), [8, 6]);
     assert!(cleared_in_view(&[used(4, 1, 1), floor_call(7)], view).is_empty());
 }
+
+/// Under the planted `gun24` fault a shot leaves the gun line at 24
+/// (`gun_spent`), so the later reads do not treat it as cleared either.
+#[test]
+fn the_gun24_fault_keeps_the_gun_line_for_the_later_reads() {
+    let events = [floor_call(6), used(3, 18, 0)];
+    let kept = crate::lines::with_fault(crate::lines::Fault::Gun24, || {
+        cleared_by_player(&events, view).collect::<Vec<_>>()
+    });
+    assert_eq!(kept, [3]);
+    assert_eq!(cleared_by_player(&events, view).collect::<Vec<_>>(), [6, 3]);
+}
+
+/// `P_Move`'s `spechit` over nine special openings (eight lines, the first
+/// met twice): under the Episode 2 monster policy a line a crossing or the
+/// player's use cleared earlier in the tic, which the view still shows, reads
+/// 0 (p_map.c:239-244), so eight entries remain and there is no ninth; with
+/// nothing cleared, or under any older policy, the ninth entry is the
+/// `SpecialCross` overflow.
+#[test]
+fn a_move_over_nine_special_openings_with_one_cleared_has_no_ninth_entry() {
+    use crate::multisector::{Opening, OpeningVisit};
+    use crate::pursuit::move_spechit;
+    let (mut s, _, player) = crate::planes::tests::setup(17, [200, 64]);
+    let actor = *s.actor(player).unwrap();
+    let mut attempt = crate::multisector::check_move(
+        (&s.world, s.sector_view()),
+        player,
+        &actor,
+        actor.position(),
+        &s.spatial,
+        &|id| s.actor(id).copied(),
+        true,
+    );
+    let opening = Opening {
+        top: Fixed::ZERO,
+        bottom: Fixed::ZERO,
+        range: Fixed::ZERO,
+        low_floor: Fixed::ZERO,
+    };
+    let specials = s.line_specials.clone();
+    let lines: Vec<u16> = (0..specials.len() as u16)
+        .filter(|l| specials[usize::from(*l)] != 0)
+        .collect();
+    assert_eq!(lines.len(), 8);
+    attempt.openings = lines
+        .iter()
+        .chain(&lines[..1])
+        .map(|&line| OpeningVisit { line, opening })
+        .collect();
+    let cleared = lines[1];
+    let special = specials[usize::from(cleared)];
+    let rest: Vec<u16> = lines
+        .iter()
+        .chain(&lines[..1])
+        .copied()
+        .filter(|&l| l != cleared)
+        .collect();
+    let writes = crate::staging::StagedWrites::default();
+
+    s.world.episode = Some(2);
+    let view = writes.view(&s.sectors, &specials);
+    for events in [[crossed(cleared, special, 0)], [used(cleared, special, 0)]] {
+        let hit = move_spechit(&s.world, view, &attempt, &events).unwrap();
+        assert_eq!(hit.lines(), rest.as_slice());
+    }
+    assert_eq!(
+        move_spechit(&s.world, view, &attempt, &[]),
+        Err(SpecialCrossOverflow)
+    );
+
+    s.world.episode = None;
+    let view = writes.view(&s.sectors, &specials);
+    assert_eq!(
+        move_spechit(&s.world, view, &attempt, &[crossed(cleared, special, 0)]),
+        Err(SpecialCrossOverflow)
+    );
+}
