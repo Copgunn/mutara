@@ -1005,8 +1005,9 @@ impl Simulation {
             // (woken by the player's damage, p_inter.c:912-914) is staged as
             // cleared when the phase ends, under the Episode 2 monster policy;
             // the original clears it at once (p_spec.c:579-583), and later
-            // checks in the phase already read it as 0 (`pursuit::cross_lines`,
-            // `use_lines_blocked`).
+            // checks in the phase already read it as 0 (`pursuit::move_actor`,
+            // `cross_lines`, `use_lines_blocked`), as they read the lines the
+            // player's use and shots cleared, staged below and above.
             if self.world.episode.is_some() {
                 let events = plan.events.as_slice();
                 #[cfg(test)]

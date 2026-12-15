@@ -181,8 +181,11 @@ pub(crate) fn move_actor<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -
         &|id| h.access.get(id).copied(),
         false,
     );
-    // The movers policy's spechit (empty for every other policy's view).
-    let Ok(hit) = line_triggers::spechit(h.sectors, &attempt, &[]) else {
+    // The movers policy's spechit (empty for every other policy's view). Under
+    // the Episode 2 monster policy a line cleared earlier in the tic reads 0
+    // (p_map.c:239-244), so it is neither an entry nor a ninth one.
+    let cleared = cleared_for_spechit(h, &attempt);
+    let Ok(hit) = line_triggers::spechit(h.sectors, &attempt, &cleared) else {
         h.events.push(Event::SectorMovement { actor: id, attempt });
         h.fail_sight(MapScaleError::SpecialCross.into());
         end(h, id, PursuitOperation::Move, false);
@@ -300,9 +303,10 @@ fn use_lines_blocked<A: ActorAccess>(
     use_lines(h, id, hit)
 }
 /// [`use_lines_blocked`] under the Episode 2 monster policy, whose slams and
-/// wakes nest moves inside a turn: a line a nested move cleared earlier in the
-/// turn reads 0 in the original, so it is not in `spechit` (p_map.c:239-244);
-/// with no entry left, `P_Move` returns false at once (p_enemy.c:310-311).
+/// wakes nest moves inside a turn: a line cleared earlier in the tic that the
+/// view still shows ([`cleared_in_turn`]) reads 0 in the original, so it is not
+/// in `spechit` (p_map.c:239-244); with no entry left, `P_Move` returns false
+/// at once (p_enemy.c:310-311).
 #[cold]
 #[inline(never)]
 fn use_lines_uncleared<A: ActorAccess>(
@@ -316,13 +320,31 @@ fn use_lines_uncleared<A: ActorAccess>(
     }
     use_lines(h, id, &hit)
 }
-/// The lines a crossing earlier in the tic cleared that `h`'s staged view still
-/// shows: cleared in this turn, by a nested move (`line_triggers::cleared_by`).
+/// The lines cleared earlier in the tic that `h`'s staged view still shows:
+/// cleared in this turn by a nested move (`line_triggers::cleared_by`), or in
+/// the players phase by the player's use or shot before a nested move of the
+/// same phase (`line_triggers::cleared_by_player`; the use block runs before
+/// the weapon, p_user.c:326, 334).
 #[cold]
 fn cleared_in_turn<A: ActorAccess>(h: &LifeHost<'_, A>) -> Vec<u16> {
-    line_triggers::cleared_by(h.events)
-        .filter(|&line| h.sectors.line_special(line) != 0)
-        .collect()
+    line_triggers::cleared_in_view(h.events, |line| h.sectors.line_special(line))
+}
+/// The cleared lines `spechit` leaves out under the Episode 2 monster policy
+/// ([`cleared_in_turn`]), looked for only when the attempt met a line the view
+/// shows with a special; empty for every other policy.
+fn cleared_for_spechit<A: ActorAccess>(
+    h: &LifeHost<'_, A>,
+    attempt: &multisector::SectorMoveAttempt,
+) -> Vec<u16> {
+    if h.world.episode.is_none()
+        || attempt
+            .openings
+            .iter()
+            .all(|visit| h.sectors.line_special(visit.line) == 0)
+    {
+        return Vec::new();
+    }
+    cleared_in_turn(h)
 }
 /// The body of [`use_lines_blocked`].
 fn use_lines<A: ActorAccess>(
@@ -372,9 +394,10 @@ fn use_lines<A: ActorAccess>(
     good
 }
 /// The crossing loop of a monster's successful `P_TryMove`; a refused starter
-/// refuses the tic. Under the Episode 2 monster policy a line a nested move of
-/// this turn cleared (a W1 10 a monster crossed, p_spec.c:579-583) reads 0, as
-/// in the original, though the turn's staged view still shows it.
+/// refuses the tic. Under the Episode 2 monster policy a line cleared earlier
+/// in the tic (a W1 10 a monster crossed in a nested move, p_spec.c:579-583, or
+/// a line the player used or shot in the players phase, [`cleared_in_turn`])
+/// reads 0, as in the original, though the turn's staged view still shows it.
 pub(crate) fn cross_lines<A: ActorAccess>(
     h: &mut LifeHost<'_, A>,
     id: ActorId,

@@ -67,6 +67,43 @@ pub(crate) fn cleared_by(events: &[Event]) -> impl Iterator<Item = u16> + '_ {
         })
 }
 
+/// The lines `events` record as cleared by the player, which the players phase
+/// stages when it ends: a use that cleared its line, recorded with its special
+/// at exit 0 (`P_ChangeSwitchTexture(line, 0)` writes `line->special = 0` at
+/// once, p_switch.c:211-212; so does `EV_VerticalDoor` for 31-34,
+/// p_doors.c:477-482), and a shot at a gun line, which clears it whatever the
+/// call returns (p_spec.c:982-984), recorded by its `EV_DoFloor` call naming a
+/// line `special` still reads as 24 (no crossing or use has a case for 24).
+pub(crate) fn cleared_by_player<'a>(
+    events: &'a [Event],
+    special: impl Fn(u16) -> i16 + 'a,
+) -> impl Iterator<Item = u16> + 'a {
+    events.iter().filter_map(move |event| match *event {
+        Event::Mover(MoverEvent::SpecialUse {
+            line,
+            before,
+            after: 0,
+            ..
+        }) if before != 0 => Some(line),
+        Event::Mover(MoverEvent::Call {
+            function: crate::planes::MoverFunction::DoFloor,
+            line,
+            ..
+        }) if special(line) == crate::episode2_movers::LINE_GUN => Some(line),
+        _ => None,
+    })
+}
+
+/// The lines `events` record as cleared ([`cleared_by`], [`cleared_by_player`])
+/// that the view `special` still shows with a special, once per record: the
+/// lines a later check of the tic leaves out of `spechit` (p_map.c:239-244).
+pub(crate) fn cleared_in_view(events: &[Event], special: impl Fn(u16) -> i16 + Copy) -> Vec<u16> {
+    cleared_by(events)
+        .chain(cleared_by_player(events, special))
+        .filter(|&line| special(line) != 0)
+        .collect()
+}
+
 /// Whether `event` records a crossing that cleared its line.
 fn clears_line(event: &Event) -> bool {
     matches!(
