@@ -1035,3 +1035,7 @@ pub(crate) fn injected_fault(site: FaultSite) -> Result<(), SimError> {
 #[cfg(test)]
 #[path = "planes_tests.rs"]
 pub(crate) mod tests;
+
+#[cfg(test)]
+#[path = "wire32_change_sector_tests.rs"]
+mod wire32_change_sector_tests;
