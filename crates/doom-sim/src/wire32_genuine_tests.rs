@@ -23,10 +23,10 @@
 //! `wire29_state.txt`'s over DSIM48, and every capture the port takes must be
 //! read by `Diagnostic::decode_episode2_v3`.
 //!
-//! **Ends.** The three monsters are built; `A_BossDeath` on episode 2, the
-//! Baron's and the Cyberdemon's, and the Cyberdemon's under any episode, is
-//! refused at its tic (`MonsterPending::BossDeath`). [`EXPECTED`] pins each
-//! item's end.
+//! **Ends.** The three monsters are built, and `A_BossDeath` follows the
+//! episode's rule (p_enemy.c:1627-1643, 1729-1755): an item whose boss exits
+//! the level ends at the exit tic's capture, as the genuine run does.
+//! [`EXPECTED`] pins each item's end.
 use crate::*;
 use doom_test_evidence::sha256;
 use std::path::{Path, PathBuf};
@@ -260,15 +260,14 @@ fn play_with(item: &Item, checked: fn(&Simulation) -> String) -> (End, Vec<Strin
 }
 
 /// Each item's end at this step: CYBATK's and CYBRANGE's Cyberdemons run whole;
-/// BOSSE2M8's, BOSSE2M7's and BOSSDEAD's die and their `A_BossDeath` refuses
-/// at the tic they enter `S_CYBER_DIE10`, every capture before equal; SKULLFRE's barrel, slammed by a Lost Soul that is later killed
+/// BOSSE2M8's, BOSSE2M7's and BOSSDEAD's die and run whole, BOSSE2M8's to its
+/// exit; SKULLFRE's barrel, slammed by a Lost Soul that is later killed
 /// and freed, passes it as its blast's source (p_enemy.c:1600), read for a
 /// victim at its `T` row's tic (p_inter.c:806-809), and is refused there;
 /// SOULATK's dead player turns toward his freed attacker in `P_DeathThink` at
 /// its `T` row's tic (p_user.c:200-205) and is refused there; the other Lost
 /// Soul items, SOULCLIP's and SOULNEST's slams inside a crusher's clip among them, run whole; BARONM8's Baron enters `S_BOSS_DIE7` on E2M8 in
-/// session tic 70 and its `A_BossDeath` refuses there, every capture before
-/// equal; FLTFREE's Cacodemon reads its freed target in the float rule at its
+/// session tic 70 and runs whole; FLTFREE's Cacodemon reads its freed target in the float rule at its
 /// `T` row's tic (p_mobj.c:263-273) and is refused there; FLTKEEP's, airborne
 /// with `MF_INFLOAT` when its target is freed, never reads it (p_mobj.c:268)
 /// and runs whole; the other Cacodemon items and the floating items, FLTCRUSH
@@ -287,7 +286,8 @@ fn play_with(item: &Item, checked: fn(&Simulation) -> String) -> (End, Vec<Strin
 /// p_local.h:51), and CYBVOLL's volley kills the player and goes on at his
 /// body: all run whole; CYBFREE's Cyberdemon turns toward the freed Lost Soul
 /// it killed at its `T` row's tic (`A_CyberAttack`, p_enemy.c:971-974) and is
-/// refused there.
+/// refused there; the `A_BossDeath` items BOSSLATE, BOSSSOON, BOSSTWO,
+/// BOSSRET, CYBE1M8 and BOSSE1M8 and the berserk item BERFULL run whole.
 const EXPECTED: [(&str, End); 53] = [
     ("SKULLPL", End::Whole),
     ("SKULLSHT", End::Whole),
@@ -431,10 +431,11 @@ fn the_dsim48_reader_reads_every_genuine_capture() {
 }
 
 /// The golden's shape, without the inputs: the items in [`EXPECTED`]'s order on
-/// episode 2, a digest per run capture, the 63 `V` rows (each capture variant
+/// episode 2 (CYBE1M8 and BOSSE1M8 on episode 1), a digest per run capture,
+/// the 73 `V` rows (each capture variant
 /// first differing at its e2 capture with a digest unlike the golden's there,
 /// `e1text`, the finale's text, f_finale.c, equal at every capture, the
-/// forty-one variants of the items of `wire32_wad.py`, place `w32`, each
+/// fifty-one variants of the items of `wire32_wad.py`, place `w32`, each
 /// differing at some capture, and one, place `w32signal`, that dies by
 /// `SIGSEGV` before a capture),
 /// and five `T` rows: SKULLFRE's first read of a freed mobj at session tic
@@ -447,11 +448,12 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
     assert_eq!(names, EXPECTED.map(|e| e.0));
     let hex = |d: &str| d.len() == 64 && d.bytes().all(|b| b.is_ascii_hexdigit());
     for item in &items {
-        assert_eq!(item.episode, 2, "{}", item.name);
+        let episode1 = ["CYBE1M8", "BOSSE1M8"].contains(&item.name.as_str());
+        assert_eq!(item.episode, if episode1 { 1 } else { 2 }, "{}", item.name);
         assert_eq!(item.captures.len(), item.run_captures, "{}", item.name);
         assert!(item.captures.iter().all(|d| hex(d)), "{}", item.name);
     }
-    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 16210);
+    assert_eq!(items.iter().map(|i| i.captures.len()).sum::<usize>(), 17629);
     let mut seen = Vec::new();
     for (variant, item, place, first, digest) in &variants {
         let item = items.iter().find(|i| &i.name == item).expect(item);
@@ -481,12 +483,19 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
         seen,
         [
             "airfrict",
+            "berclamp",
+            "bergive",
+            "berstr",
             "biteheight",
             "biteroll",
             "bossalive",
             "bossany",
+            "bosscorpse",
             "bossmap",
             "bossmap",
+            "bossnone",
+            "bossswap",
+            "bossswap",
             "bounce",
             "cacograv",
             "ceil",
@@ -498,6 +507,7 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "cybdead",
             "cybdead",
             "cybface",
+            "deathexit",
             "deathturn",
             "dropfloat",
             "e1text",
@@ -529,11 +539,13 @@ fn the_wire_32_golden_lists_the_items_and_the_variants() {
             "platkeep",
             "platkeep",
             "press",
+            "retmap",
             "sawthrust",
             "shotfly",
             "slamdmg",
             "slamself",
             "slamself",
+            "soonalive",
             "soulgrav",
             "soulnull",
             "soulswp",
@@ -1029,4 +1041,107 @@ fn the_cyberdemons_face_refusal_is_at_its_t_row() {
         matches!(end, End::Tic(t, SimError::FreedReadOf(FreedReadKind::FaceTarget)) if t == tic),
         "{end:?}"
     );
+}
+
+/// The planted faults of `A_BossDeath` (wire32_goldens.NEW_VARIANTS and the
+/// Phase 1 variants of e2_goldens): episode 2's rule naming the Baron
+/// (p_enemy.c:1641) on BOSSE2M8 and, in retail, BOSSRET (`retmap`); the first switch reading the other episode
+/// (1627) on CYBE1M8 and BOSSE1M8; the thinker walk counting a dead boss
+/// (1700) on BOSSTWO; and a player's death cancelling an exit requested
+/// earlier in the tic (p_inter.c:706) on BOSSLATE. Each is caught at its
+/// variant's capture and the item then runs whole. The faults that make an
+/// exit the original does not make (the Baron as episode 2's boss on BARONM8,
+/// the map test skipped on BOSSE2M7, no live player needed on BOSSDEAD and
+/// BOSSSOON, the walk finding no other boss on BOSSTWO) are caught at the capture after the exit tic, and the next
+/// tic is refused with `LevelExited`, as the genuine variant stops there.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_boss_death_faults_are_caught_at_their_variants_captures() {
+    use crate::floating::{Fault, with_fault};
+    faults_caught(&[
+        (Fault::Bossmap, "bossmap", "BOSSE2M8"),
+        (Fault::Bossmap, "retmap", "BOSSRET"),
+        (Fault::Bossswap, "bossswap", "CYBE1M8"),
+        (Fault::Bossswap, "bossswap", "BOSSE1M8"),
+        (Fault::Bosscorpse, "bosscorpse", "BOSSTWO"),
+        (Fault::Deathexit, "deathexit", "BOSSLATE"),
+    ]);
+    for (fault, variant, item) in [
+        (Fault::Bossmap, "bossmap", "BARONM8"),
+        (Fault::Bossany, "bossany", "BOSSE2M7"),
+        (Fault::Bossalive, "bossalive", "BOSSDEAD"),
+        (Fault::Bossalive, "soonalive", "BOSSSOON"),
+        (Fault::Bossnone, "bossnone", "BOSSTWO"),
+    ] {
+        let (k, end) = caught_with(variant, item, |it| with_fault(fault, || play(it)));
+        assert_eq!(end, End::Tic(k, SimError::LevelExited), "{variant}: {item}");
+    }
+}
+
+/// Each boss item's `A_BossDeath` outcomes in call order (DSIM48 sub-tag 17)
+/// and its exit, from the C: BOSSE2M8's, BOSSRET's and BOSSLATE's Cyberdemon
+/// exits (p_enemy.c:1636-1643, 1755), BOSSLATE's player killed later in the
+/// same tic by his rocket; BOSSTWO's first Cyberdemon finds the second alive
+/// (1692-1705) and the second exits; BOSSE2M7 is not map 8 (1638); BARONM8's
+/// Baron is not episode 2's boss (1641) and CYBE1M8's Cyberdemon not episode
+/// 1's (1634); BOSSDEAD's and BOSSSOON's player is dead (1682-1688); BOSSE1M8's
+/// Baron lowers the tag-666 floor (1729-1734). An exit is recorded before the
+/// outcome in the same tic, ends the level at the last capture
+/// (`LevelFinish::exit`, `G_ExitLevel`, g_game.c:1002-1006) and refuses the
+/// next tic; no other item has an exit.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_boss_items_outcomes_and_exits_follow_the_episode() {
+    let (items, _, _) = golden();
+    let none = TicCommand::default();
+    for (name, outcomes, exit_dead) in [
+        ("BOSSE2M8", &[5][..], Some(false)),
+        ("BOSSE2M7", &[0], None),
+        ("BARONM8", &[4], None),
+        ("BOSSDEAD", &[1], None),
+        ("BOSSLATE", &[5], Some(true)),
+        ("BOSSSOON", &[1], None),
+        ("BOSSTWO", &[2, 5], Some(false)),
+        ("BOSSRET", &[5], Some(false)),
+        ("CYBE1M8", &[4], None),
+        ("BOSSE1M8", &[3], None),
+    ] {
+        let item = items.iter().find(|i| i.name == name).expect(name);
+        let (s, commands) = level(item);
+        let mut s = s.expect(name);
+        let mut seen = Vec::new();
+        for c in commands.iter().take(item.captures.len() - 1) {
+            s.advance([*c, none, none, none]).expect(name);
+            let mut exit = false;
+            for e in s.events() {
+                match e {
+                    Event::Mover(MoverEvent::Exit { secret }) => {
+                        assert!(!secret, "{name}");
+                        exit = true;
+                    }
+                    Event::Mover(MoverEvent::BossDeath { outcome, .. }) => {
+                        assert_eq!(exit, *outcome == 5, "{name}: the exit first");
+                        seen.push(*outcome);
+                    }
+                    _ => {}
+                }
+            }
+        }
+        assert_eq!(seen, outcomes, "{name}");
+        let finish = s.level_finish().expect(name);
+        assert_eq!(finish.map, item.map, "{name}");
+        match exit_dead {
+            Some(dead) => {
+                assert_eq!(finish.exit, Some(LevelExit::Normal), "{name}");
+                assert_eq!(finish.player_dead, dead, "{name}");
+                let next = commands.get(item.captures.len() - 1).copied();
+                assert_eq!(
+                    s.advance([next.unwrap_or(none), none, none, none]),
+                    Err(SimError::LevelExited),
+                    "{name}"
+                );
+            }
+            None => assert_eq!(finish.exit, None, "{name}"),
+        }
+    }
 }

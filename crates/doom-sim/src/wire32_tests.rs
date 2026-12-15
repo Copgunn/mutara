@@ -1,7 +1,8 @@
 //! Wire 32 (`PlayerMonstersEpisode2V3`, DSIM48): Rust-only tests of the DSIM48
 //! writer against DSIM47 on the same play, of the constructor's episode, of the
-//! load refusal of the three monsters, and of the DSIM48 reader's own rules
-//! (`level.episode`; the monsters' types and states). No genuine engine runs here
+//! load refusal of the three monsters, of `A_BossDeath`'s rule by episode, and
+//! of the DSIM48 reader's own rules (`level.episode`; the monsters' types and
+//! states; the boss record's outcomes). No genuine engine runs here
 //! (`wire32_genuine_tests` compares with it); the map is the M4a plats room of
 //! `wire30_tests`.
 use crate::identity::{OriginalActorType, OriginalState};
@@ -659,4 +660,161 @@ fn the_dsim48_reader_admits_freed_target_handles_and_refuses_unissued_ones() {
             "{what}"
         );
     }
+}
+
+/// The plats room (with `extra` things) as map `map` under the Episode 2 things
+/// policy (`episode` `None`) or the monster policy with `episode`.
+fn level_on(episode: Option<u8>, map_number: u8, extra: &[[i16; 5]]) -> Simulation {
+    let (m, ctx) = (map(extra), MapContextOptions::default());
+    let parameters = GameParameters::default();
+    match episode {
+        None => Simulation::original_player_episode2_v2_level_at(
+            m,
+            map_number,
+            Skill::Medium,
+            parameters,
+            textures(),
+            GameMode::Registered,
+            ctx,
+            LevelStart::NewGame,
+            0,
+        ),
+        Some(e) => Simulation::original_player_episode2_v3_level_at(
+            m,
+            e,
+            map_number,
+            Skill::Medium,
+            parameters,
+            textures(),
+            GameMode::Registered,
+            ctx,
+            LevelStart::NewGame,
+            0,
+        ),
+    }
+    .expect("loads")
+}
+/// The first live actor of type `ty`, in thinker order.
+fn first_of(s: &Simulation, ty: OriginalActorType) -> ActorId {
+    s.actors
+        .order()
+        .find(|id| {
+            s.actor(*id)
+                .and_then(|a| a.life)
+                .is_some_and(|l| l.actor_type.0 == ty.ordinal())
+        })
+        .expect("the actor")
+}
+/// `A_BossDeath` called on the first actor of type `ty`: the staged mover
+/// records it leaves (sub-tag 13 the exit, 17 the action with its outcome).
+fn boss_records(s: &mut Simulation, ty: OriginalActorType) -> Vec<(u8, u8)> {
+    let id = first_of(s, ty);
+    s.checked_demon_operation(|host| crate::boss::boss_death(host, id))
+        .expect("no refusal");
+    fields(s)
+        .into_iter()
+        .filter(|(p, v)| p.starts_with("events.pending.") && v.first() == Some(&26))
+        .map(|(_, v)| (v[1], *v.last().expect("a record")))
+        .collect()
+}
+const CYBER: [i16; 5] = [64, 0, 0, 16, 7];
+const BARON: [i16; 5] = [64, 0, 0, 3003, 7];
+
+/// `A_BossDeath` under the Episode 2 monster policy, called directly: the first
+/// switch on the episode names the boss and the map (p_enemy.c:1627-1643), so
+/// on map 8 episode 2's Cyberdemon exits (1755: sub-tag 13 then outcome 5),
+/// episode 2's Baron and episode 1's Cyberdemon are not the boss (4), episode
+/// 1's Baron makes the tag-666 floor call (its sub-tag 6 record, no sector
+/// tagged 666 here, then 3, 1729-1734); off map 8 each returns first (0); a second live Cyberdemon in
+/// the thinker list stops the first's (2, 1692-1705).
+#[test]
+fn the_boss_death_rule_follows_the_episode() {
+    const MT_BRUISER: OriginalActorType = OriginalActorType::MT_BRUISER;
+    const MT_CYBORG: OriginalActorType = OriginalActorType::MT_CYBORG;
+    for (episode, map, extra, ty, records) in [
+        (2, 8, &[CYBER][..], MT_CYBORG, &[(13, 0), (17, 5)][..]),
+        (2, 8, &[BARON], MT_BRUISER, &[(17, 4)]),
+        (1, 8, &[CYBER], MT_CYBORG, &[(17, 4)]),
+        (1, 8, &[BARON], MT_BRUISER, &[(6, 0), (17, 3)]),
+        (2, 7, &[CYBER], MT_CYBORG, &[(17, 0)]),
+        (1, 1, &[BARON], MT_BRUISER, &[(17, 0)]),
+        (2, 8, &[CYBER, [-64, 0, 0, 16, 7]], MT_CYBORG, &[(17, 2)]),
+    ] {
+        let mut s = level_on(Some(episode), map, extra);
+        assert_eq!(
+            boss_records(&mut s, ty),
+            records,
+            "episode {episode} map {map} {ty:?}"
+        );
+    }
+}
+
+/// The DSIM48 reader admits sub-tag 17 outcomes 4 and 5 and refuses 6; the
+/// DSIM47 reader still refuses 4 (its domain is 0 to 3).
+#[test]
+fn the_boss_death_outcomes_are_read_by_dsim48_alone() {
+    let mut s = level_on(Some(2), 8, &[CYBER]);
+    boss_records(&mut s, OriginalActorType::MT_CYBORG);
+    let f = fields(&s);
+    let (path, value) = f
+        .iter()
+        .find(|(p, v)| p.starts_with("events.pending.") && v[..2] == [26, 17])
+        .cloned()
+        .expect("the record");
+    let outcome = |o: u8| {
+        let mut v = value.clone();
+        *v.last_mut().unwrap() = o;
+        with(&f, &path, v)
+    };
+    for o in 0..=5 {
+        assert_eq!(read48(&outcome(o)), Ok(48), "{o}");
+    }
+    assert!(read48(&outcome(6)).is_err());
+    let mut s = level_on(None, 8, &[BARON]);
+    boss_records(&mut s, OriginalActorType::MT_BRUISER);
+    let f = fields(&s);
+    let (path, value) = f
+        .iter()
+        .find(|(p, v)| p.starts_with("events.pending.") && v[..2] == [26, 17])
+        .cloned()
+        .expect("the record");
+    let read47 = |o: u8| {
+        let mut v = value.clone();
+        *v.last_mut().unwrap() = o;
+        Diagnostic::decode_episode2_v2(
+            &encode(47, &with(&f, &path, v)),
+            DiagnosticLimits::default(),
+        )
+        .map(|d| d.version())
+    };
+    assert_eq!(value.last(), Some(&3));
+    assert_eq!(read47(3), Ok(47));
+    assert!(read47(4).is_err());
+}
+
+/// Episode 1's boss floor names no line: its `EV_DoFloor` call record carries
+/// line 65535 (`junk` is a local `line_t` with only its tag set,
+/// p_enemy.c:1731-1733), past every runtime special table (a map holds at most
+/// 32,768 lines), so the players-phase clear rule, which reads the gun line's
+/// 24 through the view, finds nothing in it even with every real line 24.
+#[test]
+fn the_boss_floor_call_clears_no_line() {
+    let mut s = level_on(Some(1), 8, &[BARON]);
+    boss_records(&mut s, OriginalActorType::MT_BRUISER);
+    let calls: Vec<u16> = s
+        .pending
+        .iter()
+        .filter_map(|e| match *e {
+            Event::Mover(MoverEvent::Call { line, .. }) => Some(line),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(calls, [u16::MAX]);
+    let writes = crate::staging::StagedWrites::default();
+    let lines = vec![crate::episode2_movers::LINE_GUN; 32_768];
+    let view = writes.view(&s.sectors, &lines);
+    assert_eq!(
+        crate::line_triggers::cleared_by_player(&s.pending, |l| view.line_special(l)).count(),
+        0
+    );
 }
