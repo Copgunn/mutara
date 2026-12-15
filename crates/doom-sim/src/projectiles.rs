@@ -657,8 +657,8 @@ pub(crate) fn launch_fireball<A: lifecycle::ActorAccess>(
 /// the Baron's `MT_BRUISERSHOT` (`A_BruisAttack`, p_enemy.c:995); under the
 /// Episode 2 monster policy also the Cacodemon's `MT_HEADSHOT` and the
 /// Cyberdemon's `MT_ROCKET` (p_enemy.c:966, 975). The algorithm
-/// reads only the type's info record (speed, seesound, spawn state), so the two
-/// differ only in those values (M4b note §3 fact 7). The live bound counts the
+/// reads only the type's info record (speed, seesound, spawn state), so the
+/// types differ only in those values (M4b note §3 fact 7). The live bound counts the
 /// launched type; under wire 23 and 24 it is the store itself (decision D10).
 pub(crate) fn launch_missile<A: lifecycle::ActorAccess>(
     h: &mut LifeHost<'_, A>,

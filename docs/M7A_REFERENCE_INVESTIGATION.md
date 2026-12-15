@@ -1268,6 +1268,7 @@ Each was taken by the step that met it, as the cautious reading under the ruling
 **Y3. The two missiles have no refusal of their own (step 1).**
 - *C:* `MT_HEADSHOT` is spawned by `A_HeadAttack` alone (p_enemy.c:966) and a monster's `MT_ROCKET` by `A_CyberAttack` alone (p_enemy.c:975).
 - *Port:* both are reachable only from a Cacodemon or a Cyberdemon, which refuse the load (`MonsterPending::Thing`), so that refusal covers them until steps 3 and 5; a separate variant would be code no input reaches.
+- *Superseded at step 5:* the three monsters are built and `MonsterPending::Thing` is gone; both missiles are launched under the policy (step 5 evidence below).
 
 **Y4. `A_BossDeath` under episode 2 refuses until step 6 (step 1).**
 - *C:* `switch (gameepisode)`: episode 2 returns unless the map is 8 and the mobj a Cyberdemon (p_enemy.c:1636-1643) and ends the level with `G_ExitLevel` (1755) where episode 1 lowers the tag-666 floor (1729-1734).

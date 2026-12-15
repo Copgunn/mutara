@@ -1,9 +1,8 @@
 //! Floating monsters: the `MF_FLOAT` paths of `P_Move`, `P_TryMove` and
 //! `P_ZMovement` (docs/M7A_REFERENCE_INVESTIGATION.md explains the evidence).
 //! Only the Episode 2 monster policy admits a type with `MF_FLOAT` (the
-//! Cacodemon, built, and the Lost Soul, info.c:1494, 1598, whose map things
-//! are refused at the load until it is built), so every other policy never
-//! reaches these paths.
+//! Cacodemon and the Lost Soul, info.c:1494, 1598), so every other policy
+//! never reaches these paths.
 use crate::Fixed;
 use crate::actor::Actor;
 use crate::multisector::{self, VerticalEvent};
@@ -247,8 +246,10 @@ pub(crate) enum Fault {
     /// clears at once): a monster the missile's damage woke leaves its W1
     /// line set.
     MissileClearsUnstaged,
-    /// p_local.h:51 makes `MAXRADIUS` 40: every block search and sector block
-    /// box is widened by 40.
+    /// p_local.h:51 makes `MAXRADIUS` 40: the thing search's margin
+    /// (p_map.c:155-158, 420-423) and the sector block boxes (p_setup.c:560-572)
+    /// widen by 40. No line search uses `MAXRADIUS`, and the blast window does
+    /// not change (Q-p_map-1221).
     Maxradius,
     /// p_map.c:1175-1176 leave the Cyberdemon out of the blast's immunity.
     Immune,
