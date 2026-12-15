@@ -40,6 +40,13 @@ the players phase and by a rocket in the rocket's turn: in its spawn state the w
 (p_inter.c:912-914), whose step crosses a W1 plat line (10), cleared at once (p_spec.c:579-583), so the line reads 0 when
 the Baron crosses back.
 
+Step 5 (the Cyberdemon, group w32j): the radius 40 against MAXRADIUS 32 (p_local.h:51) where things are searched by
+their blocks: the player walking into a Cyberdemon's box (P_CheckPosition, p_map.c:416-423), a floor rising under its
+edge without clipping it (the sector block box, p_setup.c:560-572), and a teleport landing in its box with no telefrag
+(P_TeleportMove, p_map.c:155-158); its volley turning to a strafing player and firing at his body (A_CyberAttack,
+p_enemy.c:969-976); and a volley turning toward a Lost Soul it killed and that was freed (A_FaceTarget, p_enemy.c:974;
+the T row face_freed). Nothing in these paths reads the game mode, so every item is registered.
+
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
 committed: `files()` returns them, wire32_goldens.py writes them beside e2_wad.py's into its work directory, and
@@ -519,6 +526,86 @@ def wake_line(launcher=False):
     return p
 
 
+def cyber_edge():
+    """CYBEDGE: the player walks east toward a Cyberdemon (radius 40) asleep in a hall REJECT hides from his. A thing is
+    linked into the block its centre lies in (p_maputl.c:424-443), and P_CheckPosition widens the mover's box by
+    MAXRADIUS, 32 (p_map.c:416-423, p_local.h:51): the Cyberdemon's block first falls within the player's widened box when
+    his centre reaches x 272, while their boxes touch from x 266 (blockdist 56, p_map.c:261-264), so he walks up to 6
+    units into its box before PIT_CheckThing blocks him."""
+    p = WAD.Room('cybedge', wall='M5WALLC')
+    a = WAD.hall(p, 'A', -64, 304, ceil=192)
+    b = WAD.hall(p, 'B', 304, 576, ceil=192, fpic='M5FLAT3')
+    p.hide(a, b)
+    p.thing(64, 0, WAD.E, WAD.PLAYER)
+    p.thing(322, 0, WAD.E, WAD.CYBER)
+    return p
+
+
+def cyber_box():
+    """CYBBOX: a W1 floor line (58, raise 24, tag 1) crossed by the player starts a floor under the edge of a Cyberdemon
+    asleep in a hall REJECT hides from his; its box reaches 4 units over the floor's sector, but its centre's block lies
+    outside the sector's block box, widened by MAXRADIUS, 32 (p_setup.c:560-572): P_ChangeSector clips only the things
+    of those blocks (p_map.c:1331-1334), so the Cyberdemon keeps floorz 0 while the floor rises."""
+    p = WAD.Room('cybbox', wall='M5WALLC')
+    b = WAD.hall(p, 'B', -64, 224, ceil=192, fpic='M5FLAT3')
+    lift = WAD.hall(p, 'LIFT', 224, 288, ceil=192, tag=1, fpic='M5FLAT4')
+    a2 = WAD.hall(p, 'A2', 288, 448, ceil=192)
+    a1 = WAD.hall(p, 'A1', 448, 576, ceil=192)
+    p.special(a2, a1, (448, 0), 58, 1)
+    for s in (a1, a2, lift): p.hide(b, s)
+    p.thing(512, 0, WAD.WE, WAD.PLAYER)
+    p.thing(188, 0, WAD.WE, WAD.CYBER)
+    return p
+
+
+def cyber_stomp():
+    """CYBSTOMP: the player crosses a WR 97 teleport line whose destination is 52 units from a Cyberdemon asleep in a
+    hall REJECT hides from his. P_TeleportMove widens its block box by MAXRADIUS, 32 (p_map.c:155-158), which reaches no
+    block holding the Cyberdemon, so PIT_StompThing never sees it (p_map.c:88-105): the player lands 4 units inside its
+    box and nothing is killed."""
+    p = WAD.Room('cybstomp', wall='M5WALLC')
+    a1 = WAD.hall(p, 'A1', -64, 0, ceil=192)
+    a2 = WAD.hall(p, 'A2', 0, 208, ceil=192)
+    d = WAD.hall(p, 'DEST', 208, 304, ceil=192, tag=1, fpic='M5FLAT4')
+    b = WAD.hall(p, 'B', 304, 576, ceil=192, fpic='M5FLAT3')
+    p.special(a1, a2, (0, 0), 97, 1)
+    for s in (a1, a2, d): p.hide(b, s)
+    p.thing(-32, 0, WAD.E, WAD.PLAYER)
+    p.thing(270, 0, WAD.E, WAD.TELEPORTMAN)
+    p.thing(322, 0, WAD.E, WAD.CYBER)
+    return p
+
+
+def cyber_volley():
+    """CYBVOLL: a Cyberdemon sees the player, who strafes slowly, and fires its volley (info.c:820-825): A_CyberAttack
+    tests only the target pointer, turns with A_FaceTarget and fires (p_enemy.c:969-976). The first rocket kills the
+    player and the second and third go at his body."""
+    p = WAD.Room('cybvoll', wall='M5WALLC')
+    WAD.hall(p, 'HALL', -64, 400, -256, 256, ceil=192)
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    p.thing(160, 0, WAD.WE, WAD.CYBER)
+    return p
+
+
+def cyber_freed():
+    """CYBFREE: a Cyberdemon asleep in a hall REJECT hides from the player's, between him and a Lost Soul (fastparm: the
+    soul's missile check is not held by its movecount, p_enemy.c:738-740). The soul's charge slams the Cyberdemon, which
+    takes it as its target in its spawn state and enters its see state (p_inter.c:904-914); its first rocket kills the
+    soul, which is removed at S_NULL and freed at its next turn (p_mobj.c:65, p_tick.c:107-113) while the volley goes on:
+    A_CyberAttack, testing only the pointer (p_enemy.c:971-972), turns toward the freed soul (A_FaceTarget,
+    p_enemy.c:974): the T row face_freed. The player steps onto an invulnerability sphere at once (p_inter.c:488-493)."""
+    p = WAD.Room('cybfree', wall='M5WALLC')
+    pl = WAD.hall(p, 'P', -64, 64, -64, 64, ceil=192)
+    s2 = WAD.hall(p, 'S2', 64, 512, -64, 64, ceil=192, fpic='M5FLAT3')
+    WAD.hall(p, 'S1', 512, 704, -64, 64, ceil=192, fpic='M5FLAT4')
+    p.hide(s2, pl)
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    p.thing(24, 0, WAD.E, WAD.INVUL)
+    p.thing(256, 0, WAD.E, WAD.CYBER)
+    p.thing(640, 0, WAD.WE, WAD.SKULL)
+    return p
+
+
 ROOMS = {
     'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
             'E2M6': bite_high},
@@ -530,6 +617,7 @@ ROOMS = {
     'w32g': {'E2M1': chase_freed},
     'w32h': {'E2M1': soul_wake, 'E2M2': soul_wake_clip},
     'w32i': {'E2M1': wake_line, 'E2M2': lambda: wake_line(launcher=True)},
+    'w32j': {'E2M1': cyber_edge, 'E2M2': cyber_box, 'E2M3': cyber_stomp, 'E2M4': cyber_volley, 'E2M5': cyber_freed},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -605,6 +693,19 @@ ITEMS = {
     'WAKEROCK': WAD.item('w32i', 2, ['cmd 2 25 0 0 0', 'idle 60', 'cmd 1 0 0 0 ATTACK', 'idle 200'],
                          'a sleeping Baron hit by a rocket in its spawn state wakes in the rocket\'s turn; its chase step '
                          'crosses a W1 plat line, cleared at once; registered'),
+    'CYBEDGE': WAD.item('w32j', 1, ['cmd 100 10 0 0 0', 'idle 40'],
+                        'the player walks 6 units into a sleeping Cyberdemon\'s box: MAXRADIUS 32 against its radius '
+                        '40; registered'),
+    'CYBBOX': WAD.item('w32j', 2, ['cmd 12 25 0 0 0', 'idle 100'],
+                       'a floor rises under a sleeping Cyberdemon\'s edge, outside the sector\'s block box: not '
+                       'clipped; registered'),
+    'CYBSTOMP': WAD.item('w32j', 3, ['cmd 12 25 0 0 0', 'idle 60'],
+                         'the player teleports 4 units into a sleeping Cyberdemon\'s box: no telefrag; registered'),
+    'CYBVOLL': WAD.item('w32j', 4, ['cmd 130 0 2 0 0'],
+                        'a Cyberdemon\'s volley turns to the strafing player and fires on at his body; registered'),
+    'CYBFREE': WAD.item('w32j', 5, ['cmd 2 25 0 0 0', 'idle 200'],
+                        'a Cyberdemon woken by a Lost Soul\'s slam kills it with a rocket; the soul is freed and the '
+                        'volley turns toward it; fastparm; registered', fast=1),
 }
 
 

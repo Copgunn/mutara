@@ -23,10 +23,12 @@ target, read or not read; a crusher pressing a Cacodemon below its floor; A_Head
 Lost Soul's split step, chainsaw, teleport, giblets and freed attacker; a slam inside P_ThingHeightClip, at a step with
 a W1 line; a monster in its spawn state reading a freed target; a slam that wakes its victim into a chase step, in a
 move and in a clip; a sleeping monster woken by the player's damage outside its own turn into a chase step across a
-W1 line; its inputs' digests in tests/reference/wire32_inputs.txt).
+W1 line; the Cyberdemon's radius 40 against MAXRADIUS 32 in the block searches, its volley, and its volley turning toward a
+freed target; its inputs' digests in tests/reference/wire32_inputs.txt).
 Each runs in the strict, overflow and address builds (each with wire 30's observer; the address runs with
 ASAN_OPTIONS=detect_leaks=0, leak detection disabled), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS (place w32), each of which must differ from the genuine run at some
-capture, else the tool fails; SIGNAL_VARIANTS must instead die by a signal after writing an unchanged prefix of the
+capture, else the tool fails, and HEADER_VARIANTS likewise (a replacement in a header, p_local.h: header_variant
+rebuilds every unit of the strict build, where e2_build.variant rebuilds only the altered file's); SIGNAL_VARIANTS must instead die by a signal after writing an unchanged prefix of the
 genuine run's dumps (a NULL read the C does not define: the variant cannot differ in a capture, only stop). A NEW item's facts (the Cacodemon's z, floorz, MF_INFLOAT, momx and health where they
 change) are printed, not pinned.
 
@@ -41,8 +43,8 @@ Output (written without --check; --check regenerates and compares, writing nothi
 
 --selftest changes the episode of one capture (the field DSIM48 adds, 2 made 1) in memory and requires that capture's
 digest, and only it, to change: the comparison can fail. It also requires the SIGNAL_VARIANTS check to refuse its run
-with one prefix dump digest changed and with a normal exit, and the projection of the attacker_freed item to be fatal
-when PINS does not name it. --emit DIR (authoring) also writes every projected capture's
+with one prefix dump digest changed and with a normal exit, the projection of the attacker_freed item to be fatal
+when PINS does not name it, and a header_variant build with no replacement to run CYBEDGE exactly as the genuine run. --emit DIR (authoring) also writes every projected capture's
 whole DSIM48 bytes as DIR/<item>/<capture>.bin, for a local reader check; nothing under the repository.
 
     wire32_goldens.py [--check] [--selftest] [--only ITEM[,ITEM]] [--work DIR] [--cc CC] [--emit DIR]
@@ -83,8 +85,12 @@ ITEMS = ['SKULLPL', 'SKULLSHT', 'SKULLWAL', 'SKULLPK', 'SKULLFLR', 'SKULLCEI', '
 # chase_freed, the first session tic in which a mobj whose `target` names a freed mobj (the encoder's stale rule) ends a
 # state at its turn (one tic left in its previous dump) whose next state's action is A_Chase: P_SetMobjState runs it
 # (p_mobj.c:69-79), and A_Chase reads the target's flags (p_enemy.c:704-705). The free precedes the read in that tic only
-# if the freed mobj comes earlier in the thinker list, as for float_freed.
-PINS = {'SKULLFRE': 'stale_blast', 'FLTFREE': 'float_freed', 'SOULATK': 'attacker_freed', 'CHASEFRE': 'chase_freed'}
+# if the freed mobj comes earlier in the thinker list, as for float_freed. A_Hoof and A_Metal sound and call A_Chase
+# (p_enemy.c:1759-1769), so their states count as A_Chase's.
+# face_freed, as chase_freed for a next state whose action is A_FaceTarget or A_CyberAttack: A_FaceTarget reads the
+# target's x, y and flags (p_enemy.c:782-796), and A_CyberAttack tests only the pointer before it (p_enemy.c:969-976).
+PINS = {'SKULLFRE': 'stale_blast', 'FLTFREE': 'float_freed', 'SOULATK': 'attacker_freed', 'CHASEFRE': 'chase_freed',
+        'CYBFREE': 'face_freed'}
 NEW = list(W32.ITEMS)
 # Variants of the NEW items (e2_goldens.v's exact-once replacements in the genuine text; e2_goldens is not edited).
 NEW_VARIANTS = {
@@ -173,6 +179,15 @@ NEW_VARIANTS = {
                      'thing->subsector->sector->floorheight; tmceilingz = thing->subsector->sector->ceilingheight; }',
                      ['SOULWCLP'], 'P_ThingHeightClip stores the heights of the thing\'s own sector when the last '
                      'P_CheckPosition was another thing\'s'),
+    'cybdead': G.v('p_enemy.c', 971, 'if (!actor->target)', 'if (!actor->target || actor->target->health <= 0)',
+                   ['CYBVOLL', 'CYBFREE'], 'A_CyberAttack returns for a dead target'),
+    'cybface': G.v('p_enemy.c', 974, '    A_FaceTarget (actor);\n', '', ['CYBVOLL'],
+                   'A_CyberAttack fires without turning to its target'),
+}
+# Variants of a header: every unit is rebuilt (header_variant), as e2_build.variant rebuilds only the altered file's.
+HEADER_VARIANTS = {
+    'maxrad': G.v('p_local.h', 51, '32*FRACUNIT', '40*FRACUNIT', ['CYBEDGE', 'CYBBOX', 'CYBSTOMP'],
+                  'MAXRADIUS is 40, the Cyberdemon\'s radius: every block search and sector block box finds it'),
 }
 # Variants of the NEW items that make the genuine engine die by a signal (a read the C does not define): each must
 # produce, before it dies, the captures of the genuine run up to the one it does not reach, which its V row names
@@ -185,7 +200,10 @@ BUILDS = ('strict', 'overflow', 'address')
 MF_INFLOAT, MF_FLOAT, MF_SKULLFLY = 0x200000, 0x4000, 0x1000000
 PST_DEAD = 1                     # d_player.h:56-60: PST_LIVE, PST_DEAD, PST_REBORN
 S_BEXP4 = next(i for i, s in enumerate(L.STATES) if s['name'] == 'S_BEXP4')
-A_CHASE = L.STATES[next(i for i, s in enumerate(L.STATES) if s['name'] == 'S_POSS_RUN1')]['action']
+ACTION_OF = lambda name: L.STATES[next(i for i, s in enumerate(L.STATES) if s['name'] == name)]['action']
+A_CHASE = ACTION_OF('S_POSS_RUN1')
+CHASERS = {A_CHASE, ACTION_OF('S_CYBER_RUN1'), ACTION_OF('S_CYBER_RUN7')}     # A_Chase, A_Hoof, A_Metal
+FACERS = {ACTION_OF('S_CYBER_ATK1'), ACTION_OF('S_CYBER_ATK2')}               # A_FaceTarget, A_CyberAttack
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
 
 
@@ -240,9 +258,9 @@ def attacker_pin(d, prev, stale_before):
     return prev is not None and 'attacker' in stale_before and prev.players[0]['playerstate'] == PST_DEAD
 
 
-def chase_pin(proj, d, prev, stale_before):
+def chase_pin(proj, d, prev, stale_before, actions=CHASERS):
     """The chase_freed fact of PINS at dump `d` (the previous dump `prev`; `stale_before` the projector's stale
-    references at `prev`)."""
+    references at `prev`); with `actions` FACERS, the face_freed fact."""
     if prev is None: return False
     rows = {prev.serials[i][0]: (i, r) for i, (k, r) in enumerate(prev.thinkers) if k == 'M'}
     index = lambda dump, s: next((i for i, sv in dump.serials.items() if sv[0] == s), None)
@@ -250,7 +268,7 @@ def chase_pin(proj, d, prev, stale_before):
     for owner, x in proj.stale_of.items():
         if owner == 'attacker' or owner not in rows: continue
         i, f = rows[owner]
-        if f['tics'] != 1 or L.STATES[L.STATES[f['state']]['next']]['action'] != A_CHASE: continue
+        if f['tics'] != 1 or L.STATES[L.STATES[f['state']]['next']]['action'] not in actions: continue
         if stale_before.get(owner) == x or (x in freed and (index(prev, x) or 0) < i): return True
     return False
 
@@ -280,6 +298,9 @@ def project(name, r, inputs, perturb=None, emit=None, pins=True):
         if PINS.get(name) == 'stale_blast' and pin is None and blast_pin(proj, d, prev): pin = d.h['tic']
         if pin is None and chase_pin(proj, d, prev, stale_before):
             if pins and PINS.get(name) != 'chase_freed': sys.exit(f'{name}: A_Chase reads a freed target at session tic {d.h["tic"]}')
+            pin = d.h['tic']
+        if pin is None and chase_pin(proj, d, prev, stale_before, FACERS):
+            if pins and PINS.get(name) != 'face_freed': sys.exit(f'{name}: A_FaceTarget reads a freed target at session tic {d.h["tic"]}')
             pin = d.h['tic']
         if pin is None and attacker_pin(d, prev, stale_before):
             if pins and PINS.get(name) != 'attacker_freed': sys.exit(f'{name}: a dead player reads a freed attacker at session tic {d.h["tic"]}')
@@ -357,6 +378,27 @@ def signal_fault(r, genuine):
     return None
 
 
+def header_variant(name, replacements, out, cc='cc'):
+    """e2_build.variant for a header: the strict build under out/strict copied to out/name, each replacement applied
+    exactly once to its file, and every unit recompiled and linked with e2_build's flags (the compiled units include the
+    header wherever it is used, so none is left out)."""
+    out = out.resolve()
+    strict, work = out / 'strict', out / name
+    if not (strict / 'crunner').exists(): sys.exit('header_variant: the strict build is missing')
+    if work.exists(): shutil.rmtree(work)
+    shutil.copytree(strict, work)
+    src, obj = work / 'src', work / 'obj'
+    for f, reps in replacements.items():
+        text = (src / f).read_bytes().decode('latin-1')
+        for old, new in reps:
+            if text.count(old) != 1: sys.exit(f'header variant {name}: a replacement of {f} applies {text.count(old)} times')
+            text = text.replace(old, new)
+        (src / f).write_bytes(text.encode('latin-1'))
+    flags = B.base.VARIANTS['strict']
+    for f in B.A.UNITS + ['layout_probe.c', B.A.STUBS_NAME, B.DRIVER_NAME]: B.compile_unit(cc, flags, 'strict', src, obj, f)
+    return B.link(cc, flags, obj, work / 'crunner')
+
+
 def variant_rows(work, cc, inputs, recs, selftest=False):
     """DSIM48 V rows (module documentation): (variant, item, e2 place, first differing capture or '-', digest or '-'),
     and with `selftest` the SIGNAL_VARIANTS selftests: (what, variant, whether the check refused)."""
@@ -373,9 +415,15 @@ def variant_rows(work, cc, inputs, recs, selftest=False):
             sys.exit(f'variant {v}: {name} first differs over DSIM48 at {k}, e2 at {f[3]}:{f[4]}')
         out.append((v, name, f'{f[3]}:{f[4]}', '-' if k is None else k, '-' if k is None else caps[k]))
         shutil.rmtree(work / 'runs', ignore_errors=True)
-    for v, (reps, items, _what) in NEW_VARIANTS.items():
+    if selftest and 'CYBEDGE' in recs:
+        r = W30G.run(header_variant('hdrsame', {}, work / 'build', cc), 'CYBEDGE', inputs, work, '_hdrsame')
+        tests.append(('header', 'hdrsame', r['digests'] == recs['CYBEDGE']['run_digests']))
+        shutil.rmtree(work / 'runs', ignore_errors=True)
+        shutil.rmtree(work / 'build' / 'hdrsame', ignore_errors=True)
+    variants = [(v, x, B.variant) for v, x in NEW_VARIANTS.items()] + [(v, x, header_variant) for v, x in HEADER_VARIANTS.items()]
+    for v, (reps, items, _what), builder in variants:
         if not set(items) & set(recs): continue
-        binary = B.variant(v, reps, work / 'build', cc)
+        binary = builder(v, reps, work / 'build', cc)
         for name in [n for n in items if n in recs]:
             r = W30G.run(binary, name, inputs, work, f'_{v}')
             try: caps, _m, _t = project(name, r, inputs, pins=False)
@@ -420,11 +468,12 @@ def state_text(recs, variants):
             'the genuine run\'s',
             '#new,the items after the first 17 are tools/reference/wire32_wad.py\'s (digests in tests/reference/wire32_inputs.txt): '
             'dumps_sha256 is their strict run\'s, the overflow and address runs identical; their V rows have e2_place w32 '
-            '(wire32_goldens.NEW_VARIANTS)',
+            '(wire32_goldens.NEW_VARIANTS, then HEADER_VARIANTS)',
             '#columns,T,item,refusal_tic,fact (the session tic at which a wire 32 port must refuse, read from the strict '
             'run\'s dumps, wire32_goldens.PINS: stale_blast the first whose barrel with a stale target explodes and hurts; '
             'float_freed the first in which a floater whose target was freed runs the float rule; attacker_freed the first that '
-            'starts with the player dead and his attacker freed)']
+            'starts with the player dead and his attacker freed; chase_freed and face_freed the first in which a monster '
+            'whose target was freed enters A_Chase, A_Hoof or A_Metal, and A_FaceTarget or A_CyberAttack)']
     rows = []
     for r in recs:
         seq = sha(b''.join(bytes.fromhex(c) for c in r['captures']))
@@ -485,9 +534,15 @@ def main():
     if only: print('--only: nothing written or compared'); return 0
     variants, signal_tests = variant_rows(work, a.cc, inputs, {r['name']: r for r in recs}, a.selftest)
     for what, v, refused in signal_tests:
+        if what == 'header':
+            print(f'selftest {"pass" if refused else "FAIL"}: CYBEDGE with every unit rebuilt and no change ({v}) '
+                  f'{"equals" if refused else "differs from"} the genuine run')
+            if not refused: return 1
+            continue
         print(f'selftest {"pass" if refused else "FAIL"}: the SIGNAL_VARIANTS run of {v} with {what} {"refused" if refused else "accepted"}')
         if not refused: return 1
-    if a.selftest and not signal_tests: print('selftest FAIL: no SIGNAL_VARIANTS run was checked'); return 1
+    if a.selftest and not [t for t in signal_tests if t[0] != 'header']: print('selftest FAIL: no SIGNAL_VARIANTS run was checked'); return 1
+    if a.selftest and not [t for t in signal_tests if t[0] == 'header']: print('selftest FAIL: no header rebuild was checked'); return 1
     for v, n, p, k, _d in variants: print(f'variant {v}: {n} first differs at {p} (e2), DSIM48 capture {k}')
     text = state_text(recs, variants)
     total = sum(len(r['captures']) for r in recs)
