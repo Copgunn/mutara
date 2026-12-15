@@ -714,6 +714,30 @@ impl<'a> Diagnostic<'a> {
             && (self.v40_skill() == crate::Skill::Nightmare
                 || self.field("actors.parameters").and_then(|p| p.first()) == Some(&1))
     }
+    /// DSIM48: a target handle names a thing the store issued, live or freed
+    /// since (a Lost Soul's `P_RemoveMobj`, p_mobj.c:545-569, freed by
+    /// `P_RunThinkers`, p_tick.c:107-113, stays in the targets that held it).
+    /// A slot's generation moves past a handle when the
+    /// handle's thing is freed, so an issued handle is below its slot's
+    /// generation, or at it while the slot is occupied or retired; any other
+    /// never named a thing.
+    fn issued_handle(&self, handle: &[u8]) -> Result<(), DiagnosticError> {
+        let raw = number::<12>(handle)?;
+        let slot = u32::from_le_bytes(number(&raw[..4])?);
+        let generation = u64::from_le_bytes(number(&raw[4..])?);
+        if usize::try_from(slot).map_err(|_| DiagnosticError::Identity)? >= self.slots()? {
+            return Err(DiagnosticError::Identity);
+        }
+        let prefix = format!("actor.{slot}");
+        let current = u64::from_le_bytes(number(self.required(&format!("{prefix}.generation"))?)?);
+        let held = self.required(&format!("{prefix}.occupied"))? == [1]
+            || self.required(&format!("{prefix}.retired"))? == [1];
+        if generation < current || (generation == current && held) {
+            Ok(())
+        } else {
+            Err(DiagnosticError::Identity)
+        }
+    }
     fn slot_bound(&self) -> u32 {
         slot_bound_for(self.version)
     }
@@ -1162,6 +1186,9 @@ impl<'a> Diagnostic<'a> {
                     0 if value[1..].iter().all(|b| *b == 0) => {}
                     1 => validate_handle(&value[1..], self.slot_bound())?,
                     _ => return Err(DiagnosticError::Identity),
+                }
+                if self.monsters && value[0] == 1 && f.path.ends_with(".target") {
+                    self.issued_handle(&value[1..])?;
                 }
             }
             if f.path == "thinker.order"
