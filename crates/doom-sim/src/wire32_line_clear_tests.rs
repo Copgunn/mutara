@@ -8,7 +8,7 @@
 //! crossing's clear when the turn ends, so these reads take the crossings'
 //! own records into account, and the records of the lines the player's use
 //! and shots cleared earlier in the players phase (p_switch.c:211-212,
-//! p_spec.c:982-984), which the phase stages when it ends. No genuine engine runs here: a recrossing
+//! p_spec.c:982-985), which the phase stages when it ends. No genuine engine runs here: a recrossing
 //! differs only in the event record (the tagged sector is busy, p_plats.c:
 //! 168), which the genuine digest leaves out.
 use super::*;
@@ -127,7 +127,7 @@ fn view(line: u16) -> i16 {
 /// A use recorded with its special at exit 0 clears its line
 /// (p_switch.c:211-212, p_doors.c:477-482); one that kept it (a DR, a switch
 /// whose call failed) or found it 0 does not. A floor call clears its line
-/// only while the view reads the gun line's 24 there (p_spec.c:982-984); a
+/// only while the view reads the gun line's 24 there (p_spec.c:982-985); a
 /// switch's floor call names an 18. A crossing is not the player's.
 #[test]
 fn a_cleared_use_and_a_gun_shot_are_the_players_clears() {

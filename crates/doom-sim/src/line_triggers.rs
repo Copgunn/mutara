@@ -72,8 +72,9 @@ pub(crate) fn cleared_by(events: &[Event]) -> impl Iterator<Item = u16> + '_ {
 /// at exit 0 (`P_ChangeSwitchTexture(line, 0)` writes `line->special = 0` at
 /// once, p_switch.c:211-212; so does `EV_VerticalDoor` for 31-34,
 /// p_doors.c:477-482), and a shot at a gun line, which clears it whatever the
-/// call returns (p_spec.c:982-984), recorded by its `EV_DoFloor` call naming a
+/// call returns (p_spec.c:982-985), recorded by its `EV_DoFloor` call naming a
 /// line `special` still reads as 24 (no crossing or use has a case for 24).
+/// Under the planted `gun24` fault the line keeps its 24, as its staging does.
 pub(crate) fn cleared_by_player<'a>(
     events: &'a [Event],
     special: impl Fn(u16) -> i16 + 'a,
@@ -89,7 +90,11 @@ pub(crate) fn cleared_by_player<'a>(
             function: crate::planes::MoverFunction::DoFloor,
             line,
             ..
-        }) if special(line) == crate::episode2_movers::LINE_GUN => Some(line),
+        }) if special(line) == crate::episode2_movers::LINE_GUN
+            && !crate::lines::planted(crate::lines::Fault::Gun24) =>
+        {
+            Some(line)
+        }
         _ => None,
     })
 }
