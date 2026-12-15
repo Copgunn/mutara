@@ -406,7 +406,7 @@ def soul_nest():
     274-287) and the nested A_Chase's move toward the player fails at the step with floatok set, so the float branch
     returns true and P_NewChaseDir stops (p_enemy.c:298-307, 349-357): the clip stores that failed attempt's tmfloorz,
     the ledge's 64, at a position whose own floor is 0 (p_map.c:538-539). Later the nested move succeeds across the step
-    line into the next block: P_TryMove relinks the soul at the head of that block (p_map.c:495, p_maputl.c:436-441), so
+    line into the next block: P_TryMove relinks the soul at the head of that block (p_map.c:497, p_maputl.c:436-441), so
     P_BlockThingsIterator goes on along the new block's list (p_maputl.c:529-534) and the old block's stimpacks after
     the soul are not clipped that tic (their ceilingz is the previous tic's); the crossing of the plat line, a monster's
     W1 10, starts the plat and clears the line at once (p_spec.c:520-534, 579-583)."""

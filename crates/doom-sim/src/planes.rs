@@ -548,7 +548,9 @@ impl<'b> PlaneHost<'_, 'b> {
     /// the clipped thing as `tmthing`, so a re-clipped player touches every special
     /// thing its box overlaps through the existing touch path; an overlapping solid
     /// thing stops the check, leaving the center subsector's heights, and a
-    /// blocking line leaves the heights of the lines before it. An onfloor thing
+    /// blocking line leaves the heights of the lines before it. A charging Lost
+    /// Soul's check slams the first thing its box overlaps that it can slam
+    /// instead ([`Self::clip_slam`], p_map.c:274-287). An onfloor thing
     /// follows the new floor, any other is only pushed down under the ceiling;
     /// the clip fails when the thing does not fit.
     pub(crate) fn height_clip(&mut self, id: ActorId) -> Result<bool, SimError> {

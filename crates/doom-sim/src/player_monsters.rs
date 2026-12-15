@@ -456,9 +456,10 @@ pub(crate) fn unreadable_target(
     }
 }
 
-/// Whether `id` names a target that no longer resolves: a corpse
-/// `P_NightmareRespawn` removed and `P_RunThinkers` freed (p_mobj.c:408,
-/// p_tick.c:107-113).
+/// Whether `id` names a target that no longer resolves: a mobj removed and
+/// then freed by `P_RunThinkers` (p_tick.c:107-113), a corpse
+/// `P_NightmareRespawn` removed (p_mobj.c:408) or a Lost Soul its `S_NULL`
+/// death state removed (info.c:736, p_mobj.c:62-66).
 #[cold]
 pub(crate) fn freed_target<A: ActorAccess>(h: &LifeHost<'_, A>, id: ActorId) -> bool {
     h.access

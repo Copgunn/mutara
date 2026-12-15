@@ -2735,7 +2735,7 @@ The Cacodemon is a monster of the policy, checked as wire 31's monsters are, wit
 (p_inter.c:675-678), its `momz` is 0 while shootable and at most 0 once dead; its `z` has no rule beyond every actor's bounds. The Lost Soul is a monster of
 the policy too (Y12): `MF_SKULLFLY` only on a Lost Soul and only while shootable (p_enemy.c:1429, p_inter.c:675); a Lost Soul carries `MF_FLOAT` exactly while
 shootable and `MF_NOGRAVITY` always (p_inter.c:675-678), and its `momz` is 0 without `MF_SKULLFLY` (p_enemy.c:1441; p_mobj.c:128, p_map.c:282,
-p_inter.c:795, p_telept.c:125). The Cyberdemon and its own fields carry no rule of their own yet (Y1).
+p_inter.c:795, p_telept.c:125). A `target` handle names a thing the store issued: its slot is below `store.slot_count` and its generation below the slot's, or equal to it while the slot is occupied or retired; a handle freed since, as a removed Lost Soul's is (p_mobj.c:545-569, p_tick.c:107-113), is read, and one that never named a thing is refused (`Identity`). The Cyberdemon and its own fields carry no rule of their own yet (Y1).
 
 **Frozen-reader rule:** the v47 reader and every older one refuse 48 (`Version`), and the v48 reader refuses 47. The older readers were not changed: a DSIM47
 frame, with or without an extra `level.episode`, decodes as it does at master (probed at `3bb61d4c`). A DSIM48 writer is built only by

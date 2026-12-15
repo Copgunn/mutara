@@ -369,8 +369,10 @@ pub enum SimError {
     FreedReadOf(FreedReadKind),
 }
 /// The reader of a freed mobj that refuses a tic ([`SimError::FreedReadOf`]):
-/// each reads a pointer to a corpse that `P_NightmareRespawn` removed
-/// (p_mobj.c:408) and `P_RunThinkers` has since freed (p_tick.c:107-113).
+/// each reads a pointer to a mobj that `P_RunThinkers` has freed
+/// (p_tick.c:107-113) after its removal: a corpse `P_NightmareRespawn` removed
+/// (p_mobj.c:408), or a Lost Soul that its last death state, `S_NULL`, removed
+/// (info.c:736, p_mobj.c:62-66).
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FreedReadKind {
     /// `A_Chase` reads its `target` (p_enemy.c:683-705).
