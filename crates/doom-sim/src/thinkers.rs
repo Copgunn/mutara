@@ -128,9 +128,11 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                 events.push(Event::Think(id));
                 // Under the Episode 2 monster policy a line a monster crosses in
                 // a nested move of this turn (a slam's chase step, p_map.c:284;
-                // a victim woken by damage, p_inter.c:912-914) is cleared as
-                // the original clears it at once (p_spec.c:579-583), however the
-                // turn reached it.
+                // a victim woken by damage, p_inter.c:912-914) is staged as
+                // cleared when the turn ends, however the turn reached it; the
+                // original clears it at once (p_spec.c:579-583), and the turn's
+                // later checks already read it as 0 (`movement`'s motion after a
+                // slam, `pursuit::cross_lines`, `use_lines_blocked`).
                 let turn = events.len();
                 let mut actor = *context.get(id).expect("live thinker handle");
                 if profile == Profile::OriginalDemon

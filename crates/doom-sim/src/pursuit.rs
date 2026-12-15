@@ -294,6 +294,42 @@ fn use_lines_blocked<A: ActorAccess>(
     id: ActorId,
     hit: &line_triggers::SpecHit,
 ) -> bool {
+    if h.world.episode.is_some() {
+        return use_lines_uncleared(h, id, hit);
+    }
+    use_lines(h, id, hit)
+}
+/// [`use_lines_blocked`] under the Episode 2 monster policy, whose slams and
+/// wakes nest moves inside a turn: a line a nested move cleared earlier in the
+/// turn reads 0 in the original, so it is not in `spechit` (p_map.c:239-244);
+/// with no entry left, `P_Move` returns false at once (p_enemy.c:310-311).
+#[cold]
+#[inline(never)]
+fn use_lines_uncleared<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+    hit: &line_triggers::SpecHit,
+) -> bool {
+    let hit = hit.without(&cleared_in_turn(h));
+    if hit.is_empty() {
+        return false;
+    }
+    use_lines(h, id, &hit)
+}
+/// The lines a crossing earlier in the tic cleared that `h`'s staged view still
+/// shows: cleared in this turn, by a nested move (`line_triggers::cleared_by`).
+#[cold]
+fn cleared_in_turn<A: ActorAccess>(h: &LifeHost<'_, A>) -> Vec<u16> {
+    line_triggers::cleared_by(h.events)
+        .filter(|&line| h.sectors.line_special(line) != 0)
+        .collect()
+}
+/// The body of [`use_lines_blocked`].
+fn use_lines<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+    hit: &line_triggers::SpecHit,
+) -> bool {
     h.events.push(Event::Mover(MoverEvent::SpechitBlocked {
         actor: id,
         count: hit.len() as u8,
@@ -335,8 +371,10 @@ fn use_lines_blocked<A: ActorAccess>(
     }
     good
 }
-/// The crossing loop of a monster's successful `P_TryMove` (a monster never clears
-/// a line, so the view stays current); a refused starter refuses the tic.
+/// The crossing loop of a monster's successful `P_TryMove`; a refused starter
+/// refuses the tic. Under the Episode 2 monster policy a line a nested move of
+/// this turn cleared (a W1 10 a monster crossed, p_spec.c:579-583) reads 0, as
+/// in the original, though the turn's staged view still shows it.
 pub(crate) fn cross_lines<A: ActorAccess>(
     h: &mut LifeHost<'_, A>,
     id: ActorId,
@@ -344,7 +382,12 @@ pub(crate) fn cross_lines<A: ActorAccess>(
     old: [Fixed; 2],
     new: [Fixed; 2],
 ) {
-    for crossing in line_triggers::crossings(h.world, h.sectors, hit, old, new, &[]) {
+    let cleared = if h.world.episode.is_some() {
+        cleared_in_turn(h)
+    } else {
+        Vec::new()
+    };
+    for crossing in line_triggers::crossings(h.world, h.sectors, hit, old, new, &cleared) {
         // Wire 24: `EV_Teleport` inside the loop (p_map.c:511); once it reached
         // `P_TeleportMove`, `numspechit` is 0 and the loop ends (p_map.c:152).
         if crossing.special == teleport::LINE_TELEPORT {

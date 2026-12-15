@@ -759,6 +759,7 @@ impl<F: MotionAccess> Mover<'_, F> {
                 .access
                 .slam(self.id, self.actor, &things, self.spatial, &mut self.events)?
         {
+            mask_nested_clears(&self.events, &mut self.cleared);
             return Ok(false);
         }
         self.access
@@ -993,6 +994,25 @@ pub(crate) fn move_xy_multisector(
             sectors: Some(sectors),
         },
     ))
+}
+/// The lines a slam's nested moves crossed and cleared (a W1 10 a monster
+/// crossed: `P_CrossSpecialLine` writes 0 at once, p_spec.c:579-583), added to
+/// `cleared`, which the rest of the motion reads as 0: the second half of a
+/// split step that recrosses such a line finds no special, as in the original
+/// (p_mobj.c:150-191, p_map.c:239-244). The caller stages the clears from the
+/// crossings' own records.
+#[cold]
+#[inline(never)]
+fn mask_nested_clears(events: &[MotionEvent], cleared: &mut Vec<u16>) {
+    for event in events {
+        if let MotionEvent::Outer(event) = event {
+            for line in crate::line_triggers::cleared_by(std::slice::from_ref(event)) {
+                if !cleared.contains(&line) {
+                    cleared.push(line);
+                }
+            }
+        }
+    }
 }
 struct MotionProfile<'a> {
     command: Option<TicCommand>,

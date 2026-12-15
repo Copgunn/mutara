@@ -40,6 +40,33 @@ impl SpecHit {
     pub(crate) fn lines(&self) -> &[u16] {
         &self.lines[..self.len()]
     }
+    /// The entries without those in `cleared`, in their order: the `spechit`
+    /// of the same check with those lines read as 0.
+    pub(crate) fn without(&self, cleared: &[u16]) -> SpecHit {
+        let mut out = SpecHit::default();
+        for &line in self.lines().iter().filter(|l| !cleared.contains(l)) {
+            out.lines[out.len()] = line;
+            out.len += 1;
+        }
+        out
+    }
+}
+
+/// The lines `events` record as cleared: a crossing whose special went from
+/// nonzero to 0 (`P_CrossSpecialLine` writes `line->special = 0` at once,
+/// p_spec.c:579-583 and its other W1 cases). A W1 line is never set again, so
+/// each reads 0 in the original from then on, while a staged view taken before
+/// the crossing still shows it until the clears are staged.
+pub(crate) fn cleared_by(events: &[Event]) -> impl Iterator<Item = u16> + '_ {
+    events.iter().filter_map(|event| match event {
+        Event::Mover(MoverEvent::Crossed {
+            line,
+            before,
+            after: 0,
+            ..
+        }) if *before != 0 => Some(*line),
+        _ => None,
+    })
 }
 
 /// The ninth `spechit` write of one position check.

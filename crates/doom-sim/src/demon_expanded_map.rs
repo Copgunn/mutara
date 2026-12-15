@@ -1002,9 +1002,11 @@ impl Simulation {
                     .write_line_special(&self.line_specials, line, 0)?;
             }
             // A line a monster crossed in a nested move of the players phase
-            // (woken by the player's damage, p_inter.c:912-914) is cleared as
-            // the original clears it at once (p_spec.c:579-583), under the
-            // Episode 2 monster policy.
+            // (woken by the player's damage, p_inter.c:912-914) is staged as
+            // cleared when the phase ends, under the Episode 2 monster policy;
+            // the original clears it at once (p_spec.c:579-583), and later
+            // checks in the phase already read it as 0 (`pursuit::cross_lines`,
+            // `use_lines_blocked`).
             if self.world.episode.is_some() {
                 crate::episode2_movers::stage_clears(
                     &plan.events,
