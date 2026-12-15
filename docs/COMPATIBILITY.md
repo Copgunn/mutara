@@ -4154,10 +4154,11 @@ line clears only from its own turn in the thinker list, so two cases differ from
   `platkeep` variant (the line kept), and never equal the genuine engine again; wire 32 equals it at every capture
   (quirk Q-p_spec-582 on the [p_spec.c page](quirks/p_spec.c.md)).
 - A line the player used (S1, D1) or shot (the gun line 24) earlier in the players phase (p_switch.c:211-212, p_doors.c:477-482,
-  p_spec.c:982-984; the use block runs before the weapon, p_user.c:326, 334) still has its special for a monster the player's shot
+  p_spec.c:982-985; the use block runs before the weapon, p_user.c:326, 334) still has its special for a monster the player's shot
   wakes in the same phase: a blocked `P_Move` with that line alone in `spechit` sets `DI_NODIR` where the original keeps `movedir`
   (p_enemy.c:310-313). Read, not run: no genuine item builds it (decision Y17 in the
-  [M7a note](M7A_REFERENCE_INVESTIGATION.md#9-decisions-for-the-owner)).
+  [M7a note](M7A_REFERENCE_INVESTIGATION.md#9-decisions-for-the-owner); quirk Q-p_switch-212 on the
+  [p_switch.c page](quirks/p_switch.c.md)).
 
 ## Known gap: THING loading stops at the first Doom II type outside commercial mode
 
