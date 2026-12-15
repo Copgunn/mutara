@@ -24,7 +24,9 @@ Lost Soul's split step, chainsaw, teleport, giblets and freed attacker; a slam i
 a W1 line; a monster in its spawn state reading a freed target; a slam that wakes its victim into a chase step, in a
 move and in a clip; a sleeping monster woken by the player's damage outside its own turn into a chase step across a
 W1 line; the Cyberdemon's radius 40 against MAXRADIUS 32 in the block searches, its volley, and its volley turning toward a
-freed target; its inputs' digests in tests/reference/wire32_inputs.txt).
+freed target; A_BossDeath with a player killed in the tic of the boss's last state after it and before it, two bosses, the
+E2M8 exit in retail, a Cyberdemon and a Baron on E1M8; berserk packs at full health; its inputs' digests in
+tests/reference/wire32_inputs.txt).
 Each runs in the strict, overflow and address builds (each with wire 30's observer; the address runs with
 ASAN_OPTIONS=detect_leaks=0, leak detection disabled), whose dumps and streams must be identical and clean; its variants are NEW_VARIANTS (place w32), each of which must differ from the genuine run at some
 capture, else the tool fails, and HEADER_VARIANTS likewise (a replacement in a header, p_local.h: header_variant
@@ -183,6 +185,26 @@ NEW_VARIANTS = {
                    ['CYBVOLL', 'CYBFREE'], 'A_CyberAttack returns for a dead target'),
     'cybface': G.v('p_enemy.c', 974, '    A_FaceTarget (actor);\n', '', ['CYBVOLL'],
                    'A_CyberAttack fires without turning to its target'),
+    'deathexit': G.v('p_inter.c', 706, 'target->player->playerstate = PST_DEAD;',
+                     'target->player->playerstate = PST_DEAD; gameaction = ga_nothing;', ['BOSSLATE'],
+                     'a player\'s death cancels an exit requested earlier in the tic'),
+    'soonalive': G.v('p_enemy.c', 1687, 'if (i==MAXPLAYERS)', 'if (0)', ['BOSSSOON'],
+                     'A_BossDeath exits with no live player'),
+    'bossnone': G.v('p_enemy.c', 1700, '&& mo2->health > 0)', '&& 0)', ['BOSSTWO'],
+                    'A_BossDeath\'s thinker walk never finds another boss alive'),
+    'bosscorpse': G.v('p_enemy.c', 1700, '&& mo2->health > 0)', '&& mo2->health > -10000)', ['BOSSTWO'],
+                      'A_BossDeath\'s thinker walk counts a dead boss as alive'),
+    'retmap': G.v('p_enemy.c', 1641, 'MT_CYBORG', 'MT_BRUISER', ['BOSSRET'],
+                  'episode 2\'s boss rule names the Baron (bossmap\'s edit, in retail)'),
+    'bossswap': G.v('p_enemy.c', 1627, 'switch(gameepisode)', 'switch(3 - gameepisode)', ['CYBE1M8', 'BOSSE1M8'],
+                    'A_BossDeath\'s type rule reads the other episode\'s boss (the victory switch keeps the episode)'),
+    'bergive': G.v('p_inter.c', 321, 'P_GiveBody (player, 100);', 'if (!P_GiveBody (player, 100)) return false;',
+                   ['BERFULL'], 'a berserk pack at full health is left'),
+    'berstr': G.v('p_inter.c', 322, 'player->powers[power] = 1;',
+                  'if (!player->powers[power]) player->powers[power] = 1;', ['BERFULL'],
+                  'a second berserk pack keeps the strength counter'),
+    'berclamp': G.v('p_inter.c', 233, 'if (player->health >= MAXHEALTH)', 'if (0)', ['BERFULL'],
+                    'P_GiveBody caps health above 100 down to 100'),
 }
 # Variants of a header: every unit is rebuilt (header_variant), as e2_build.variant rebuilds only the altered file's.
 HEADER_VARIANTS = {

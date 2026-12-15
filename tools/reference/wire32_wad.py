@@ -47,6 +47,19 @@ edge without clipping it (the sector block box, p_setup.c:560-572), and a telepo
 p_enemy.c:969-976); and a volley turning toward a Lost Soul it killed and that was freed (A_FaceTarget, p_enemy.c:974;
 the T row face_freed). Nothing in these paths reads the game mode, so every item is registered.
 
+Step 6 (A_BossDeath with the episode, groups w32k to w32n): a Cyberdemon telefragged on E2M8 enters S_CYBER_DIE10
+(info.c:836) in the same tic as the player is killed by his own rocket, after A_BossDeath (the rocket's turn comes later
+in the thinker list: G_ExitLevel stands, p_enemy.c:1684, 1755) or before it (the rocket explodes at its spawn in the
+players phase, p_mobj.c:865-881: no live player, no exit); two Cyberdemons, the first dying while the second lives
+(p_enemy.c:1692-1705) and the second after the first is dead; the E2M8 exit in retail (the mode reads at p_enemy.c:1616 and
+1708); and, on episode 1, a Cyberdemon on E1M8 that returns at the type test (p_enemy.c:1634) and a Baron on E1M8 whose
+death lowers the tag-666 floor (p_enemy.c:1729-1734), in retail. A telefragged Cyberdemon stays solid until A_Fall
+(S_CYBER_DIE6, info.c:831), so the player standing in it moves only after that.
+
+Step 7 (group w32o): berserk packs picked up at full health: P_GivePower ignores P_GiveBody's result (p_inter.c:319-323),
+so a pack at 100 health or more is taken with no health, a second pack resets the strength counter to 1, and above 100
+the health is kept (P_GiveBody returns before its cap, p_inter.c:233-238). Nothing on this path reads the game mode.
+
 Everything is built with tools/reference/e2_wad.py's room builder, script format and WAD set (imported read-only; e2_wad.py
 is not edited and its own files and digests are unchanged). Nothing comes from any IWAD. The files are generated, not
 committed: `files()` returns them, wire32_goldens.py writes them beside e2_wad.py's into its work directory, and
@@ -73,6 +86,7 @@ import m6a_wad as W              # noqa: E402  the WAD writer (read-only)
 
 INPUTS, INPUTS_SCHEMA = ROOT / 'tests/reference/wire32_inputs.txt', 'DOOM-WIRE32-INPUTS-v1'
 LAUNCHER, ROCKETS = 2003, 2046   # info.c: the rocket launcher (MT_MISC27) and a box of rockets (MT_MISC19)
+SOULSPHERE = 2013                # info.c: MT_MISC12
 CHAINSAW = 2005                  # info.c: the chainsaw (MT_MISC26)
 PILLAR = 48                      # info.c: the tall techno pillar (MT_MISC48), MF_SOLID, radius 16
 
@@ -606,6 +620,56 @@ def cyber_freed():
     return p
 
 
+
+def boss_rocket():
+    """BOSSLATE and BOSSSOON: e2_wad.boss_room's Cyberdemon (a WR 97 teleport onto it telefrags it, p_map.c:102-105)
+    with a rocket launcher on the player's path. In the arena the player fires at its east wall: from about 54 units the rocket,
+    a thinker added after the Cyberdemon's, flies one turn and explodes in its next (P_XYMovement, p_mobj.c:174-191);
+    against the wall it explodes at its spawn (P_CheckMissileSpawn, p_mobj.c:865-881). Either blast kills the player
+    (P_RadiusAttack, 128 less the distance, p_map.c:1164-1199)."""
+    p = WAD.boss_room(WAD.CYBER)
+    p.thing(64, 0, WAD.E, LAUNCHER)
+    return p
+
+
+def boss_two():
+    """BOSSTWO: a WR 97 teleport (tag 1) onto a Cyberdemon in ARENA1, then from ARENA1 a WR 97 teleport (tag 2) onto a
+    second Cyberdemon in ARENA2, which no two-sided line joins to the rest (no sight, no P_NoiseAlert path; the player
+    never fires)."""
+    p = WAD.Room('bosstwo', wall='M5WALLC')
+    s = WAD.hall(p, 'START', -64, 128, -64, 64)
+    t = WAD.hall(p, 'TELE', 128, 256, -64, 64, fpic='M5FLAT7')
+    p.special(s, t, (128, 0), W.WR_TELEPORT, 1)
+    a = WAD.hall(p, 'ARENA1', 512, 704, -128, 128, ceil=192, tag=1, fpic='M5FLAT8')
+    b = WAD.hall(p, 'GATE', 704, 768, -128, 128, ceil=192, fpic='M5FLAT7')
+    p.special(a, b, (704, 0), W.WR_TELEPORT, 2)
+    WAD.hall(p, 'ARENA2', 1024, 1280, -128, 128, ceil=192, tag=2, fpic='M5FLAT8')
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    for x in (640, 1152):
+        p.thing(x, 0, WAD.E, WAD.TELEPORTMAN)
+        p.thing(x, 0, WAD.WE, WAD.CYBER)
+    return p
+
+
+def boss_floor(kind):
+    """CYBE1M8 and BOSSE1M8: e2_wad.boss_room with `kind` and a sector 32 high, tagged 666, north of the start hall: the
+    episode 1 rule lowers it to its lowest neighbour (EV_DoFloor lowerFloorToLowest, p_enemy.c:1729-1734)."""
+    p = WAD.boss_room(kind)
+    WAD.hall(p, 'BOSSFLR', -64, 128, 64, 128, floor=32, tag=666, fpic='M5FLAT4')
+    return p
+
+
+def berserk_full():
+    """BERFULL: berserk packs at x 64, 320 and 600 and a soulsphere at 480 on the player's path."""
+    p = WAD.Room('berfull', wall='M5WALLE')
+    WAD.hall(p, 'HALL', -64, 1024)
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    for x in (64, 320, 600):
+        p.thing(x, 0, WAD.E, WAD.BERSERK)
+    p.thing(480, 0, WAD.E, SOULSPHERE)
+    return p
+
+
 ROOMS = {
     'w32': {'E2M1': float_step, 'E2M2': float_ledge, 'E2M3': float_up, 'E2M4': float_push, 'E2M5': float_teleport,
             'E2M6': bite_high},
@@ -618,6 +682,11 @@ ROOMS = {
     'w32h': {'E2M1': soul_wake, 'E2M2': soul_wake_clip},
     'w32i': {'E2M1': wake_line, 'E2M2': lambda: wake_line(launcher=True)},
     'w32j': {'E2M1': cyber_edge, 'E2M2': cyber_box, 'E2M3': cyber_stomp, 'E2M4': cyber_volley, 'E2M5': cyber_freed},
+    'w32k': {'E2M8': boss_rocket},
+    'w32l': {'E2M8': boss_two},
+    'w32m': {'E2M8': lambda: WAD.boss_room(WAD.CYBER), 'E1M8': lambda: boss_floor(WAD.CYBER)},
+    'w32n': {'E1M8': lambda: boss_floor(WAD.BARON)},
+    'w32o': {'E2M1': berserk_full},
 }
 ITEMS = {
     'FLTSTEP': WAD.item('w32', 1, ['idle 250'],
@@ -706,6 +775,28 @@ ITEMS = {
     'CYBFREE': WAD.item('w32j', 5, ['cmd 2 25 0 0 0', 'idle 200'],
                         'a Cyberdemon woken by a Lost Soul\'s slam kills it with a rocket; the soul is freed and the '
                         'volley turns toward it; fastparm; registered', fast=1),
+    'BOSSLATE': WAD.item('w32k', 8, ['cmd 30 25 0 0 0', 'idle 43', 'cmd 9 25 0 0 0', 'idle 41', 'cmd 1 0 0 0 ATTACK',
+                                     'idle 20'],
+                         'the Cyberdemon telefragged on E2M8 enters S_CYBER_DIE10 and A_BossDeath exits; later in that tic '
+                         'the player\'s rocket explodes at a wall in its own turn and kills him: the exit stands; registered'),
+    'BOSSSOON': WAD.item('w32k', 8, ['cmd 30 25 0 0 0', 'idle 43', 'cmd 20 25 0 0 0', 'idle 31', 'cmd 1 0 0 0 ATTACK',
+                                     'idle 60'],
+                         'the player, against a wall, fires a rocket that explodes at its spawn and kills him in the players '
+                         'phase of the tic the Cyberdemon enters S_CYBER_DIE10: no live player, no exit; registered'),
+    'BOSSTWO': WAD.item('w32l', 8, ['cmd 30 25 0 0 0', 'idle 100', 'cmd 12 25 0 0 0', 'idle 150'],
+                        'two Cyberdemons on E2M8 telefragged in turn: the first\'s S_CYBER_DIE10 with the second alive does '
+                        'nothing, the second\'s with the first dead exits; registered'),
+    'BOSSRET': WAD.item('w32m', 8, ['cmd 30 25 0 0 0', 'idle 250'],
+                        'the Cyberdemon telefragged on E2M8 in retail: A_BossDeath exits', mode='retail'),
+    'CYBE1M8': WAD.item('w32m', 8, ['cmd 30 25 0 0 0', 'idle 250'],
+                        'a Cyberdemon telefragged on E1M8 (episode 1): A_BossDeath returns at the type test, the tag-666 '
+                        'floor stays; registered', episode=1),
+    'BOSSE1M8': WAD.item('w32n', 8, ['cmd 30 25 0 0 0', 'idle 250'],
+                         'a Baron telefragged on E1M8 (episode 1): A_BossDeath lowers the tag-666 floor; retail', episode=1,
+                         mode='retail'),
+    'BERFULL': WAD.item('w32o', 1, ['cmd 10 25 0 0 0', 'idle 40', 'cmd 75 25 0 0 0', 'idle 20'],
+                        'berserk at 100 health (taken, no health), a second pack (the strength counter reset to 1), a '
+                        'soulsphere (200) and a third pack (200 kept); registered'),
 }
 
 
