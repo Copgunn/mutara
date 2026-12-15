@@ -1081,9 +1081,9 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | --- | --- | --- |
 | The Lost Soul | `p_enemy.c:1419` (`A_SkullAttack`) | in M7a (built at wire 32 step 4 and compared with the genuine engine; draft) |
 | The Cacodemon | `p_enemy.c:950` (`A_HeadAttack`) | in M7a (built at wire 32 step 3 and compared with the genuine engine; draft) |
-| The Cyberdemon | `p_enemy.c:969`, `p_enemy.c:1759`, `p_enemy.c:1765` | in M7a (built at wire 32 step 5 and compared with the genuine engine, its `A_BossDeath` refused until step 6; draft) |
+| The Cyberdemon | `p_enemy.c:969`, `p_enemy.c:1759`, `p_enemy.c:1765` | in M7a (built at wire 32 step 5 and compared with the genuine engine, its `A_BossDeath` at step 6; draft) |
 | The Spider Mastermind | `p_enemy.c:821`, `p_enemy.c:882`, `p_enemy.c:1765` | not started |
-| The boss deaths of E2M8, E3M8, E4M6 and E4M8 | `p_enemy.c:1609` (`A_BossDeath`) | partly done (M4b): E1M8's; E2M8's is in M7a (phase 1 investigated; not built); the rest not started |
+| The boss deaths of E2M8, E3M8, E4M6 and E4M8 | `p_enemy.c:1609` (`A_BossDeath`) | partly done (M4b, M7a wire 32 step 6): E1M8's; E2M8's exit in the simulation is in M7a (built at wire 32 step 6 and compared with the genuine engine; draft), its victory screen waits for the session (pull request 5); the rest not started |
 | The plasma rifle and the BFG 9000 | `p_pspr.c:564`, `p_pspr.c:578`, `p_pspr.c:781`, `p_pspr.c:818` | the plasma rifle is built in wire 31 (draft PR #101), compared with the genuine engine on synthetic items; the BFG is not placed in Episode 2 and is not started |
 | Items wire 24 does not admit: berserk, invulnerability, skull keys, cells | `p_inter.c:339` (`P_TouchSpecialThing`) | built in wire 31 (draft PR #101), compared with the genuine engine on synthetic items |
 | The skies of episodes 2-4, and the level load that replaces them in retail | `g_game.c:1464-1479`, `g_game.c:458-468` | episode 2's is in M7a (phase 1 investigated; not built); the rest not started |
