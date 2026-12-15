@@ -140,7 +140,7 @@ pub(crate) fn slam<A: ActorAccess>(
 /// and nothing else changes. Every `P_Move` records its check
 /// ([`crate::Event::SectorMovement`], refused or not); a teleport records the
 /// `P_TeleportMove` it made after that check, taken or refused by its stomp
-/// (p_telept.c:100, p_map.c:101-103). None when no position was checked.
+/// (p_telept.c:103, p_map.c:101-103). None when no position was checked.
 pub(crate) fn last_checker(events: &[crate::Event]) -> Option<ActorId> {
     last_check(events).map(|(actor, _)| actor)
 }

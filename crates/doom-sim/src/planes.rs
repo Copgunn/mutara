@@ -372,9 +372,11 @@ impl<'b> PlaneHost<'_, 'b> {
         leveltime: u64,
     ) -> Result<bool, SimError> {
         let [w, h] = self.world.map().blockmap().dimensions().map(i32::from);
-        // Every visit but those a slam's relink repeats is one of a thing linked
-        // in one of the box's cells; a slam stops its mover's charge or moves
-        // only its victim, so the walk is bounded well within this.
+        // Every visit is of a thing linked in one of the box's cells, or a
+        // repeat after a slam's nested moves relinked a thing: the victim's
+        // chase step, or the mover's own when the slam's epilogue lands on it
+        // and its state entry runs `A_Chase` (Q-p_map-281). The budget is a
+        // bound on those repeats, not a count; a walk past it refuses the tic.
         let cells = (i64::from(bbox.right) - i64::from(bbox.left) + 1)
             * (i64::from(bbox.top) - i64::from(bbox.bottom) + 1);
         let mut budget = cells
