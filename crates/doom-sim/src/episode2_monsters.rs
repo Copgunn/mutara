@@ -9,14 +9,14 @@
 //! (`LevelStartError::Episode`).
 //!
 //! The Cacodemon is built (`A_HeadAttack`, p_enemy.c:950-967, and its
-//! `MT_HEADSHOT`; it floats, crate::floating), and the Lost Soul
-//! (`A_SkullAttack`, p_enemy.c:1419-1442, and its charge, crate::skull). Until
-//! the Cyberdemon is built, what it would do is refused with the state kept
-//! ([`MonsterPending`]): its map thing refuses the load in lump order, as
-//! `P_LoadThings` spawns them (p_setup.c:301-345), and `A_BossDeath` refuses
-//! under an episode other than 1, whose rule (p_enemy.c:1636-1643, 1755) is not
-//! built yet. The Cyberdemon's `MT_ROCKET` (`A_CyberAttack`, p_enemy.c:975) is
-//! spawned by its monster alone, so the load refusal covers it.
+//! `MT_HEADSHOT`; it floats, crate::floating), the Lost Soul (`A_SkullAttack`,
+//! p_enemy.c:1419-1442, and its charge, crate::skull) and the Cyberdemon
+//! (`A_Hoof`, `A_Metal` and `A_CyberAttack`, p_enemy.c:969-976, 1759-1769, with
+//! the player's `MT_ROCKET`; its radius of 40 is wider than `MAXRADIUS`,
+//! p_local.h:51, and the block searches that can miss it are followed). What is
+//! not built yet is refused with the state kept ([`MonsterPending`]):
+//! `A_BossDeath` under an episode other than 1, whose rule (p_enemy.c:1636-1643,
+//! 1755) is not built yet, and the Cyberdemon's under any episode.
 
 use crate::Skill;
 use crate::episode1::Episode1Bounds;
@@ -25,27 +25,17 @@ use crate::identity::{OriginalActorType, OriginalState};
 /// The episodes the policy admits: `gameepisode` 1 or 2 (g_game.c:1448).
 pub(crate) const EPISODES: [u8; 2] = [1, 2];
 
-/// The doomednums of the monsters not built yet (info.c: `MT_CYBORG` 16).
-const MONSTER_DOOMEDNUMS: [i16; 1] = [16];
-
 /// Something the original does under the Episode 2 monster policy that the
 /// simulation does not build yet; no state is advanced.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 #[non_exhaustive]
 pub enum MonsterPending {
-    /// A map thing of a monster not built yet (its doomednum: 16 the
-    /// Cyberdemon), refused at the load in lump order.
-    Thing(i16),
-    /// `A_BossDeath` under an episode other than 1 (p_enemy.c:1636-1643, 1755).
+    /// `A_BossDeath` under an episode other than 1 (p_enemy.c:1636-1643, 1755),
+    /// or the Cyberdemon's under any episode (p_enemy.c:1627-1643).
     BossDeath {
         /// The run's `gameepisode`.
         episode: u8,
     },
-}
-
-/// Whether a map thing's doomednum is a monster not built yet.
-pub(crate) fn pending_thing(kind: i16) -> bool {
-    MONSTER_DOOMEDNUMS.contains(&kind)
 }
 
 /// The four actor types the DSIM48 reader admits beyond DSIM47's: the three

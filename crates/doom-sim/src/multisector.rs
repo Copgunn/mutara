@@ -305,7 +305,14 @@ pub(crate) struct SectorBlockBox {
 pub(crate) fn sector_block_boxes(
     map: &doom_map::Map,
 ) -> Result<Vec<Option<SectorBlockBox>>, crate::SimError> {
-    const MAXRADIUS: i64 = 32 << 16;
+    #[cfg(test)]
+    let maxradius: i64 = if crate::floating::planted(crate::floating::Fault::Maxradius) {
+        40 << 16
+    } else {
+        32 << 16
+    };
+    #[cfg(not(test))]
+    let maxradius: i64 = 32 << 16;
     // [top, bottom, left, right] in 16.16, M_ClearBox.
     let mut boxes = crate::line_work::reserved(map.sectors().len())?;
     boxes.resize(
@@ -353,10 +360,10 @@ pub(crate) fn sector_block_boxes(
     };
     out.extend(boxes.into_iter().map(|[top, bottom, left, right]| {
         Some(SectorBlockBox {
-            top: cell(top, oy, MAXRADIUS)?.min(height - 1),
-            bottom: cell(bottom, oy, -MAXRADIUS)?.max(0),
-            left: cell(left, ox, -MAXRADIUS)?.max(0),
-            right: cell(right, ox, MAXRADIUS)?.min(width - 1),
+            top: cell(top, oy, maxradius)?.min(height - 1),
+            bottom: cell(bottom, oy, -maxradius)?.max(0),
+            left: cell(left, ox, -maxradius)?.max(0),
+            right: cell(right, ox, maxradius)?.min(width - 1),
         })
     }));
     Ok(out)

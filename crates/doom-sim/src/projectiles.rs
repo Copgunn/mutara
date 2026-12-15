@@ -654,7 +654,9 @@ pub(crate) fn launch_fireball<A: lifecycle::ActorAccess>(
 }
 /// `P_SpawnMissile (source, dest, ty)` (p_mobj.c:889–927) for a monster's
 /// missile type: the Imp's `MT_TROOPSHOT` ([`launch_fireball`]) or, under wire 24,
-/// the Baron's `MT_BRUISERSHOT` (`A_BruisAttack`, p_enemy.c:995). The algorithm
+/// the Baron's `MT_BRUISERSHOT` (`A_BruisAttack`, p_enemy.c:995); under the
+/// Episode 2 monster policy also the Cacodemon's `MT_HEADSHOT` and the
+/// Cyberdemon's `MT_ROCKET` (p_enemy.c:966, 975). The algorithm
 /// reads only the type's info record (speed, seesound, spawn state), so the two
 /// differ only in those values (M4b note §3 fact 7). The live bound counts the
 /// launched type; under wire 23 and 24 it is the store itself (decision D10).
@@ -667,7 +669,7 @@ pub(crate) fn launch_missile<A: lifecycle::ActorAccess>(
     if ty != FIREBALL
         && !(original_registry::is_bruiser_shot(ty)
             && h.player.as_deref().is_some_and(|p| p.policy.has_baron()))
-        && !(original_registry::is_head_shot(ty)
+        && !((original_registry::is_head_shot(ty) || original_registry::is_rocket(ty))
             && h.player
                 .as_deref()
                 .is_some_and(|p| p.policy.has_episode2_monsters()))

@@ -73,6 +73,14 @@ fn boss_death_checked<A: ActorAccess>(
         .and_then(crate::Actor::life)
         .ok_or(PlayerBodyError::Invariant)?;
     let ty = life.actor_type;
+    if crate::original_registry::is_cyborg(ty) {
+        // The Cyberdemon's call (info.c:836): episode 1 returns at
+        // `gamemap != 8` or the type test (p_enemy.c:1629-1635), the other
+        // episodes' rules (1636-1643) are not built; refused under every
+        // episode, the state of the tic before kept.
+        let episode = h.world.episode.ok_or(PlayerBodyError::Profile)?;
+        return Err(crate::MonsterPending::BossDeath { episode }.into());
+    }
     if ty.0 != OriginalActorType::MT_BRUISER.ordinal() {
         // Only `S_BOSS_DIE7` names the action among the admitted types.
         return Err(PlayerBodyError::Unsupported.into());

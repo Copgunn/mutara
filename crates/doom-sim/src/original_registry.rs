@@ -1408,6 +1408,50 @@ fn skull_policy() -> Result<&'static ActorPolicy, OriginalRegistryError> {
         .as_ref()
         .map_err(|e| *e)
 }
+/// The Cyberdemon's closure (`MT_CYBORG`, info.c:810-836, 1654-1678): spawn,
+/// see, pain, missile (`S_CYBER_ATK1`) and death, with `A_Hoof` at
+/// `S_CYBER_RUN1`, `A_Metal` at `S_CYBER_RUN7`, `A_CyberAttack` at
+/// `S_CYBER_ATK2`, `ATK4` and `ATK6` and `A_BossDeath` at `S_CYBER_DIE10`
+/// alone; it has no melee, extreme-death or raise state.
+fn cyborg_policy() -> Result<&'static ActorPolicy, OriginalRegistryError> {
+    static POLICY: OnceLock<Result<ActorPolicy, OriginalRegistryError>> = OnceLock::new();
+    POLICY
+        .get_or_init(|| {
+            let ty = OriginalActorType::MT_CYBORG;
+            let p = ActorPolicy::source(ty)?;
+            for s in OriginalState::all().filter(|s| p.normal.contains(*s)) {
+                let ok = match s.descriptor().action {
+                    None
+                    | Some(
+                        "A_Look" | "A_Chase" | "A_FaceTarget" | "A_Pain" | "A_Scream" | "A_Fall",
+                    ) => true,
+                    Some("A_Hoof") => s == OriginalState::S_CYBER_RUN1,
+                    Some("A_Metal") => s == OriginalState::S_CYBER_RUN7,
+                    Some("A_CyberAttack") => matches!(
+                        s,
+                        OriginalState::S_CYBER_ATK2
+                            | OriginalState::S_CYBER_ATK4
+                            | OriginalState::S_CYBER_ATK6
+                    ),
+                    Some("A_BossDeath") => s == OriginalState::S_CYBER_DIE10,
+                    Some(_) => false,
+                };
+                if !ok {
+                    return Err(OriginalRegistryError::Graph);
+                }
+            }
+            let states = ty.states();
+            if [states.melee, states.extreme_death, states.raise]
+                .into_iter()
+                .any(|s| s != OriginalState::S_NULL)
+            {
+                return Err(OriginalRegistryError::Graph);
+            }
+            Ok(p)
+        })
+        .as_ref()
+        .map_err(|e| *e)
+}
 /// The Cacodemon ball's spawn/explosion closure (`MT_HEADSHOT`, info.c:238-242,
 /// 1940-1964): `S_RBALL1`/`2` and `S_RBALLX1`-`3`, no action.
 fn headshot_policy() -> Result<&'static ActorPolicy, OriginalRegistryError> {
@@ -1515,6 +1559,16 @@ pub(crate) const fn is_head(ty: ActorTypeId) -> bool {
 pub(crate) const fn is_skull(ty: ActorTypeId) -> bool {
     ty.0 == OriginalActorType::MT_SKULL.ordinal()
 }
+/// `MT_CYBORG`, policy-free (the Episode 2 monster role gates it).
+pub(crate) const fn is_cyborg(ty: ActorTypeId) -> bool {
+    ty.0 == OriginalActorType::MT_CYBORG.ordinal()
+}
+/// Whether `state` is in the Cyberdemon's closure, policy-free (the Episode 2
+/// monster role gates it).
+pub(crate) fn is_cyborg_state(state: StateId) -> bool {
+    OriginalState::try_from(state.0)
+        .is_ok_and(|s| cyborg_policy().is_ok_and(|p| p.normal.contains(s)))
+}
 /// `MT_HEADSHOT`, policy-free (the Episode 2 monster role gates it).
 pub(crate) const fn is_head_shot(ty: ActorTypeId) -> bool {
     ty.0 == OriginalActorType::MT_HEADSHOT.ordinal()
@@ -1579,8 +1633,8 @@ pub(crate) const fn is_impact(ty: ActorTypeId) -> bool {
     ty.0 == OriginalActorType::MT_PUFF.ordinal() || ty.0 == OriginalActorType::MT_BLOOD.ordinal()
 }
 /// Original (non-owner-slot) roster definition with a registry-derived closure:
-/// the former humans, the imp, the spectre, the Baron, the Cacodemon and the
-/// Lost Soul, one bit each.
+/// the former humans, the imp, the spectre, the Baron, the Cacodemon, the
+/// Lost Soul and the Cyberdemon, one bit each.
 pub(crate) const fn is_extended_monster(ty: ActorTypeId) -> bool {
     ty.0 < 64 && EXTENDED_MONSTERS >> ty.0 & 1 != 0
 }
@@ -1594,6 +1648,7 @@ const EXTENDED_MONSTERS: u64 = {
         OriginalActorType::MT_BRUISER,
         OriginalActorType::MT_HEAD,
         OriginalActorType::MT_SKULL,
+        OriginalActorType::MT_CYBORG,
     ];
     let mut mask = 0u64;
     let mut i = 0;
@@ -1604,7 +1659,7 @@ const EXTENDED_MONSTERS: u64 = {
     }
     mask
 };
-// The mask agrees with the six predicates on every ordinal.
+// The mask agrees with the seven predicates on every ordinal.
 const _: () = {
     assert!(FORMER_HUMANS.len() == 3);
     let mut t = 0u16;
@@ -1620,7 +1675,8 @@ const _: () = {
                     || is_spectre(ty)
                     || is_bruiser(ty)
                     || is_head(ty)
-                    || is_skull(ty))
+                    || is_skull(ty)
+                    || is_cyborg(ty))
         );
         t += 1;
     }
@@ -1632,7 +1688,7 @@ pub(crate) fn is_policy_monster(policy: OriginalExecutionProfile, ty: ActorTypeI
         || (policy.has_imps() && is_imp(ty))
         || (policy.has_episode1() && is_spectre(ty))
         || (policy.has_baron() && is_bruiser(ty))
-        || (policy.has_episode2_monsters() && (is_head(ty) || is_skull(ty)))
+        || (policy.has_episode2_monsters() && (is_head(ty) || is_skull(ty) || is_cyborg(ty)))
 }
 fn extended_policy(ty: ActorTypeId) -> Result<&'static ActorPolicy, OriginalRegistryError> {
     if is_imp(ty) {
@@ -1645,6 +1701,8 @@ fn extended_policy(ty: ActorTypeId) -> Result<&'static ActorPolicy, OriginalRegi
         head_policy()
     } else if is_skull(ty) {
         skull_policy()
+    } else if is_cyborg(ty) {
+        cyborg_policy()
     } else {
         former_human_policy(
             OriginalActorType::try_from(ty.0).map_err(|_| OriginalRegistryError::Graph)?,
@@ -1741,6 +1799,7 @@ impl OriginalExecutionRegistry {
                     head_policy()?;
                     headshot_policy()?;
                     skull_policy()?;
+                    cyborg_policy()?;
                 }
             }
         }
@@ -1815,6 +1874,7 @@ impl OriginalExecutionRegistry {
                     head_policy()?;
                     headshot_policy()?;
                     skull_policy()?;
+                    cyborg_policy()?;
                 }
             }
         }
@@ -1940,12 +2000,15 @@ pub(crate) fn require_role_for(
             DefinitionIdentity::Original(OriginalActorType::MT_PLASMA) if profile.has_things() => {
                 Ok(())
             }
-            // The Cacodemon and its ball (info.c:1472-1496, 1940-1964), wire 32
-            // only, after every older arm.
+            // The Cacodemon and its ball, the Lost Soul and the Cyberdemon
+            // (info.c:1472-1496, 1940-1964, 1576-1600, 1654-1678), wire 32 only,
+            // after every older arm; the Cyberdemon's rocket is the Episode 1
+            // role's.
             DefinitionIdentity::Original(
                 OriginalActorType::MT_HEAD
                 | OriginalActorType::MT_HEADSHOT
-                | OriginalActorType::MT_SKULL,
+                | OriginalActorType::MT_SKULL
+                | OriginalActorType::MT_CYBORG,
             ) if profile.has_episode2_monsters() => Ok(()),
             // The 27 decorations of wire 31 (investigation §3.7), likewise.
             DefinitionIdentity::Original(ty)

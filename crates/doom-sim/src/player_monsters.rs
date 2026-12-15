@@ -804,6 +804,60 @@ fn head_attack_checked<A: ActorAccess>(
         ActorTypeId(crate::identity::OriginalActorType::MT_HEADSHOT.ordinal()),
     )
 }
+/// `A_CyberAttack` (p_enemy.c:969-976): with a target, `A_FaceTarget` and
+/// `P_SpawnMissile (actor, actor->target, MT_ROCKET)`. Only the pointer is
+/// tested, so the volley goes on at a dead target; P_SpawnMissile aims at the
+/// target itself (p_mobj.c:906), the turn sets the actor's angle alone.
+pub(crate) fn cyber_attack<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) {
+    if let Err(error) = cyber_attack_checked(h, id) {
+        if !h.sight_failed() {
+            h.fail_sight(error);
+        }
+    }
+}
+fn cyber_attack_checked<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+) -> Result<(), SimError> {
+    if !h
+        .player
+        .as_deref()
+        .is_some_and(|p| p.policy.has_episode2_monsters())
+    {
+        return Err(PlayerBodyError::Unsupported.into());
+    }
+    // `if (!actor->target) return;` (971-972); a freed target is first read by
+    // `A_FaceTarget` (974, p_enemy.c:789-792).
+    let Some(target) = readable_target(h, id, FreedReadKind::FaceTarget)? else {
+        return Ok(());
+    };
+    #[cfg(test)]
+    if crate::floating::planted(crate::floating::Fault::Cybdead)
+        && h.access
+            .get(target)
+            .and_then(|a| a.life)
+            .is_some_and(|l| l.health <= 0)
+    {
+        return Ok(());
+    }
+    #[cfg(test)]
+    let face = !crate::floating::planted(crate::floating::Fault::Cybface);
+    #[cfg(not(test))]
+    let face = true;
+    if face {
+        crate::monsters::face(h, id);
+    }
+    if h.sight_failed() {
+        return Ok(());
+    }
+    // `P_SpawnMissile (actor, actor->target, MT_ROCKET)` (975).
+    projectiles::launch_missile(
+        h,
+        id,
+        target,
+        ActorTypeId(crate::identity::OriginalActorType::MT_ROCKET.ordinal()),
+    )
+}
 /// `A_SkullAttack` (p_enemy.c:1419-1442): with a target, `MF_SKULLFLY` set,
 /// the attack sound, `A_FaceTarget`, then momentum `SKULLSPEED` along the new
 /// angle and a vertical momentum that reaches the target's middle height in

@@ -595,6 +595,8 @@ impl DamagePlan {
                     .map_err(|_| MonsterError::Definition)?;
                 if barrel {
                     host.registry.validate_state_barrel(state)?;
+                } else if crate::original_registry::is_cyborg(life.actor_type) {
+                    host.registry.validate_state_cyborg(state)?;
                 } else {
                     host.registry.validate_state_original_monsters(state)?;
                 }
@@ -685,6 +687,8 @@ impl DamagePlan {
                     .map_err(|_| MonsterError::Definition)?;
                 if barrel {
                     host.registry.validate_state_barrel(state)?;
+                } else if crate::original_registry::is_cyborg(life.actor_type) {
+                    host.registry.validate_state_cyborg(state)?;
                 } else {
                     host.registry.validate_state_original_monsters(state)?;
                 }

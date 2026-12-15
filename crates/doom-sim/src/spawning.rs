@@ -249,6 +249,12 @@ impl Simulation {
             {
                 // The rocket's states (M4a plan §E.4): `A_Explode` in `S_EXPLODE1`.
                 registry.validate_state_rocket(state)?;
+            } else if self.player_policy().has_episode2_monsters()
+                && crate::original_registry::is_cyborg_state(state)
+            {
+                // The Cyberdemon's states (info.c:810-836), its callbacks at the
+                // states that name them.
+                registry.validate_state_cyborg(state)?;
             } else {
                 registry.validate_state_original_monsters(state)?;
             }
@@ -594,16 +600,6 @@ impl Simulation {
                             .resolve(registry)
                             .map_err(|_| MonsterError::Definition)?
                 {
-                    // A monster of the Episode 2 monster policy not built yet
-                    // refuses the load in lump order, the order in which
-                    // `P_LoadThings` spawns the things (p_setup.c:301-345);
-                    // tested only on the refusal branch, so older policies run
-                    // nothing new.
-                    if self.player_policy().has_episode2_monsters()
-                        && crate::episode2_monsters::pending_thing(thing.kind)
-                    {
-                        return Err(crate::MonsterPending::Thing(thing.kind).into());
-                    }
                     return Err(MapSpawnError::UnsupportedType(thing.kind).into());
                 }
                 // Every older policy refuses octants outside −4..=3; the barrels policy

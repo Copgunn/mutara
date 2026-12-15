@@ -23,10 +23,10 @@
 //! `wire29_state.txt`'s over DSIM48, and every capture the port takes must be
 //! read by `Diagnostic::decode_episode2_v3`.
 //!
-//! **This step.** No monster of the wire is built: an item with one of the three
-//! monsters is refused at the load (`MonsterPending::Thing`, lump order), and
-//! the Baron's `A_BossDeath` on episode 2 at its tic
-//! (`MonsterPending::BossDeath`). [`EXPECTED`] pins each item's end.
+//! **Ends.** The three monsters are built; `A_BossDeath` on episode 2, the
+//! Baron's and the Cyberdemon's, and the Cyberdemon's under any episode, is
+//! refused at its tic (`MonsterPending::BossDeath`). [`EXPECTED`] pins each
+//! item's end.
 use crate::*;
 use doom_test_evidence::sha256;
 use std::path::{Path, PathBuf};
@@ -259,9 +259,17 @@ fn play_with(item: &Item, checked: fn(&Simulation) -> String) -> (End, Vec<Strin
     (end, digests, difference)
 }
 
-const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing(16)));
-/// Each item's end at this step: the first Cyberdemon in lump order refuses
-/// the load; SKULLFRE's barrel, slammed by a Lost Soul that is later killed
+/// The Cyberdemon's `A_BossDeath` on its entry into `S_CYBER_DIE10` (info.c:836)
+/// at session tic `tic`, refused under every episode until its rule is built.
+const fn cyber_boss_death(tic: usize) -> End {
+    End::Tic(
+        tic,
+        SimError::MonsterPending(MonsterPending::BossDeath { episode: 2 }),
+    )
+}
+/// Each item's end at this step: CYBATK's and CYBRANGE's Cyberdemons run whole;
+/// BOSSE2M8's, BOSSE2M7's and BOSSDEAD's die and their `A_BossDeath` refuses
+/// at the tic they enter `S_CYBER_DIE10`, every capture before equal; SKULLFRE's barrel, slammed by a Lost Soul that is later killed
 /// and freed, passes it as its blast's source (p_enemy.c:1600), read for a
 /// victim at its `T` row's tic (p_inter.c:806-809), and is refused there;
 /// SOULATK's dead player turns toward his freed attacker in `P_DeathThink` at
@@ -281,8 +289,14 @@ const CYBERDEMON: End = End::Load(SimError::MonsterPending(MonsterPending::Thing
 /// WAKEROCK's Barons, woken in their spawn state by the pistol in the players
 /// phase and by a rocket in its turn, cross a W1 plat line in their chase step
 /// (p_inter.c:912-914), which reads 0 from then on (p_spec.c:579-583), and run
-/// whole.
-const EXPECTED: [(&str, End); 41] = [
+/// whole; CYBEDGE's player walks into a sleeping Cyberdemon's box, CYBBOX's
+/// floor rises under one without clipping it and CYBSTOMP's player teleports
+/// into one's box without a telefrag (`MAXRADIUS` 32 against its radius 40,
+/// p_local.h:51), and CYBVOLL's volley kills the player and goes on at his
+/// body: all run whole; CYBFREE's Cyberdemon turns toward the freed Lost Soul
+/// it killed at its `T` row's tic (`A_CyberAttack`, p_enemy.c:971-974) and is
+/// refused there.
+const EXPECTED: [(&str, End); 46] = [
     ("SKULLPL", End::Whole),
     ("SKULLSHT", End::Whole),
     ("SKULLWAL", End::Whole),
@@ -297,10 +311,10 @@ const EXPECTED: [(&str, End); 41] = [
     ("CACOATK", End::Whole),
     ("CACOBITE", End::Whole),
     ("CACOFLR", End::Whole),
-    ("CYBATK", CYBERDEMON),
-    ("CYBRANGE", CYBERDEMON),
-    ("BOSSE2M8", CYBERDEMON),
-    ("BOSSE2M7", CYBERDEMON),
+    ("CYBATK", End::Whole),
+    ("CYBRANGE", End::Whole),
+    ("BOSSE2M8", cyber_boss_death(132)),
+    ("BOSSE2M7", cyber_boss_death(132)),
     (
         "BARONM8",
         End::Tic(
@@ -308,7 +322,7 @@ const EXPECTED: [(&str, End); 41] = [
             SimError::MonsterPending(MonsterPending::BossDeath { episode: 2 }),
         ),
     ),
-    ("BOSSDEAD", CYBERDEMON),
+    ("BOSSDEAD", cyber_boss_death(229)),
     ("FLTSTEP", End::Whole),
     ("FLTLEDGE", End::Whole),
     ("FLTUP", End::Whole),
@@ -345,6 +359,14 @@ const EXPECTED: [(&str, End); 41] = [
     ("SOULWCLP", End::Whole),
     ("WAKEHIT", End::Whole),
     ("WAKEROCK", End::Whole),
+    ("CYBEDGE", End::Whole),
+    ("CYBBOX", End::Whole),
+    ("CYBSTOMP", End::Whole),
+    ("CYBVOLL", End::Whole),
+    (
+        "CYBFREE",
+        End::Tic(170, SimError::FreedReadOf(FreedReadKind::FaceTarget)),
+    ),
 ];
 
 /// Every item equals the genuine engine at every capture up to its end at this

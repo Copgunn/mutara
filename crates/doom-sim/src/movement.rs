@@ -256,7 +256,21 @@ pub(crate) fn for_things(
     get: &impl Fn(ActorId) -> Option<Actor>,
     mut visit: impl FnMut(ActorId, Actor) -> bool,
 ) {
-    let margin = actor.spec.radius + Fixed::from_map_units(32);
+    // `MAXRADIUS`, 32 (p_local.h:51), by which P_CheckPosition and
+    // P_TeleportMove widen the mover's box (p_map.c:420-423, 155-158): a thing
+    // whose centre lies outside the widened box is not found, even when its
+    // radius (the Cyberdemon's 40, info.c:1671) reaches the mover.
+    #[cfg(test)]
+    let search = Fixed::from_map_units(
+        if crate::floating::planted(crate::floating::Fault::Maxradius) {
+            40
+        } else {
+            32
+        },
+    );
+    #[cfg(not(test))]
+    let search = Fixed::from_map_units(32);
+    let margin = actor.spec.radius + search;
     let [xl, yl] = cell(world, [target[0] - margin, target[1] - margin]);
     let [xh, yh] = cell(world, [target[0] + margin, target[1] + margin]);
     let [w, h] = world.map().blockmap().dimensions().map(i32::from);

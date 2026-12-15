@@ -247,6 +247,17 @@ pub(crate) enum Fault {
     /// clears at once): a monster the missile's damage woke leaves its W1
     /// line set.
     MissileClearsUnstaged,
+    /// p_local.h:51 makes `MAXRADIUS` 40: every block search and sector block
+    /// box is widened by 40.
+    Maxradius,
+    /// p_map.c:1175-1176 leave the Cyberdemon out of the blast's immunity.
+    Immune,
+    /// p_enemy.c:249-250 cap the Cyberdemon's missile distance at 100.
+    Cybcap,
+    /// p_enemy.c:971 returns from `A_CyberAttack` for a dead target.
+    Cybdead,
+    /// p_enemy.c:974 does not face the target in `A_CyberAttack`.
+    Cybface,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.

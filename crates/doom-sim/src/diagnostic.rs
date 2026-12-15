@@ -1459,13 +1459,15 @@ impl<'a> Diagnostic<'a> {
                                 .into_iter()
                                 .flatten(),
                         )
-                        // DSIM48: the Cacodemon and its ball, and the Lost Soul.
+                        // DSIM48: the Cacodemon and its ball, the Lost Soul and
+                        // the Cyberdemon.
                         .chain(
                             self.monsters
                                 .then_some([
                                     OriginalActorType::MT_HEAD,
                                     OriginalActorType::MT_HEADSHOT,
                                     OriginalActorType::MT_SKULL,
+                                    OriginalActorType::MT_CYBORG,
                                 ])
                                 .into_iter()
                                 .flatten(),
@@ -3912,10 +3914,13 @@ fn validate_projectile_event(
             validate_handle(&event[2..14], slots)?;
             validate_handle(&event[15..27], slots)?;
             let ty = u16::from_le_bytes(number(&event[27..29])?);
-            // DSIM48: `A_HeadAttack`'s `MT_HEADSHOT` (p_enemy.c:966).
+            // DSIM48: `A_HeadAttack`'s `MT_HEADSHOT` and `A_CyberAttack`'s
+            // `MT_ROCKET` (p_enemy.c:966, 975).
             if ty != FIREBALL
                 && !(baron && ty == BARON_BALL)
-                && !(head && ty == OriginalActorType::MT_HEADSHOT.ordinal())
+                && !(head
+                    && (ty == OriginalActorType::MT_HEADSHOT.ordinal()
+                        || ty == OriginalActorType::MT_ROCKET.ordinal()))
             {
                 return Err(DiagnosticError::Identity);
             }
