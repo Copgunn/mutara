@@ -290,7 +290,9 @@ impl<'b> PlaneHost<'_, 'b> {
     /// BLOCKMAP-linked thing whose center lies in the sector's `blockbox` cells, `x`
     /// outer and `y` inner, each cell in link order (most recent first). A thing
     /// removed by an earlier clip of the same call is skipped, as the source's
-    /// unlinked `bnext` chain does. Returns `nofit`.
+    /// unlinked `bnext` chain does. Returns `nofit`. Under the Episode 2 monster
+    /// policy, whose clips can slam and move things, the cells are read live
+    /// ([`Self::change_sector_live`]).
     fn change_sector<const CRUSH: bool>(
         &mut self,
         sector: u16,
@@ -302,6 +304,9 @@ impl<'b> PlaneHost<'_, 'b> {
             .as_ref()
             .and_then(|b| b.get(usize::from(sector)).copied().flatten())
             .ok_or(crate::MapSpawnError::Context)?;
+        if self.world.episode.is_some() {
+            return self.change_sector_live::<CRUSH>(sector, &bbox, leveltime);
+        }
         let mut visit = Vec::new();
         for x in bbox.left..=bbox.right {
             for y in bbox.bottom..=bbox.top {
@@ -317,13 +322,7 @@ impl<'b> PlaneHost<'_, 'b> {
             }
         }
         let mut nofit = false;
-        // Only the Episode 2 monster policy builds a charging thing, whose clip
-        // can slam and move it (`height_clip`).
-        let slams = self.world.episode.is_some();
-        let mut k = 0;
-        while k < visit.len() {
-            let id = visit[k];
-            k += 1;
+        for id in visit {
             if self.access.store().is_pending(id) != Some(false) {
                 continue;
             }
@@ -337,16 +336,92 @@ impl<'b> PlaneHost<'_, 'b> {
             {
                 continue;
             }
-            let charging = slams
-                .then(|| self.access.get(id).copied())
-                .flatten()
-                .filter(crate::skull::charging);
             if self.change_thing::<CRUSH>(id, leveltime)? == ClipOutcome::NoFit {
                 nofit = true;
             }
-            if let Some(before) = charging {
-                if !self.access.get(id).is_some_and(crate::skull::charging) {
-                    self.rest_after_slam(&mut visit, k, id, &before, &bbox)?;
+        }
+        self.events
+            .push(Event::Mover(crate::MoverEvent::SectorChanged {
+                sector,
+                nofit,
+            }));
+        Ok(nofit)
+    }
+
+    /// [`Self::change_sector`] with each cell's list read as the C reads it,
+    /// under the Episode 2 monster policy: a charging thing's clip can slam
+    /// (`clip_slam`) and the slam's nested chase steps relink things.
+    /// `P_ChangeSector` runs `P_BlockThingsIterator` over the block box, `x`
+    /// outer and `y` inner (p_map.c:1330-1334), and the iterator reads each
+    /// thing's `bnext` after its clip (p_maputl.c:529-534): a thing its clip
+    /// relinked (`P_TryMove` links it at the head of its new cell, p_map.c:497,
+    /// p_maputl.c:436-441) leads the walk on along its new cell's list, the rest
+    /// of the old cell's unvisited, before the outer loop's next cell; a thing
+    /// linked during the walk into a cell the loop has not reached is visited
+    /// there; one relinked outside the BLOCKMAP has no `bnext`
+    /// (p_maputl.c:445-448). A thing the clip removed (a crunched dropped item,
+    /// p_map.c:1281-1287) keeps the `bnext` it had: `P_UnsetThingPosition`
+    /// unlinks its neighbours only (p_maputl.c:368-384). Without a slam nothing
+    /// moves during the walk, so it visits what the snapshot walk visits.
+    #[cold]
+    #[inline(never)]
+    fn change_sector_live<const CRUSH: bool>(
+        &mut self,
+        sector: u16,
+        bbox: &crate::multisector::SectorBlockBox,
+        leveltime: u64,
+    ) -> Result<bool, SimError> {
+        let [w, h] = self.world.map().blockmap().dimensions().map(i32::from);
+        // Every visit but those a slam's relink repeats is one of a thing linked
+        // in one of the box's cells; a slam stops its mover's charge or moves
+        // only its victim, so the walk is bounded well within this.
+        let cells = (i64::from(bbox.right) - i64::from(bbox.left) + 1)
+            * (i64::from(bbox.top) - i64::from(bbox.bottom) + 1);
+        let mut budget = cells
+            .saturating_mul(4)
+            .saturating_mul(self.spatial.order.len() as i64 + 1);
+        let mut nofit = false;
+        for x in bbox.left..=bbox.right {
+            for y in bbox.bottom..=bbox.top {
+                let mut cursor = self.next_in_cell(0, [x, y])?;
+                while let Some(id) = cursor {
+                    budget -= 1;
+                    if budget < 0 {
+                        return Err(StoreError::VisitLimit.into());
+                    }
+                    let at = self
+                        .spatial
+                        .order
+                        .iter()
+                        .position(|e| *e == id)
+                        .ok_or(StoreError::InvalidHandle)?;
+                    let cell = self.linked_cell(id)?.ok_or(StoreError::InvalidHandle)?;
+                    let kept = self.next_in_cell(at + 1, cell)?;
+                    let skip = self.access.store().is_pending(id) != Some(false)
+                        // The planted `ownsec` fault clips the sector's own things only.
+                        || (crate::lines::planted(crate::lines::Fault::Ownsec)
+                            && self
+                                .access
+                                .get(id)
+                                .and_then(|a| a.location)
+                                .is_none_or(|l| l.sector != sector));
+                    if !skip && self.change_thing::<CRUSH>(id, leveltime)? == ClipOutcome::NoFit {
+                        nofit = true;
+                    }
+                    cursor = match self.spatial.order.iter().position(|e| *e == id) {
+                        None => kept,
+                        Some(at) => match self.linked_cell(id)? {
+                            Some(c) if (0..w).contains(&c[0]) && (0..h).contains(&c[1]) => {
+                                self.next_in_cell(at + 1, c)?
+                            }
+                            _ => None,
+                        },
+                    };
+                    // `iterkeep`: `bnext` read before the call (p_maputl.c:529-534).
+                    #[cfg(test)]
+                    if crate::floating::planted(crate::floating::Fault::Iterkeep) {
+                        cursor = kept;
+                    }
                 }
             }
         }
@@ -358,76 +433,22 @@ impl<'b> PlaneHost<'_, 'b> {
         Ok(nofit)
     }
 
-    /// The things `P_ChangeSector` still visits after the clip of `id`, which was
-    /// charging as `before` and is no longer: its slam may have moved it
-    /// (`P_TryMove` relinks it at the head of its new cell, p_map.c:495,
-    /// p_maputl.c:436-441) and its damage spawned a drop. `P_BlockThingsIterator`
-    /// reads `id->bnext` after the call (p_maputl.c:529-534), so the visit goes
-    /// on along the list `id` is now linked in, and then the outer loop resumes
-    /// with the cell after the one it was in (p_map.c:1332-1334), each read live.
-    /// `visit[..k]` is kept; the rest is replaced.
-    #[cold]
-    #[inline(never)]
-    fn rest_after_slam(
-        &mut self,
-        visit: &mut Vec<ActorId>,
-        k: usize,
-        id: ActorId,
-        before: &Actor,
-        bbox: &crate::multisector::SectorBlockBox,
-    ) -> Result<(), SimError> {
-        let [w, h] = self.world.map().blockmap().dimensions().map(i32::from);
-        let outer = movement::cell(self.world, before.position());
-        let now = *self.access.get(id).ok_or(StoreError::InvalidHandle)?;
-        let here = movement::cell(self.world, now.position());
-        let linked = crate::lifecycle::blocks_cell_index(&now)
-            && (0..w).contains(&here[0])
-            && (0..h).contains(&here[1]);
-        let cell_of = |actor: &Actor| {
-            crate::lifecycle::blocks_cell_index(actor)
-                .then(|| movement::cell(self.world, actor.position()))
-        };
-        // `iterkeep`: the old cell's list goes on from the thing's old place
-        // (p_maputl.c:529-534 reading `bnext` before the call).
-        #[cfg(test)]
-        if crate::floating::planted(crate::floating::Fault::Iterkeep) {
-            let rest = visit[k..]
-                .iter()
-                .take_while(|&&e| self.access.get(e).and_then(cell_of) == Some(outer))
-                .count();
-            visit.truncate(k + rest);
-        } else {
-            visit.truncate(k);
-        }
-        #[cfg(not(test))]
-        visit.truncate(k);
-        #[cfg(test)]
-        let linked = linked && !crate::floating::planted(crate::floating::Fault::Iterkeep);
-        let at = self.spatial.order.iter().position(|e| *e == id);
-        if let (true, Some(at)) = (linked, at) {
-            for &other in &self.spatial.order[at + 1..] {
-                let a = self.access.get(other).ok_or(StoreError::InvalidHandle)?;
-                if cell_of(a) == Some(here) {
-                    visit.try_reserve(1).map_err(|_| StoreError::Capacity)?;
-                    visit.push(other);
-                }
+    /// The cell `id` is linked in, or none for a thing with `MF_NOBLOCKMAP`.
+    fn linked_cell(&self, id: ActorId) -> Result<Option<[i32; 2]>, SimError> {
+        let actor = self.access.get(id).ok_or(StoreError::InvalidHandle)?;
+        Ok(crate::lifecycle::blocks_cell_index(actor)
+            .then(|| movement::cell(self.world, actor.position())))
+    }
+
+    /// The first thing linked in `cell` at or after `from` in link order: the
+    /// head of its list for 0, else the `bnext` of the thing at `from - 1`.
+    fn next_in_cell(&self, from: usize, cell: [i32; 2]) -> Result<Option<ActorId>, SimError> {
+        for &id in self.spatial.order.get(from..).unwrap_or(&[]) {
+            if self.linked_cell(id)? == Some(cell) {
+                return Ok(Some(id));
             }
         }
-        for x in bbox.left..=bbox.right {
-            for y in bbox.bottom..=bbox.top {
-                if x < outer[0] || (x == outer[0] && y <= outer[1]) {
-                    continue;
-                }
-                for &other in &self.spatial.order {
-                    let a = self.access.get(other).ok_or(StoreError::InvalidHandle)?;
-                    if cell_of(a) == Some([x, y]) {
-                        visit.try_reserve(1).map_err(|_| StoreError::Capacity)?;
-                        visit.push(other);
-                    }
-                }
-            }
-        }
-        Ok(())
+        Ok(None)
     }
 
     /// p_map.c `PIT_ChangeSector` (1257–1311); the crush branch is wire 30's.
