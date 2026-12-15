@@ -58,9 +58,13 @@ pub(crate) fn slam_victim(
 /// The slam (p_map.c:274-287): `((P_Random()%8)+1)*damage` of the mover's type
 /// to `victim` through `P_DamageMobj` with the mover as inflictor and source,
 /// which returns at once for a thing without `MF_SHOOTABLE` (p_inter.c:787-788);
-/// then `MF_SKULLFLY` cleared, the three momenta zeroed and the spawn state
-/// entered, whose `A_Look` runs at once (and the see state's `A_Chase` if it
-/// finds a target). The caller's move then fails.
+/// then, on the global `tmthing`, `MF_SKULLFLY` cleared, the three momenta
+/// zeroed and the spawn state entered, whose `A_Look` runs at once (and the see
+/// state's `A_Chase` if it finds a target). `tmthing` is the mover unless the
+/// damage checked another thing's position (see [`last_checker`]): a victim
+/// woken into its see state by the damage (p_inter.c:912-914) whose `A_Chase`
+/// moves (p_enemy.c:716-722, 764-767) is stopped instead, and the mover keeps
+/// its charge. The caller's move then fails.
 pub(crate) fn slam<A: ActorAccess>(
     h: &mut LifeHost<'_, A>,
     id: ActorId,
@@ -87,6 +91,7 @@ pub(crate) fn slam<A: ActorAccess>(
         .get(victim)
         .and_then(|a| a.life)
         .is_some_and(|l| l.flags & MF_SHOOTABLE != 0);
+    let mark = h.events.len();
     if shootable {
         let plan = combat::DamagePlan::current_original(
             h,
@@ -103,9 +108,13 @@ pub(crate) fn slam<A: ActorAccess>(
             return Ok(());
         }
     }
+    let checker = last_checker(&h.events[mark..]).unwrap_or(id);
     #[cfg(test)]
     if planted(Fault::Nolook) {
-        let a = h.access.get_mut(id).ok_or(crate::CombatError::Reference)?;
+        let a = h
+            .access
+            .get_mut(checker)
+            .ok_or(crate::CombatError::Reference)?;
         if let Some(life) = a.life.as_mut() {
             life.flags &= !MF_SKULLFLY;
         }
@@ -113,7 +122,53 @@ pub(crate) fn slam<A: ActorAccess>(
         a.momz = Fixed::ZERO;
         return Ok(());
     }
-    stop(h, id, spawn)
+    if checker == id {
+        return stop(h, id, spawn);
+    }
+    stop_other(h, checker)
+}
+
+/// The thing the last position check in `events` was made for: `tmthing`,
+/// which every `P_CheckPosition` (p_map.c:388) and `P_TeleportMove` (130) sets
+/// and nothing else changes. Every `P_Move` records its check
+/// ([`crate::Event::SectorMovement`], refused or not); a teleport records the
+/// `P_TeleportMove` it made after that check, taken or refused by its stomp
+/// (p_telept.c:100, p_map.c:101-103). None when no position was checked.
+pub(crate) fn last_checker(events: &[crate::Event]) -> Option<ActorId> {
+    last_check(events).map(|(actor, _)| actor)
+}
+
+/// The last position check in `events` (see [`last_checker`]): the thing and
+/// the event that records it.
+pub(crate) fn last_check(events: &[crate::Event]) -> Option<(ActorId, &crate::Event)> {
+    use crate::{Event, MoverEvent};
+    events.iter().rev().find_map(|event| match event {
+        Event::SectorMovement { actor, .. }
+        | Event::Mover(MoverEvent::Teleported { actor, .. })
+        | Event::Mover(MoverEvent::TeleportNotTaken {
+            actor, reason: 2, ..
+        }) => Some((*actor, event)),
+        _ => None,
+    })
+}
+
+/// The slam's epilogue on `checker`, a thing other than the mover the damage
+/// checked last (p_map.c:281-284): its own spawn state (`tmthing->info`).
+#[cold]
+#[inline(never)]
+fn stop_other<A: ActorAccess>(h: &mut LifeHost<'_, A>, checker: ActorId) -> Result<(), SimError> {
+    let ty = h
+        .access
+        .get(checker)
+        .and_then(|a| a.life)
+        .ok_or(crate::CombatError::Reference)?
+        .actor_type;
+    let spawn = h
+        .registry
+        .actor_type(ty)
+        .ok_or(crate::MonsterError::Definition)?
+        .states()[0];
+    stop(h, checker, spawn)
 }
 
 /// `MF_SKULLFLY` cleared, `momx`, `momy` and `momz` zeroed and the spawn state

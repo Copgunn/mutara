@@ -634,12 +634,16 @@ impl PlaneHost<'_, '_> {
     /// `victim` (p_map.c:274-287, from 536): the slam runs there, its state
     /// entry's `A_Look` and `A_Chase` included, and `PIT_CheckThing` stops the
     /// check before the lines, so `tmfloorz` and `tmceilingz` are those of the
-    /// thing's subsector (p_map.c:406-407) unless the nested chase checked a
-    /// position since: then the last check's, which an accepted move has also
-    /// stored as the thing's own (p_map.c:492-493), as has a teleport it crossed
-    /// (p_map.c:148-149, 169-170); a teleport refused by its stomp leaves its
-    /// landing subsector's (p_map.c:148-149, 101-102). The clip stores them and
-    /// goes on as for any thing (p_map.c:538-556), with `onfloor` read before.
+    /// thing's subsector (p_map.c:406-407) unless a position was checked since,
+    /// for whichever thing (they are globals): by the victim's chase step when
+    /// the damage woke it (p_inter.c:912-914), or by the thing's own after its
+    /// spawn state's `A_Look`. Then they are the last check's, which an
+    /// accepted move has also stored as its thing's own (p_map.c:492-493), as
+    /// has a teleport (p_map.c:148-149, 169-170); a teleport refused by its stomp
+    /// leaves its landing subsector's (p_map.c:148-149, 101-102). The clip stores
+    /// them and goes on as for any thing (p_map.c:538-556), with `onfloor` read
+    /// before; when the epilogue stopped the victim (`skull::slam`), the thing
+    /// keeps `MF_SKULLFLY` and its momenta.
     #[cold]
     #[inline(never)]
     fn clip_slam(&mut self, id: ActorId, victim: ActorId, onfloor: bool) -> Result<bool, SimError> {
@@ -662,33 +666,26 @@ impl PlaneHost<'_, '_> {
             self.committed_lines,
         )?;
         let mut actor = *self.access.get(id).ok_or(StoreError::InvalidHandle)?;
-        let mut last = None;
-        for event in self.events[start..].iter().rev() {
-            last = match event {
-                Event::SectorMovement { actor: a, attempt } if *a == id => {
-                    Some(if attempt.allowed() {
-                        Ok([actor.floor, actor.ceiling])
-                    } else {
-                        Ok([attempt.floor, attempt.ceiling])
-                    })
-                }
-                Event::Mover(crate::MoverEvent::Teleported { actor: a, .. }) if *a == id => {
-                    Some(Ok([actor.floor, actor.ceiling]))
-                }
-                Event::Mover(crate::MoverEvent::TeleportNotTaken {
-                    actor: a,
-                    line,
-                    reason: 2,
-                }) if *a == id => Some(Err(*line)),
-                _ => continue,
-            };
-            break;
-        }
+        let last = match crate::skull::last_check(&self.events[start..]) {
+            Some((_, Event::SectorMovement { attempt, .. })) => {
+                Some(Ok([attempt.floor, attempt.ceiling]))
+            }
+            Some((a, Event::Mover(crate::MoverEvent::Teleported { .. }))) => {
+                let thing = self.access.get(a).ok_or(StoreError::InvalidHandle)?;
+                Some(Ok([thing.floor, thing.ceiling]))
+            }
+            Some((_, Event::Mover(crate::MoverEvent::TeleportNotTaken { line, .. }))) => {
+                Some(Err(*line))
+            }
+            _ => None,
+        };
         // `clipheights`: the heights of the thing's own sector (p_map.c:538-539).
         #[cfg(test)]
-        if crate::floating::planted(crate::floating::Fault::Clipheights) {
-            last = None;
-        }
+        let last = if crate::floating::planted(crate::floating::Fault::Clipheights) {
+            None
+        } else {
+            last
+        };
         let at = match last {
             Some(Ok(_)) => None,
             Some(Err(line)) => {
