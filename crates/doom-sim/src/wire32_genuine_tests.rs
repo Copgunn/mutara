@@ -929,3 +929,21 @@ fn the_soul_item_faults_are_caught_at_their_variants_captures() {
         (Fault::Clipother, "clipother", "SOULWCLP"),
     ]);
 }
+
+/// The line clears of a monster woken outside its own turn, applied when the
+/// players phase or the missile's turn ends: left out, the W1 plat line that
+/// WAKEHIT's Baron (woken by the pistol) and WAKEROCK's (woken by a rocket)
+/// cross keeps its special, as in the genuine engine with p_spec.c:582's clear
+/// removed (`platkeep`), caught at the crossing; the clear itself kept
+/// (`platkeep`'s own hook) is caught there too.
+#[test]
+#[ignore = "needs WIRE32_INPUTS from tools/reference/e2_wad.py and wire32_wad.py --out DIR"]
+fn the_wake_clear_faults_are_caught_at_their_variants_captures() {
+    use crate::floating::Fault;
+    faults_caught(&[
+        (Fault::PhaseClearsUnstaged, "platkeep", "WAKEHIT"),
+        (Fault::MissileClearsUnstaged, "platkeep", "WAKEROCK"),
+        (Fault::Platkeep, "platkeep", "WAKEHIT"),
+        (Fault::Platkeep, "platkeep", "WAKEROCK"),
+    ]);
+}

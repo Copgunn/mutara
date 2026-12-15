@@ -239,6 +239,14 @@ pub(crate) enum Fault {
     /// p_map.c:536-539 store the thing's own sector's heights when the last
     /// position check was another thing's.
     Clipother,
+    /// The line clears of the players phase's nested moves are not applied
+    /// (p_spec.c:579-583 clears at once): a monster the player's damage woke
+    /// leaves its W1 line set.
+    PhaseClearsUnstaged,
+    /// The line clears of a missile's turn are not applied (p_spec.c:579-583
+    /// clears at once): a monster the missile's damage woke leaves its W1
+    /// line set.
+    MissileClearsUnstaged,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.

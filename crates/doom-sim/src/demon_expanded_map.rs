@@ -1008,8 +1008,16 @@ impl Simulation {
             // checks in the phase already read it as 0 (`pursuit::cross_lines`,
             // `use_lines_blocked`).
             if self.world.episode.is_some() {
+                let events = plan.events.as_slice();
+                #[cfg(test)]
+                let events =
+                    if crate::floating::planted(crate::floating::Fault::PhaseClearsUnstaged) {
+                        &[]
+                    } else {
+                        events
+                    };
                 crate::episode2_movers::stage_clears(
-                    &plan.events,
+                    events,
                     &mut plan.writes,
                     &self.line_specials,
                 )?;

@@ -181,11 +181,18 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     // A missile cleared no line (p_spec.c:505-514); a monster its
                     // damage woke may have crossed one.
                     if world.episode.is_some() {
-                        if let Err(error) = crate::episode2_movers::stage_clears(
-                            &events[turn..],
-                            writes,
-                            committed_lines,
+                        let staged = &events[turn..];
+                        #[cfg(test)]
+                        let staged = if crate::floating::planted(
+                            crate::floating::Fault::MissileClearsUnstaged,
                         ) {
+                            &[]
+                        } else {
+                            staged
+                        };
+                        if let Err(error) =
+                            crate::episode2_movers::stage_clears(staged, writes, committed_lines)
+                        {
                             refuse(perception_inputs, &mut refused, error);
                         }
                     }
