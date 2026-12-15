@@ -1003,7 +1003,7 @@ pub(crate) fn move_xy_multisector(
 /// crossings' own records.
 #[cold]
 #[inline(never)]
-fn mask_nested_clears(events: &[MotionEvent], cleared: &mut Vec<u16>) {
+pub(crate) fn mask_nested_clears(events: &[MotionEvent], cleared: &mut Vec<u16>) {
     for event in events {
         if let MotionEvent::Outer(event) = event {
             for line in crate::line_triggers::cleared_by(std::slice::from_ref(event)) {

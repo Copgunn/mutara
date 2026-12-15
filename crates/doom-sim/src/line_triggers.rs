@@ -340,3 +340,7 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
 #[cfg(test)]
 #[path = "line_triggers_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "wire32_line_clear_tests.rs"]
+mod wire32_line_clear_tests;
