@@ -3719,6 +3719,47 @@ WIRE31_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-render --locked --lib wire31
   writes it and `--check` regenerates it under `--work` (outside the repository) and compares; it runs cargo.
 - **Instruction counts**: the gate of [Advance benchmarks](#advance-benchmarks-m4p) with its one-codegen-unit build (decision J22); the nine rows of the final head are recorded in the [wire 31 record](validation/WIRE31.md#10-frozen-wires-and-compile-only-edits).
 
+### The nine maps of Episode 2
+
+Policy 32 against the genuine engine on recordings of the real Episode 2 maps, at the simulation level (wire 32, step 8; the figures go in
+the wire 32 record). The real-map passes read the IWAD from scratch copies and never run in CI; the synthetic form and the script check do.
+
+```sh
+# CI (the "M6a genuine session" job): the recordings regenerated from their scripts, then the harness on the generated two-level items
+# CHAIN2 and SECRET2 (no IWAD): each level's DSIM48 captures, the merged WAD's dump sets equal to e2_genuine.txt, and two planted faults caught
+cargo +stable build --release -p doom-sim --example episode_real --locked
+python3 tools/local/episode_real.py --check-scripts
+python3 tools/local/episode_real.py --synthetic --selftest --no-cache --work DIR/episode_real --jobs 2
+# local only: IWAD copies named doom.wad (registered) and doomu.wad (retail) under IWADDIR, one fixed --work folder outside the repository
+cargo build --release -p doom-sim --example episode_real --example episode_load_probe
+python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --load-table                      # 90 pairs: nine maps, skills 0-4, both modes
+python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --episode 2 --mode both \
+    --kind own,skill0,skill1,skill2,skill4,respawn,fast,both --jobs 5 --selftest
+python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --episode 1 --mode retail --kind own --jobs 5   # the Episode 1 control
+python3 tools/local/episode_real.py --work DIR --summary                                            # markdown tables, counts only
+python3 tools/local/episode_limits.py --iwad-dir IWADDIR --work DIR --jobs 2                        # the section 7 limits on the recordings
+```
+
+- **What it compares.** `tools/local/episode_genuine.py` is the genuine side: the Episode 2 runner with wire 30's slot observer and the
+  later loads' dumps, every level of a run projected by the `DSIM` 48 encoder, the kept digests of `wire29_genuine.py` (reused through its
+  own globals: it reopens that module's keyed set, so every module and table of the Episode 2 side is in the key; wire 29's own entries
+  are never hits). `crates/doom-sim/examples/episode_real.rs` plays the same demo under policy 32 and the two are compared level by level,
+  capture by capture (`wire29_real.compare`). A Rust refusal is a typed stop, not a failure: it is counted by its error (a freed read by
+  its kind), the map at the stop, the skill and the mode. Playing past a freed read is not built. Failures: a differing capture or level,
+  a projection refusal, an unclean genuine run, a failed Rust run. `--selftest` must catch a changed Rust command and an extra genuine
+  `P_Random` draw in the first level.
+- **The recordings** are `tests/reference/e2m1_scripts` to `e2m9_scripts` (Tier 1: idle, seeded chaos, chaos without use; 2,100 tics,
+  skill byte 3), listed with their digests in `tests/reference/episode2_real_runs.json`; `--check-scripts` regenerates each `.lmp` with
+  `tools/e1m1_scripts.py` and compares. The kinds set header bytes in a copy: `own`, `skill0`, `skill1`, `skill2`, `skill4`, `respawn`,
+  `fast`, `both`. The same IWAD content is played in both game modes (the runner's `--game-mode`, the Rust side's `GameMode`).
+- **Disk and the job cap.** Before each batch the tool stops below `--min-free-gb` (20) free on `/mnt/c` and prints the work folder's size.
+  `--jobs` is clamped to 5. The job-cap trial runs only on a warm folder, alone on the machine, in A-B-A order: `--measure --jobs 5`,
+  `--cap-trial --jobs 8`, `--measure --jobs 5` with the same runs; each prints the wall time, the peak summed Pss of its process tree, the
+  largest VmHWM, the lowest MemAvailable and the swap used.
+- **Limits.** `tools/local/episode_limits.py` builds a counters variant of the strict Episode 2 runner (`e2_build.variant`: read-only
+  additions that keep high-water marks) and runs every recording of each kind in both modes rendered at screen size 10; it prints per
+  limit and mode the highest value, the map and the C's limit.
+
 ## Mutation testing
 
 M4a used cargo-mutants 27.1.0 with cargo-nextest 0.9.151. These are separate
