@@ -416,8 +416,12 @@ the owner ruled on the choices it took without a ruling, J1 to J23 in the note, 
 the three skull keys, berserk and invulnerability with the colour map in play, the 27 decorations with thing 23 and the hanging things, and plats 20 and
 22 refusing at the read of the never-written `low` (J14), compared with the genuine engine on synthetic items in both game modes
 ([support](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md); the choices it took without a ruling, L1 to L15 in the note,
-were signed as written by the owner on 2026-12-03). The load rules that are stricter than the original are [listed below](#load-rules-stricter-than-the-original). Whether an
-Episode 2 map loads was not probed for wire 31; the monsters are wire 32 and the session is a fifth pull request.
+were signed as written by the owner on 2026-12-03).
+**Wire 32**, the monsters, is built on the draft [PR #103](https://github.com/Copgunn/mutara/pull/103) and is not merged: the Cacodemon and floating, the Lost Soul, the Cyberdemon, `A_BossDeath` by episode with the E2M8 exit,
+the episode number as a constructor input and a monster's line clears outside its own turn, compared with the genuine engine on 53 synthetic items in both game modes, and the nine real maps played from recordings and
+compared at the simulation level ([support](COMPATIBILITY.md#wire-32-the-episode-2-monsters), [evidence](validation/WIRE32.md); the choices it took without a ruling, Y1 to Y36 in the note, await the owner's sign-off).
+The load rules that are stricter than the original are [listed below](#load-rules-stricter-than-the-original). The session (Episode 2 as a playable game, its intermission, finale, sky and music) is the fifth pull request.
+**Tier 2 walks for the session's pull request (decision Y35).** Step 8 played only generated recordings (idle, seeded chaos, chaos without use) and the IWAD's second demo on the nine maps; nothing hand-authored, because no tool in the repository makes routes on a real map. When the session can play a recording, hand-authored closed loops are to be recorded against the genuine engine, each reported per map as goal reached or not: a walk to each map's exit, the secret route E2M4 to E2M9 and the return from E2M9, and the Cyberdemon's kill on E2M8 ending the level. The goals are listed in [the wire 32 record](validation/WIRE32.md#14-what-was-not-run-and-the-tier-2-walks) with what each is expected to cover.
 
 Before it: M6a (Episode 1 as one session, with the finale, the easy skills and E1M7 on skill 3, wires 26 to 28) and M6b
 (Nightmare, `-fast`, `-respawn` and the original's pause, wire 29) are merged; both are described under
@@ -550,7 +554,7 @@ open is named under the table.
 | A sector special value the C does not name (`PursuitError::Specials`) | 18 to 32 | such a sector | ignored at load (p_spec.c:1276-1331); the game stops with `I_Error` only when a player stands on that floor (p_spec.c:1016-1017, 1065-1068), a defined stop. Read | M3h7 note §4.2 |
 | The donut whose outer sector is its inner one (`DonutGeometry`) | 23 to 32 | a special 9 sector whose first line has it on both sides | both floors are started on the one sector and the second replaces the first; defined when the ring line found is two-sided (p_spec.c:1184-1217). Read | M4a decision H8 |
 | `Wire30Stop::GameMode` for shareware | 30 to 32 | a shareware game | shareware keeps the Episode 1 switch list, as retail does (p_switch.c:113-119, 130). Read | J6 |
-| The type envelope (`ActorError::Dimensions`) on the Cyberdemon's height | 32 | a map whose tallest sector is lower than 110 units when the skill spawns a Cyberdemon (its height, info.c:1672; each type's height is admitted against the map's tallest sector when its first thing spawns) | `P_SpawnMobj` tests no fit (p_mobj.c:515-527); the Cyberdemon stands in any sector. Read; step 8's load probe tries each of the nine maps on skills 0 to 4 in both game modes (90 (map, skill, mode) triples, 45 per mode); its result will be recorded in `docs/validation/WIRE32.md` (step 9) | Y19 |
+| The type envelope (`ActorError::Dimensions`) on the Cyberdemon's height | 32 | a map whose tallest sector is lower than 110 units when the skill spawns a Cyberdemon (its height, info.c:1672; each type's height is admitted against the map's tallest sector when its first thing spawns) | `P_SpawnMobj` tests no fit (p_mobj.c:515-527); the Cyberdemon stands in any sector. Read; step 8's load probe tries each of the nine maps on skills 0 to 4 in both game modes (90 (map, skill, mode) triples, 45 per mode); its result is in the [wire 32 record](validation/WIRE32.md#6-the-nine-maps-the-load-table-and-the-real-recordings) | Y19 |
 | `LevelStartError::Episode` (constructor argument) | 32 | an episode other than 1 or 2 | `G_InitNew` clamps to 1-4 in retail and 1-3 in registered (g_game.c:1386-1402) and loads that episode's maps. Read | Y5 |
 | The single-room rules of the first wires (`Walls`, `Lines`, axis-aligned `Geometry`, one sector) | 2 to 16 | any map that is not that kind of room | `P_SetupLevel` loads every lump with no such test (p_setup.c:649-664). Read | the M3h3 to M3h5 notes |
 
@@ -560,6 +564,10 @@ counted past `INT_MAX` (`Wire31Stop::StrengthOverflow`), a blocked plat 20 or 22
 telefrag of a player (the C does neither in single-player Doom 1), and the states the `DSIM` 47 reader refuses
 ([STATE_FORMAT](STATE_FORMAT.md#dsim-v47--wire-31-the-episode-2-things)). The two `Wire31Pending` rows that an earlier draft of this list held are gone: the type
 was removed when the last wire 31 thing was admitted (decision L9).
+
+**Wire 32** adds the two rows above (the Cyberdemon's height against the map's tallest sector, and the episode argument). Its other refusals happen while a game runs and are in
+[COMPATIBILITY](COMPATIBILITY.md#wire-32-the-episode-2-monsters): a read of a freed mobj by kind (`SimError::FreedReadOf`) and the states the `DSIM` 48 reader refuses
+([STATE_FORMAT](STATE_FORMAT.md#dsim-v48--wire-32-the-episode-2-monsters)). A map that places a Cacodemon, a Lost Soul or a Cyberdemon no longer refuses at load.
 
 **Not in the list, because the original is undefined or stops there too** (the load refusal only moves the stop earlier; for most of
 them the C misbehaves only if play reaches the state, so these too can refuse a map that happens to play): a DR door line with no
@@ -827,7 +835,12 @@ The entries marked merged below are done; they keep their place here because thi
   items, two two-level items (registered and retail) and nine rendered items, with planted faults, a fuzz target, mutation testing in two passes, three independent
   reads and the owner's rulings of 2026-12-02 ([rule](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md)). Not done, by design: the
   BFG and the super shotgun, the monsters (wire 32), the episode number and the session (pull request 5); a strength past `INT_MAX` and a damage request above 1,000 are
-  refuse-the-tic stops; the owner signed the choices L1 to L15 as written on 2026-12-03. Wire 32 and the session are not built.
+  refuse-the-tic stops; the owner signed the choices L1 to L15 as written on 2026-12-03.
+  **Wire 32** (`PlayerMonstersEpisode2V3`, `DSIM` 48; draft [PR #103](https://github.com/Copgunn/mutara/pull/103), not merged): floating, the Cacodemon, the Lost Soul's charge, slam and removal, the Cyberdemon with its radius of 40, `A_BossDeath`
+  by episode with the E2M8 exit, the episode number as a constructor input, a monster's line clears outside its own turn and a berserk pack at full health. Built and compared with the genuine engine on 53 synthetic items, with planted faults, a
+  real-map harness over the nine maps in both modes and the Episode 1 control ([rule](COMPATIBILITY.md#wire-32-the-episode-2-monsters), [evidence](validation/WIRE32.md)). Not done, by design: a read of a freed mobj (a removed Lost Soul, a respawned corpse) is a
+  refuse-the-tic stop, not the original's behaviour (decision D50 for a later milestone); no Episode 2 map is played by a person or by the session, and no recording reached an exit in the earlier runs of the harness (the record has the counts); Episode 2's
+  session, intermission, finale, sky and music are pull request 5; the choices Y1 to Y36 await the owner's sign-off. The Tier 2 walks of decision Y35 belong to pull request 5.
 - **Simulation follow-up (decided: the THING-loading truncation is closed under wire 25 only).** `P_LoadThings` ends the
   whole THINGS loop at the first Doom II type (doomednums 64-69, 71, 84, 88, 89) when `gamemode != commercial`
   (p_setup.c:317-337). Wire 25 (decision T4, confirmed 2026-11-18) stops loading there, with a synthetic map and

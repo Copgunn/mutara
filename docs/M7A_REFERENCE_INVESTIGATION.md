@@ -1098,7 +1098,7 @@ reading: `pack_plut` has the same value as `retail`). "Both" below means the two
 | g_game.c:1069 (`G_DoCompleted`) | commercial next-map table, otherwise Doom 1's (E2M9 -> E2M6) | - | - | as above (same in both) |
 | g_game.c:1116 (`G_DoCompleted`) | `cpars` in commercial, otherwise `pars[episode][map]` | - | - | as above (same in both) |
 | g_game.c:1154 (`G_WorldDone`) | commercial finales after maps 6, 11, 20, 30, 15, 31 | - | - | as above (session; non-commercial in both) |
-| g_game.c:1389 (`G_InitNew`) | retail: `episode` at most 4 | - | - | not reachable in the simulation (no episode): episode 2 passes in both modes; pull request 5 (`--episode`, K9) |
+| g_game.c:1389 (`G_InitNew`) | retail: `episode` at most 4 | - | - | handled under wire 32: the constructor takes the episode, 1 or 2, the same in both modes, and refuses any other with `LevelStartError::Episode` (Y5); the clamp to 3 or 4 and `--episode` are pull request 5's (K9) |
 | g_game.c:1394 (`G_InitNew`) | shareware: episode 1 only | - | - | as above (shareware is refused at construction anyway) |
 | g_game.c:1411 (`G_InitNew`) | outside commercial the map is clamped to 9 | the constructor refuses a map number outside 1 to 9 (player_monsters.rs:52 and 367, reached through `episode1_v2_with`; read) | same | handled: a refusal where the C would clamp a value the session never gives |
 | g_game.c:1455 (`G_InitNew`) | commercial sky by map, otherwise by episode (`SKY2` for episode 2) | - | - | not reachable in the simulation (renderer only); pull request 5 |
@@ -1107,10 +1107,10 @@ reading: `pack_plut` has the same value as `retail`). "Both" below means the two
 simulation follows that branch (handled), or cannot be reached from the simulation (code that is not compiled, a thing or weapon the
 profile does not admit, the session's or the renderer's code), or is the switch list, which the simulation follows per mode and
 proves with genuine items in both. Three rows stand on a refusal of the profile and are re-read when their wire lands: the BFG rows
-(the BFG is not in Episode 2; wire 31 re-read the plasma rows and admitted the rifle), the `A_BossDeath` rows (wire 32), and the level chain and sky rows (pull request 5). Noted although it is not a
-`gamemode` read: the boss death on map 8 reads `gameepisode` (p_enemy.c:1627-1643, 1729); a wire 30 simulation on map 8 follows
-episode 1's rule (boss.rs), which is right for E1M8 and wrong for E2M8 only if a caller loads E2M8 under wire 30; the harness
-asserts map is not 8 (J12).
+(the BFG is not in Episode 2; wire 31 re-read the plasma rows and admitted the rifle), the `A_BossDeath` rows (wire 32 re-read them on 2026-12-15 and ran E2M8 in both modes at step 6: BOSSE2M8 and BOSSRET exit, BOSSE1M8 lowers the floor), and the level chain and sky rows (pull request 5). The rows wire 32 owns are p_enemy.c:1616 and 1708 and g_game.c:1389 and 1394; no row of the table changes status to a silent difference, and none is added. Noted although it is not a
+`gamemode` read: the boss death on map 8 reads `gameepisode` (p_enemy.c:1627-1643, 1729); a wire 30 or 31 simulation on map 8 follows
+episode 1's rule (boss.rs), which is right for E1M8 and wrong for E2M8 only if a caller loads E2M8 under wire 30 or 31; the harness
+asserts map is not 8 (J12). Wire 32 takes the episode and follows the rule of each (Y22 to Y24).
 
 ### Wire 31: step plan, and choices taken without a ruling (L1 onward)
 

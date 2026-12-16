@@ -63,7 +63,7 @@ Where the original does something this engine has not proven, such as throwing a
 
 **Not yet**
 
-Episodes 2 to 4, menus, the automap, music and general playback of recorded demos ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)).
+Episodes 2 to 4, menus, the automap, music and general playback of recorded demos ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)). Episode 2's rules, things and monsters are built into the simulation and compared with the original on synthetic maps and recordings, but no Episode 2 map can be played yet ([what is admitted](docs/COMPATIBILITY.md#wire-32-the-episode-2-monsters)).
 
 ## Play it
 

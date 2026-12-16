@@ -2708,8 +2708,9 @@ DSIM1-46 bytes, encoders and fixtures are unchanged.
 
 ## DSIM v48 — wire 32: the Episode 2 monsters
 
-`PlayerMonstersEpisode2V3` captures are version 48 (wire 32, in progress: the step plan is in
-[the investigation's section 10](M7A_REFERENCE_INVESTIGATION.md)). **The layout is the DSIM47 layout field for field, plus one field; nothing is removed or
+`PlayerMonstersEpisode2V3` captures are version 48 (wire 32, [draft PR #103](https://github.com/Copgunn/mutara/pull/103); the rule is in
+[COMPATIBILITY](COMPATIBILITY.md#wire-32-the-episode-2-monsters) and the choices Y1 to Y36, which await the owner's sign-off, are in
+[the investigation's section 9](M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward)). **The layout is the DSIM47 layout field for field, plus one field; nothing is removed or
 reordered.** Every other difference is a wider set of values that a DSIM47 field may hold. The independent encoder's header
 (`tools/reference/level_snapshot_wire32.py`) is the line-by-line account.
 
@@ -2724,7 +2725,7 @@ reordered.** Every other difference is a wider set of values that a DSIM47 field
 | `original_player.0.attacker` | the player or a monster of wire 31 | also one of the three monsters |
 | `events.last` | the events of wire 31 | also the Cacodemon's and its ball's state entries, `A_HeadAttack`'s `P_SpawnMissile` of `MT_HEADSHOT` (p_enemy.c:966) and that ball removed against the sky (p_mobj.c:174-182); the Cyberdemon's state entries and `A_CyberAttack`'s `P_SpawnMissile` of `MT_ROCKET` (p_enemy.c:975); `A_BossDeath` by the episode (p_enemy.c:1627-1643, 1729-1755): mover sub-tag 17 also for the Cyberdemon's entry into `S_CYBER_DIE10` (info.c:836), with two more outcomes, 4 (the type is not the episode's boss, p_enemy.c:1633-1634, 1641-1642) and 5 (`G_ExitLevel` called, p_enemy.c:1755), outcome 5 after a sub-tag 13 exit record (`secret` 0) of the same call. The v40 to v47 readers keep the domain 0 to 3 (Y22) |
 
-Fields whose values widen without a reader rule yet (the encoder writes them already; later steps of the wire add the rules): the Lost Soul's `z` (no rule
+Fields whose values widen with no reader rule of their own beyond the bounds every actor meets (the encoder writes them; the Cyberdemon's height of 110 is bound by the type envelope, Y19): the Lost Soul's `z` (no rule
 beyond every actor's bounds), the Cyberdemon's radius 40, a removed Lost Soul (pending removal, then its slot free with the next generation), and a reference that outlives the mobj it named: a `target` or the player's `attacker` holding a freed mobj is the stale handle of that
 mobj (wire 29's representation), kept also after the zone gives the block to another thinker, until the C writes the reference (the encoder's header gives the rule).
 
@@ -3264,10 +3265,12 @@ first 13 items of `wire31_state.txt` are the phase 1 items of the investigation;
 
 | File | Schema | Rows |
 | --- | --- | --- |
+| `tests/reference/wire32_inputs.txt` | `DOOM-WIRE32-INPUTS-v1` | `file,bytes,sha256` of each generated input of `tools/reference/wire32_wad.py` (synthetic WADs and demos) |
+| `tests/reference/wire32_wake_state.txt` | see the file's header | the wake items WAKEHIT and WAKEROCK projected over DSIM46 and DSIM47, and BERFULL over DSIM47, by the frozen wire 30 and wire 31 encoders (`tools/reference/wire32_wake_goldens.py`): wires 30 and 31 against the genuine engine, the known gap of [COMPATIBILITY](COMPATIBILITY.md#silent-divergence-in-wires-30-and-31-a-line-crossed-or-cleared-outside-a-monsters-own-turn) |
 | `tests/reference/wire32_state.txt` | `DOOM-WIRE32-STATE-v1` | the wire 31 row kinds with DSIM48 digests and an episode column: `I,item,game_mode,episode,map,skill,tics,run_captures,dumps_sha256,captures,wads,map_sha256,sequence_sha256`; `C,item,capture,state_sha256`; `V,variant,item,e2_place,first_differing_capture,variant_state_sha256` (`e2_place` `session:N` for a variant seen only in the session stream, every capture equal); `T,item,refusal_tic,fact` (the session tic at which a wire 32 port must refuse: `stale_blast`, the first explosion whose source is a freed mobj) |
 
-Digests come from the genuine runner's dumps through the independent encoder, never from Rust output; the framing is wire 31's. The items are the 17 phase 1 items of the
-investigation's Lost Soul, Cacodemon, Cyberdemon and boss-death rows, all from `e2_wad.py`'s inputs.
+Digests come from the genuine runner's dumps through the independent encoder, never from Rust output; the framing is wire 31's. The 53 items are the 17 phase 1 items of the
+investigation's Lost Soul, Cacodemon, Cyberdemon and boss-death rows (`e2_wad.py`'s inputs) and the 36 of `tools/reference/wire32_wad.py` (floating, the Lost Soul's slam, the Cyberdemon's radius and volley, a monster woken outside its own turn, `A_BossDeath` by episode, berserk at full health); the `T` rows pin the session tic at which the port must refuse a read of a freed mobj. Commands: [TESTING](TESTING.md#wire-32-the-episode-2-monsters-against-the-genuine-engine).
 
 ## M6a golden files that hold state digests
 

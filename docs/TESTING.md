@@ -3719,6 +3719,34 @@ WIRE31_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-render --locked --lib wire31
   writes it and `--check` regenerates it under `--work` (outside the repository) and compares; it runs cargo.
 - **Instruction counts**: the gate of [Advance benchmarks](#advance-benchmarks-m4p) with its one-codegen-unit build (decision J22); the nine rows of the final head are recorded in the [wire 31 record](validation/WIRE31.md#10-frozen-wires-and-compile-only-edits).
 
+### Wire 32: the Episode 2 monsters against the genuine engine
+
+The genuine-engine tools and Rust tests of wire 32 ([draft PR #103](https://github.com/Copgunn/mutara/pull/103); the figures are in the [wire 32 record](validation/WIRE32.md)). Each tool writes its goldens without
+`--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers. These are the commands the CI jobs run
+(`.github/workflows/rust.yml`).
+
+```sh
+# the synthetic IWADs, graphics and demos of the wire 32 items, generated in memory and compared with their digest file
+python3 tools/reference/wire32_wad.py --check
+# the genuine engine on the 53 items in the strict, overflow and address builds, the planted-fault variants, the DSIM48 projection, the self-test, and every capture's DSIM48 bytes written for the reader check (--work is outside the repository)
+python3 tools/reference/wire32_goldens.py --work DIR/state --check --selftest --emit DIR/captures
+# the items that keep wire 30 and 31 as they are (WAKEHIT, WAKEROCK over DSIM46 and DSIM47, BERFULL over DSIM47)
+python3 tools/reference/wire32_wake_goldens.py --work DIR/wake --check --selftest
+# the inputs for the Rust comparisons, then the Rust side (CI runs the reader check and the first comparison in release on the stable jobs and the second in debug on Minimum Rust)
+python3 tools/reference/e2_wad.py --out DIR/inputs
+python3 tools/reference/wire32_wad.py --out DIR/inputs
+WIRE32_CAPTURES=DIR/captures cargo +stable test -p doom-sim --release --locked --lib wire32_genuine_tests::the_dsim48_reader_reads -- --ignored
+WIRE32_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv wire32_genuine_tests::the_bite wire32_genuine_tests::the_float_branch wire32_genuine_tests::the_head_attack wire32_genuine_tests::the_press wire32_genuine_tests::the_killfloat wire32_genuine_tests::the_floatlow wire32_genuine_tests::the_null_target wire32_genuine_tests::the_lost_soul wire32_genuine_tests::the_target_sweep wire32_genuine_tests::the_soul_item_faults wire32_genuine_tests::the_wake_clear wire32_genuine_tests::the_cyberdemon_faults wire32_genuine_tests::the_boss wire32_genuine_tests::the_berserk wire32_wake_genuine_tests::
+```
+
+- The second `cargo test` line is the filter list of the CI steps (the Linux and Minimum Rust jobs, the latter with `cargo +1.85.0` and no `--release`; `the_dsim48_reader_reads` is left out because it needs `WIRE32_CAPTURES`). The comparisons are `crates/doom-sim/src/wire32_genuine_tests.rs` and `wire32_wake_genuine_tests.rs` (ignored tests; `WIRE32_INPUTS` names the directory above): every capture of every item against the golden (the items the port refuses, up to the refusal tic), the `DSIM` 48 reader on every capture, each planted fault run as a port that behaves like the variant, and the `T` rows. The Rust-only tests run with plain `cargo test -p doom-sim`: `wire32_tests.rs`, `wire32_line_clear_tests.rs`, `wire32_change_sector_tests.rs` and `wire32_reader_boundary_tests.rs`. Nothing in them is compared with the genuine engine.
+- CI: `wire32_wad.py --check`, `wire32_goldens.py --check --selftest --emit` and `wire32_wake_goldens.py --check --selftest` are steps of the "M6a genuine session" job, followed by the `DSIM` 48 reader check; the inputs are generated and digest-checked there, not committed.
+- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a deliberate change run the tool without `--check`.
+- **The animations** (`docs/media/wire32-cyberdemon-volley.gif` and `docs/media/wire32-e2m8-exit.gif`, items CYBVOLL and BOSSE2M8, the Rust display's frames over synthetic maps; the frames are **not** compared with the genuine engine, the state behind them is): `python3 tools/media/wire32_readme_visual.py --work DIR [--cargo-target DIR]`
+  writes them and `--check` regenerates both under `--work` (outside the repository) and compares; it builds the `wire32_frames` example of `doom-render` with cargo.
+- Fuzz, mutation and instruction-count commands for wire 32 are recorded with their figures in the [wire 32 record](validation/WIRE32.md); the records of earlier wires hold the form ([wire 31](#wire-31-the-episode-2-things-against-the-genuine-engine)).
+- The real-map form of the same policy is [the next section](#the-nine-maps-of-episode-2).
+
 ### The nine maps of Episode 2
 
 Policy 32 against the genuine engine on recordings of the real Episode 2 maps, at the simulation level (wire 32, step 8; the figures go in

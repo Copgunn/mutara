@@ -1,0 +1,276 @@
+# Wire 32 evidence record (the Episode 2 monsters)
+
+Observed results of wire 32 (`PlayerMonstersEpisode2V3`, captures `DSIM` 48, context `PLAYER-MONSTERS-EPISODE2-3-v1`), drafted 2026-12-15
+(America/Los_Angeles) on branch `feat/m7a-wire32` and its working branch `wip/m7a-wire32`, [draft PR #103](https://github.com/Copgunn/mutara/pull/103).
+The rule and what is admitted are in [COMPATIBILITY](../COMPATIBILITY.md#wire-32-the-episode-2-monsters), the format in
+[STATE_FORMAT](../STATE_FORMAT.md#dsim-v48--wire-32-the-episode-2-monsters), the C facts, the owner's rulings, the decisions Y1 to Y36 and the `gamemode` census
+in the [M7a note](../M7A_REFERENCE_INVESTIGATION.md), the commands in
+[TESTING](../TESTING.md#wire-32-the-episode-2-monsters-against-the-genuine-engine) and the quirk rows in the [register](../QUIRKS.md). Exact review commits and CI
+belong to GitHub. Only counts, pass/fail facts and digest prefixes appear here; nothing from the commercial IWAD. Every genuine item is synthetic: our own maps
+and art, generated at check time and pinned by digest (`tests/reference/wire32_inputs.txt`); the real-map recordings of §6 are played from local IWAD copies and only
+counts are kept.
+
+**Status of this record: a draft.** The text and the figures that come from committed files (§3, §5) were written on 2026-12-15 from the repository at its head.
+**Every figure of the final code that needs a fresh work folder is a marked placeholder** (`**[PENDING ...]**`): the cold real-map counts and the load table (§6), the
+limits (§7), the fuzz campaigns (§8), the mutation passes (§9), the instruction counts (§10) and the fresh-folder run (§13). They are filled from the figures the
+evidence agent produces at the final head; none is copied here from a run with kept digests as if it were this record's. Lines labelled "earlier observation" quote
+a recorded run of an earlier head and say so. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **Decisions Y1 to Y36 await the owner's
+sign-off (§2); nothing here records one as signed.**
+
+**Tic convention (as in [WIRE31](WIRE31.md)).** A session tic is the 0-based index of a `G_Ticker`; capture j is the state after j session tics.
+
+<p align="center"><img src="../media/wire32-cyberdemon-volley.gif" alt="The Rust display plays a synthetic hall in which a Cyberdemon fires its three rockets, the later two at the dead player's body" width="640"></p>
+
+*A synthetic run drawn by the Rust display: the Cyberdemon's rocket volley (item CYBVOLL).* The frames are **not** compared with the genuine engine's (no genuine frame stream exists for this item);
+the simulation behind them equals the genuine engine at every capture (§3). The animation is made by `tools/media/wire32_readme_visual.py` (41 frames, 3.84 s, 769,156 bytes; `--check`
+regenerates it and compares).
+
+<p align="center"><img src="../media/wire32-e2m8-exit.gif" alt="The readout of a synthetic E2M8 run: the telefragged Cyberdemon walks through its death states and the level exit is requested" width="640"></p>
+
+*The E2M8 boss death that ends the level (item BOSSE2M8).* The player stands inside the telefragged Cyberdemon, so the 3D view is the arena wall; the readout carries the death states and the exit request.
+Same tool (57 frames, 4.76 s, 163,221 bytes); the same limit: the frames are not compared with the genuine engine's, the state is.
+
+## 1. What wire 32 is
+
+`PlayerMonstersEpisode2V3` (policy 32) is wire 31 plus the Episode 2 monsters: floating (the float branch of `P_Move`, `P_ZMovement`'s float rule, no friction in the air, a floater put
+on its floor by a teleport), the Cacodemon with its bite and `MT_HEADSHOT`, the Lost Soul's charge, slam, floor bounce, ceiling slide and removal, the Cyberdemon with its radius of 40 (ruling K7),
+`A_Hoof`, `A_Metal`, the three-rocket volley and a monster's `MT_ROCKET`, `A_BossDeath` by episode with the E2M8 exit, the episode number as a constructor argument (1 or 2), and a monster's line
+clears outside its own turn. A read of a mobj the original has freed (a removed Lost Soul, a respawned corpse) is a typed refusal that names its reader (ruling K5). Wires 1 to 31 are frozen (§10).
+The session, the intermission, the finale, the sky by episode, the BFG, the super shotgun and the other monsters are not in it. The capture is `DSIM` 48: `DSIM` 47 plus one field, `level.episode`,
+with every other change a widened domain.
+
+## 2. Decisions and rulings
+
+Decisions Y1 to Y36 are in the [note](../M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward), each with its C citation, what the original does, the port, why and the
+evidence. **Sign-off: pending for every one.** The right-hand column says what kind of evidence each rests on, as the note states it.
+
+| Decision | Subject | Evidence the note gives |
+| --- | --- | --- |
+| Y1 | What the `DSIM` 48 reader checks of the monsters before their steps | the reader reads every genuine capture (a consistency check, not an equality) |
+| Y2 | A stale reference after the zone gives the block out again (the encoder) | run: the `T` row `SKULLFRE,678,stale_blast` |
+| Y3 | The two missiles have no refusal of their own (superseded at step 5) | read |
+| Y4 | `A_BossDeath` under episode 2 refuses until step 6 (superseded by Y24) | run: BARONM8 to its refusal |
+| Y5 | The episode is a constructor argument, 1 or 2 | read |
+| Y6 | What the reader checks of a floater | run (reader on genuine captures); Rust-only for the two refusing fault hooks' reader refusals |
+| Y7 | A floater whose target was freed refuses the tic at its float rule | run: FLTFREE, FLTKEEP |
+| Y8 | The vertical invariant's case (g) for a floater | **Rust-only** tests; run: FLTSTEP, FLTCRUSH, FLTRISE reach the forms |
+| Y9 | A freed read names its reader | **Rust-only** test; run: FLTFREE for `FloatTarget`, no genuine item for the other readers |
+| Y10 | The `T` row of a float rule's freed read is computed from the dumps | run: FLTFREE at 1153 |
+| Y11 | A slam inside `P_ThingHeightClip` is followed | run: SOULCLIP, SOULNEST, SOULWCLP |
+| Y12 | The Lost Soul in `K` and the reader's Lost Soul rules | run (reader on genuine captures) |
+| Y13 | Planted faults that build states the original cannot reach | run: variants caught by test-only hooks |
+| Y14 | The freed-read kinds a Lost Soul reaches | run: SKULLFRE, SOULATK, CHASEFRE; `FaceTarget` and `MissileOwner` not built for a freed soul |
+| Y15 | `P_ChangeSector` reads each cell's list live | run: SOULNEST (the relink); **Rust-only** `wire32_change_sector_tests` for the rest |
+| Y16 | A W1 line a nested move cleared reads 0 for the rest of the turn | **Rust-only**: no genuine item reaches the changed read |
+| Y17 | A line the player used or shot reads 0 to a monster's later move | **Rust-only**: read, not run |
+| Y18 | A Cyberdemon's `A_BossDeath` is refused until step 6 (replaced by Y24) | run to the refusal |
+| Y19 | The type envelope binds the Cyberdemon's height of 110 | read |
+| Y20 | The reader's Cyberdemon rules | run (reader on Rust captures; genuine captures carry no events) |
+| Y21 | Planted faults in a header: a header variant builder and a test hook | run: `maxrad` caught at 71, 17 and 10 |
+| Y22 | The boss-death record gains outcomes 4 and 5 after step 1 pinned `DSIM` 48 | **Rust-only** reader tests; the genuine captures carry no events. The owner may rule it a format change |
+| Y23 | The E2M8 exit is the tic's exit by the existing rule | run: BOSSE2M8, BOSSRET, BOSSTWO, BOSSLATE |
+| Y24 | The Cyberdemon's `A_BossDeath` follows the C under both episodes | run: CYBE1M8; **Rust-only** `the_boss_death_rule_follows_the_episode` |
+| Y25 | The berserk item is also played under policy 31 | run: BERFULL over `DSIM` 47 and 48 |
+| Y26 | The real-map tool's genuine side re-keys through `wire29_genuine.py`'s globals | tool design |
+| Y27 | Script tiers: Tier 1 generated, Tier 2 hand-authored | evidence choice |
+| Y28 | The Episode 1 control under policy 32 | §6 |
+| Y29 | The limits probe is committed as `tools/local/episode_limits.py` | §7 |
+| Y30 | The simulation-level kinds of recording | §6 |
+| Y31 | The harness runs in CI on synthetic items (CHAIN2, SECRET2) | CI; §12 |
+| Y32 | A freed-read stop is not confirmed by the genuine observer on the real maps | deferred to D50 |
+| Y33 | The synthetic items' WADs are played as one merged file | the harness's `--selftest` |
+| Y34 | The Tier 1 recordings and the IWAD's second demo | §6 |
+| Y35 | Tier 2 is not authored in this step | §14 |
+| Y36 | The names of the episode tools | naming |
+
+The owner's rulings that wire 32 carries are K1 to K12 and the rulings of 2026-12-01 to 2026-12-03 in the note's [Rulings](../M7A_REFERENCE_INVESTIGATION.md#rulings) (among them K5, a read of a freed
+thing stops the tic with a typed refusal, and K7, the Cyberdemon's radius of 40 against every argument that used `MAXRADIUS`).
+
+## 3. The genuine items against the Rust simulation
+
+53 items, each run in the strict, overflow and address builds of the genuine engine (identical and clean; the address runs have leak detection disabled, `detect_leaks=0`, which is not LeakSanitizer
+coverage), their states encoded by the independent `DSIM` 48 encoder (`tools/reference/level_snapshot_wire32.py`) and compared with the Rust capture at every tic. The first 17 are
+`tools/reference/e2_wad.py`'s (Phase 1: their dump sets are pinned by the frozen `tests/reference/e2_genuine.txt`), the other 36 are `tools/reference/wire32_wad.py`'s. The golden is
+`tests/reference/wire32_state.txt`: 53 `I` rows, 17,629 `C` rows (the sum of the captures column below), 73 `V` rows and 5 `T` rows (read from the committed file on 2026-12-15). The comparison is
+`wire32_genuine_tests::wire_32_equals_the_genuine_engine_up_to_each_items_end` (ignored; CI's commands in
+[TESTING](../TESTING.md#wire-32-the-episode-2-monsters-against-the-genuine-engine)): equal at every capture of every item to its end, where an item the port refuses stops at the refusal tic of its `T` row and
+BOSSE2M8, BOSSRET, BOSSTWO and BOSSLATE end at the exit tic. The goldens' check figures at the final code, from a fresh work folder, are in §13.
+
+| Item | Mode, map, skill | What it does | Tics | Captures | Planted faults (first differing capture) |
+| --- | --- | --- | ---: | ---: | --- |
+| SKULLPL | registered, E2M1, 3 | a Lost Soul charges and slams the player: the damage draw, the thrust, the nested A_Look and A_Chase | 200 | 201 | `slamdmg` 113; `nolook` 113 |
+| SKULLSHT | registered, E2M9, 3 | a charging Lost Soul shot by the pistol: momentum zeroed, thrust, no pain, MF_SKULLFLY kept | 300 | 301 | `shotfly` 145 |
+| SKULLWAL | registered, E2M2, 3 | the charge stopped by an ML_BLOCKMONSTERS line: momz carried one tic, then the slam path | 200 | 201 | `walmomz` 124 |
+| SKULLPK | registered, E2M3, 3 | the charge meets a stimpack: a slam (draw, no damage) and a stop | 300 | 301 | `nolook` 82; `pickup` 82 |
+| SKULLFLR | registered, E2M4, 3 | the charge meets a raised floor: momz negated (a bounce) and the charge goes on | 200 | 201 | `bounce` 148 |
+| SKULLCEI | registered, E2M5, 3 | the charge meets the ceiling: momz zeroed, then negated (no bounce) | 200 | 201 | `ceil` 178 |
+| SKULLDIE | registered, E2M6, 3 | a Lost Soul shot dead: no kill counted, MF_NOGRAVITY kept, removed at S_NULL | 237 | 238 | `soulnull` 155; `soulgrav` 122 |
+| SKULLFRE | registered, E2M7, 3 | a barrel slammed by a Lost Soul keeps it as `target` after the skull is removed and freed; the barrel's explosion passes it as the damage source | 744 | 745 | `soulswp` 411 |
+| CACOATK | registered, E2M1, 4 | a Cacodemon on Nightmare: MT_HEADSHOT at speed 20 | 200 | 201 | `headfast` 21 |
+| CACOBITE | registered, E2M5, 3 | a Cacodemon beside the player: A_HeadAttack bites, (P_Random()%6+1)*10, with no sound | 150 | 151 | `biteroll` 48 |
+| CACOFLR | registered, E2M2, 3 | a Cacodemon resting on its floor never floats toward the player on a balcony above | 300 | 301 | `floatrest` 15 |
+| CYBATK | registered, E2M3, 3 | a Cyberdemon close to the player: rockets, A_Hoof, its own blast does not hurt it | 200 | 201 | `immune` 54 |
+| CYBRANGE | registered, E2M4, 3 | a Cyberdemon 1,536 units away: P_CheckMissileRange halved and capped at 160 | 702 | 703 | `cybcap` 251 |
+| BOSSE2M8 | registered, E2M8, 3 | the Cyberdemon telefragged on E2M8: A_BossDeath, G_ExitLevel, the victory with no intermission, the E2TEXT finale and VICTORY2 | 1980 | 134 | `bossmap` 133; `e1text` (stream only) |
+| BOSSE2M7 | registered, E2M7, 3 | the Cyberdemon telefragged on E2M7: A_BossDeath does nothing | 280 | 281 | `bossany` 133 |
+| BARONM8 | registered, E2M8, 3 | a Baron telefragged on E2M8: A_BossDeath does nothing on episode 2 | 280 | 281 | `bossmap` 71 |
+| BOSSDEAD | registered, E2M8, 3 | the Cyberdemon telefragged on E2M8 by a player who dies on a 20-damage floor before its DIE10: no exit | 376 | 377 | `bossalive` 230 |
+| FLTSTEP | registered, E2M1, 3 | a Cacodemon blocked by a step 64 high rises 4 units a move with MF_INFLOAT, crosses, and is put on the step by P_ZMovement; registered | 250 | 251 | `stepfloat` 101; `inflt` 146; `infset` 101; `floatret` 101; `floatgate` 102 |
+| FLTLEDGE | registered, E2M2, 3 | a Cacodemon leaves a ledge 96 high at that height, lowers itself under a doorway 112 high, and floats down to its target once near; registered | 402 | 403 | `ceilfloat` 203; `zsnap` 59; `floatdist` 387; `dropfloat` 38 |
+| FLTUP | registered, E2M3, 3 | a Cacodemon off a ledge 64 high floats up toward the player on a balcony 128 high; registered | 352 | 353 | `floatup` 240 |
+| FLTPUSH | registered, E2M4, 3 | a hovering Cacodemon hit by rockets drifts with no friction, and killed it falls; registered | 452 | 453 | `airfrict` 214; `cacograv` 298; `killfloat` 298 |
+| CACOHIGH | registered, E2M6, 3 | a Cacodemon whose bottom is above the player's top bites him: P_CheckMeleeRange has no height test; registered | 200 | 201 | `biteheight` 42 |
+| FLTTELE | registered, E2M5, 3 | a hovering Cacodemon crosses a WR 97 teleport line, lands on its floor and stays there; registered | 250 | 251 | `teleflr` 147 |
+| FLTFREE | registered, E2M1, 3 | a Cacodemon hovering in its spawn state keeps a killed imp as its target; the corpse respawns (respawnparm) and is freed, and the float rule reads it; registered | 1202 | 1203 | - |
+| FLTKEEP | registered, E2M2, 3 | a Cacodemon held in the air with MF_INFLOAT keeps a killed imp as its target; the corpse respawns (respawnparm) and is freed, and the float rule never reads it; registered | 1762 | 1763 | `floatgate` 805 |
+| FLTCRUSH | registered, E2M3, 3 | a fast crusher presses a hovering Cacodemon below its floor and lets it up; registered | 230 | 231 | `press` 119 |
+| CACOFACE | registered, E2M4, 3 | a Cacodemon turns to a strafing player in A_HeadAttack; its balls cross a W1 plat line inertly; registered | 214 | 215 | `headface` 84; `headline` 92 |
+| CACOSKY | registered, E2M5, 3 | a Cacodemon ball meets a line whose back sector has a sky ceiling and is removed with no explosion; registered | 152 | 153 | `headsky` 96 |
+| FLTRISE | registered, E2M1, 3 | a Cacodemon thrown off a ledge by a barrel's blast hovers with no target; a crusher stopped low keeps it pressed below its floor, and woken, its float branch raises it past its ceiling; registered | 351 | 352 | `floatlow` 203; `nulltgt` 72 |
+| SOULSPL | registered, E2M1, 3 | a charging Lost Soul slams a stimpack in the first half of a split move and the second half still moves it; registered | 400 | 401 | `splitstop` 58 |
+| SOULSAW | registered, E2M2, 3 | the chainsaw hits a charging Lost Soul: momenta zeroed, no thrust, no pain, and the charge ends at its next turn; registered | 403 | 404 | `sawthrust` 137 |
+| SOULTELE | registered, E2M3, 3 | a charging Lost Soul crosses a teleport line: momenta zeroed, MF_SKULLFLY kept, the second half of its move from the destination; registered | 400 | 401 | `telemom` 226 |
+| SOULGIB | registered, E2M4, 3 | a fast crusher kills a Lost Soul and crushes it into giblets before S_NULL: never removed; registered | 410 | 411 | `gibskull` 105 |
+| SOULATK | registered, E2M5, 3 | a Lost Soul kills the player; a crusher kills it and its removal frees it, and P_DeathThink reads the freed attacker; registered | 1154 | 1155 | `deathturn` 666 |
+| SOULCLIP | registered, E2M1, 3 | a Lost Soul starts a charge over a stimpack and a crusher's P_ThingHeightClip slams it there in the same tic, with the nested look and chase step; registered | 264 | 265 | `clipcheck` 218 |
+| SOULNEST | registered, E2M1, 3 | a crusher's clip slams under a Lost Soul at a step: the clip keeps a failed nested attempt's heights; a nested move into the next block skips the old block's things; it crosses a W1 plat line, cleared at once; registered | 403 | 404 | `platkeep` 285; `clipheights` 71; `iterkeep` 285 |
+| CHASEFRE | registered, E2M1, 3 | a Baron in its spawn state keeps a Lost Soul it killed as its target; the soul is freed; a crusher's pain sends the Baron to A_Chase, which reads the freed soul; registered | 257 | 258 | - |
+| SOULWAKE | registered, E2M1, 3 | a Lost Soul's slam wakes a sleeping Demon into a chase step: the epilogue stops the Demon and the soul keeps its charge; registered | 160 | 161 | `slamself` 92 |
+| SOULWCLP | registered, E2M2, 3 | a crusher's clip slams a sleeping Demon under a charging Lost Soul and wakes it into a chase step: the epilogue stops the Demon, the soul keeps its charge and takes the Demon's heights; fastparm; registered | 124 | 125 | `slamself` 60; `clipother` 60 |
+| WAKEHIT | registered, E2M1, 3 | a sleeping Baron shot by the pistol in its spawn state wakes in the players phase; its chase step crosses a W1 plat line, which reads 0 when it crosses back; registered | 451 | 452 | `platkeep` 35 |
+| WAKEROCK | registered, E2M2, 3 | a sleeping Baron hit by a rocket in its spawn state wakes in the rocket's turn; its chase step crosses a W1 plat line, cleared at once; registered | 263 | 264 | `platkeep` 94 |
+| CYBEDGE | registered, E2M1, 3 | the player walks 6 units into a sleeping Cyberdemon's box: MAXRADIUS 32 against its radius 40; registered | 140 | 141 | `maxrad` 71 |
+| CYBBOX | registered, E2M2, 3 | a floor rises under a sleeping Cyberdemon's edge, outside the sector's block box: not clipped; registered | 112 | 113 | `maxrad` 17 |
+| CYBSTOMP | registered, E2M3, 3 | the player teleports 4 units into a sleeping Cyberdemon's box: no telefrag; registered | 72 | 73 | `maxrad` 10 |
+| CYBVOLL | registered, E2M4, 3 | a Cyberdemon's volley turns to the strafing player and fires on at his body; registered | 130 | 131 | `cybdead` 74; `cybface` 50 |
+| CYBFREE | registered, E2M5, 3 | a Cyberdemon woken by a Lost Soul's slam kills it with a rocket; the soul is freed and the volley turns toward it; fastparm; registered | 202 | 203 | `cybdead` 147 |
+| BOSSLATE | registered, E2M8, 3 | the Cyberdemon telefragged on E2M8 enters S_CYBER_DIE10 and A_BossDeath exits; later in that tic the player's rocket explodes at a wall in its own turn and kills him: the exit stands; registered | 144 | 134 | `deathexit` 133 |
+| BOSSSOON | registered, E2M8, 3 | the player, against a wall, fires a rocket that explodes at its spawn and kills him in the players phase of the tic the Cyberdemon enters S_CYBER_DIE10: no live player, no exit; registered | 185 | 186 | `soonalive` 133 |
+| BOSSTWO | registered, E2M8, 3 | two Cyberdemons on E2M8 telefragged in turn: the first's S_CYBER_DIE10 with the second alive does nothing, the second's with the first dead exits; registered | 292 | 257 | `bossnone` 131; `bosscorpse` 256 |
+| BOSSRET | retail, E2M8, 3 | the Cyberdemon telefragged on E2M8 in retail: A_BossDeath exits | 280 | 134 | `retmap` 133 |
+| CYBE1M8 | registered, E1M8, 3 | a Cyberdemon telefragged on E1M8 (episode 1): A_BossDeath returns at the type test, the tag-666 floor stays; registered | 280 | 281 | `bossswap` 133 |
+| BOSSE1M8 | retail, E1M8, 3 | a Baron telefragged on E1M8 (episode 1): A_BossDeath lowers the tag-666 floor; retail | 280 | 281 | `bossswap` 71 |
+| BERFULL | registered, E2M1, 3 | berserk at 100 health (taken, no health), a second pack (the strength counter reset to 1), a soulsphere (200) and a third pack (200 kept); registered | 145 | 146 | `bergive` 10; `berstr` 84; `berclamp` 118 |
+
+The `T` rows (the session tic at which the port must refuse a read of a freed mobj, pinned from the genuine dumps): `SKULLFRE,678,stale_blast`, `FLTFREE,1153,float_freed`,
+`SOULATK,1025,attacker_freed`, `CHASEFRE,168,chase_freed`, `CYBFREE,170,face_freed`. Three more items run the same policy over frozen wires: WAKEHIT and WAKEROCK (a sleeping monster woken by the player's
+damage outside its own turn, whose first `A_Chase` step crosses a W1 plat line) and BERFULL, projected over `DSIM` 46 and 47 by `tools/reference/wire32_wake_goldens.py` into
+`tests/reference/wire32_wake_state.txt`; wires 30 and 31 first differ from the genuine engine on the two wake items (the known gap in
+[COMPATIBILITY](../COMPATIBILITY.md#silent-divergence-in-wires-30-and-31-a-line-crossed-or-cleared-outside-a-monsters-own-turn)), wire 32 equals it, and wire 31 equals it on BERFULL.
+
+**Rust-only evidence, not compared with the genuine engine** (also the right-hand column of §2): Y8's `wire32_tests` cases beyond the items that reach them; Y9's freed-read kinds that no item reaches
+(`FaceTarget`, `MissileOwner`, `MeleeTarget`); Y15's live walk beyond a relink (`wire32_change_sector_tests`); **Y16** (`wire32_line_clear_tests`, four tests); **Y17**
+(`wire32_line_clear_tests`: a use and a gun shot cleared in the players phase, the ninth-entry case; read, not run, and each of seven hand mutations fails at least one of the tests); **Y22**'s outcomes 4 and 5
+of the boss-death record (the genuine captures carry no events); the `DSIM` 48 reader's refusals (`wire32_tests`, `wire32_reader_boundary_tests`); the instance of Y24 for episode 1.
+
+## 4. Faults caught
+
+73 `V` rows. Each is a planted fault in the genuine C (a patched copy of one `.c` file, or of `p_local.h` for `maxrad`) that must first differ from the genuine run at a capture the tool pins; the port's
+test-only hooks, which behave like the variant, are compared with the variant's digests and are caught at the same capture (the last column of §3 gives each first differing capture).
+Faults that build a state the original cannot reach are compared by bare digest, since the `DSIM` 48 reader refuses the state (Y13). The tool's self-test shows the comparison can fail; the figures from
+the fresh run are in §13. The hooks are `#[cfg(test)]`; they are not in a release build.
+
+## 5. Registered and retail
+
+Two of the items run in retail (BOSSRET, BOSSE1M8); every other item runs in registered. The paths these items run (`p_enemy.c`, `p_mobj.c`, `p_map.c`, `p_inter.c` and `p_telept.c`) read the game mode only in the two tests of
+`A_BossDeath` (p_enemy.c:1616 and 1708), so registered proves the rest and the two boss items in retail prove those tests. The rows of the `gamemode` census that wire 32 owns are p_enemy.c:1616 and 1708 and g_game.c:1389 and 1394, in the
+[note's census](../M7A_REFERENCE_INVESTIGATION.md#the-gamemode-census-ruling-r3). The real-map recordings of §6 are played in both modes.
+
+## 6. The nine maps: the load table and the real recordings
+
+The harness is `tools/local/episode_real.py` with `crates/doom-sim/examples/episode_real.rs` and the genuine side `tools/local/episode_genuine.py` (Y26, Y36); the commands are in
+[TESTING](../TESTING.md#the-nine-maps-of-episode-2). Tier 1 recordings (Y27, Y34): for each of the nine maps, three of 2,100 tics (idle, seeded chaos, chaos without use), in the kinds `own`, `skill0`, `skill1`, `skill2`, `skill4`,
+`respawn`, `fast` and `both` (Y30), in registered and retail, plus the IWAD's second demo, and the Episode 1 control (Y28). Each run is compared with the genuine engine at the simulation level, level by level and capture by
+capture. A Rust refusal on a real map is a typed stop, counted by its error, map, skill and mode; playing past one is not built (D50, Y32). The synthetic form, CHAIN2 and SECRET2 through the same tool with no IWAD,
+runs in CI (Y31).
+
+**[PENDING c-evidence: the load table, from the cold run at the final head: the 90 (map, skill, mode) triples (45 per mode), how many load and the first refusal of each that does not (a `Dimensions` refusal of the
+Cyberdemon's height of 110, Y19, and any other), with the control that the same load on Episode 1 is unchanged.]**
+
+**[PENDING c-evidence: the comparison counts from the cold run (no kept digests, a fresh work folder): runs and captures compared, all equal; per kind and mode; the levels the genuine engine and the port reach
+(new, reborn, exits, victories, respawns); the typed stops by kind (`FreedReadOf(...)`), map, skill and mode, and the count of runs complete; the failures (expected 0); the self-test results (a changed Rust command and an extra
+genuine `P_Random` draw are caught).]**
+
+**[PENDING c-evidence: the Episode 1 control (the 61 recordings of `m4b_real_results.json`, own, retail) under policy 32.]**
+
+**[PENDING c-evidence: the job-cap trial (A-B-A order, alone on the machine; wall time, peak summed Pss, largest VmHWM, lowest MemAvailable, swap), from the cold folder if the trial is repeated.]**
+
+*Earlier observation, not this record's figures (kept-digest runs of the pre-fix tool version at `ae85a4b5`, logged in the session's scratch notes on 2026-12-15, quoted so the placeholders above have an
+expectation to be checked against):* 509 runs (448 on Episode 2 in 16 batches of 28, 61 on Episode 1), all complete, 0 typed stops, 0 failures; the genuine level lists equal the port's in 509 of 509; on Episode 2,
+448 new levels, 490 reborn, 0 exits and 0 victories, and 10 respawns. The 27 recordings regenerated from their scripts matched their digests. The warm job-cap trial ran the same 448 runs three times, jobs 5 then
+8 then 5, with identical per-run results and 0 failures (wall 2,733 s, 2,198 s and 2,712 s; this measures the port's side and the digest comparison, not the genuine engine, as every genuine run was kept).
+**This record does not claim that any recording reached an exit on a real map; §14 says what covers the paths a Tier 2 walk would reach.**
+
+## 7. Limits
+
+The static limits of the [note's §7](../M7A_REFERENCE_INVESTIGATION.md#7-static-limits) counted again on the recordings by `tools/local/episode_limits.py` (Y29), a counters variant of the strict Episode 2 runner, in both modes at
+screen size 10.
+
+**[PENDING c-evidence: the limits table from the cold run: per limit and mode, the highest value reached, the map, and the C's limit.]**
+
+## 8. Fuzzing and sanitizers
+
+**[PENDING c-evidence: the `wire32_dsim48` fuzz target does not exist at the head of this draft (the existing targets stop at `wire31_dsim47`, and nothing in `fuzz/` calls `Diagnostic::decode_episode2_v3`); to be added with its
+seed tool. Then: the seeds replayed, the coverage-guided campaign (`--sanitizer none`) and the address-sanitizer campaign with leak detection on, each with its target, build and options, execution counts and findings, and
+the planted leak that must fail.]** What is run on the existing targets and what is not is stated with the figures, never inferred: a target built is not a campaign run, and a seed replay is not a coverage-guided campaign.
+
+## 9. Mutation testing
+
+**[PENDING c-evidence: the passes of §9 of [WIRE31](WIRE31.md#9-mutation-testing) for the wire 32 diff (a narrow set, the full library, CI's judging set with doom-game's tests): mutants generated, caught, missed and
+unviable, each survivor answered by a killing test or a stated equivalence, and the tool and version.]** The test-only fault hooks are a group of their own (ruling Q2 of wire 31), with proof that a hook is not in a release build.
+
+## 10. Frozen wires and compile-only edits
+
+The wire 32 diff is `3bb61d4c..HEAD` (the head of wire 31's branch). Observed with `git diff --name-status 3bb61d4c..HEAD` on 2026-12-15: every file the diff **modifies** (the rest are added) is one of 30
+non-test files of `crates/doom-sim/src` (`actions.rs`, `barrels.rs`, `boss.rs`, `carried_start.rs`, `combat.rs`, `demon_expanded_map.rs`, `demon_map_spawn.rs`, `diagnostic.rs`, `geometry.rs`, `level.rs`, `lib.rs`,
+`lifecycle.rs`, `line_triggers.rs`, `monsters.rs`, `movement.rs`, `multisector.rs`, `nightmare.rs`, `original_registry.rs`, `planes.rs`, `player_map_scale.rs`, `player_monsters.rs`, `player_roster.rs`,
+`projectiles.rs`, `pursuit.rs`, `pursuit/chase.rs`, `snapshot.rs`, `spawning.rs`, `teleport.rs`, `thinkers.rs`, `world_pickups.rs`), `.github/workflows/rust.yml`, `AGENTS.md`, or a document. **No existing test file,
+golden, fixture or reader of wire 31 or earlier is modified**: the wire 32 tests, goldens and encoder are new files. Wires 1 to 31 and `DSIM` 42 to 47 bytes, encoders and fixtures are unchanged; the edits to the 30 files are gated on the
+new policy where behaviour differs (for example `P_ChangeSector`'s snapshot walk and the unit `SimError::FreedRead` stay for policies up to 31, Y15 and Y9), and the existing tests and goldens, which are not modified, are what pins the older policies.
+
+**[PENDING c-evidence: the instruction counts of the nine gate rows at the final head (the gate of [Advance benchmarks](../TESTING.md#advance-benchmarks-m4p), one codegen unit, Rust 1.85.0, a target directory of its
+own, run alone; threshold 3.0 percent), and the result of the older wires' frozen-reader checks.]** *Earlier observation:* the orchestrator's gate entry for head `321fb585` logs the instruction-count gate as run alone with
+return code 0 and a largest change of +2.21; this is quoted as logged and is not this record's figure.
+
+## 11. The independent reads
+
+Fresh reviewers that wrote none of the code read each step's diff against the C and the goldens (reads 1 to 12 over steps 1 to 8); their findings were fixed in commits named in the git history, and the second
+rulings of 2026-12-03 answered the first reads' (the owner's rulings 1 to 8, in the note's [Rulings](../M7A_REFERENCE_INVESTIGATION.md#rulings)). **[PENDING orchestrator: the read of the step 9 diff and the count of its findings;
+the findings of reads 1 to 12 and how each was answered are in the session's scratch notes and are summarized here only when the orchestrator supplies them.]**
+
+## 12. Commits that fail a gate alone, and CI
+
+**[PENDING orchestrator: the per-commit gate result for the wire 32 range, and the exact-head CI on Linux, Windows, native macOS (`macos-26-intel`) and Minimum Rust 1.85.0, linked to the Actions runs, which belong to GitHub.]**
+CI's wire 32 steps are in the "M6a genuine session" job (the goldens, the wake goldens, the `DSIM` 48 reader check and the real-map harness on CHAIN2 and SECRET2) and the stable and Minimum Rust jobs (the genuine comparisons).
+
+## 13. The fresh-folder run at the final code, and what was not run
+
+**[PENDING c-evidence: from a fresh work folder at the final head, no kept digests: the three table generators' `--check` results (`e2_wad.py`, `e2_build.py`, `wire32_wad.py`); `wire32_goldens.py --check --selftest`
+(items, captures, variant rows, `T` rows, self-test checks, return code); `wire32_wake_goldens.py --check --selftest`; `episode_real.py --check-scripts`; the Rust comparisons on stable and 1.85.0 (tests run, passed, failed);
+the workspace, release and rustdoc gates.]**
+
+*Earlier observation (c-evidence, head `321fb585`, a fresh detached worktree; logged 2026-12-15 19:33 in the session's scratch notes, quoted for the same purpose):* `e2_wad.py --check`,
+`e2_build.py --check` and `wire32_wad.py --check` each exit 0 (the last: 51 files, 36 items); `wire32_goldens.py --check --selftest` exit 0, "53 items, 17629 captures, 73 variant rows", 36 items in three builds, 17 strict
+items equal to `e2_genuine.txt`'s dump sets, all 73 variant lines "first differs", 5 self-test checks pass; `wire32_wake_goldens.py --check --selftest` exit 0 (3 items, 1,578 captures, 5 self-test checks);
+`episode_real.py --check-scripts` exit 0 (27 of 27 recordings); the 19 CI filters on Rust stable in release: 21 passed, 0 failed, and the `DSIM` 48 reader check 1 passed; the same list on 1.85.0 in debug: 21 passed, 0 failed.
+
+**Run by this document's author (2026-12-15, step 9):** `cargo fmt --all -- --check` and the fuzz workspace's, exit 0; `cargo clippy --workspace --all-targets --locked -- -D warnings`, exit 0 before each Rust commit
+(a comment-only change and the `wire32_frames` example); `python3 tools/check_docs.py`; the picture example built in release and `tools/media/wire32_readme_visual.py` with and without `--check` (identical on regeneration).
+**Not run by this document's author:** the workspace tests, the release tests, rustdoc, MSRV, the sanitizer and fuzz campaigns, mutation, the instruction-count gate and the real-map passes (§6 to §10 are the evidence agent's).
+
+## 14. What was not run, and the Tier 2 walks
+
+**Tier 2 (decision Y35) is not authored.** Y27 planned hand-authored closed loops against the genuine runner (walks to the exit, the secret route, the Cyberdemon's kill); no tool in the repository makes routes on a real
+map, and hand-authoring them map by map was judged unreasonable for step 8. Each goal is reported here as **not attempted**, to be done under the session's pull request (see
+[ROADMAP](../ROADMAP.md#current-milestone)), where a recording can be played:
+
+| Tier 2 goal | Maps | Status | What covers the path meanwhile |
+| --- | --- | --- | --- |
+| A walk to the normal exit | E2M1 to E2M8 (E2M9 returns to E2M6) | not attempted | the synthetic CHAIN2 (two levels), SECRET2 (four) and CARRY across exits; the E2M8 exit items of step 6 (§3) |
+| The secret route | E2M4 to E2M9 and back | not attempted | SECRET2 (the secret exit, the route and the return from E2M9) |
+| The Cyberdemon's kill on E2M8 ending the level | E2M8 | not attempted | BOSSE2M8, BOSSRET, BOSSTWO and BOSSLATE (§3): the exit on a synthetic arena |
+| A reborn reload as a level | any | partly covered | every level a Tier 1 recording or the IWAD's second demo reaches counts as a level in §6, a reborn reload included |
+
+**Not built, by design:** playing past a read of a freed mobj (decision D50); a session, intermission, finale, sky or music for Episode 2 (pull request 5); the BFG and the super shotgun; every monster of Doom II.
+**Not compared with the genuine engine:** the Rust display's frames of the two pictures above; Y16, Y17 and Y22's outcomes and the other Rust-only items of §3; a real Episode 2 map's play by a person (no hand test of wire 32
+exists).
