@@ -1822,6 +1822,8 @@ mod wire31_tests;
 #[cfg(test)]
 mod wire32_genuine_tests;
 #[cfg(test)]
+mod wire32_mutation_tests;
+#[cfg(test)]
 mod wire32_reader_boundary_tests;
 #[cfg(test)]
 mod wire32_reader_mutation_tests;
