@@ -28,9 +28,11 @@ Genuine: tools/local/episode_genuine.py (the Episode 2 runner with the slot obse
 level projected by the independent DSIM48 encoder, kept digests in --work/g/digests). Rust:
 crates/doom-sim/examples/episode_real.rs (release) plays the same demo under policy 32, takes the genuine load tics
 after the first, and prints its levels and capture digests; tools/local/wire29_real.compare compares them level by
-level, capture by capture. A Rust refusal is no failure: it is a typed stop, counted by its error (a freed read by its
-kind, FreedReadOf(kind)), by the map at the stop, the skill played and the mode, with the fraction of the run reached.
-Failures: a differing capture or level, a projection refusal, an unclean genuine run, a failed Rust run. Playing past a
+level, capture by capture. On the real maps a Rust refusal is no failure: it is a typed stop, counted by its error (a
+freed read by its kind, FreedReadOf(kind)), by the map at the stop, the skill played and the mode, with the fraction of
+the run reached (on --synthetic it is a failure). Failures: a differing capture or level, a complete run whose levels
+are not the genuine engine's, a projection refusal, an unclean genuine run, a failed Rust run, output after its end
+line. Playing past a
 freed read is not built: a run ends there and every capture before it is compared.
 
 Per-run records go to --work/logs/<kind>_<mode>_e<episode>.jsonl, and those of --synthetic to
@@ -40,7 +42,8 @@ crates/doom-sim/examples/episode_load_probe.rs on each mode's IWAD copy. --check
 recording from its script and compares bytes and manifest digests (no IWAD; CI). Before every batch the tool refuses
 to start with less than --min-free-gb free on /mnt/c (WSL: the Windows drive that holds the virtual disk; where there
 is no /mnt/c, as in CI, it says so and checks no floor) and prints the work folder's size. --work must lie outside
-the repository, /mnt and the IWAD folder, and one process at a time holds it (a lock file). The replay job cap is 5 (--jobs is clamped to it); --cap-trial lifts it for one measured pass
+the repository, /mnt and the IWAD folder and contain neither, and one process at a time holds it (a lock file). The
+replay job cap is 5 (--jobs is clamped to it); --cap-trial lifts it for one measured pass
 and marks the pass TRIAL; --measure (implied by --cap-trial) samples the process tree every 0.5 s and prints the wall
 time, the peak of the summed Pss (Rss where Pss is unreadable), the largest single VmHWM, the lowest MemAvailable and
 the swap used.
@@ -123,7 +126,9 @@ def runs_of(a, work):
         # map; it is played when its header names this episode (version 109 played as 110, as tools/local/m5a_real.py
         # plays DEMO1: the 110 reader reads the same 13-byte header, g_game.c:1589-1606)
         demo = iwad_demo(iwad_of(a, 'retail'), 'DEMO2')
-        if demo[2] == a.episode:
+        if demo[2] != a.episode:
+            print(f'  the IWAD\'s second demo names episode {demo[2]}: not played with --episode {a.episode}')
+        else:
             out.append(dict(name=f'E{demo[2]}M{demo[3]}_DEMO2', map=demo[3], wads=None, mode=None,
                             demo=lambda d: write_demo(d, 'DEMO2', iwad_demo(iwad_of(a, 'retail'), 'DEMO2'))))
     return [r for r in out if (not only or r['name'] in only) and (not maps or r['map'] in maps)]
@@ -163,6 +168,8 @@ def rust(example, item, sched, at=None, extra=()):
     lv, end = [], None
     for line in p.stdout.splitlines():
         f = line.split(',', 4)
+        if end is not None and f[0] in ('L', 'C', 'E'):
+            return [], ('failed', -1, 'a level, capture or end line after the end line'), []
         if f[0] == 'L': lv.append((int(f[1]), int(f[2]), int(f[3]), f[4], []))
         elif f[0] == 'C': lv[int(f[1])][4].append((int(f[2]), f[3]))
         elif f[0] == 'E': end = (f[1], int(f[2]), ','.join(f[3:]))
@@ -324,6 +331,7 @@ def work_folder(a):
     for where, root in (('the repository', ROOT), ('/mnt', Path('/mnt')),
                         ('the IWAD folder', a.iwad_dir.resolve() if a.iwad_dir else None)):
         if root is not None and (work == root or root in work.parents): sys.exit(f'--work must lie outside {where}')
+        if root is not None and work in root.parents: sys.exit(f'--work must not contain {where}')
     return work
 
 
@@ -361,7 +369,7 @@ def check_scripts():
     listed = {r['txt'] for r in runs}
     lmps = {r['lmp'] for r in runs}
     folders = [ROOT / f'tests/reference/e2m{n}_scripts' for n in range(1, 10)]
-    extra = [p for f in folders for p in sorted(f.glob('*.txt')) if p not in listed]
+    extra = [p for f in folders for p in sorted(f.iterdir()) if p.suffix.lower() == '.txt' and p not in listed]
     stray = [p for f in folders for p in sorted(f.iterdir()) if p.suffix.lower() == '.lmp' and p not in lmps]
     print(f'{len(runs)} Episode 2 recordings: {len(runs) - len(bad)} match their scripts and digests; {len(extra)} scripts '
           f'unlisted; {len(stray)} recordings unlisted')

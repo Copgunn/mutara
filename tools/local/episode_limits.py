@@ -236,6 +236,7 @@ def main():
     work = a.work.resolve()
     for where, root in (('the repository', ROOT), ('/mnt', Path('/mnt')), ('the IWAD folder', a.iwad_dir.resolve())):
         if work == root or root in work.parents: sys.exit(f'--work must lie outside {where}')
+        if work in root.parents: sys.exit(f'--work must not contain {where}')
     if not (a.iwad_dir / IWAD_NAME['retail']).is_file(): print(f'skip: no IWAD copies under {a.iwad_dir}'); return 0
     work.mkdir(parents=True, exist_ok=True)
     lock = (work / 'lock').open('w')

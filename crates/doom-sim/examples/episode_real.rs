@@ -9,7 +9,7 @@
 //! `fastparm` (byte 6), in the given game mode, with the WAD's `TEXTURE1` and
 //! `TEXTURE2` as the texture table (`R_InitTextures`, r_data.c:462-472). It plays
 //! one player with no deathmatch and monsters on: bytes 4, 7, 8 and 9 to 12
-//! (g_game.c:1599-1606) must be 0, 0, 0 and 1, 0, 0, 0, or it refuses the demo.
+//! (g_game.c:1599-1606) must be 0, 0, 0 and 1, 0, 0, 0, or it exits with an error.
 //! The commands end at the first 0x80 where a command starts, as
 //! `G_ReadDemoTiccmd` ends the demo (g_game.c:1493). Each session tic either runs a
 //! level tic or, after an exit, is an intermission tic. A reborn reloads the map
@@ -165,7 +165,8 @@ fn main() -> Result<(), Box<dyn Error>> {
             return Err(format!("header byte {at} ({what}) is {}, not {want}", lmp[at]).into());
         }
     }
-    // G_ReadDemoTiccmd (g_game.c:1493): the demo ends at a 0x80 where a command starts.
+    // G_ReadDemoTiccmd (g_game.c:1493, Q-g_game-1493): the demo ends at a 0x80 where a
+    // command starts.
     let mut commands = Vec::new();
     let mut at = 13;
     while lmp.get(at) != Some(&0x80) {

@@ -698,9 +698,10 @@ jobs:
     # M6a (ruling U15): the genuine linuxdoom-1.10 engine across levels (the M6a runner, with
     # wi_stuff.c, the level change and the reborn reload compiled whole), against the committed
     # synthetic goldens, Linux only. No IWAD is read: tools/local runs here only in episode_real.py's
-    # synthetic form (--synthetic, --check-scripts) on generated maps. The Rust side of the
-    # comparisons runs in the Stable and Minimum Rust jobs as part of `--workspace`, except in
-    # that step, which builds the episode_real example and runs its own Rust side.
+    # synthetic form (--synthetic, --check-scripts) on generated maps. The Rust side of most
+    # comparisons runs in the Stable and Minimum Rust jobs as part of `--workspace`; two steps
+    # here run Rust themselves: the wire 32 DSIM48 reader step and the real-map harness step,
+    # which builds the episode_real example.
     # The address variants run with leak detection DISABLED (detect_leaks=0, set by the tools).
     name: M6a genuine session
     runs-on: ubuntu-latest
@@ -800,7 +801,7 @@ jobs:
       - name: Wire 32 DSIM48 reader on every genuine-encoded capture of the Episode 2 monster items (the encoder's bytes from the step above)
         if: env.DOCS_ONLY != 'true'
         run: WIRE32_CAPTURES="$RUNNER_TEMP/wire32_captures" cargo +stable test -p doom-sim --release --locked --lib wire32_genuine_tests::the_dsim48_reader_reads -- --ignored
-      - name: The real-map harness of the Episode 2 monster policy on the synthetic two-level items CHAIN2 and SECRET2 (tools/local/episode_real.py --synthetic, no IWAD; both levels' DSIM48 captures against the genuine engine, the merged WAD's dump sets equal to e2_genuine.txt, a changed command and an extra P_Random draw caught), and the Episode 2 recordings regenerated from their scripts
+      - name: The real-map harness of the Episode 2 monster policy on the synthetic two-level items CHAIN2 and SECRET2 (tools/local/episode_real.py --synthetic, no IWAD; both levels' DSIM48 captures against the genuine engine, the merged WAD's dump sets equal to e2_genuine.txt, three planted faults caught), and the Episode 2 recordings regenerated from their scripts
         if: env.DOCS_ONLY != 'true'
         run: |
           cargo +stable build --release -p doom-sim --example episode_real --locked
