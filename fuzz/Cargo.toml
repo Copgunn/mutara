@@ -570,3 +570,10 @@ path = "fuzz_targets/wire31_dsim47.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "wire32_dsim48"
+path = "fuzz_targets/wire32_dsim48.rs"
+test = false
+doc = false
+bench = false
