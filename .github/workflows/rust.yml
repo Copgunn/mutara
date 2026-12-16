@@ -698,8 +698,9 @@ jobs:
     # M6a (ruling U15): the genuine linuxdoom-1.10 engine across levels (the M6a runner, with
     # wi_stuff.c, the level change and the reborn reload compiled whole), against the committed
     # synthetic goldens, Linux only. No IWAD is read: tools/local runs here only in episode_real.py's
-    # synthetic form (--synthetic, --check-scripts) on generated maps. The Rust
-    # side of every comparison runs in the Stable and Minimum Rust jobs as part of `--workspace`.
+    # synthetic form (--synthetic, --check-scripts) on generated maps. The Rust side of the
+    # comparisons runs in the Stable and Minimum Rust jobs as part of `--workspace`, except in
+    # that step, which builds the episode_real example and runs its own Rust side.
     # The address variants run with leak detection DISABLED (detect_leaks=0, set by the tools).
     name: M6a genuine session
     runs-on: ubuntu-latest
