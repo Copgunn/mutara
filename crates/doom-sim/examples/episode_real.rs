@@ -7,14 +7,19 @@
 //! the header's episode and map (bytes 2 and 3, g_game.c:1596-1598), at its skill
 //! (byte 1, above 4 played as 4, g_game.c:1379-1380), `respawnparm` (byte 5) and
 //! `fastparm` (byte 6), in the given game mode, with the WAD's `TEXTURE1` and
-//! `TEXTURE2` as the texture table (`R_InitTextures`, r_data.c). Each session tic
-//! either runs a level tic or, after an exit, is an intermission tic. A reborn
-//! reloads the map with the `P_Random` index (g_game.c:1351-1366); an exit carries
-//! the player (`level_finish`) with the latches of the last intermission tic
+//! `TEXTURE2` as the texture table (`R_InitTextures`, r_data.c:462-472). It plays
+//! one player with no deathmatch and monsters on: bytes 4, 7, 8 and 9 to 12
+//! (g_game.c:1599-1606) must be 0, 0, 0 and 1, 0, 0, 0, or it refuses the demo.
+//! The commands end at the first 0x80 where a command starts, as
+//! `G_ReadDemoTiccmd` ends the demo (g_game.c:1493). Each session tic either runs a
+//! level tic or, after an exit, is an intermission tic. A reborn reloads the map
+//! keeping the `P_Random` index (`G_DoReborn`, g_game.c:924-931; `M_ClearRandom` is
+//! called only by `G_InitNew`, g_game.c:1414); an exit carries the player
+//! (`level_finish`) with the latches of the last intermission tic
 //! (`WI_checkForAccelerate`, wi_stuff.c:1470-1498) into the next map: the secret
-//! exit to 9, 9 back to 4 in episode 1 and to 6 in episode 2, otherwise the next
-//! map (g_game.c:1085-1109); a dead player's exit is a reborn. An exit on map 8 is
-//! the victory (g_game.c:1046-1051), where the comparison ends. The one input from
+//! exit to 9, 9 back to 4, 6, 7 or 3 in episodes 1 to 4, otherwise the next map
+//! (g_game.c:1087-1109); a dead player's exit is a reborn. An exit on map 8 is the
+//! victory (g_game.c:1034-1038), where the comparison ends. The one input from
 //! the genuine engine is the schedule: one line `T,map` per genuine load after the
 //! first, `T` the session tic at which an intermission ends. Every load starts at
 //! `gametic` = its session tic.
@@ -45,7 +50,7 @@ const SKILLS: [Skill; 5] = [
     Skill::Hard,
     Skill::Nightmare,
 ];
-/// `BT_SPECIAL` (d_event.h:83): a pause or save byte, which this harness does not play.
+/// `BT_SPECIAL` (d_event.h:80): a pause or save byte, which this harness does not play.
 const BT_SPECIAL: u8 = 0x80;
 
 /// `TEXTURE1` then `TEXTURE2`: each texture's name and `maptexture_t` height.
@@ -92,15 +97,32 @@ fn digest(s: &Snapshot) -> String {
     sha256(&body)
 }
 
-/// The map after `map` of `episode` (g_game.c:1085-1109).
-fn next_map(episode: u8, map: u8, exit: LevelExit) -> u8 {
-    match (exit, map) {
-        (LevelExit::Secret, _) => 9,
-        (LevelExit::Normal, 9) if episode == 1 => 4,
-        (LevelExit::Normal, 9) => 6,
-        (LevelExit::Normal, _) => map + 1,
+/// The map after `map` of `episode` (g_game.c:1087-1109): the secret exit goes to 9;
+/// 9 goes back to 4, 6, 7 or 3 in episodes 1 to 4 (`wminfo.next` 3, 5, 6 or 2,
+/// g_game.c:1093-1106); any other map goes to the next. `None` for 9 in any other
+/// episode, where the source leaves `wminfo.next` as it was.
+fn next_map(episode: u8, map: u8, exit: LevelExit) -> Option<u8> {
+    match (exit, map, episode) {
+        (LevelExit::Secret, _, _) => Some(9),
+        (LevelExit::Normal, 9, 1) => Some(4),
+        (LevelExit::Normal, 9, 2) => Some(6),
+        (LevelExit::Normal, 9, 3) => Some(7),
+        (LevelExit::Normal, 9, 4) => Some(3),
+        (LevelExit::Normal, 9, _) => None,
+        (LevelExit::Normal, _, _) => Some(map + 1),
     }
 }
+
+/// The header bytes this harness requires, with what they are (g_game.c:1599-1606).
+const ONE_PLAYER: [(usize, u8, &str); 7] = [
+    (4, 0, "deathmatch"),
+    (7, 0, "nomonsters"),
+    (8, 0, "consoleplayer"),
+    (9, 1, "playeringame[0]"),
+    (10, 0, "playeringame[1]"),
+    (11, 0, "playeringame[2]"),
+    (12, 0, "playeringame[3]"),
+];
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
@@ -135,18 +157,27 @@ fn main() -> Result<(), Box<dyn Error>> {
         doom_wad::Wad::parse(&bytes, doom_wad::Limits::default()).map_err(|e| format!("{e:?}"))?;
     let table = textures(&wad);
     let lmp = std::fs::read(demo.ok_or("--demo is required")?)?;
-    if lmp.len() < 14 || (lmp.len() - 14) % 4 != 0 || lmp.last() != Some(&0x80) || lmp[0] != 110 {
-        return Err("not a version 110 demo with an end marker".into());
+    if lmp.len() < 13 || lmp[0] != 110 {
+        return Err("not a version 110 demo".into());
     }
-    let commands: Vec<TicCommand> = lmp[13..lmp.len() - 1]
-        .chunks_exact(4)
-        .map(|c| TicCommand {
+    for (at, want, what) in ONE_PLAYER {
+        if lmp[at] != want {
+            return Err(format!("header byte {at} ({what}) is {}, not {want}", lmp[at]).into());
+        }
+    }
+    // G_ReadDemoTiccmd (g_game.c:1493): the demo ends at a 0x80 where a command starts.
+    let mut commands = Vec::new();
+    let mut at = 13;
+    while lmp.get(at) != Some(&0x80) {
+        let c = lmp.get(at..at + 4).ok_or("the demo has no end marker")?;
+        commands.push(TicCommand {
             forward: c[0] as i8,
             side: c[1] as i8,
             angle_turn: (u16::from(c[2]) << 8) as i16,
             buttons: c[3],
-        })
-        .collect();
+        });
+        at += 4;
+    }
     let (episode, skill) = (lmp[2], SKILLS[usize::from(lmp[1].min(4))]);
     let parameters = GameParameters {
         respawn: lmp[5] != 0,
@@ -239,7 +270,10 @@ fn main() -> Result<(), Box<dyn Error>> {
                     Ok(f) => f,
                     Err(e) => break 'run fail(format!("level_finish {e:?}")),
                 };
-                intermission = Some((finish.carried, next_map(episode, map, exit)));
+                let Some(next) = next_map(episode, map, exit) else {
+                    break 'run fail(format!("no map after map 9 of episode {episode}"));
+                };
+                intermission = Some((finish.carried, next));
                 continue;
             }
             if let Some((m, s)) = start {

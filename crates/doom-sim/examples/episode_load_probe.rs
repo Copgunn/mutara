@@ -7,10 +7,10 @@
 //! and the retail game mode, through
 //! `Simulation::original_player_episode2_v3_level_at` as a new game of episode
 //! `N` (`G_InitNew`, g_game.c:1448), with the IWAD's `TEXTURE1` and `TEXTURE2` as
-//! the texture table (`R_InitTextures`, r_data.c). It prints
+//! the texture table (`R_InitTextures`, r_data.c:462-472). It prints
 //! `A,map,skill,mode,loads` or `A,map,skill,mode,refused,<the error's Debug text>`,
 //! then per map `K,map,flag_bits,<lines with a flag bit of 9 to 15>` and
-//! `K,map,reusable_switches,<lines with special 46, 61, 62, 63 or 70>`. Without
+//! `K,map,specials_46_61_62_63_70,<lines with special 46, 61, 62, 63 or 70>`. Without
 //! `--wad` it prints its usage and exits successfully.
 
 use doom_sim::{
@@ -97,12 +97,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         let Ok(m) = &parsed else { continue };
         let lines = m.linedefs();
         let flags = lines.iter().filter(|l| l.flags & 0xfe00 != 0).count();
-        let switches = lines
+        let specials = lines
             .iter()
             .filter(|l| matches!(l.special, 46 | 61 | 62 | 63 | 70))
             .count();
         println!("K,{name},flag_bits,{flags}");
-        println!("K,{name},reusable_switches,{switches}");
+        println!("K,{name},specials_46_61_62_63_70,{specials}");
     }
     Ok(())
 }
