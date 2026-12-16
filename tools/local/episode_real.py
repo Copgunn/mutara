@@ -15,7 +15,9 @@ Runs (--episode N):
       every Episode 2 item loads) are written as ONE file with every lump in load order, so that the runner and the
       Rust side read one WAD: W_AddFile appends each file's lumps (w_wad.c:141-226) and a name resolves to its last
       lump (W_CheckNumForName, w_wad.c:351-390), so the lump list is the same. --selftest also requires each item's
-      dump set from that file to be the one pinned in tests/reference/e2_genuine.txt.
+      dump set from that file to be the one pinned in tests/reference/e2_genuine.txt. On these items nothing may end
+      early: a Rust refusal (a typed stop) is a failure, Rust's levels must be the genuine engine's, and each item must
+      give its pinned captures and levels and reach the end marker (SYNTHETIC).
 Kinds (--kind; header bytes set in a copy of each recording under --work): own (unchanged), skill0, skill1, skill2,
 skill4 (byte 1), respawn (byte 5), fast (byte 6), both (5 and 6); skills above 4 play as 4 (g_game.c:1379-1380).
 
@@ -62,7 +64,10 @@ KINDS = {'own': (None, 0, 0), 'skill0': (0, 0, 0), 'skill1': (1, 0, 0), 'skill2'
          'respawn': (None, 1, 0), 'fast': (None, 0, 1), 'both': (None, 1, 1)}
 MODES = ('registered', 'retail')
 JOBS_CAP = 5
-SYNTHETIC = ('CHAIN2', 'SECRET2')
+# The synthetic items and what each must give: its level-tic captures (the level_tics of its I row in
+# tests/reference/e2_genuine.txt, checked against that row on every run) and the levels it plays (CHAIN2 E2M1 then E2M2;
+# SECRET2 E2M5, E2M9, E2M6, E2M7), every one to the end marker at the row's session tics.
+SYNTHETIC = {'CHAIN2': (97, 2), 'SECRET2': (310, 4)}
 sha = lambda b: hashlib.sha256(b).hexdigest()
 
 
@@ -97,7 +102,7 @@ def runs_of(a, work):
         inputs.mkdir(parents=True, exist_ok=True)
         for n, b in WAD.files().items(): (inputs / n).write_bytes(b)
         out = []
-        for name in SYNTHETIC:
+        for name in SYNTHETIC:   # dict order: CHAIN2 first, the self-test's item
             files = [ROOT / w if w.startswith('tests/') else inputs / w for w in WAD.wads(name)]
             wad = merged_wad(files, inputs / f'{name}_merged.wad')
             out.append(dict(name=name, map=WAD.ITEMS[name]['map'], demo=lambda d, n=name: inputs / f'{n}.lmp', wads=[wad],
@@ -136,11 +141,11 @@ def iwad_of(a, mode):
     return (a.iwad_dir / SR.IWAD_NAME[mode]).resolve()
 
 
-def rust(example, item, sched, at=None):
+def rust(example, item, sched, at=None, extra=()):
     """The example's levels [(load, tic, map, kind, [(leveltime, digest)])], its end (kind, tic, detail) and, with `at`,
-    the fields of that capture."""
+    the fields of that capture; `extra`: the example's own switches (the self-test's faults)."""
     p = subprocess.run([str(example), '--wad', str(item['wads'][0]), '--demo', str(item['lmp_path']), '--schedule',
-                        str(sched), '--mode', item['mode'], *(['--fields', f'{at[0]},{at[1]}'] if at else [])],
+                        str(sched), '--mode', item['mode'], *(['--fields', f'{at[0]},{at[1]}'] if at else []), *extra],
                        capture_output=True, text=True)
     if p.returncode: return [], ('failed', -1, f'exit {p.returncode}: {p.stderr[-300:]}'), []
     lv, end = [], None
@@ -176,9 +181,9 @@ def one(kind, mode, a, binary, work, kr, **faults):
     return dict(rec, genuine_side=used)
 
 
-def once(kind, mode, a, binary, work, kr, flip=None, extra=()):
-    """One run of a kind in a mode; `flip` (a session tic whose Rust command is changed) and `extra` (the genuine
-    runner's switches) are the self-test's faults."""
+def once(kind, mode, a, binary, work, kr, flip=None, extra=(), rust_extra=()):
+    """One run of a kind in a mode; `flip` (a session tic whose Rust command is changed), `extra` (the genuine
+    runner's switches) and `rust_extra` (the example's switches) are the self-test's faults."""
     k, run = kr
     skill, respawn, fast = KINDS[kind]
     d = work / 'demos' / f'{kind}_{mode}'; d.mkdir(parents=True, exist_ok=True)
@@ -198,7 +203,7 @@ def once(kind, mode, a, binary, work, kr, flip=None, extra=()):
     if flip is not None:
         x = bytearray(data); x[13 + 4 * flip] = 0 if x[13 + 4 * flip] else 25
         ritem = dict(item, lmp_path=d / f'F{k:02}.lmp'); ritem['lmp_path'].write_bytes(bytes(x))
-    r, end, _ = rust(a.example, ritem, sched)
+    r, end, _ = rust(a.example, ritem, sched, extra=rust_extra)
     equal, diff = W29R.compare(g['levels'], r)
     first = W29R.compare.at
     gcaps = sum(len(v[4]) for v in g['levels'])
@@ -208,7 +213,9 @@ def once(kind, mode, a, binary, work, kr, flip=None, extra=()):
     if end is None or end[0] == 'failed': rec['fail'] = f'Rust run failed: {end}'
     elif diff: rec['fail'] = f'differs: {diff}'
     elif end[0] == 'refused': rec['witness'] = end[2]
+    elif rec['rust_levels'] != rec['genuine_levels']: rec['fail'] = 'Rust plays other levels than the genuine engine'
     elif equal != gcaps: rec['fail'] = f'{equal} of {gcaps} genuine captures compared without a refusal'
+    if a.synthetic and 'fail' not in rec: synthetic_check(rec, end)
     if a.diagnose and first:
         gf = EGEN.genuine(binary, item, work / 'g' / f'{kind}_{mode}_{name}_d', respawn, fast, first)['fields']
         rf = dict(rust(a.example, item, sched, first)[2])
@@ -216,6 +223,19 @@ def once(kind, mode, a, binary, work, kr, flip=None, extra=()):
         rec['fields'] = [(p, gd.get(p), rf.get(p)) for p in dict.fromkeys([*gd, *rf]) if gd.get(p) != rf.get(p)]
     sched.unlink(missing_ok=True)
     return rec
+
+
+def synthetic_check(rec, end):
+    """A synthetic item must play to its end: no typed stop, Rust's levels the genuine engine's, its pinned captures
+    and levels, the end marker at its I row's session tics."""
+    captures, levels = SYNTHETIC[rec['name']]
+    row = W30G.pinned()[rec['name']]
+    if row['end'] != f'level_tics:{captures}': rec['fail'] = f"e2_genuine.txt's I row ends {row['end']}, not level_tics:{captures}"
+    elif 'witness' in rec: rec['fail'] = f"a synthetic item ends at a typed stop: {rec.pop('witness')}"
+    elif rec['rust_levels'] != rec['genuine_levels']: rec['fail'] = 'Rust plays other levels than the genuine engine'
+    elif (rec['equal'], len(rec['genuine_levels'])) != (captures, levels):
+        rec['fail'] = f"{rec['equal']} captures equal in {len(rec['genuine_levels'])} levels, not {captures} in {levels}"
+    elif (end[0], end[1]) != ('marker', row['tics']): rec['fail'] = f"Rust ends {end[0]} at {end[1]}, not marker at {row['tics']}"
 
 
 def pinned_dumps(binary, run, work):
@@ -380,7 +400,8 @@ def main():
     ap.add_argument('--example', type=Path, default=ROOT / 'target/release/examples/episode_real')
     ap.add_argument('--jobs', type=int, default=2); ap.add_argument('--cc', default='cc')
     ap.add_argument('--no-cache', action='store_true', help='neither read nor keep genuine digests (--work/g/digests)')
-    ap.add_argument('--selftest', action='store_true', help='faults on the first run of the first kind must be caught')
+    ap.add_argument('--selftest', action='store_true', help='faults on the first run of the first kind must be caught '
+                    '(with --synthetic also a Rust refusal of the first carried load)')
     ap.add_argument('--diagnose', action='store_true', help='at a differing capture, rerun both sides and log the fields')
     ap.add_argument('--synthetic', action='store_true', help='CHAIN2 and SECRET2 of e2_wad.py, no IWAD')
     ap.add_argument('--load-table', action='store_true'); ap.add_argument('--check-scripts', action='store_true')
@@ -449,6 +470,14 @@ def main():
                   f"at (level, leveltime) {rec.get('first')} [genuine side {rec['genuine_side']}]")
             if not ok: fails.append(f'selftest: {what}')
         if a.synthetic:
+            # a Rust refusal of the first carried load (CHAIN2's level 1) must fail the item, not end it at a typed stop
+            rec = one(kinds[0], runs[0]['mode'], a, binary, work, (0, runs[0]), rust_extra=('--selftest-refuse-load', '1'))
+            levels = rec.get('genuine_levels', [])
+            ok = 'fail' in rec and (rec.get('end') or ('',))[0] == 'refused' and len(levels) > 1 and levels[1].startswith('carried@')
+            print(f"selftest {'pass' if ok else 'FAIL'}: a Rust refusal of the first carried load ({kinds[0]} {rec['name']}): "
+                  f"{'FAIL ' + rec['fail'] if 'fail' in rec else 'not failed'}; {rec.get('equal', 0)} of "
+                  f"{rec.get('genuine_captures', '?')} captures equal; Rust {rec.get('end')}")
+            if not ok: fails.append('selftest: a refused carried load')
             for run in runs:
                 ok = pinned_dumps(binary, run, work)
                 print(f"selftest {'pass' if ok else 'FAIL'}: {run['name']}'s dump set from the merged WAD is e2_genuine.txt's")

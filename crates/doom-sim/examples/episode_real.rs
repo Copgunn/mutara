@@ -25,6 +25,8 @@
 //! line: `E,marker,tic`, `E,victory,tic`, `E,refused,tic,error` (a refused tic, the
 //! state kept, or a refused load) or `E,failed,tic,why`. `--fields LEVEL,LEVELTIME`
 //! (diagnosis) also prints `F,path,hex` for every field of that capture but `map.*`.
+//! `--selftest-refuse-load K` (the harness's self-test) refuses the load that would
+//! start level `K` as if the load had refused, printing `E,refused,tic,Load(SelfTest)`.
 //! Without `--wad` it prints its usage and exits successfully.
 
 use doom_sim::{
@@ -35,7 +37,7 @@ use doom_test_evidence::sha256;
 use std::{error::Error, path::PathBuf};
 
 const USAGE: &str = "usage: episode_real --wad <wad> --demo <lmp> --schedule <file> \
-                     --mode registered|retail [--fields K,T]";
+                     --mode registered|retail [--fields K,T] [--selftest-refuse-load K]";
 const SKILLS: [Skill; 5] = [
     Skill::Baby,
     Skill::Easy,
@@ -104,6 +106,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let (mut wad, mut demo, mut schedule, mut mode) = (None::<PathBuf>, None, None, None);
     let mut fields = String::new();
+    let mut refuse_load = None::<usize>;
     while let Some(a) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{a} needs a value"));
         match a.as_str() {
@@ -118,6 +121,7 @@ fn main() -> Result<(), Box<dyn Error>> {
                 })
             }
             "--fields" => fields = value()?,
+            "--selftest-refuse-load" => refuse_load = Some(value()?.parse()?),
             _ => return Err(format!("unknown option {a}\n{USAGE}").into()),
         }
     }
@@ -239,6 +243,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 continue;
             }
             if let Some((m, s)) = start {
+                if refuse_load == Some(k + 1) {
+                    break 'run format!("refused,{tic},Load(SelfTest)");
+                }
                 map = m;
                 level = match load(m, s, tic) {
                     Ok(Ok(l)) => l,
