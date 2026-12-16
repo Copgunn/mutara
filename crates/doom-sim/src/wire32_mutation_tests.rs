@@ -737,3 +737,150 @@ fn the_map_preflight_refuses_a_live_target_outside_the_roster() {
         Err(crate::perception::PerceptionError::Roster.into())
     );
 }
+
+/// The tag of linedef `line` (the tag at byte 8).
+fn line_tag(line: usize, tag: i16) -> Patch {
+    (b"LINEDEFS", 14 * line + 8, tag)
+}
+/// A tic in which a slam's victim, woken by the damage, steps across a
+/// teleport line in its chase step. Line 3 gets the monsters' retrigger plat
+/// special 88 on sector 1 (tag 1) and line 1 the teleport 97 to sector 6
+/// (tag 4: floor 0, ceiling 64), whose destination is placed at (400, 304);
+/// sector 1's floor is set to 16 and its own two things are taken off the map,
+/// and so is the barrel in sector 6 unless `blocked`. Before the tic a
+/// zombieman steps north across line 3, which starts the plat (p_spec.c:529,
+/// 857); a Lost Soul in sector 1 at (-433, 270), on its floor, is charging
+/// (`A_SkullAttack`, p_enemy.c:1419-1442) with a push east into line 28 that
+/// blocks it with no thing in the way, so it keeps its charge in place
+/// (p_mobj.c:166-189, 201-202); a shotgun guy at (-466, 252) in its spawn
+/// state, overlapping it, has `movecount` 5 and `movedir` north-west. In the
+/// tic the plat, the last thinker, lowers sector 1's floor from 16 by 4 to 12
+/// (p_plats.c:207-216, p_floor.c:82-91) and `P_ChangeSector` clips the Lost
+/// Soul, which slams the shotgun guy (p_map.c:274-287 from 536). Out of pain
+/// (the `P_Random` draw against `painchance`, p_inter.c:894-895: the test runs
+/// the RNG's 256 starting indices until one leaves it out of pain), it enters
+/// its see state (p_inter.c:912-914), whose `A_Chase`, its missile skipped for
+/// its `movecount` (p_enemy.c:736-742), turns it north-west and moves it 5.7
+/// units (`P_Move`): clear of the Lost Soul, across line 1 from its front,
+/// into `EV_Teleport` (p_spec.c:524, 904-906, p_telept.c:70). That last
+/// position check made the shotgun guy `tmthing`, so the slam's epilogue stops
+/// it and puts it back in its spawn state, whose `A_Look` finds no one (the
+/// player is behind it, p_enemy.c:543), and the Lost Soul keeps its charge
+/// (Q-p_map-281). Returns the simulation after the first tic in which the
+/// shotgun guy stepped, the Lost Soul and the shotgun guy.
+fn slam_wakes_a_teleporter(blocked: bool) -> (Simulation, ActorId, ActorId) {
+    for index in 0..=255u8 {
+        let mut patches = vec![
+            line_special(1, 97),
+            line_tag(1, 4),
+            line_special(3, 88),
+            line_tag(3, 1),
+            sector_floor(1, 16),
+            thing_options(1, 0),
+            thing_options(2, 0),
+        ];
+        if !blocked {
+            patches.push(thing_options(3, 0));
+        }
+        let mut s = level_patched(
+            &[
+                [-144, 250, 90, 3004, 7],
+                [-466, 252, 90, 9, 7],
+                [-433, 270, 90, 3006, 7],
+                [400, 304, 0, 14, 7],
+            ],
+            &patches,
+        );
+        let opener = first_of(&s, T::MT_POSSESSED);
+        let victim = first_of(&s, T::MT_SHOTGUY);
+        let soul = first_of(&s, T::MT_SKULL);
+        let player = first_of(&s, T::MT_PLAYER);
+        s.actors
+            .get_mut(opener)
+            .and_then(|a| a.life.as_mut())
+            .expect("the zombieman")
+            .movedir = 2;
+        s.actors
+            .get_mut(soul)
+            .and_then(|a| a.life.as_mut())
+            .expect("the Lost Soul")
+            .target = Some(player);
+        let crossed = s
+            .checked_demon_operation(|h| {
+                h.enter(victim, state(S::S_SPOS_STND));
+                h.enter(soul, state(S::S_SKULL_ATK2));
+                crate::pursuit::move_actor(h, opener)
+            })
+            .expect("no refusal");
+        assert!(crossed, "the zombieman crossed line 3");
+        let life = s
+            .actors
+            .get_mut(victim)
+            .and_then(|a| a.life.as_mut())
+            .expect("the shotgun guy");
+        life.movecount = 5;
+        life.movedir = 3;
+        let a = s.actors.get_mut(soul).expect("the Lost Soul");
+        assert!(crate::skull::charging(a));
+        a.spec.momentum = [units(10), Fixed::ZERO];
+        a.momz = Fixed::ZERO;
+        a.z = a.floor;
+        a.spec.angle = 0x4000_0000;
+        s.rng = DoomRng::from_indices(index, s.rng.indices()[1]);
+        let mut after = s.clone();
+        after.advance([TicCommand::default(); 4]).expect("a tic");
+        let stepped = after
+            .actor(victim)
+            .is_some_and(|a| a.position() != [units(-466), units(252)]);
+        if stepped {
+            return (after, soul, victim);
+        }
+    }
+    panic!("no starting index lets the shotgun guy step");
+}
+
+/// The clip after a slam whose victim teleported takes the heights the
+/// teleport stored, the landing's (`P_TeleportMove`, p_map.c:148-149,
+/// 169-170), not the Lost Soul's own sector's: on its floor before, it ends
+/// on sector 6's floor 0 under its ceiling 64, though it is in sector 1
+/// (floor 12, ceiling 128), still charging (Q-p_map-281).
+#[test]
+fn a_slam_whose_victim_teleports_clips_with_the_landings_heights() {
+    let (s, soul, victim) = slam_wakes_a_teleporter(false);
+    assert_eq!(
+        s.actor(victim).map(|a| a.position()),
+        Some([units(400), units(304)]),
+        "the shotgun guy teleported"
+    );
+    assert_eq!(s.sectors[1].floor, units(12));
+    let a = s.actor(soul).expect("the Lost Soul");
+    assert!(crate::skull::charging(a), "Q-p_map-281");
+    assert_eq!(
+        (a.floor, a.ceiling, a.z),
+        (Fixed::ZERO, units(64), Fixed::ZERO)
+    );
+}
+
+/// The clip after a slam whose victim's teleport was refused by its stomp
+/// (the barrel at the landing, p_map.c:85-102) takes the landing subsector's
+/// heights, which `P_TeleportMove` stored before the stomp (p_map.c:148-149):
+/// sector 6's floor 0 and ceiling 64.
+#[test]
+fn a_slam_whose_victims_teleport_is_refused_clips_with_the_landings_heights() {
+    let (s, soul, victim) = slam_wakes_a_teleporter(true);
+    assert_ne!(
+        s.actor(victim).map(|a| a.position()),
+        Some([units(400), units(304)]),
+        "the shotgun guy stayed"
+    );
+    assert!(
+        s.actor(victim).expect("the shotgun guy").position()[1] > units(256),
+        "the shotgun guy crossed line 1"
+    );
+    let a = s.actor(soul).expect("the Lost Soul");
+    assert!(crate::skull::charging(a), "Q-p_map-281");
+    assert_eq!(
+        (a.floor, a.ceiling, a.z),
+        (Fixed::ZERO, units(64), Fixed::ZERO)
+    );
+}
