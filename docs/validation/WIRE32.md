@@ -216,8 +216,18 @@ the planted leak that must fail.]** What is run on the existing targets and what
 
 ## 9. Mutation testing
 
-**[PENDING c-evidence: the passes of §9 of [WIRE31](WIRE31.md#9-mutation-testing) for the wire 32 diff (a narrow set, the full library, CI's judging set with doom-game's tests): mutants generated, caught, missed and
-unviable, each survivor answered by a killing test or a stated equivalence, and the tool and version.]** The test-only fault hooks are a group of their own (ruling Q2 of wire 31), with proof that a hook is not in a release build.
+`cargo-mutants 27.1.0` with `cargo-nextest`, `-j 2`, over `git diff 3bb61d4 b6986581` of `crates/doom-sim/src` without the six wire 32 test files (4,582 patch lines, 33 files; `doom-render`'s
+sources do not change in the range), in a clone at `b6986581`; line numbers are those of that tree. Passes 1 and 3 ran beside the cold real-map pass or other work, so their durations are not timing figures.
+
+| Pass | Tests | Mutants | Caught | Missed | Unviable | Timeout |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 1 | the non-ignored tests whose names contain `wire32`, library only | 981 | 349 | 540 | 92 | 0 |
+| 3 | the ignored genuine comparisons (CI's wire 32 filter list, `wire32_wake_genuine_tests` and `the_dsim48_reader_reads`), on the 440 pass-1 misses outside `diagnostic.rs` and `original_registry.rs` | 440 | 317 | 123 | - | 0 |
+
+Pass 3 ran in two parts (197 mutants, then the other 243 after a pause; 148 and 169 caught). The 100 pass-1 misses in `diagnostic.rs` (48) and `original_registry.rs` (52) are reader checks and
+type predicates, which a genuine capture cannot fail; they are answered by Rust-only tests or a stated equivalence. After passes 1 and 3: 666 caught, 92 unviable, 223 surviving (123 and the 100).
+**[PENDING: the new tests and the per-survivor arguments; the pass numbered 2 (the full library, non-ignored), whose scope awaits the owner's ruling and which has not run; CI's judging set with
+`doom-game`'s tests; the final accounting.]** The test-only fault hooks are a group of their own (ruling Q2 of wire 31), with proof that a hook is not in a release build.
 
 ## 10. Frozen wires and compile-only edits
 
