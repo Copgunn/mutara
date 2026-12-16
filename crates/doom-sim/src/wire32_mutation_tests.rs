@@ -712,3 +712,28 @@ fn a_slam_in_the_clip_that_leaves_no_room_puts_the_ceiling_back() {
     ));
     assert_eq!(s.sectors[1].ceiling, units(128));
 }
+
+/// A live monster's target that is neither the player body nor a roster
+/// monster is refused by the map preflight with `PerceptionError::Roster`, as
+/// `set_actor_target` refuses it (COMPATIBILITY's decoration table: making a
+/// decoration a monster's target), even where a removed target is let through
+/// to its first read. In Episode 2 the source sets a monster's target to the
+/// player (`P_LookForPlayers`, p_enemy.c:553), to `A_Look`'s sound target
+/// (p_enemy.c:614, the player's noise) or to a damage source (p_inter.c:911),
+/// never to a decoration.
+#[test]
+fn the_map_preflight_refuses_a_live_target_outside_the_roster() {
+    let mut s = level(&[[64, 0, 0, 3004, 7], [128, 64, 0, 2028, 7]]);
+    let zombie = last_of(&s, T::MT_POSSESSED);
+    let lamp = first_of(&s, T::MT_MISC31);
+    assert_eq!(s.preflight_map_demons(), Ok(()));
+    s.actors
+        .get_mut(zombie)
+        .and_then(|a| a.life.as_mut())
+        .expect("the zombieman")
+        .target = Some(lamp);
+    assert_eq!(
+        s.preflight_map_demons(),
+        Err(crate::perception::PerceptionError::Roster.into())
+    );
+}
