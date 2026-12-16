@@ -3744,7 +3744,12 @@ WIRE32_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked --lib
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a deliberate change run the tool without `--check`.
 - **The animations** (`docs/media/wire32-cyberdemon-volley.gif` and `docs/media/wire32-e2m8-exit.gif`, items CYBVOLL and BOSSE2M8, the Rust display's frames over synthetic maps; the frames are **not** compared with the genuine engine, the state behind them is): `python3 tools/media/wire32_readme_visual.py --work DIR [--cargo-target DIR]`
   writes them and `--check` regenerates both under `--work` (outside the repository) and compares; it builds the `wire32_frames` example of `doom-render` with cargo.
-- Fuzz, mutation and instruction-count commands for wire 32 are recorded with their figures in the [wire 32 record](validation/WIRE32.md); the records of earlier wires hold the form ([wire 31](#wire-31-the-episode-2-things-against-the-genuine-engine)).
+- **Fuzz** (`wire32_dsim48`, the DSIM48 reader; the workspace forbids `unsafe`, so the sanitizer covers only the reader): `python3 tools/reference/wire32_fuzz_seeds.py OUT_DIR WORK_DIR`
+  writes the seeds outside the repository (the independent encoder's first, middle and last capture of each item and the first capture of each of sixteen cases; it exits 1 if a case has no seed;
+  it needs the C build), then `cargo +nightly fuzz build --sanitizer address wire32_dsim48` and
+  `cargo +nightly fuzz run wire32_dsim48 OUT_DIR --sanitizer address -- -max_len=131072 -seed=1 -timeout=20 -rss_limit_mb=2048 -max_total_time=601`
+  (leak detection on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset; to replay the seeds only, add `-runs=0`; a coverage-guided run uses `--sanitizer none` on the build and the run). No CI step runs the fuzz target; CI checks only that the fuzz workspace is formatted.
+- Mutation and instruction-count commands for wire 32 are recorded with their figures in the [wire 32 record](validation/WIRE32.md); the records of earlier wires hold the form ([wire 31](#wire-31-the-episode-2-things-against-the-genuine-engine)).
 - The real-map form of the same policy is [the next section](#the-nine-maps-of-episode-2).
 
 ### The nine maps of Episode 2
