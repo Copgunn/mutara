@@ -3726,13 +3726,13 @@ the wire 32 record). The real-map passes read the IWAD from scratch copies and n
 
 ```sh
 # CI (the "M6a genuine session" job): the recordings regenerated from their scripts, then the harness on the generated two-level items
-# CHAIN2 and SECRET2 (no IWAD): each level's DSIM48 captures, the merged WAD's dump sets equal to e2_genuine.txt, and two planted faults caught
+# CHAIN2 and SECRET2 (no IWAD): each level's DSIM48 captures, the merged WAD's dump sets equal to e2_genuine.txt, and three planted faults caught
 cargo +stable build --release -p doom-sim --example episode_real --locked
 python3 tools/local/episode_real.py --check-scripts
 python3 tools/local/episode_real.py --synthetic --selftest --no-cache --work DIR/episode_real --jobs 2
 # local only: IWAD copies named doom.wad (registered) and doomu.wad (retail) under IWADDIR, one fixed --work folder outside the repository
 cargo build --release -p doom-sim --example episode_real --example episode_load_probe
-python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --load-table                      # 90 pairs: nine maps, skills 0-4, both modes
+python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --load-table                      # 90 (map, skill, mode) triples, 45 per mode
 python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --episode 2 --mode both \
     --kind own,skill0,skill1,skill2,skill4,respawn,fast,both --jobs 5 --selftest
 python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --episode 1 --mode retail --kind own --jobs 5   # the Episode 1 control
@@ -3744,15 +3744,20 @@ python3 tools/local/episode_limits.py --iwad-dir IWADDIR --work DIR --jobs 2    
   later loads' dumps, every level of a run projected by the `DSIM` 48 encoder, the kept digests of `wire29_genuine.py` (reused through its
   own globals: it reopens that module's keyed set, so every module and table of the Episode 2 side is in the key; wire 29's own entries
   are never hits). `crates/doom-sim/examples/episode_real.rs` plays the same demo under policy 32 and the two are compared level by level,
-  capture by capture (`wire29_real.compare`). A Rust refusal is a typed stop, not a failure: it is counted by its error (a freed read by
-  its kind), the map at the stop, the skill and the mode. Playing past a freed read is not built. Failures: a differing capture or level,
-  a projection refusal, an unclean genuine run, a failed Rust run. `--selftest` must catch a changed Rust command and an extra genuine
-  `P_Random` draw in the first level.
+  capture by capture (`wire29_real.compare`). On the real maps a Rust refusal is a typed stop, not a failure: it is counted by its error
+  (a freed read by its kind), the map at the stop, the skill and the mode. Playing past a freed read is not built. Failures: a differing
+  capture or level, a complete run whose levels are not the genuine engine's, a projection refusal, an unclean genuine run, a failed Rust
+  run. On the synthetic items nothing may end early: a Rust refusal fails the item, and each must give its pinned captures and levels
+  (`CHAIN2` 97 in 2, `SECRET2` 310 in 4, the `level_tics` of its `e2_genuine.txt` `I` row) and reach the end marker. `--selftest` must
+  catch a changed Rust command and an extra genuine `P_Random` draw in the first level, and with `--synthetic` a Rust refusal of the
+  first carried load (the example's `--selftest-refuse-load 1`).
 - **The recordings** are `tests/reference/e2m1_scripts` to `e2m9_scripts` (Tier 1: idle, seeded chaos, chaos without use; 2,100 tics,
   skill byte 3), listed with their digests in `tests/reference/episode2_real_runs.json`; `--check-scripts` regenerates each `.lmp` with
   `tools/e1m1_scripts.py` and compares. The kinds set header bytes in a copy: `own`, `skill0`, `skill1`, `skill2`, `skill4`, `respawn`,
   `fast`, `both`. The same IWAD content is played in both game modes (the runner's `--game-mode`, the Rust side's `GameMode`).
-- **Disk and the job cap.** Before each batch the tool stops below `--min-free-gb` (20) free on `/mnt/c` and prints the work folder's size.
+- **Disk and the job cap.** Before each batch the tool stops below `--min-free-gb` (20) free on `/mnt/c` and prints the work folder's size;
+  where there is no `/mnt/c` (CI) it says so and checks no floor. `--work` must lie outside the repository, `/mnt` and the IWAD folder,
+  and a lock file lets one process at a time use it (`episode_limits.py` takes the same lock and floor).
   `--jobs` is clamped to 5. The job-cap trial runs only on a warm folder, alone on the machine, in A-B-A order: `--measure --jobs 5`,
   `--cap-trial --jobs 8`, `--measure --jobs 5` with the same runs; each prints the wall time, the peak summed Pss of its process tree, the
   largest VmHWM, the lowest MemAvailable and the swap used.
