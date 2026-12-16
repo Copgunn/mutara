@@ -226,8 +226,68 @@ sources do not change in the range), in a clone at `b6986581`; line numbers are 
 
 Pass 3 ran in two parts (197 mutants, then the other 243 after a pause; 148 and 169 caught). The 100 pass-1 misses in `diagnostic.rs` (48) and `original_registry.rs` (52) are reader checks and
 type predicates, which a genuine capture cannot fail; they are answered by Rust-only tests or a stated equivalence. After passes 1 and 3: 666 caught, 92 unviable, 223 surviving (123 and the 100).
-**[PENDING: the new tests and the per-survivor arguments; the pass numbered 2 (the full library, non-ignored), whose scope awaits the owner's ruling and which has not run; CI's judging set with
-`doom-game`'s tests; the final accounting.]** The test-only fault hooks are a group of their own (ruling Q2 of wire 31), with proof that a hook is not in a release build.
+**[PENDING: the pass numbered 2 (the full library, non-ignored), whose scope awaits the owner's ruling and which has not run; CI's judging set with `doom-game`'s tests, which has not run; the final accounting.]**
+
+### 9.1 The new tests and the accounting so far
+
+Four commits add Rust-only safety tests, all non-ignored: `4c58d02e` (`crates/doom-sim/src/wire32_reader_mutation_tests.rs`, 15 tests, for the 100 reader survivors), `8b17c0a4`, `1c531a2d` and `fc97928c`
+(`crates/doom-sim/src/wire32_mutation_tests.rs`, 23 tests, for the 123 simulation survivors). They are Rust-only safety tests, not source equivalence; where a test's expected value is a C rule it is cited in the table of arguments in
+the survivors' notes, which is kept in scratch (`keep_mutation/w32/reader_survivors.tsv` and `sim_survivors.tsv`) and is summarized below. Each of the 223 survivors was applied alone (its `cargo-mutants` diff, the patch applied, only the new module run,
+the patch reversed); **a kill counts only when a test fails by assertion** (a panic or a build failure does not count: one test catches the panic of `player_monsters.rs:739`'s mutant and fails by assertion itself).
+
+| Survivors | Count | Killed by the new tests | Equivalent | Hook (group T) | Unreachable | Surviving |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| reader: `diagnostic.rs` 48, `original_registry.rs` 52 | 100 | 93 | 7 | - | - | - |
+| simulation (pass 3's 123) | 123 | 51 | 25 | 22 | 17 | 8 |
+
+Accounting after passes 1 and 3 and the new tests: 981 mutants = 349 + 317 + 144 caught (810) + 92 unviable + 79 not killed (32 equivalent, 22 hooks, 17 unreachable, 8 surviving). Checked against the tables: 349 + 317 = 666 caught
+before the new tests; 223 - 144 = 79; 7 + 25 = 32 and 32 + 22 + 17 + 8 = 79; 810 + 92 + 79 = 981; every figure reconciles. This is not the final accounting (see the pending note above).
+
+### 9.2 The reader survivors (100)
+
+93 are killed by the 15 reader tests, grouped by the rule each pins: the capability predicates of the registry by profile (41, `each_capability_predicate_holds_from_its_profile_on`), the sky events of the missiles
+(11), the missile spawns of the monsters (5, with 8 and 2 more shared with the sky events), the Lost Soul's float, gravity, charge and momentum rules (7, and 3 shared), the Cacodemon's (4, and 3 shared), the cyborg-state predicates
+(2), the optional-handle rule (2, `an_unissued_target_handle_is_refused_by_dsim48_alone`), the player and attacker ranges (3 and 1), role admission (2 and 1), and singles for the bonus-statistics bound, the registry
+validation and the placed Lost Soul's roster entry. **7 are equivalent and survive**:
+
+- `diagnostic.rs:2623:34` `|` to `^` in `validate_floaters`: `MF_FLOAT` (0x4000) and `MF_INFLOAT` (0x200000) share no bit, so `flags & (A | B)` equals `flags & (A ^ B)` for every `flags`.
+- `original_registry.rs:1609:13` and `:1667:13`, `<` to `==`, `>` and `<=` (6): the loop bound of a compile-time `const _` assertion (1607-1621, 1664-1684). `<=` adds `t = 256`, where every predicate is false, so the assertion
+  still holds; `==` and `>` make the loop vacuous, which no run observes. The same agreement is checked at run time by `the_type_masks_agree_with_their_predicates_on_every_ordinal`, which does not kill them.
+
+### 9.3 The simulation survivors (123), by kind
+
+**Killed (51)**, each by a test that fails by assertion with the mutant applied: the actor registry's closure and admission rules (10: `validate_state_with`, `admit_type`, `validate_state_cyborg`, `cyborg_callback`, the radius-zero
+bound, with altered registries copied in the tests because no map can load one), `PlaneHost::clip_slam` (7: the clip puts the charging thing under the new ceiling, puts the ceiling back when no room is left, and takes the landing's heights when a
+victim teleports or its teleport is refused), the Lost Soul's `move_z` and `slam_victim` (10, p_mobj.c:297-332 and p_map.c:258), the line-use predicates of `pursuit.rs` (5), `sector_block_boxes` and the dropoff bound (6), the freed-target reads
+of the attacks (5), the monster policy's state entry (2), the active-roster profile gates (2), the placed monster's skill bit (2), the missile policy (1) and the map preflight's live target outside the roster (1).
+
+**Equivalent (25), survive.**
+
+| Mutants | Argument |
+| --- | --- |
+| `combat.rs:1245` (2), `floating.rs:116`, `lifecycle.rs:1075-1083` (the seven `\|` to `^` of `validate_type_original`), `skull.rs:43` (2) | the or-ed flags (`MF_SHOOTABLE`, `MF_FLOAT`, `MF_SKULLFLY`, `MF_SOLID`, `MF_SPECIAL`, `MF_INFLOAT`, the admission flags) are disjoint bits, so `\|` equals `^` |
+| `lifecycle.rs:1076`, `:1077` and `:1078` (the three `\|` to `&`) | the mutant drops two of the bits 64, 128, 0x80000, 0x200000 from the flags admitted for an extended monster; none of the nine extended monsters in info.c carries any, and the extended path spawns no target; only an altered registry could tell, and no C or documented contract gives its answer |
+| `floating.rs:95:18` and `:97:25` | differ only when `delta == 0` and `dist < 0`; `approx_distance` is not negative for any sum that fits `i32` and a larger sum panics in the tested build. Qualified: in a release build (wrapping, as in C) a target 16,384 units or more away on both axes gives `dist < 0`, outside every admitted map's coordinates |
+| `skull.rs:226:23` and `:246:48`, `planes.rs:758:36` `>` to `>=` | the result is the same: `momz == 0` is set to 0 either way (p_mobj.c:297-310, 331-332), and at `z + height == ceiling` the assignment gives `z` (p_map.c:550-551) |
+| `pursuit.rs:329:5` `cleared_in_turn` to `vec![]` | `move_actor`'s hit already excludes the lines cleared earlier in the tic; only a sector movement, which records no clear, is pushed in between |
+| `planes.rs:404:25` `\|\|` to `&&` | without the `Ownsec` fault no visited thing is pending: every removal unlinks at once (lib.rs:1308-1309, lifecycle.rs:1604-1606, world_pickups.rs:1390-1393, projectiles.rs:559-560) |
+| `planes.rs:416:40` and `:416:63` (match guard and `&&` to `\|\|`) | the guard decides only for a thing whose own clip relinked it, a charging Lost Soul stepping after its slam; both versions refuse the same tic with `MapScaleError::Position` because a position outside the BLOCKMAP is outside the room, and an escaped missile's clip raises no error (p_map.c:1290-1291). Observed by a scratch probe, not committed: with the plats room's west wall made two-sided, a soul stopped by its slam that steps to x = -644 refuses the tic with `MapScale(Position)` at every RNG index |
+| `teleport.rs:451:39` `\|\|` to `&&` | the one caller (movement.rs:771-774) calls `slam` only for a charging thing, a Lost Soul (p_enemy.c:1429), never the player body or a barrel, so the mover is `Other` whenever the guard is reached |
+
+**Unreachable by a library unit test (17), survive here.** 16 are lines compiled only under `cfg(not(test))`: `floating.rs:94` (8), `skull.rs:241:23` (3), `movement.rs:1094:34` (3), `barrels.rs:507:36` and `multisector.rs:315:29`. Each has a
+`cfg(test)` twin holding the same expression (`floating.rs:91`, `skull.rs:246`, `movement.rs:1091-1092`, `barrels.rs:504-505`, `multisector.rs:309-313`) whose mutants were caught. No library unit test, the ignored genuine comparisons included, links these
+lines; only other crates' tests and `crates/doom-sim/tests` do, which is what CI's judging set with `doom-game`'s tests is for (not run here). The 17th, `movement.rs:664:9` (`MotionAccess::slam` to `Ok(true)`): the trait's default
+`slam` is called only for a charging mover (movement.rs:771-774); only the Episode 2 monster policy builds one, and its world teleports, so every `P_XYMovement` with momentum goes through `teleport::Motion`, which overrides `slam`
+(thinkers.rs:249-295); zero momentum returns before any attempt (movement.rs:1043-1045) and missiles never charge.
+
+**Group T, planted-fault hooks (22), not killed** (ruling Q2 of wire 31; these are `cfg(test)` statements that plant a fault and have no killing test): `monsters.rs:202` (8, `Biteheight`), `boss.rs:217-221` (5, `Bosscorpse`), `floating.rs:89` (5, `Floatdist`),
+`pursuit.rs:200` (2, `Floatret`), `demon_expanded_map.rs:1113` (`Deathexit`) and `planes.rs:409:58` (`Ownsec`): each runs only with its fault planted. No release-build expansion was run for this record; the statement that hooks are not in a release build is the one in §4 and stands on that.
+
+**The 8 surviving mutants, not equivalent, not proven unreachable.** All eight are the visit budget of the live `P_ChangeSector` walk, `change_sector_live` (`planes.rs` 380:44, 381:13, 381:36, 384:61, 390:28 twice, 391:31 twice). With `n` the linked things,
+`B = 4 x cells x (n+1)` (planes.rs:380-393). Each differs from the original only in a walk of more than `4n` visits. Without a slam a walk makes at most `n` visits (each linked thing is in one cell and is walked once). Each slam adds at most four
+victim relinks plus one drop, and a soul's own step after its slam leads the walk along its new cell's whole list (head insertion, p_maputl.c:436-441), up to `n` more visits per soul. Reaching a mutant's budget needs about four or more charging
+Lost Souls slamming in one `P_ChangeSector`, each stopped by its slam, seeing a target and stepping into a cell that holds most of the things (391:31 also needs the visit count to land exactly on `B`). **No such walk was built and no bound below `4n` holds
+once there are souls, so this is not proven unreachable.** A test needs that multi-soul walk, with no thing in the way of each soul's blocked push (p_mobj.c:166-189, 201-202).
 
 ## 10. Frozen wires and compile-only edits
 
