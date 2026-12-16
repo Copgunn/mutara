@@ -1,19 +1,24 @@
 //! Wire 32 (`PlayerMonstersEpisode2V3`, DSIM48) against the genuine engine on the
-//! 17 items of `tools/reference/wire32_goldens.py`: SKULLPL, SKULLSHT, SKULLWAL,
+//! 53 items of `tools/reference/wire32_goldens.py`: the 17 items of the M7a
+//! investigation's section 8.1 (the e2 runner's: SKULLPL, SKULLSHT, SKULLWAL,
 //! SKULLPK, SKULLFLR, SKULLCEI, SKULLDIE, SKULLFRE, CACOATK, CACOBITE, CACOFLR,
-//! CYBATK, CYBRANGE, BOSSE2M8, BOSSE2M7, BARONM8 and BOSSDEAD (M7a investigation
-//! §8.1, the e2 runner's items). The goldens, `tests/reference/wire32_state.txt`,
-//! come from the genuine Episode 2 runner (strict build; its dump sets are those
-//! pinned in `tests/reference/e2_genuine.txt`) and the independent DSIM48 encoder
+//! CYBATK, CYBRANGE, BOSSE2M8, BOSSE2M7, BARONM8 and BOSSDEAD) and the 36 of
+//! `tools/reference/wire32_wad.py` (floating, the Lost Soul's slam, the
+//! Cyberdemon's radius and volley, a sleeping monster woken outside its own
+//! turn, `A_BossDeath` by episode, berserk at full health). The goldens,
+//! `tests/reference/wire32_state.txt`, come from the genuine Episode 2 runner
+//! (strict build; the dump sets of the 17 are those pinned in
+//! `tests/reference/e2_genuine.txt`) and the independent DSIM48 encoder
 //! `tools/reference/level_snapshot_wire32.py`; no Rust output feeds them.
 //!
 //! **Inputs.** The items' WADs and demos are generated, not committed: the
 //! comparisons read them from the directory `WIRE32_INPUTS` names, written by
-//! `python3 tools/reference/e2_wad.py --out DIR` (digests in
-//! `tests/reference/e2_inputs.txt`), and are `#[ignore]`d without it. WAD paths
-//! starting `tests/` are the repository's. The reader check reads the encoder's
-//! own DSIM48 bytes of every capture from the directory `WIRE32_CAPTURES` names,
-//! written by `wire32_goldens.py --emit DIR`.
+//! `python3 tools/reference/e2_wad.py --out DIR` and `wire32_wad.py --out DIR`
+//! (digests in `tests/reference/e2_inputs.txt` and `wire32_inputs.txt`), and are
+//! `#[ignore]`d without it. WAD paths starting `tests/` are the repository's.
+//! The reader check reads the encoder's own DSIM48 bytes of every capture from
+//! the directory `WIRE32_CAPTURES` names, written by
+//! `wire32_goldens.py --emit DIR`.
 //!
 //! **The episode, the tic convention and the digest.** Each item loads
 //! `E2M<map>` of its first WAD with episode 2 and the map number, and reads its
