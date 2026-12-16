@@ -3,26 +3,26 @@
 Observed results of wire 32 (`PlayerMonstersEpisode2V3`, captures `DSIM` 48, context `PLAYER-MONSTERS-EPISODE2-3-v1`), drafted 2026-12-15
 (America/Los_Angeles) on branch `feat/m7a-wire32` and its working branch `wip/m7a-wire32`, [draft PR #103](https://github.com/Copgunn/mutara/pull/103).
 The rule and what is admitted are in [COMPATIBILITY](../COMPATIBILITY.md#wire-32-the-episode-2-monsters), the format in
-[STATE_FORMAT](../STATE_FORMAT.md#dsim-v48--wire-32-the-episode-2-monsters), the C facts, the owner's rulings, the decisions Y1 to Y36 and the `gamemode` census
+[STATE_FORMAT](../STATE_FORMAT.md#dsim-v48--wire-32-the-episode-2-monsters), the C facts, the owner's rulings, the decisions Y1 to Y37 and the `gamemode` census
 in the [M7a note](../M7A_REFERENCE_INVESTIGATION.md), the commands in
 [TESTING](../TESTING.md#wire-32-the-episode-2-monsters-against-the-genuine-engine) and the quirk rows in the [register](../QUIRKS.md). Exact review commits and CI
 belong to GitHub. Only counts, pass/fail facts and digest prefixes appear here; nothing from the commercial IWAD. Every genuine item is synthetic: our own maps
 and art, generated at check time and pinned by digest (`tests/reference/wire32_inputs.txt`); the real-map recordings of §6 are played from local IWAD copies and only
 counts are kept.
 
-**Status of this record: a draft.** The text and the figures that come from committed files (§3, §5) were written on 2026-12-15 from the repository at its head.
-**Every figure of the final code that needs a fresh work folder is a marked placeholder** (`**[PENDING ...]**`): the cold real-map counts and the load table (§6), the
-limits (§7), the fuzz campaigns (§8), the mutation passes (§9), the instruction counts (§10) and the fresh-folder run (§13). They are filled from the figures the
+**Status of this record: a draft.** The text and the figures that come from committed files (§3, §5) were written on 2026-12-15 from the repository at its head; the fuzz figures (§8) and the mutation figures of passes 1 and 3 and of the new tests (§9) were
+written on 2026-12-16 from commit `57f1f46c`. **Every figure of the final code that needs a fresh work folder is a marked placeholder** (`**[PENDING ...]**` or `**[PLACEHOLDER ...]**`): the cold real-map counts and the load table (§6), the
+limits (§7), the full-library mutation pass and CI's judging set (§9), the instruction counts (§10) and the fresh-folder run (§13). They are filled from the figures the
 evidence agent produces at the final head; none is copied here from a run with kept digests as if it were this record's. Lines labelled "earlier observation" quote
-a recorded run of an earlier head and say so. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **Decisions Y1 to Y36 await the owner's
-sign-off (§2); nothing here records one as signed.**
+a recorded run of an earlier head and say so. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **Decisions Y1 to Y37 are in §2: Y22 and Y26 were taken by the
+owner (2026-12-16); every other one awaits the owner's sign-off, and nothing here records one as signed.**
 
 **Tic convention (as in [WIRE31](WIRE31.md)).** A session tic is the 0-based index of a `G_Ticker`; capture j is the state after j session tics.
 
 <p align="center"><img src="../media/wire32-cyberdemon-volley.gif" alt="The Rust display plays a synthetic hall in which a Cyberdemon fires its three rockets, the later two at the dead player's body" width="640"></p>
 
 *A synthetic run drawn by the Rust display: the Cyberdemon's rocket volley (item CYBVOLL).* The frames are **not** compared with the genuine engine's (no genuine frame stream exists for this item);
-the simulation behind them equals the genuine engine at every capture (§3). The animation is made by `tools/media/wire32_readme_visual.py` (41 frames, 3.84 s, 769,156 bytes; `--check`
+the simulation behind them is inferred to equal the genuine engine's, not checked by the picture tool: the item is built by the same constructor and configuration as the §3 comparison, but the tool does not compare its states with the golden (§3's comparison does that for the item itself). The animation is made by `tools/media/wire32_readme_visual.py` (41 frames, 3.84 s, 769,156 bytes; `--check`
 regenerates it and compares).
 
 <p align="center"><img src="../media/wire32-e2m8-exit.gif" alt="The readout of a synthetic E2M8 run: the telefragged Cyberdemon walks through its death states and the level exit is requested" width="640"></p>
@@ -41,8 +41,8 @@ with every other change a widened domain.
 
 ## 2. Decisions and rulings
 
-Decisions Y1 to Y36 are in the [note](../M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward), each with its C citation, what the original does, the port, why and the
-evidence. **Sign-off: pending for every one.** The right-hand column says what kind of evidence each rests on, as the note states it.
+Decisions Y1 to Y37 are in the [note](../M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward), each with its C citation, what the original does, the port, why and the
+evidence. **Sign-off: Y22 and Y26 were taken by the owner (2026-12-16; the wording of his ruling is not in the repository's records); pending for every other one.** The right-hand column says what kind of evidence each rests on, as the note states it.
 
 | Decision | Subject | Evidence the note gives |
 | --- | --- | --- |
@@ -67,11 +67,11 @@ evidence. **Sign-off: pending for every one.** The right-hand column says what k
 | Y19 | The type envelope binds the Cyberdemon's height of 110 | read |
 | Y20 | The reader's Cyberdemon rules | run (reader on Rust captures; genuine captures carry no events) |
 | Y21 | Planted faults in a header: a header variant builder and a test hook | run: `maxrad` caught at 71, 17 and 10 |
-| Y22 | The boss-death record gains outcomes 4 and 5 after step 1 pinned `DSIM` 48 | **Rust-only** reader tests; the genuine captures carry no events. The owner may rule it a format change |
+| Y22 | The boss-death record gains outcomes 4 and 5 after step 1 pinned `DSIM` 48 (taken by the owner) | **Rust-only** reader tests; the genuine captures carry no events |
 | Y23 | The E2M8 exit is the tic's exit by the existing rule | run: BOSSE2M8, BOSSRET, BOSSTWO, BOSSLATE |
 | Y24 | The Cyberdemon's `A_BossDeath` follows the C under both episodes | run: CYBE1M8; **Rust-only** `the_boss_death_rule_follows_the_episode` |
 | Y25 | The berserk item is also played under policy 31 | run: BERFULL over `DSIM` 47 and 48 |
-| Y26 | The real-map tool's genuine side re-keys through `wire29_genuine.py`'s globals | tool design |
+| Y26 | The real-map tool's genuine side re-keys through `wire29_genuine.py`'s globals (taken by the owner) | tool design |
 | Y27 | Script tiers: Tier 1 generated, Tier 2 hand-authored | evidence choice |
 | Y28 | The Episode 1 control under policy 32 | §6 |
 | Y29 | The limits probe is committed as `tools/local/episode_limits.py` | §7 |
@@ -82,6 +82,7 @@ evidence. **Sign-off: pending for every one.** The right-hand column says what k
 | Y34 | The Tier 1 recordings and the IWAD's second demo | §6 |
 | Y35 | Tier 2 is not authored in this step | §14 |
 | Y36 | The names of the episode tools | naming |
+| Y37 | The live `P_ChangeSector` walk has a visit budget, and a walk past it refuses the tic (`StoreError::VisitLimit`) | **Rust-only**: a test-only cut of the budget reaches the refusal; no walk on any map reached it (§9.3) |
 
 The owner's rulings that wire 32 carries are K1 to K12 and the rulings of 2026-12-01 to 2026-12-03 in the note's [Rulings](../M7A_REFERENCE_INVESTIGATION.md#rulings) (among them K5, a read of a freed
 thing stops the tic with a typed refusal, and K7, the Cyberdemon's radius of 40 against every argument that used `MAXRADIUS`).
@@ -161,7 +162,7 @@ damage outside its own turn, whose first `A_Chase` step crosses a W1 plat line) 
 **Rust-only evidence, not compared with the genuine engine** (also the right-hand column of §2): Y8's `wire32_tests` cases beyond the items that reach them; Y9's freed-read kinds that no item reaches
 (`FaceTarget`, `MissileOwner`, `MeleeTarget`); Y15's live walk beyond a relink (`wire32_change_sector_tests`); **Y16** (`wire32_line_clear_tests`, four tests); **Y17**
 (`wire32_line_clear_tests`: a use and a gun shot cleared in the players phase, the ninth-entry case; read, not run, and each of seven hand mutations fails at least one of the tests); **Y22**'s outcomes 4 and 5
-of the boss-death record (the genuine captures carry no events); the `DSIM` 48 reader's refusals (`wire32_tests`, `wire32_reader_boundary_tests`); the instance of Y24 for episode 1.
+of the boss-death record (the genuine captures carry no events); the `DSIM` 48 reader's refusals (`wire32_tests`, `wire32_reader_boundary_tests`, `wire32_reader_mutation_tests`); the mutation survivors' tests of §9 (`wire32_mutation_tests`, `wire32_reader_mutation_tests`); the instance of Y24 for episode 1.
 
 ## 4. Faults caught
 
@@ -172,8 +173,9 @@ the fresh run are in §13. The hooks are `#[cfg(test)]`; they are not in a relea
 
 ## 5. Registered and retail
 
-Two of the items run in retail (BOSSRET, BOSSE1M8); every other item runs in registered. The paths these items run (`p_enemy.c`, `p_mobj.c`, `p_map.c`, `p_inter.c` and `p_telept.c`) read the game mode only in the two tests of
-`A_BossDeath` (p_enemy.c:1616 and 1708), so registered proves the rest and the two boss items in retail prove those tests. The rows of the `gamemode` census that wire 32 owns are p_enemy.c:1616 and 1708 and g_game.c:1389 and 1394, in the
+Two of the items run in retail (BOSSRET, BOSSE1M8); every other item runs in registered. The paths these items run (`p_enemy.c`, `p_mobj.c`, `p_map.c`, `p_inter.c` and `p_telept.c`) read the game mode in the two tests of
+`A_BossDeath` (p_enemy.c:1616 and 1708) and in `A_PlayerScream` (p_enemy.c:1999, which picks the player's death sound below -50 health in commercial mode only; the
+[census](../M7A_REFERENCE_INVESTIGATION.md#the-gamemode-census-ruling-r3) marks that read handled and the same in both modes), so registered proves the rest and the two boss items in retail prove the `A_BossDeath` tests. The rows of the `gamemode` census that wire 32 owns are p_enemy.c:1616 and 1708 and g_game.c:1389 and 1394, in the
 [note's census](../M7A_REFERENCE_INVESTIGATION.md#the-gamemode-census-ruling-r3). The real-map recordings of §6 are played in both modes.
 
 ## 6. The nine maps: the load table and the real recordings
@@ -210,9 +212,25 @@ screen size 10.
 
 ## 8. Fuzzing and sanitizers
 
-**[PENDING c-evidence: the `wire32_dsim48` fuzz target does not exist at the head of this draft (the existing targets stop at `wire31_dsim47`, and nothing in `fuzz/` calls `Diagnostic::decode_episode2_v3`); to be added with its
-seed tool. Then: the seeds replayed, the coverage-guided campaign (`--sanitizer none`) and the address-sanitizer campaign with leak detection on, each with its target, build and options, execution counts and findings, and
-the planted leak that must fail.]** What is run on the existing targets and what is not is stated with the figures, never inferred: a target built is not a campaign run, and a seed replay is not a coverage-guided campaign.
+The target is `fuzz/fuzz_targets/wire32_dsim48.rs`, which calls `Diagnostic::decode_episode2_v3` (the `DSIM` 48 reader); its seeds come from `tools/reference/wire32_fuzz_seeds.py`, which writes them from the genuine
+items' captures. The figures are of commit `57f1f46c`, run on 2026-12-16 (America/Los_Angeles) with `cargo-fuzz 0.13.2` and rustc `1.101.0-nightly` (`1c3a65069`, 2026-11-02), in a fresh scratch folder with copies of the corpus.
+The commit `6571bdce` that follows it changes only test modules and an example's documentation, so the campaigns ran at the code the final head has. **Four things are
+distinguished here, as they are not the same:**
+
+- **Target compiled.** All 79 fuzz targets built with `cargo +nightly fuzz build --sanitizer address`, exit 0; the coverage build of `wire32_dsim48` (`--sanitizer none`) built, exit 0. `cargo fmt --manifest-path fuzz/Cargo.toml --all -- --check` exits 0.
+- **Seed replay.** The seed tool wrote 237 seed files ("53 items, 237 seeds", every one of its 16 cases reached; exit 0). `wire32_dsim48` with `-runs=0` on the address-sanitizer build: exit 0, "Done 238 runs in 3 second(s)", coverage 2451, features 5716, corpus 147.
+  This is a replay of the seeds, not a campaign.
+- **Sanitizer campaign (address sanitizer with LeakSanitizer on).** `ASAN_OPTIONS` and `LSAN_OPTIONS` unset (leak detection on), `-max_total_time=1201 -max_len=131072 -seed=1 -timeout=20 -rss_limit_mb=2048`: exit 0, "Done 1,052,781 runs in 1202 second(s)",
+  coverage 2451 to 3262, features 5716 to 8296, corpus 147 to 874; no crash, leak, timeout or out-of-memory, and no artifact.
+- **Coverage-guided campaign (`--sanitizer none`).** The same options and a fresh copy of the 237 seeds: exit 0, "Done 3,397,089 runs in 1202 second(s)", coverage 1386 to 2213, features 3286 to 5076, corpus 144 to 962; no crash, timeout or out-of-memory, and no artifact.
+  There is no leak detection in this build.
+
+**The planted leak.** A temporary line in the target (`std::mem::forget(capture)`, after its assertions), not committed, built with the address sanitizer: the seed replay with leak detection on fails, LeakSanitizer reporting "detected memory leaks"
+and "8600 byte(s) leaked in 2 allocation(s)", libFuzzer exit status 77, `cargo fuzz` exit 1, one `leak-` artifact. The same replay with `ASAN_OPTIONS=detect_leaks=0` passes (exit 0, "Done 475 runs"): **disabled leak detection is not LeakSanitizer
+coverage**, and the campaign above is LeakSanitizer coverage only because it ran with leak detection on. The line was reverted (`git diff` empty, tree clean), the target rebuilt and the replay passed again (exit 0, "Done 238 runs").
+
+**Limits.** Both campaigns ran beside a mutation pass on the same machine, so their run counts are not speed figures and the two counts are not comparable as throughput. Not run: fuzzing on Windows or macOS; the seed tool's failure self-test
+(an impossible case must fail) was not repeated at this commit (it was seen to fail, exit 1, on 2026-12-15 at `b6986581`); the seeds were not compared byte for byte with the earlier captures.
 
 ## 9. Mutation testing
 
@@ -226,22 +244,23 @@ sources do not change in the range), in a clone at `b6986581`; line numbers are 
 
 Pass 3 ran in two parts (197 mutants, then the other 243 after a pause; 148 and 169 caught). The 100 pass-1 misses in `diagnostic.rs` (48) and `original_registry.rs` (52) are reader checks and
 type predicates, which a genuine capture cannot fail; they are answered by Rust-only tests or a stated equivalence. After passes 1 and 3: 666 caught, 92 unviable, 223 surviving (123 and the 100).
-**[PENDING: the pass numbered 2 (the full library, non-ignored), whose scope awaits the owner's ruling and which has not run; CI's judging set with `doom-game`'s tests, which has not run; the final accounting.]**
+**[PLACEHOLDER, to be filled by the orchestrator after the run: the full-library pass over the mutants the new tests did not kill (the owner's ruling of 2026-12-16, option 1: the not-killed mutants only; the 8 visit-budget mutants of §9.3 are now killed, so 71 not 79) and its result; CI's judging set with `doom-game`'s tests (the owner's ruling, option A: the `run-mutants` label on PR #103 after the final push) and what it judges; the final accounting.]**
 
 ### 9.1 The new tests and the accounting so far
 
-Four commits add Rust-only safety tests, all non-ignored: `4c58d02e` (`crates/doom-sim/src/wire32_reader_mutation_tests.rs`, 15 tests, for the 100 reader survivors), `8b17c0a4`, `1c531a2d` and `fc97928c`
-(`crates/doom-sim/src/wire32_mutation_tests.rs`, 23 tests, for the 123 simulation survivors). They are Rust-only safety tests, not source equivalence; where a test's expected value is a C rule it is cited in the table of arguments in
+Five commits add Rust-only safety tests, all non-ignored: `4c58d02e` (`crates/doom-sim/src/wire32_reader_mutation_tests.rs`, 15 tests, for the 100 reader survivors), `8b17c0a4`, `1c531a2d`, `fc97928c` and `57f1f46c`
+(`crates/doom-sim/src/wire32_mutation_tests.rs`, 25 tests, for the 123 simulation survivors; `57f1f46c` adds the two tests of the visit budget and a `cfg(test)` cut of that budget in `planes.rs`). The later commit `6571bdce` tightens the assertions
+and citations of both modules and changes no production code. They are Rust-only safety tests, not source equivalence; where a test's expected value is a C rule it is cited in the table of arguments in
 the survivors' notes, which is kept in scratch (`keep_mutation/w32/reader_survivors.tsv` and `sim_survivors.tsv`) and is summarized below. Each of the 223 survivors was applied alone (its `cargo-mutants` diff, the patch applied, only the new module run,
 the patch reversed); **a kill counts only when a test fails by assertion** (a panic or a build failure does not count: one test catches the panic of `player_monsters.rs:739`'s mutant and fails by assertion itself).
 
 | Survivors | Count | Killed by the new tests | Equivalent | Hook (group T) | Unreachable | Surviving |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | reader: `diagnostic.rs` 48, `original_registry.rs` 52 | 100 | 93 | 7 | - | - | - |
-| simulation (pass 3's 123) | 123 | 51 | 25 | 22 | 17 | 8 |
+| simulation (pass 3's 123) | 123 | 59 | 25 | 22 | 17 | 0 |
 
-Accounting after passes 1 and 3 and the new tests: 981 mutants = 349 + 317 + 144 caught (810) + 92 unviable + 79 not killed (32 equivalent, 22 hooks, 17 unreachable, 8 surviving). Checked against the tables: 349 + 317 = 666 caught
-before the new tests; 223 - 144 = 79; 7 + 25 = 32 and 32 + 22 + 17 + 8 = 79; 810 + 92 + 79 = 981; every figure reconciles. This is not the final accounting (see the pending note above).
+Accounting after passes 1 and 3 and the new tests: 981 mutants = 349 + 317 + 152 caught (818) + 92 unviable + 71 not killed (32 equivalent, 22 hooks, 17 unreachable, 0 surviving). Checked against the tables: 349 + 317 = 666 caught
+before the new tests; 223 - 152 = 71; 7 + 25 = 32 and 32 + 22 + 17 = 71; 818 + 92 + 71 = 981; every figure reconciles. The 152 are the 93 reader mutants, the 51 simulation mutants killed before `57f1f46c` and its 8. This is not the final accounting (see the placeholder above).
 
 ### 9.2 The reader survivors (100)
 
@@ -256,10 +275,10 @@ validation and the placed Lost Soul's roster entry. **7 are equivalent and survi
 
 ### 9.3 The simulation survivors (123), by kind
 
-**Killed (51)**, each by a test that fails by assertion with the mutant applied: the actor registry's closure and admission rules (10: `validate_state_with`, `admit_type`, `validate_state_cyborg`, `cyborg_callback`, the radius-zero
+**Killed (59)**, each by a test that fails by assertion with the mutant applied: the actor registry's closure and admission rules (10: `validate_state_with`, `admit_type`, `validate_state_cyborg`, `cyborg_callback`, the radius-zero
 bound, with altered registries copied in the tests because no map can load one), `PlaneHost::clip_slam` (7: the clip puts the charging thing under the new ceiling, puts the ceiling back when no room is left, and takes the landing's heights when a
 victim teleports or its teleport is refused), the Lost Soul's `move_z` and `slam_victim` (10, p_mobj.c:297-332 and p_map.c:258), the line-use predicates of `pursuit.rs` (5), `sector_block_boxes` and the dropoff bound (6), the freed-target reads
-of the attacks (5), the monster policy's state entry (2), the active-roster profile gates (2), the placed monster's skill bit (2), the missile policy (1) and the map preflight's live target outside the roster (1).
+of the attacks (5), the monster policy's state entry (2), the active-roster profile gates (2), the placed monster's skill bit (2), the missile policy (1), the map preflight's live target outside the roster (1) and the 8 visit-budget mutants of the live `P_ChangeSector` walk (below).
 
 **Equivalent (25), survive.**
 
@@ -268,7 +287,7 @@ of the attacks (5), the monster policy's state entry (2), the active-roster prof
 | `combat.rs:1245` (2), `floating.rs:116`, `lifecycle.rs:1075-1083` (the seven `\|` to `^` of `validate_type_original`), `skull.rs:43` (2) | the or-ed flags (`MF_SHOOTABLE`, `MF_FLOAT`, `MF_SKULLFLY`, `MF_SOLID`, `MF_SPECIAL`, `MF_INFLOAT`, the admission flags) are disjoint bits, so `\|` equals `^` |
 | `lifecycle.rs:1076`, `:1077` and `:1078` (the three `\|` to `&`) | the mutant drops two of the bits 64, 128, 0x80000, 0x200000 from the flags admitted for an extended monster; none of the nine extended monsters in info.c carries any, and the extended path spawns no target; only an altered registry could tell, and no C or documented contract gives its answer |
 | `floating.rs:95:18` and `:97:25` | differ only when `delta == 0` and `dist < 0`; `approx_distance` is not negative for any sum that fits `i32` and a larger sum panics in the tested build. Qualified: in a release build (wrapping, as in C) a target 16,384 units or more away on both axes gives `dist < 0`, outside every admitted map's coordinates |
-| `skull.rs:226:23` and `:246:48`, `planes.rs:758:36` `>` to `>=` | the result is the same: `momz == 0` is set to 0 either way (p_mobj.c:297-310, 331-332), and at `z + height == ceiling` the assignment gives `z` (p_map.c:550-551) |
+| `skull.rs:226:23` `<` to `<=`, `skull.rs:246:48` and `planes.rs:758:36` `>` to `>=` | the result is the same: `momz == 0` is set to 0 either way (p_mobj.c:297-310, 331-332), and at `z + height == ceiling` the assignment gives `z` (p_map.c:550-551) |
 | `pursuit.rs:329:5` `cleared_in_turn` to `vec![]` | `move_actor`'s hit already excludes the lines cleared earlier in the tic; only a sector movement, which records no clear, is pushed in between |
 | `planes.rs:404:25` `\|\|` to `&&` | without the `Ownsec` fault no visited thing is pending: every removal unlinks at once (lib.rs:1308-1309, lifecycle.rs:1604-1606, world_pickups.rs:1390-1393, projectiles.rs:559-560) |
 | `planes.rs:416:40` and `:416:63` (match guard and `&&` to `\|\|`) | the guard decides only for a thing whose own clip relinked it, a charging Lost Soul stepping after its slam; both versions refuse the same tic with `MapScaleError::Position` because a position outside the BLOCKMAP is outside the room, and an escaped missile's clip raises no error (p_map.c:1290-1291). Observed by a scratch probe, not committed: with the plats room's west wall made two-sided, a soul stopped by its slam that steps to x = -644 refuses the tic with `MapScale(Position)` at every RNG index |
@@ -281,13 +300,16 @@ lines; only other crates' tests and `crates/doom-sim/tests` do, which is what CI
 (thinkers.rs:249-295); zero momentum returns before any attempt (movement.rs:1043-1045) and missiles never charge.
 
 **Group T, planted-fault hooks (22), not killed** (ruling Q2 of wire 31; these are `cfg(test)` statements that plant a fault and have no killing test): `monsters.rs:202` (8, `Biteheight`), `boss.rs:217-221` (5, `Bosscorpse`), `floating.rs:89` (5, `Floatdist`),
-`pursuit.rs:200` (2, `Floatret`), `demon_expanded_map.rs:1113` (`Deathexit`) and `planes.rs:409:58` (`Ownsec`): each runs only with its fault planted. No release-build expansion was run for this record; the statement that hooks are not in a release build is the one in §4 and stands on that.
+`pursuit.rs:200` (2, `Floatret`), `demon_expanded_map.rs:1113` (`Deathexit`) and `planes.rs:409:58` (`Ownsec`): each runs only with its fault planted. For the visit-budget hook of `57f1f46c` (below) a release-build expansion was run: `cargo +nightly rustc --locked -p doom-sim --lib --release -- -Zunpretty=expanded` has no match of the hook's names, and the budget is followed directly by `let mut nofit`. For the other hooks no release-build expansion was run for this record; the statement that hooks are not in a release build is the one in §4 and stands on that.
 
-**The 8 surviving mutants, not equivalent, not proven unreachable.** All eight are the visit budget of the live `P_ChangeSector` walk, `change_sector_live` (`planes.rs` 380:44, 381:13, 381:36, 384:61, 390:28 twice, 391:31 twice). With `n` the linked things,
-`B = 4 x cells x (n+1)` (planes.rs:380-393). Each differs from the original only in a walk of more than `4n` visits. Without a slam a walk makes at most `n` visits (each linked thing is in one cell and is walked once). Each slam adds at most four
-victim relinks plus one drop, and a soul's own step after its slam leads the walk along its new cell's whole list (head insertion, p_maputl.c:436-441), up to `n` more visits per soul. Reaching a mutant's budget needs about four or more charging
-Lost Souls slamming in one `P_ChangeSector`, each stopped by its slam, seeing a target and stepping into a cell that holds most of the things (391:31 also needs the visit count to land exactly on `B`). **No such walk was built and no bound below `4n` holds
-once there are souls, so this is not proven unreachable.** A test needs that multi-soul walk, with no thing in the way of each soul's blocked push (p_mobj.c:166-189, 201-202).
+**The 8 visit-budget mutants of the live `P_ChangeSector` walk are killed.** They were the only survivors of pass 3 that were neither equivalent, nor hooks, nor unreachable (`change_sector_live`, `planes.rs`). With `n` the things linked, the budget is
+`B = 4 x cells x (n+1)` (planes.rs:380-383), and a walk past it refuses the tic with `StoreError::VisitLimit`; the C has no such bound (p_map.c:1330-1334, p_maputl.c:529-534), which is decision Y37. Without a slam a walk makes at most
+`n` visits, and no walk on any map or genuine item reached the budget. Whether a genuine walk can exceed it is **not proven either way**: each slam adds at most four victim relinks plus one drop, and a soul's own step after its slam leads the walk along
+its new cell's whole list (head insertion, p_maputl.c:436-441), so several charging Lost Souls in one walk could pass `4n`; none was built. The tests do not build such a walk. A `cfg(test)` cut, subtracted from the budget after it is computed
+(`cut_visit_budget`, one-shot, taken by the first live walk), reaches the refusal on the plats room (sector 10 lowered by plat 88; block box columns 5 to 6, row 3, so 2 cells and `n` = 6, `B` = 56; the walk makes `V` = 3 visits, three lamps):
+`a_walk_that_spends_its_whole_visit_budget_runs` (cut `B - V`: the tic runs) and `a_walk_past_its_visit_budget_refuses_the_tic_with_the_state_kept` (cut `B - V + 1`: `VisitLimit`, the snapshot and the random index equal to before).
+Each mutant was applied alone: `planes.rs` 380:44, 381:13, 381:36, 395:28 (`+=` and `/=`) are killed by the refusal test and 384:61, 396:31 (`<=` and `==`) by the test that runs; the hook's own six obvious mutants (`+=` and `/=` on the cut line, `take_visit_budget_cut` to 0, 1 and -1, the cut made a no-op) are killed too.
+These are Rust-only tests: they show the refusal and the kept state, not that a genuine walk reaches it.
 
 ## 10. Frozen wires and compile-only edits
 
@@ -314,6 +336,9 @@ the findings of reads 1 to 12 and how each was answered are in the session's scr
 CI's wire 32 steps are in the "M6a genuine session" job (the goldens, the wake goldens, the `DSIM` 48 reader check and the real-map harness on CHAIN2 and SECRET2) and the stable and Minimum Rust jobs (the genuine comparisons).
 
 ## 13. The fresh-folder run at the final code, and what was not run
+
+The commits of the range are `git log 321fb585..6571bdce` (GitHub holds the history; the Rust-only test commits are named in §9.1, the fuzz target and seed tool are `d4d992d4`, the pictures `1420a040`). `6571bdce` is the last commit this record's figures
+were written against; the real-map and fresh-folder figures below are not of it yet.
 
 **[PENDING c-evidence: from a fresh work folder at the final head, no kept digests: the three table generators' `--check` results (`e2_wad.py`, `e2_build.py`, `wire32_wad.py`); `wire32_goldens.py --check --selftest`
 (items, captures, variant rows, `T` rows, self-test checks, return code); `wire32_wake_goldens.py --check --selftest`; `episode_real.py --check-scripts`; the Rust comparisons on stable and 1.85.0 (tests run, passed, failed);

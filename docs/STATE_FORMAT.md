@@ -2709,7 +2709,7 @@ DSIM1-46 bytes, encoders and fixtures are unchanged.
 ## DSIM v48 — wire 32: the Episode 2 monsters
 
 `PlayerMonstersEpisode2V3` captures are version 48 (wire 32, [draft PR #103](https://github.com/Copgunn/mutara/pull/103); the rule is in
-[COMPATIBILITY](COMPATIBILITY.md#wire-32-the-episode-2-monsters) and the choices Y1 to Y36, which await the owner's sign-off, are in
+[COMPATIBILITY](COMPATIBILITY.md#wire-32-the-episode-2-monsters) and the choices Y1 to Y37, which await the owner's sign-off except Y22 and Y26 (taken), are in
 [the investigation's section 9](M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward)). **The layout is the DSIM47 layout field for field, plus one field; nothing is removed or
 reordered.** Every other difference is a wider set of values that a DSIM47 field may hold. The independent encoder's header
 (`tools/reference/level_snapshot_wire32.py`) is the line-by-line account.
@@ -2727,7 +2727,7 @@ reordered.** Every other difference is a wider set of values that a DSIM47 field
 
 Fields whose values widen with no reader rule of their own beyond the bounds every actor meets (the encoder writes them; the Cyberdemon's height of 110 is bound by the type envelope, Y19): the Lost Soul's `z` (no rule
 beyond every actor's bounds), the Cyberdemon's radius 40, a removed Lost Soul (pending removal, then its slot free with the next generation), and a reference that outlives the mobj it named: a `target` or the player's `attacker` holding a freed mobj is the stale handle of that
-mobj (wire 29's representation), kept also after the zone gives the block to another thinker, until the C writes the reference (the encoder's header gives the rule).
+mobj (wire 29's representation), kept also after the zone gives the block to another thinker, until the C writes the reference (the encoder's header gives the rule); the reader's one rule for such a `target` is the issued-handle rule below.
 
 **What the v48 reader (`Diagnostic::decode_episode2_v3`) checks beyond v47's:** `level.episode` is present, one byte, 1 or 2 (else `Structure`), the rows above, and a mover sub-tag 17 outcome of 0 to 5 (else `Identity`; v40 to v47 refuse 4 and 5). `level.exit` set by `A_BossDeath` on E2M8 is the exit field every carried-start policy writes, read as before.
 The Cacodemon is a monster of the policy, checked as wire 31's monsters are, with the floater rules (ruling-free choice Y6 in the investigation's section 9):
