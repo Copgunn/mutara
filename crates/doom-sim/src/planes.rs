@@ -382,6 +382,11 @@ impl<'b> PlaneHost<'_, 'b> {
         let mut budget = cells
             .saturating_mul(4)
             .saturating_mul(self.spatial.order.len() as i64 + 1);
+        // A test may lower the budget to reach the refusal (`cut_visit_budget`).
+        #[cfg(test)]
+        {
+            budget -= take_visit_budget_cut();
+        }
         let mut nofit = false;
         for x in bbox.left..=bbox.right {
             for y in bbox.bottom..=bbox.top {
@@ -1038,6 +1043,23 @@ pub(crate) fn injected_fault(site: FaultSite) -> Result<(), SimError> {
         }
         _ => Ok(()),
     })
+}
+
+#[cfg(test)]
+thread_local! {
+    static VISIT_BUDGET_CUT: std::cell::Cell<i64> = const { std::cell::Cell::new(0) };
+}
+/// Lowers the visit budget of the next live `P_ChangeSector` walk on this
+/// thread by `cut`, subtracted after the budget is computed (never outside
+/// `cfg(test)`).
+#[cfg(test)]
+pub(crate) fn cut_visit_budget(cut: i64) {
+    VISIT_BUDGET_CUT.with(|c| c.set(cut));
+}
+/// The armed cut, disarmed: taken by the first live walk after it is armed.
+#[cfg(test)]
+pub(crate) fn take_visit_budget_cut() -> i64 {
+    VISIT_BUDGET_CUT.with(std::cell::Cell::take)
 }
 
 #[cfg(test)]

@@ -884,3 +884,83 @@ fn a_slam_whose_victims_teleport_is_refused_clips_with_the_landings_heights() {
         (Fixed::ZERO, units(64), Fixed::ZERO)
     );
 }
+
+/// The plats room with three floor lamps in sector 0 at (32, 128), (32, 224)
+/// and (240, 128), and sector 10 (floor 16, tag 5) under a plat started before
+/// the tic: a zombieman steps north across line 3, given the monsters' plat
+/// special 88 with tag 5 (p_spec.c:529, 857); sector 1's things are taken off
+/// the map. In the tic the plat lowers sector 10's floor once (p_plats.c:207-216,
+/// p_floor.c:82-91), and `P_ChangeSector` walks its block box (p_map.c:1330-1334).
+/// Returns the simulation before the tic.
+fn plat_beside_three_lamps() -> Simulation {
+    let mut s = level_patched(
+        &[
+            [-144, 250, 90, 3004, 7],
+            [32, 128, 0, 2028, 7],
+            [32, 224, 0, 2028, 7],
+            [240, 128, 0, 2028, 7],
+        ],
+        &[
+            line_special(3, 88),
+            line_tag(3, 5),
+            sector_floor(10, 16),
+            (b"SECTORS\0", 26 * 10 + 24, 5),
+            thing_options(1, 0),
+            thing_options(2, 0),
+        ],
+    );
+    let opener = first_of(&s, T::MT_POSSESSED);
+    s.actors
+        .get_mut(opener)
+        .and_then(|a| a.life.as_mut())
+        .expect("the zombieman")
+        .movedir = 2;
+    let crossed = s
+        .checked_demon_operation(|h| crate::pursuit::move_actor(h, opener))
+        .expect("no refusal");
+    assert!(crossed, "the zombieman crossed line 3");
+    s
+}
+
+/// The live walk's visit budget B and its visits V, worked out here: sector
+/// 10's vertices span x 80..208, y 176..192, so its block box is columns
+/// (80 + 640 - 32) >> 7 = 5 to (208 + 640 + 32) >> 7 = 6 and row
+/// (176 + 272 - 32) >> 7 = 3 to (192 + 272 + 32) >> 7 = 3 (BLOCKMAP origin
+/// (-640, -272), p_setup.c:560-574): two cells. With six linked things (the
+/// player, the zombieman, the barrel and the lamps) B = 4 x 2 x (6 + 1) = 56.
+/// The lamps are in cells (5, 3), (5, 3) and (6, 3) (p_maputl.c:428-429) and
+/// nothing else is in the box, so V = 3.
+fn visit_budget_and_visits(s: &Simulation) -> (i64, i64) {
+    let b = s.world.sector_block_boxes.as_ref().expect("boxes")[10].expect("sector 10's box");
+    assert_eq!((b.top, b.bottom, b.left, b.right), (3, 3, 5, 6));
+    assert_eq!(s.spatial_order().len(), 6);
+    (56, 3)
+}
+
+/// A walk whose budget, cut by B - V, is exactly its visits ends at 0 and the
+/// tic runs: the budget refuses only a visit past it.
+#[test]
+fn a_walk_that_spends_its_whole_visit_budget_runs() {
+    let mut s = plat_beside_three_lamps();
+    let (b, v) = visit_budget_and_visits(&s);
+    crate::planes::cut_visit_budget(b - v);
+    let result = s.advance([TicCommand::default(); 4]);
+    assert_eq!(crate::planes::take_visit_budget_cut(), 0, "the walk ran");
+    assert_eq!(result, Ok(()));
+    assert_eq!(s.sectors[10].floor, units(12));
+}
+
+/// A walk one visit past its budget refuses the tic with `VisitLimit`, the
+/// state of the tic before kept.
+#[test]
+fn a_walk_past_its_visit_budget_refuses_the_tic_with_the_state_kept() {
+    let mut s = plat_beside_three_lamps();
+    let (b, v) = visit_budget_and_visits(&s);
+    let before = s.clone();
+    crate::planes::cut_visit_budget(b - v + 1);
+    let result = s.advance([TicCommand::default(); 4]);
+    assert_eq!(crate::planes::take_visit_budget_cut(), 0, "the walk ran");
+    assert_eq!(result, Err(SimError::Store(StoreError::VisitLimit)));
+    assert_eq!(s.snapshot(), before.snapshot());
+    assert_eq!(s.rng(), before.rng());
+}
