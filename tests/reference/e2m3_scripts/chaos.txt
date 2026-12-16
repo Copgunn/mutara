@@ -1,5 +1,5 @@
 # output: E23CHAOS.lmp
 # E23CHAOS: E2M3, seed 20261218, 2,100 tics of the fixed-seed generator. Tier 1 of the nine maps (docs/TESTING.md, "The nine maps of
-# Episode 2"); tools/local/episode_real.py plays it with header byte 1 (the skill) set to 3.
+# Episode 2"); its .lmp holds 3 in header byte 1 (the skill), set after the generator (which writes 2); the manifest names it.
 map E2M3
 seed 20261218 chaos 2100
