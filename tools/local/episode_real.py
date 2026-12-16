@@ -10,6 +10,8 @@ Runs (--episode N):
       side's GameMode);
   1   the 61 Episode 1 recordings of tests/reference/m4b_real_results.json (tools/local/m5a_real.py's runs and demos):
       policy 32 on Episode 1, the control;
+  and with --episode 2 the IWAD's second demo, played locally from the IWAD copy (never committed) if its header
+      names episode 2;
   --synthetic: the two-level items CHAIN2 (E2M1 to E2M2) and SECRET2 (E2M5's secret exit to E2M9, back to E2M6, on to
       E2M7) of tools/reference/e2_wad.py, generated under --work, no IWAD. Their WADs (an IWAD of ours and the WAD set
       every Episode 2 item loads) are written as ONE file with every lump in load order, so that the runner and the
@@ -18,8 +20,9 @@ Runs (--episode N):
       dump set from that file to be the one pinned in tests/reference/e2_genuine.txt. On these items nothing may end
       early: a Rust refusal (a typed stop) is a failure, Rust's levels must be the genuine engine's, and each item must
       give its pinned captures and levels and reach the end marker (SYNTHETIC).
-Kinds (--kind; header bytes set in a copy of each recording under --work): own (unchanged), skill0, skill1, skill2,
-skill4 (byte 1), respawn (byte 5), fast (byte 6), both (5 and 6); skills above 4 play as 4 (g_game.c:1379-1380).
+Kinds (--kind; header bytes written in a copy of each recording under --work; every kind writes bytes 5 and 6): own
+(the recording's skill, bytes 5 and 6 written 0), skill0, skill1, skill2, skill4 (byte 1 that skill, bytes 5 and 6 0),
+respawn (byte 5 1), fast (byte 6 1), both (5 and 6 1); skills above 4 play as 4 (g_game.c:1379-1380).
 
 Genuine: tools/local/episode_genuine.py (the Episode 2 runner with the slot observer and the later loads' dumps, every
 level projected by the independent DSIM48 encoder, kept digests in --work/g/digests). Rust:
@@ -30,12 +33,14 @@ kind, FreedReadOf(kind)), by the map at the stop, the skill played and the mode,
 Failures: a differing capture or level, a projection refusal, an unclean genuine run, a failed Rust run. Playing past a
 freed read is not built: a run ends there and every capture before it is compared.
 
-Per-run records go to --work/logs/<kind>_<mode>.jsonl (IWAD-derived digests, scratch only); the printed lines and
---summary (markdown tables from the logs: the last record of each run) hold counts only. --load-table runs
+Per-run records go to --work/logs/<kind>_<mode>_e<episode>.jsonl, and those of --synthetic to
+--work/logs/<kind>_synthetic_es.jsonl (IWAD-derived digests, scratch only); the printed lines and --summary (markdown
+tables from the real-map logs, not the synthetic ones: the last record of each run) hold counts only. --load-table runs
 crates/doom-sim/examples/episode_load_probe.rs on each mode's IWAD copy. --check-scripts regenerates every committed
 recording from its script and compares bytes and manifest digests (no IWAD; CI). Before every batch the tool refuses
-to start with less than --min-free-gb free on /mnt/c (WSL: the Windows drive that holds the virtual disk) and prints
-the work folder's size. The replay job cap is 5 (--jobs is clamped to it); --cap-trial lifts it for one measured pass
+to start with less than --min-free-gb free on /mnt/c (WSL: the Windows drive that holds the virtual disk; where there
+is no /mnt/c, as in CI, it says so and checks no floor) and prints the work folder's size. --work must lie outside
+the repository, /mnt and the IWAD folder, and one process at a time holds it (a lock file). The replay job cap is 5 (--jobs is clamped to it); --cap-trial lifts it for one measured pass
 and marks the pass TRIAL; --measure (implied by --cap-trial) samples the process tree every 0.5 s and prints the wall
 time, the peak of the summed Pss (Rss where Pss is unreadable), the largest single VmHWM, the lowest MemAvailable and
 the swap used.
@@ -114,27 +119,34 @@ def runs_of(a, work):
     else:
         out = [dict(name=f"E2M{r['map']}_{r['name']}", map=r['map'], demo=lambda d, r=r: r['lmp'], wads=None, mode=None)
                for r in manifest_runs()]
-        # the IWAD's own Episode 2 recording, extracted under --work and never committed (version 109 played as 110, as
-        # tools/local/m5a_real.py plays DEMO1: the 110 reader reads the same 13-byte header, g_game.c:1589-1606)
-        out.append(dict(name='E2M2_DEMO2', map=2, demo=lambda d: iwad_demo(iwad_of(a, 'retail'), 'DEMO2', 2, 2, d), wads=None,
-                        mode=None))
+        # the IWAD's second demo, read from the IWAD copy and written under --work, never committed: its header gives the
+        # map; it is played when its header names this episode (version 109 played as 110, as tools/local/m5a_real.py
+        # plays DEMO1: the 110 reader reads the same 13-byte header, g_game.c:1589-1606)
+        demo = iwad_demo(iwad_of(a, 'retail'), 'DEMO2')
+        if demo[2] == a.episode:
+            out.append(dict(name=f'E{demo[2]}M{demo[3]}_DEMO2', map=demo[3], wads=None, mode=None,
+                            demo=lambda d: write_demo(d, 'DEMO2', iwad_demo(iwad_of(a, 'retail'), 'DEMO2'))))
     return [r for r in out if (not only or r['name'] in only) and (not maps or r['map'] in maps)]
 
 
-def iwad_demo(iwad, name, episode, map_number, d):
-    """The IWAD's demo lump `name` with its version byte 109 made 110, written under `d`; its header must name the map."""
+def iwad_demo(iwad, name):
+    """The IWAD's demo lump `name` (the last of that name), its version byte 109 made 110."""
     data = Path(iwad).read_bytes()
     count, offset = struct.unpack_from('<ii', data, 4)
-    for k in range(count):
+    for k in reversed(range(count)):
         pos, size, lump = struct.unpack_from('<ii8s', data, offset + 16 * k)
         if lump.rstrip(b'\0') == name.encode():
             demo = bytearray(data[pos:pos + size])
-            if demo[0] != 109 or (demo[2], demo[3]) != (episode, map_number) or demo[-1] != 0x80 or (size - 14) % 4:
-                sys.exit(f'{name}: not a version 109 demo of E{episode}M{map_number}')
+            if size < 14 or demo[0] != 109 or demo[-1] != 0x80 or (size - 14) % 4:
+                sys.exit(f'{name}: not a version 109 demo with an end marker')
             demo[0] = 110
-            out = d / f'{name}.lmp'; out.write_bytes(bytes(demo))
-            return out
+            return bytes(demo)
     sys.exit(f'no {name} lump in the IWAD')
+
+
+def write_demo(d, name, demo):
+    out = d / f'{name}.lmp'; out.write_bytes(demo)
+    return out
 
 
 def iwad_of(a, mode):
@@ -296,11 +308,23 @@ class Sampler(threading.Thread):
 
 
 def guard(a, work):
-    """Refuses to go on below --min-free-gb free on /mnt/c; prints the work folder's size."""
-    if Path('/mnt/c').is_dir():
-        free = shutil.disk_usage('/mnt/c').free / 1e9
-        if free < a.min_free_gb: sys.exit(f'/mnt/c has {free:.1f} GB free, below {a.min_free_gb} GB: stopped')
-        print(f'  disk: /mnt/c {free:.1f} GB free; --work {subprocess.run(["du", "-sh", str(work)], capture_output=True, text=True).stdout.split()[0]}', flush=True)
+    """Refuses to go on below --min-free-gb free on /mnt/c; prints the work folder's size; says so where there is no
+    /mnt/c (not WSL, as in CI) and checks no floor there."""
+    size = subprocess.run(['du', '-sh', str(work)], capture_output=True, text=True).stdout.split()[0]
+    if not Path('/mnt/c').is_dir():
+        print(f'  disk: no /mnt/c here, no free-space floor checked; --work {size}', flush=True); return
+    free = shutil.disk_usage('/mnt/c').free / 1e9
+    if free < a.min_free_gb: sys.exit(f'/mnt/c has {free:.1f} GB free, below {a.min_free_gb} GB: stopped')
+    print(f'  disk: /mnt/c {free:.1f} GB free; --work {size}', flush=True)
+
+
+def work_folder(a):
+    """--work resolved; it must lie outside the repository, /mnt and the IWAD folder."""
+    work = a.work.resolve()
+    for where, root in (('the repository', ROOT), ('/mnt', Path('/mnt')),
+                        ('the IWAD folder', a.iwad_dir.resolve() if a.iwad_dir else None)):
+        if root is not None and (work == root or root in work.parents): sys.exit(f'--work must lie outside {where}')
+    return work
 
 
 def load_table(a):
@@ -326,7 +350,7 @@ def load_table(a):
 
 
 def check_scripts():
-    """Every committed recording regenerated from its script: bytes, digest, tics; every script listed."""
+    """Every committed recording regenerated from its script: bytes, digest, tics; every script and recording listed."""
     runs, bad = manifest_runs(), []
     for r in runs:
         data, tics = SCRIPTS.lump(r['txt'].read_text())
@@ -335,11 +359,15 @@ def check_scripts():
                 or (data[2], data[3]) != (2, r['map']):
             bad.append(r['name'])
     listed = {r['txt'] for r in runs}
-    extra = [p for n in range(1, 10) for p in sorted((ROOT / f'tests/reference/e2m{n}_scripts').glob('*.txt')) if p not in listed]
-    print(f'{len(runs)} Episode 2 recordings: {len(runs) - len(bad)} match their scripts and digests; {len(extra)} scripts unlisted')
+    lmps = {r['lmp'] for r in runs}
+    folders = [ROOT / f'tests/reference/e2m{n}_scripts' for n in range(1, 10)]
+    extra = [p for f in folders for p in sorted(f.glob('*.txt')) if p not in listed]
+    stray = [p for f in folders for p in sorted(f.iterdir()) if p.suffix.lower() == '.lmp' and p not in lmps]
+    print(f'{len(runs)} Episode 2 recordings: {len(runs) - len(bad)} match their scripts and digests; {len(extra)} scripts '
+          f'unlisted; {len(stray)} recordings unlisted')
     for b in bad: print(f'  differs: {b}')
-    for p in extra: print(f'  unlisted: {p.relative_to(ROOT)}')
-    return 1 if bad or extra else 0
+    for p in extra + stray: print(f'  unlisted: {p.relative_to(ROOT)}')
+    return 1 if bad or extra or stray else 0
 
 
 def stop_name(text):
@@ -347,9 +375,10 @@ def stop_name(text):
 
 
 def summary(work):
-    """Markdown tables from the logs: the last record of every (kind, mode, run)."""
+    """Markdown tables from the real-map logs (not --synthetic's *_es.jsonl): the last record of every (kind, mode,
+    run)."""
     last = {}
-    for f in sorted((work / 'logs').glob('*.jsonl')):
+    for f in sorted(f for f in (work / 'logs').glob('*.jsonl') if not f.name.endswith('_es.jsonl')):
         for line in f.read_text().splitlines():
             r = json.loads(line)
             last[(r['episode'], r['kind'], r['mode'], r['name'])] = r
@@ -410,8 +439,7 @@ def main():
     a = ap.parse_args()
     if a.check_scripts: return check_scripts()
     if a.work is None: sys.exit('--work is required')
-    work = a.work.resolve()
-    if work == ROOT or ROOT in work.parents: sys.exit('--work must lie outside the repository')
+    work = work_folder(a)
     if a.summary: return summary(work)
     if not a.synthetic:
         if a.iwad_dir is None or not iwad_of(a, 'retail').is_file():

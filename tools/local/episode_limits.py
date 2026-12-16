@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""The static and dynamic limits of the genuine engine (docs/M7A_REFERENCE_INVESTIGATION.md section 7) counted on the
-recordings of tools/local/episode_real.py, local only (it reads the IWAD from scratch copies; counts only).
+"""The static and dynamic limits of the genuine engine counted on the recordings of tools/local/episode_real.py, local
+only (it reads the IWAD from scratch copies; counts only).
 
 The counters build is e2_build.variant over the strict Episode 2 runner (e2_build.py, read-only): exact-once additions
 to genuine files (REPLACEMENTS) that only READ game state and keep high-water marks, written to the file named by
@@ -19,9 +19,13 @@ Each recording is run whole (its own kind of tools/local/episode_real.py: header
 --no-dump, rendered every tic at screen size 10; the streams are deleted after parsing. The table printed is, per limit
 and mode, the highest value over the recordings with the map where it was reached and the limit, and the event counts.
 
-    episode_limits.py --iwad-dir DIR --work DIR [--kind own,skill4] [--mode both] [--jobs N] [--cc CC]
+As in tools/local/episode_real.py: --work must lie outside the repository, /mnt and the IWAD folder and is held by one
+process at a time (a lock file), and the tool refuses to start with less than --min-free-gb free on /mnt/c (where
+there is no /mnt/c it says so and checks no floor).
+
+    episode_limits.py --iwad-dir DIR --work DIR [--kind own,skill4] [--mode both] [--jobs N] [--cc CC] [--min-free-gb G]
 """
-import argparse, concurrent.futures as cf, json, os, re, subprocess, sys
+import argparse, concurrent.futures as cf, fcntl, json, os, re, shutil, subprocess, sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -212,15 +216,32 @@ def run(job):
     return dict(lmp=lmp.name, mode=mode, clean=clean, per_map={k: v for k, v in per.items() if k >= 0}, hw=hw)
 
 
+def guard(a, work):
+    """Refuses to go on below --min-free-gb free on /mnt/c (tools/local/episode_real.py, `guard`)."""
+    size = subprocess.run(['du', '-sh', str(work)], capture_output=True, text=True).stdout.split()[0]
+    if not Path('/mnt/c').is_dir():
+        print(f'  disk: no /mnt/c here, no free-space floor checked; --work {size}', flush=True); return
+    free = shutil.disk_usage('/mnt/c').free / 1e9
+    if free < a.min_free_gb: sys.exit(f'/mnt/c has {free:.1f} GB free, below {a.min_free_gb} GB: stopped')
+    print(f'  disk: /mnt/c {free:.1f} GB free; --work {size}', flush=True)
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--iwad-dir', type=Path, required=True); ap.add_argument('--work', type=Path, required=True)
     ap.add_argument('--kind', default=','.join(KINDS)); ap.add_argument('--mode', default='both')
     ap.add_argument('--jobs', type=int, default=2); ap.add_argument('--cc', default='cc')
+    ap.add_argument('--min-free-gb', type=float, default=20)
     a = ap.parse_args()
     work = a.work.resolve()
-    if work == ROOT or ROOT in work.parents: sys.exit('--work must lie outside the repository')
+    for where, root in (('the repository', ROOT), ('/mnt', Path('/mnt')), ('the IWAD folder', a.iwad_dir.resolve())):
+        if work == root or root in work.parents: sys.exit(f'--work must lie outside {where}')
     if not (a.iwad_dir / IWAD_NAME['retail']).is_file(): print(f'skip: no IWAD copies under {a.iwad_dir}'); return 0
+    work.mkdir(parents=True, exist_ok=True)
+    lock = (work / 'lock').open('w')
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)      # the build below is rebuilt: one process per --work
+    except BlockingIOError: sys.exit(f'another tool is using {work}')
+    guard(a, work)
     modes = list(IWAD_NAME) if a.mode == 'both' else [a.mode]
     binary = build(work / 'limits_build', a.cc)
     runs = json.loads(MANIFEST.read_text())['runs']
