@@ -244,7 +244,19 @@ sources do not change in the range), in a clone at `b6986581`; line numbers are 
 
 Pass 3 ran in two parts (197 mutants, then the other 243 after a pause; 148 and 169 caught). The 100 pass-1 misses in `diagnostic.rs` (48) and `original_registry.rs` (52) are reader checks and
 type predicates, which a genuine capture cannot fail; they are answered by Rust-only tests or a stated equivalence. After passes 1 and 3: 666 caught, 92 unviable, 223 surviving (123 and the 100).
-**[PLACEHOLDER, to be filled by the orchestrator after the run: the full-library pass over the mutants the new tests did not kill (the owner's ruling of 2026-12-16, option 1: the not-killed mutants only; the 8 visit-budget mutants of §9.3 are now killed, so 71 not 79) and its result; CI's judging set with `doom-game`'s tests (the owner's ruling, option A: the `run-mutants` label on PR #103 after the final push) and what it judges; the final accounting.]**
+**The full-library pass.** By the owner's ruling of 2026-12-16 (option 1) the whole `doom-sim` library's non-ignored tests (1,129) were run against the
+not-killed mutants only: 71, not 79, since the 8 visit-budget mutants of §9.3 are now killed. At `57f1f46c`, cargo-mutants 27.1.0 with nextest, library tests only, two jobs:
+
+| Pass | Tests | Mutants | Caught | Missed | Unviable | Timeout |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| full library | every non-ignored `doom-sim` library test | 71 | 0 | 71 | 0 | 0 |
+
+No test anywhere in the library fails under any of the 71, so the table of §9.3 stands as it is: 32 equivalent, 22 inside test-only fault hooks, 17 unreachable
+(16 of them compiled only outside the test build, which no library test contains, so this pass cannot judge them either way). The later test-only commit `6571bdce`
+changed no code outside tests. Final accounting of the 981: 818 caught (666 by passes 1 and 3, 152 by the new tests), 92 unviable, 71 not killed, 0 surviving without an argument.
+
+**CI's judging set.** By the owner's ruling (option A) the set with `doom-game`'s tests is judged on GitHub, by the `run-mutants` label on PR #103 after the final push;
+its result is in that pull request's Mutants run, not repeated here. No local hand run of that set was made.
 
 ### 9.1 The new tests and the accounting so far
 
