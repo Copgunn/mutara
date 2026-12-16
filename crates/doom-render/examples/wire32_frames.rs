@@ -3,7 +3,9 @@
 //! and each tic is observed and drawn at screen size 10 by [`Display`], over the item's own WADs
 //! (our generated maps and graphics; no IWAD). It writes the 64,000 palette indices of each frame
 //! to `DIR/frame_NNNNN.raw` and a line per tic to `DIR/readout.txt`:
-//! `tic palette face health exit` (`exit` is 1 once the level's exit has been requested).
+//! `tic palette face health exit cyber_health cyber_state` (`exit` is 1 once the level's exit
+//! has been requested; the last two are the health and state name of the Cyberdemon in the
+//! lowest occupied slot, -1 and `-` when there is none).
 //!
 //! No genuine-engine frame stream exists for these items, so the frames are not compared with
 //! the original's: this is a picture of the Rust display, not evidence of equality. The sound

@@ -396,6 +396,10 @@ fn the_slam_takes_a_solid_special_or_shootable_thing_strictly_overlapping() {
     let zero = Fixed::ZERO;
     assert_eq!(victim(0, [zero, zero]), None, "no slammable flag");
     assert_eq!(victim(solid, [zero, zero]), Some(other));
+    use crate::{original_player::MF_SHOOTABLE, world_pickups::MF_SPECIAL};
+    for flag in [MF_SPECIAL, MF_SHOOTABLE] {
+        assert_eq!(victim(flag, [zero, zero]), Some(other), "{flag:#x}");
+    }
     let inside = blockdist - Fixed::from_bits(1);
     assert_eq!(victim(solid, [inside, zero]), Some(other));
     assert_eq!(victim(solid, [blockdist, zero]), None, "x at blockdist");
@@ -448,7 +452,7 @@ fn the_sector_block_boxes_widen_by_maxradius_and_clamp_to_the_blockmap() {
 }
 
 /// `P_TryMove`'s dropoff test refuses a walker only when `tmfloorz -
-/// tmdropoffz` is above 24 units (p_map.c:480-482): a zombieman in sector 0
+/// tmdropoffz` is above 24 units (p_map.c:481-483): a zombieman in sector 0
 /// (floor 0) stepping onto line 1 with sector 1's floor at 24 straddles a
 /// dropoff of exactly 24 and is allowed; at 25 the step itself is too high
 /// (p_map.c:477-478).
@@ -528,18 +532,18 @@ fn an_attacks_read_of_a_freed_target_is_refused_with_its_first_read() {
 
 /// The active player roster starts at `PlayerDemonAcquisitionV1` (profile 5)
 /// and the Demon's melee against the player at `PlayerDemonMeleeV1` (6), the
-/// Episode 2 monster policy keeping both (COMPATIBILITY's policy table): the
-/// player body profile before it (`PlayerBodyLifecycleV1`, 2) has no active
-/// roster, and the acquisition profile has no player melee.
+/// Episode 2 monster policy keeping both (COMPATIBILITY's policy table): of the
+/// 32 profiles, each is off before its own profile and on from it.
 #[test]
 fn the_active_roster_and_player_melee_start_at_their_profiles() {
     use crate::player_roster::PerceptionRoster;
     let mut s = level(&[]);
-    assert!(s.uses_active_player_roster());
-    s.original_player.as_mut().expect("the player").policy = P::PlayerBodyLifecycleV1;
-    assert!(!s.uses_active_player_roster());
-    assert!(!PerceptionRoster::OriginalPlayer(P::PlayerDemonAcquisitionV1).allows_player_melee());
-    assert!(PerceptionRoster::OriginalPlayer(P::PlayerMonstersEpisode2V3).allows_player_melee());
+    for p in crate::wire32_reader_mutation_tests::PROFILES {
+        s.original_player.as_mut().expect("the player").policy = p;
+        assert_eq!(s.uses_active_player_roster(), p.wire_id() >= 5, "{p:?}");
+        let melee = PerceptionRoster::OriginalPlayer(p).allows_player_melee();
+        assert_eq!(melee, p.wire_id() >= 6, "{p:?}");
+    }
 }
 
 /// A missile type the policy does not launch (the Arachnotron's plasma) is
@@ -550,10 +554,12 @@ fn a_missile_type_outside_the_policy_is_refused_at_launch() {
     let mut s = level(&[[64, 0, 0, 3005, 7]]);
     let (caco, player) = (first_of(&s, T::MT_HEAD), first_of(&s, T::MT_PLAYER));
     let plasma = ActorTypeId(T::MT_ARACHPLAZ.ordinal());
+    let before: Vec<_> = s.actor_order().collect();
     assert_eq!(
         s.checked_demon_operation(|h| crate::projectiles::launch_missile(h, caco, player, plasma)),
         Ok(Err(ProjectileError::UnsupportedType.into()))
     );
+    assert_eq!(s.actor_order().collect::<Vec<_>>(), before);
 }
 
 /// A state entry admits the Cacodemon's attack state (`A_HeadAttack`,
@@ -642,7 +648,7 @@ fn sector_floor(sector: usize, floor: i16) -> Patch {
 /// p_floor.c:168-173); `P_ChangeSector`'s clip of the Lost Soul finds the lamp
 /// at its position and slams it (p_map.c:274-287 from 536) with no damage (the
 /// lamp is not shootable, p_inter.c:787-788) and nothing woken, so the clip
-/// takes sector 1's heights (p_map.c:406-407, 538-539). Returns the
+/// takes sector 1's heights (p_map.c:406-407, 539-540). Returns the
 /// simulation after the tic and the Lost Soul.
 fn slammed_at_the_doors_first_step(z: i16, floor: Option<i16>) -> (Simulation, ActorId) {
     let mut patches = vec![line_special(1, 1), thing_options(1, 0), thing_options(2, 0)];
@@ -719,7 +725,7 @@ fn a_slam_in_the_clip_that_leaves_no_room_puts_the_ceiling_back() {
 /// decoration a monster's target), even where a removed target is let through
 /// to its first read. In Episode 2 the source sets a monster's target to the
 /// player (`P_LookForPlayers`, p_enemy.c:553), to `A_Look`'s sound target
-/// (p_enemy.c:614, the player's noise) or to a damage source (p_inter.c:911),
+/// (p_enemy.c:614, the player's noise) or to a damage source (p_inter.c:910),
 /// never to a decoration.
 #[test]
 fn the_map_preflight_refuses_a_live_target_outside_the_roster() {

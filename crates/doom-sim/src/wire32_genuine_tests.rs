@@ -1,6 +1,6 @@
 //! Wire 32 (`PlayerMonstersEpisode2V3`, DSIM48) against the genuine engine on the
-//! 53 items of `tools/reference/wire32_goldens.py`: the 17 items of the M7a
-//! investigation's section 8.1 (the e2 runner's: SKULLPL, SKULLSHT, SKULLWAL,
+//! 53 items of `tools/reference/wire32_goldens.py`: the e2 runner's 17 items of
+//! `docs/M7A_REFERENCE_INVESTIGATION.md` (SKULLPL, SKULLSHT, SKULLWAL,
 //! SKULLPK, SKULLFLR, SKULLCEI, SKULLDIE, SKULLFRE, CACOATK, CACOBITE, CACOFLR,
 //! CYBATK, CYBRANGE, BOSSE2M8, BOSSE2M7, BARONM8 and BOSSDEAD) and the 36 of
 //! `tools/reference/wire32_wad.py` (floating, the Lost Soul's slam, the

@@ -372,16 +372,21 @@ fn the_dsim48_reader_holds_the_sky_events_of_the_missiles_it_admits() {
 // Player, bonus statistics and kill bound
 // ---------------------------------------------------------------------------
 
-/// The player's health is at most 200 and its frags are not negative
-/// (`P_GiveBody`'s `MAXHEALTH` of 200 under the bonuses, p_inter.c:155-173; a
-/// frag count is a sum of 1s, p_inter.c:918-922). Pins
-/// `Diagnostic::validate_player`'s range checks, private to `diagnostic.rs`.
+/// The player's health is at most 200 (the bonuses' cap, p_inter.c:385-386,
+/// 402-403, 412) and its frags are not negative (a frag count only gains 1s,
+/// p_inter.c:690, 703). The frame is past the load capture (where the health
+/// must be the start's) and the body's health is set with the player's, so only
+/// the range refuses 201. Pins `Diagnostic::validate_player`'s range checks,
+/// private to `diagnostic.rs`.
 #[test]
 fn the_dsim48_reader_refuses_a_player_out_of_range() {
-    let f = fields(&level(Some(2), &[], LevelStart::NewGame));
-    assert_eq!(read48(&f), Ok(48));
+    let f = quiet_frame();
     let int = |n: i32| n.to_le_bytes().to_vec();
-    assert!(read48(&with(&f, "original_player.0.health", int(201))).is_err());
+    let mo = u32::from_le_bytes(value(&f, "original_player.0.mo")[1..5].try_into().unwrap());
+    let body = format!("actor.{mo}.health");
+    let health = |n: i32| with(&with(&f, &body, int(n)), "original_player.0.health", int(n));
+    assert_eq!(read48(&health(200)), Ok(48));
+    assert_eq!(read48(&health(201)), Err(DiagnosticError::Identity));
     assert_eq!(
         read48(&with(&f, "original_player.0.frags", int(-1))),
         Err(DiagnosticError::Identity)
@@ -394,6 +399,7 @@ fn the_dsim48_reader_refuses_a_player_out_of_range() {
 #[test]
 fn the_dsim48_reader_refuses_item_counts_out_of_range() {
     let f = fields(&level(Some(2), &[], LevelStart::NewGame));
+    assert_eq!(read48(&f), Ok(48));
     let int = |n: i32| n.to_le_bytes().to_vec();
     assert_eq!(
         read48(&with(&f, "level.total_items", int(-1))),
@@ -600,7 +606,7 @@ fn the_dsim48_reader_refuses_a_charging_zombieman() {
 // ---------------------------------------------------------------------------
 
 /// Every profile, in wire order (the order of `wire_id`).
-const PROFILES: [P; 32] = [
+pub(crate) const PROFILES: [P; 32] = [
     P::DemonNormalV1,
     P::PlayerBodyLifecycleV1,
     P::PlayerBodyKnockbackV1,
@@ -699,11 +705,7 @@ fn each_capability_predicate_holds_from_its_profile_on() {
 fn the_episode_2_monsters_are_admitted_by_the_monster_policy_alone() {
     use OriginalActorType as T;
     let types = [T::MT_HEAD, T::MT_HEADSHOT, T::MT_SKULL, T::MT_CYBORG];
-    for profile in [
-        P::PlayerMonstersEpisode1V7,
-        P::PlayerMonstersEpisode2V1,
-        P::PlayerMonstersEpisode2V2,
-    ] {
+    for profile in PROFILES.into_iter().filter(|p| p.wire_id() < 32) {
         let r = OriginalExecutionRegistry::new(profile).expect("the package");
         for ty in types {
             assert_eq!(
