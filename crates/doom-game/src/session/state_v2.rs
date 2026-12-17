@@ -779,8 +779,8 @@ impl SessionStateV2 {
     /// In a level or the finale: the statics of a fresh process with a fresh `wminfo`, or of a
     /// finished intermission (`NoState` with its count run out, wi_stuff.c:737-747) whose `next`
     /// led to the current map. Version 5 holds a finished intermission's statics to everything
-    /// its last tic can leave (Z21): its `wminfo`, the intermission's rules and `snl_pointeron`,
-    /// set by that tic's `WI_drawNoState` (wi_stuff.c:812-816).
+    /// its last tic can leave: its `wminfo`, the intermission's rules and `snl_pointeron`, set by
+    /// that tic's `WI_drawNoState` (wi_stuff.c:812-816).
     fn check_outside_intermission(&self, layout: Layout) -> Result<(), DsesError> {
         let fresh = self.wi == Intermission::default();
         let finished = self.wi.state == -1 && self.wi.cnt == 0;
@@ -802,15 +802,19 @@ impl SessionStateV2 {
         self.check_statics_v5()
     }
 
-    /// Version 5's rules on the statics beyond the shared ones (Z21): `NoState` is drawn with
+    /// Version 5's rules on the statics beyond the shared ones: `NoState` is drawn with
     /// `snl_pointeron` set (wi_stuff.c:812-816); `WI_initNoState` clears `acceleratestage` after
-    /// the tic's `WI_checkForAccelerate` (730-735, 1518-1533); at `sp_state` 1 every tally tic has
-    /// counted `cnt_pause` down from `WI_initStats`'s 35 (1325, 1425-1431).
+    /// the tic's `WI_checkForAccelerate` (730-735, 1517-1533); at `sp_state` 1 every tally tic has
+    /// counted `cnt_pause` down from `WI_initStats`'s 35 (1325, 1425-1431), and after the tally it
+    /// stays 1 to 35 (1427-1430, 1335-1345); in "you are here" below `cnt` 140 the tic's
+    /// `WI_updateShowNextLoc` set `snl_pointeron` to `(cnt & 31) < 20` (752-768).
     fn check_statics_v5(&self) -> Result<(), DsesError> {
         let wi = &self.wi;
         let ok = (wi.state != -1 || wi.snl_pointeron)
             && !(wi.state == -1 && wi.cnt == 10 && wi.acceleratestage != 0)
-            && (wi.state != 0 || wi.sp_state != 1 || wi.cnt_pause.checked_add(wi.bcnt) == Some(35));
+            && (wi.state != 0 || wi.sp_state != 1 || wi.cnt_pause.checked_add(wi.bcnt) == Some(35))
+            && (wi.state == 0 || (1..=35).contains(&wi.cnt_pause))
+            && (wi.state != 1 || wi.cnt == 140 || wi.snl_pointeron == ((wi.cnt & 31) < 20));
         if ok {
             Ok(())
         } else {
