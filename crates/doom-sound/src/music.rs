@@ -145,3 +145,26 @@ impl MusicLumps {
         music.slot().is_some_and(|i| self.present[i])
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `mus_e1m1 + (gameepisode-1)*9 + gamemap-1` (s_sound.c:235-236) names `D_E2M<map>` in
+    /// episode 2 (sounds.c:49-57) and `D_E1M<map>` in episode 1; another episode or map has no
+    /// level music here.
+    #[test]
+    fn the_level_music_of_episode_2_is_named_d_e2m() {
+        for map in 1..=9u8 {
+            let m = Music::level_in(2, i32::from(map)).expect("a map of 1..=9");
+            assert_eq!(m, Music::EpisodeLevel { episode: 2, map });
+            assert_eq!(m.lump_name(), format!("d_e2m{map}"));
+            let e1 = Music::level_in(1, i32::from(map)).map(Music::lump_name);
+            assert_eq!(e1, Some(format!("d_e1m{map}")));
+        }
+        for episode in [0, 3, 4, 255] {
+            assert_eq!(Music::level_in(episode, 1), None, "{episode}");
+        }
+        assert_eq!(Music::level_in(2, 10), None);
+    }
+}

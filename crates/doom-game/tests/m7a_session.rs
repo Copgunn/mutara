@@ -21,6 +21,8 @@ mod rows;
 
 use doom_game::session::demo::SessionDemo;
 use doom_game::session::finale_melt::{Configuration, FinaleMeltTicKind as Kind};
+use doom_game::session::intermission::{Anim, Intermission, Latches, WbPlayer, WbStart};
+use doom_game::session::sound::SoundWitness;
 use doom_game::session::state::DsesError;
 use doom_game::session::state_v4::SessionStateV4;
 use doom_game::session::state_v5::SessionStateV5;
@@ -34,9 +36,13 @@ use doom_render::{
     SessionDisplayStateV6, SessionError, StateDecodeError, WiFault,
 };
 use doom_sim::{GameParameters, PlayerBodyState, PlayerSlot, Snapshot, StateField, TicCommand};
+use doom_sound::chain::ChainRefusal;
 use doom_sound::chain_pause::{MUSIC_HANDLE, MusicCall};
+use doom_sound::chain_state::ChainStateError;
 use doom_sound::logic::{SoundOrigin, SoundRecord};
+use doom_sound::music::Music;
 use doom_test_evidence::sha256;
+use doom_types::DoomRng;
 use m6a::{Rows, int, list};
 use rows::{Carry, stream_rows_with};
 use std::collections::BTreeMap;
@@ -425,6 +431,7 @@ fn tic_rows(
             ("cnt_time", i64::from(wi.cnt_time)),
             ("cnt_par", i64::from(wi.cnt_par)),
             ("cnt_pause", i64::from(wi.cnt_pause)),
+            ("snl_pointeron", i64::from(wi.snl_pointeron)),
             ("nanims", 9),
         ],
     )?;
@@ -438,6 +445,18 @@ fn tic_rows(
         ));
     }
     Ok(rows + 2)
+}
+
+/// A load's L row (`G_DoLoadLevel`): its episode, map, skill and `levelstarttic`. The random
+/// indices before and after the load are inside the load tic, which the session does not show.
+fn l_row(s: &Session, g: &Rows, tic: i64) -> Result<usize, String> {
+    let got = [
+        ("episode", i64::from(s.data().episode())),
+        ("map", i64::from(s.map())),
+        ("skill", i64::from(s.settings().skill)),
+        ("levelstarttic", s.levelstarttic() as i64),
+    ];
+    check(g.at("L", tic), "L", &got).map(|()| 1)
 }
 
 /// A frame of a frames golden: the F line (or the G row's columns) and the P and Q rows.
@@ -572,6 +591,8 @@ struct Drive {
     e2_rows: usize,
     paused_frames: usize,
     music_calls: usize,
+    l_rows: usize,
+    z_totals: usize,
     refusal: Option<(usize, SessionWitness)>,
     restores: usize,
 }
@@ -868,6 +889,7 @@ fn drive(name: &str, o: &Opts) -> Drive {
         None => d.differ("capture", tic, "no golden capture".into()),
     };
     compare(&mut d, -1, digest(&s.level().snapshot()));
+    d.l_rows += d.judge("session", -1, l_row(&s, &g.session, -1));
     let (mut music, mut e2) = (String::new(), Vec::new());
     e2.extend(e2_rows(&s, -1, false, &mut music));
     let mut run = SoundRun::default();
@@ -900,6 +922,9 @@ fn drive(name: &str, o: &Opts) -> Drive {
         (0..4).for_each(|k| draws[k] += add[k]);
         let n = tic_rows(&s, &g.session, tic, &draws, counts);
         d.session_rows += d.judge("session", tic, n);
+        if load {
+            d.l_rows += d.judge("session", tic, l_row(&s, &g.session, tic));
+        }
         if level {
             compare(&mut d, tic, digest(&s.level().snapshot()));
         }
@@ -972,6 +997,32 @@ fn drive(name: &str, o: &Opts) -> Drive {
             break;
         }
     }
+    // The sound file's Z totals the session counts: the draws by kind and the tics.
+    if d.refusal.is_none() && o.until.is_none() {
+        let text = read(&format!("m7a_session/{}.sound", index_row(name)["rows_as"]));
+        let z: Vec<&str> = (text.lines().find(|l| l.starts_with("Z,")))
+            .expect("a Z row")
+            .split(',')
+            .collect();
+        let total = |k: &str| z.iter().position(|f| *f == k).map(|i| z[i + 1]);
+        let got = [draws[0], draws[1], draws[2], 0, d.tics as i64];
+        for (k, v) in [
+            "snd_draws",
+            "st_draws",
+            "wipe_draws",
+            "other_draws",
+            "updates",
+        ]
+        .into_iter()
+        .zip(got)
+        {
+            if total(k) == Some(v.to_string().as_str()) {
+                d.z_totals += 1;
+            } else {
+                d.differ("sound", -1, format!("Z {k} {v} genuine {:?}", total(k)));
+            }
+        }
+    }
     // The E2 stream in order: equal rows counted, the first differing one by its tic.
     for (k, (a, b)) in e2.iter().zip(&g.e2).enumerate() {
         if a != b {
@@ -1018,6 +1069,8 @@ fn the_episode_session_equals_every_genuine_stream() {
         let g = golden(name, sb);
         assert_eq!(d.captures, seen_captures(name), "{name}: captures");
         assert_eq!(d.e2_rows, g.e2.len(), "{name}: E2 rows");
+        assert_eq!(d.l_rows, g.session.of("L").len(), "{name}: L rows");
+        assert_eq!(d.z_totals, 5, "{name}: Z totals");
         assert_eq!(d.sound_rows, g.sound_rows, "{name}: sound rows");
         let frames = g.frames.as_ref().map_or(0, BTreeMap::len);
         assert_eq!(d.frames, frames, "{name}: frames");
@@ -1173,9 +1226,18 @@ fn the_planted_faults_are_caught_at_the_variants_places() {
             .get(stream)
             .unwrap_or_else(|| panic!("{variant} on {item}: not caught: {d:?}"));
         assert_eq!(*t, tic, "{variant} on {item}: {what}");
-        // A session row: its kind; the E2 stream: an E or MU row as the V row's.
+        // A session row: its kind; the E2 stream: an E or MU row as the V row's; a frame: a level
+        // frame (F) or another (G, or Y for a finale frame in the rendered stream).
+        let frame = if kind == "F" {
+            "level frame"
+        } else {
+            "game state"
+        };
         assert!(
-            stream == "frames" || what.starts_with(kind) || what.contains(&format!(" {kind},")),
+            match stream {
+                "frames" => what.starts_with(frame),
+                _ => what.starts_with(kind) || what.contains(&format!(" {kind},")),
+            },
             "{variant} on {item}: {what}"
         );
         if stream == "e2" {
@@ -1480,4 +1542,212 @@ fn dses_version_5_and_ddsp_version_6_readers() {
     // A planted fault's display is not saved.
     s.plant_fault(PlantedFault::Intermission(WiFault::NoMondoHack));
     assert!(s.save_v5().is_err());
+}
+
+/// The intermission statics of a genuine J row and the `wminfo` of its tic's I row.
+fn genuine_wi(
+    j: &BTreeMap<String, String>,
+    i: &BTreeMap<String, String>,
+) -> (Intermission, WbStart) {
+    let n = |r: &BTreeMap<String, String>, k: &str| i32::try_from(int(r, k)).unwrap();
+    let mut wi = Intermission {
+        state: n(j, "state"),
+        acceleratestage: n(j, "acceleratestage"),
+        cnt: n(j, "cnt"),
+        bcnt: n(j, "bcnt"),
+        firstrefresh: n(j, "firstrefresh"),
+        sp_state: n(j, "sp_state"),
+        cnt_kills: n(j, "cnt_kills"),
+        cnt_items: n(j, "cnt_items"),
+        cnt_secret: n(j, "cnt_secret"),
+        cnt_time: n(j, "cnt_time"),
+        cnt_par: n(j, "cnt_par"),
+        cnt_pause: n(j, "cnt_pause"),
+        snl_pointeron: n(j, "snl_pointeron") != 0,
+        ..Intermission::default()
+    };
+    let anims = list(j, "anim_ctr").into_iter().zip(list(j, "anim_nexttic"));
+    for (a, (ctr, nexttic)) in wi.anims.iter_mut().zip(anims) {
+        *a = Anim {
+            ctr: ctr as i32,
+            nexttic: nexttic as i32,
+        };
+    }
+    let wbs = WbStart {
+        epsd: n(i, "epsd"),
+        didsecret: n(i, "didsecret") != 0,
+        last: n(i, "last"),
+        next: n(i, "next"),
+        maxkills: n(i, "maxkills"),
+        maxitems: n(i, "maxitems"),
+        maxsecret: n(i, "maxsecret"),
+        partime: n(i, "partime"),
+        plyr: WbPlayer {
+            skills: n(i, "skills"),
+            sitems: n(i, "sitems"),
+            ssecret: n(i, "ssecret"),
+            stime: n(i, "stime"),
+        },
+    };
+    (wi, wbs)
+}
+
+/// `DSES` 5's animation rule (`Intermission::reachable`) against the genuine intermissions
+/// (Rust-only safety, from the C): it takes every J row of CHAIN2, SECRET2 and PAUSE2, and each
+/// bound on the `bcnt` of the last `WI_initAnimatedBack` is exact, shown on both sides from genuine
+/// rows: at least 2 in "you are here" and in the last ten tics, which begin 1 to 140 tics after it
+/// (wi_stuff.c:730-769, 1335-1345, 1413-1422, 1470-1498).
+#[test]
+fn the_animation_rule_takes_every_genuine_tic_and_its_bounds_are_exact() {
+    let genuine = |name: &str| {
+        let rows = Rows::parse(&read(&format!("m7a_session/{name}.session")));
+        (rows.of("J").iter())
+            .map(|j| {
+                let tic = int(j, "tic");
+                (tic, genuine_wi(j, rows.at("I", tic).expect("an I row")))
+            })
+            .collect::<BTreeMap<_, _>>()
+    };
+    let ok = |(wi, w): &(Intermission, WbStart)| wi.reachable(w) == Ok(());
+    let mut rows = 0;
+    for name in ["CHAIN2", "SECRET2", "PAUSE2"] {
+        for (tic, x) in genuine(name) {
+            assert!(ok(&x), "{name} tic {tic}: {:?}", x.0.reachable(&x.1));
+            rows += 1;
+        }
+    }
+    // `bcnt` and the reset's `nexttic`s `d` later: the same intermission reset `d` tics later.
+    let shift = |(wi, w): &(Intermission, WbStart), d: i32| {
+        let mut x = *wi;
+        x.bcnt += d;
+        x.anims[..9].iter_mut().for_each(|a| a.nexttic += d);
+        (x, *w)
+    };
+    let (chain, secret) = (genuine("CHAIN2"), genuine("SECRET2"));
+    // "You are here" at its first tic (CHAIN2 77: bcnt 6, reset at 6): a reset at 2, not at 1.
+    let snl = chain[&77];
+    assert_eq!((snl.0.state, snl.0.bcnt, snl.0.cnt), (1, 6, 140));
+    assert!(ok(&shift(&snl, -4)) && !ok(&shift(&snl, -5)));
+    // The last ten tics (CHAIN2 118: bcnt 47, reset at 6): a reset at 2, not at 1.
+    let ns = chain[&118];
+    assert_eq!((ns.0.state, ns.0.bcnt, ns.0.anims[1].nexttic), (-1, 47, 7));
+    assert!(ok(&shift(&ns, -4)) && !ok(&shift(&ns, -5)));
+    // Begun 2 tics after the reset (SECRET2 326: bcnt 121, cnt 10, reset at 119): 1, not 0.
+    let mut x = secret[&326];
+    assert_eq!(
+        (x.0.state, x.0.bcnt, x.0.cnt, x.0.anims[0].nexttic),
+        (-1, 121, 10, 120)
+    );
+    x.0.cnt = 9;
+    assert!(ok(&x));
+    x.0.cnt = 8;
+    assert!(!ok(&x));
+    // 140 tics after it, not 141: CHAIN2's "you are here" run out with no press.
+    let (mut wi, w) = snl;
+    let (mut latches, mut rng) = (Latches::default(), DoomRng::default());
+    while wi.state == 1 {
+        wi.ticker(&w, 0, &mut latches, &mut rng);
+        assert!(ok(&(wi, w)), "bcnt {}", wi.bcnt);
+    }
+    assert_eq!((wi.bcnt, wi.cnt), (146, 10));
+    wi.ticker(&w, 0, &mut latches, &mut rng);
+    assert!(ok(&(wi, w)));
+    wi.cnt = 10;
+    assert!(!ok(&(wi, w)));
+    // SECRET2 119 (the last ten tics begun at bcnt 49, reset at 8) read as reset at 0 or at 49.
+    let as_reset = |ctr: [i32; 9], nexttic: [i32; 9]| {
+        let mut x = secret[&119];
+        for (k, a) in x.0.anims[..9].iter_mut().enumerate() {
+            *a = Anim {
+                ctr: ctr[k],
+                nexttic: nexttic[k],
+            };
+        }
+        x
+    };
+    assert!(ok(&secret[&119]));
+    let at0 = as_reset(
+        [-1, -1, -1, -1, -1, -1, -1, 2, 0],
+        [1, 1, 1, 1, 1, 1, 1, 56, 56],
+    );
+    assert!(!ok(&at0));
+    assert!(!ok(&as_reset([-1; 9], [50; 9])));
+    eprintln!("animation rule: {rows} genuine J rows taken, 4 bounds shown on both sides");
+}
+
+/// A level state of `DSES` 5 with the tenth animation slot written (Rust-only safety): Episode 2's
+/// map has nine animations (`NUMANIMS[1]`, wi_stuff.c:263-268), so SECRET2 in E2M9 (tic 136) with
+/// the tenth slot made `ctr` 2, `nexttic` 12345 is refused by the check, the reader and the restore.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn a_level_state_with_the_tenth_animation_written_is_refused() {
+    let (data, cmds, settings, parameters) = item("SECRET2", 10, &Inputs::default()).unwrap();
+    let mut s = Session::new_episode(data.clone(), settings, parameters, 2).expect("starts");
+    for &c in &cmds[..=136] {
+        s.tic_finale_and_melt(c).expect("a tic");
+        while s.melt_in_progress() {
+            s.melt_step(&mut Frame::new()).expect("a melt step");
+        }
+    }
+    assert_eq!((s.gamestate(), s.map()), (GameState::Level, 9));
+    let state = s.save_v5().expect("saveable");
+    assert!(Session::restore_v5(data.clone(), &state, s.level().clone()).is_ok());
+    let mut x = state;
+    x.base.wi.anims[9] = Anim {
+        ctr: 2,
+        nexttic: 12345,
+    };
+    let refused = |e: &DsesError| matches!(e, DsesError::Inconsistent("the tenth animation"));
+    assert!(x.check().is_err_and(|e| refused(&e)));
+    assert!(SessionStateV5::decode(&x.encode()).is_err_and(|e| refused(&e)));
+    assert!(Session::restore_v5(data, &x, s.level().clone()).is_err_and(|e| refused(&e)));
+}
+
+/// A WAD set without `D_E2M2` (Rust-only safety, from the C): CHAIN2 runs E2M1 and its
+/// intermission, and the load of E2M2 stops where `S_Start`'s lookup stops the genuine engine
+/// (`mus_e1m1 + (gameepisode-1)*9 + gamemap-1`, s_sound.c:235-236, 675; w_wad.c:399-409), naming
+/// `D_E2M2`; a state saved in E2M2 over every lump restores over that set with `D_E2M2` named too.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn a_missing_episode_2_music_lump_is_named_at_its_load_and_at_a_restore() {
+    let missing = Music::EpisodeLevel { episode: 2, map: 2 };
+    assert_eq!(missing.lump_name(), "d_e2m2");
+    let no_e2m2 = || Inputs {
+        rename: &[("D_E2M2", "D_E2MX")],
+        ..Inputs::default()
+    };
+    let rows = Rows::parse(&read("m7a_session/CHAIN2.session"));
+    let load = (rows.of("L").iter())
+        .find(|r| int(r, "map") == 2)
+        .map_or(-1, |r| int(r, "tic"));
+    let d = drive(
+        "CHAIN2",
+        &Opts {
+            inputs: no_e2m2(),
+            ..Opts::default()
+        },
+    );
+    let w = SessionWitness::Sound(SoundWitness::Chain(ChainRefusal::MusicMissing {
+        music: missing,
+        tic: Some(load as u64),
+    }));
+    assert_eq!(
+        (&d.refusal, d.first.is_empty()),
+        (&Some((load as usize, w)), true)
+    );
+    let (full, cmds, settings, parameters) = item("CHAIN2", 10, &Inputs::default()).unwrap();
+    let mut s = Session::new_episode(full, settings, parameters, 2).expect("starts");
+    for &c in &cmds {
+        s.tic_finale_and_melt(c).expect("a tic");
+        while s.melt_in_progress() {
+            s.melt_step(&mut Frame::new()).expect("a melt step");
+        }
+    }
+    assert_eq!((s.gamestate(), s.map()), (GameState::Level, 2));
+    let state = s.save_v5().expect("saveable");
+    let (data, ..) = item("CHAIN2", 10, &no_e2m2()).unwrap();
+    assert!(matches!(
+        Session::restore_v5(data, &state, s.level().clone()),
+        Err(DsesError::SoundRestore(ChainStateError::MusicMissing(m))) if m == missing
+    ));
 }
