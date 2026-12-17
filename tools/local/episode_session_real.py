@@ -108,17 +108,7 @@ def goldens(kind, mode, ri, data, extra=(), tag=''):
             rows((m / f'{name}.{s}').read_text()) for s in ('session', 'sound', 'e2')]:
         sys.exit('the screen size 11 session, sound or E2 rows differ from size 10\'s')
     (m / f'{name}.sb11.frames').write_text(PC.G6.golden_frames(r['frames']))
-    # Frames with flagged columns of undefined reads or excluded whole (N and U rows, F's columns and whole fields)
-    # are compared by decision R4's masked digest on Episode 1 (crates/doom-game/tests/m6a_session.rs); the episode
-    # session's frame reader refuses those rows, so such a run's frames file is withheld and its frames counted.
-    held = {}
-    for sb in (10, 11):
-        p = m / f'{name}.sb{sb}.frames'; text = p.read_text()
-        if re.search(r'^[NU],', text, re.M):
-            rows = [l.split(',') for l in text.splitlines()]
-            held[f'sb{sb}'] = sum(f[0] == 'F' and (f[6] != '0' or f[14] == '1') for f in rows)
-            p.unlink()
-    return out, name, held
+    return out, name
 
 
 def rust(out):
@@ -128,7 +118,7 @@ def rust(out):
     rows = {}
     for line in p.stdout.splitlines():
         line = line[line.find('PLAYCHECK'):]     # one thread: after the harness's "test NAME ... "
-        f = line.split(',', 8 if line.startswith('PLAYCHECK,') else 4)
+        f = line.split(',', 11 if line.startswith('PLAYCHECK,') else 6)
         if f[0] in ('PLAYCHECK', 'PLAYCHECK11'): rows.setdefault(f[0], {})[f[1]] = f[2:]
     return rows, p.stderr[-400:]
 
@@ -139,12 +129,12 @@ def once(kind, mode, ri, extra=()):
     rec = dict(kind=kind, mode=mode, name=CTX['runs'][ri]['name'], map=data[3], skill=min(data[1], 4), episode=data[2])
     try:
         if kind == 'pause':
-            o, name, _ = goldens('own', mode, ri, demo_of('own', mode, ri))
+            o, name = goldens('own', mode, ri, demo_of('own', mode, ri))
             gs = {g['tic']: tuple(g[c] for c in GEN.SESSION_COLUMNS)
                   for g in GEN.S6.rows((o / 'm7a_session' / f'{name}.session').read_text(), 'G')}
             new, rec['inserted'] = EGEN.W29R.with_pauses(bytes(data), gs, ri)
             data = bytearray(new)
-        out, name, rec['frames_withheld'] = goldens(kind, mode, ri, data, extra)
+        out, name = goldens(kind, mode, ri, data, extra)
     except SystemExit as e:
         return dict(rec, fail=f'genuine side: {e}')
     rec['session_tics'] = (len(data) - 14) // 4
@@ -154,12 +144,12 @@ def once(kind, mode, ri, extra=()):
                intermissions=sum(b == 1 != a for a, b in zip([0] + states, states)), victories=int(2 in states))
     rows, err = rust(out)
     p10, p11 = rows.get('PLAYCHECK', {}).get(name), rows.get('PLAYCHECK11', {}).get(name)
-    if p10 is None or (p11 is None) != ('sb11' in rec['frames_withheld']):
-        return dict(rec, fail=f'no PLAYCHECK line from a Rust test (or one for withheld frames): {err}')
-    p11 = p11 or ['-', 0, 'withheld']
+    if p10 is None or p11 is None: return dict(rec, fail=f'no PLAYCHECK line from a Rust test: {err}')
     rec.update(tics=int(p10[0]), session_rows=int(p10[1]), captures=int(p10[2]), frames10=int(p10[3]),
-               sound_rows=int(p10[4]), e2_rows=int(p10[5]), frames11=int(p11[1]), first=p10[6], first11=p11[2])
-    for f in (p10[6], p11[2] if p11[2] != 'withheld' else 'equal'):
+               masked10=int(p10[4]), undefined10=int(p10[5]), sound_rows=int(p10[6]), e2_rows=int(p10[7]),
+               paused=int(p10[8]), frames11=int(p11[1]), masked11=int(p11[2]), undefined11=int(p11[3]), first=p10[9],
+               first11=p11[4])
+    for f in (p10[9], p11[4]):
         m = re.fullmatch(r'refused at (\d+): (.*)', f)
         if m: rec.update(witness=m[2], stop_tic=int(m[1]))
         elif f != 'equal': rec['fail'] = f'differs: {f}'
@@ -197,29 +187,29 @@ def line(r):
         if 'witness' in r else 'equal'
     return (f"{r['kind']} {r['mode']} {r['name']}: {verdict}; tics {r.get('tics', 0)} of {r.get('session_tics', '?')}, "
             f"session rows {r.get('session_rows', 0)}, captures {r.get('captures', 0)}, frames {r.get('frames10', 0)} "
-            f"and {r.get('frames11', 0)}, sound rows {r.get('sound_rows', 0)}, E2 rows {r.get('e2_rows', 0)}; levels "
+            f"and {r.get('frames11', 0)} (masked {r.get('masked10', 0)} and {r.get('masked11', 0)}, not compared by "
+            f"digest {r.get('undefined10', 0)} and {r.get('undefined11', 0)}), paused frames {r.get('paused', 0)}, sound "
+            f"rows {r.get('sound_rows', 0)}, E2 rows {r.get('e2_rows', 0)}; levels "
             f"{r.get('levels', {})}, intermissions {r.get('intermissions', 0)}, victories {r.get('victories', 0)}"
             + (f", {r['inserted']} pause insertions" if 'inserted' in r else '')
-            + (f"; frames withheld (R4) {r['frames_withheld']}" if r.get('frames_withheld') else '')
             + f"; genuine side {r.get('genuine_side')}, {r.get('wall')} s")
 
 
-COUNTS = ('tics', 'session_rows', 'captures', 'frames10', 'frames11', 'sound_rows', 'e2_rows', 'intermissions',
-          'victories')
+COUNTS = ('tics', 'session_rows', 'captures', 'frames10', 'frames11', 'masked10', 'masked11', 'undefined10',
+          'undefined11', 'paused', 'sound_rows', 'e2_rows', 'intermissions', 'victories')
 
 
 def table(recs, title, key):
     print(f'\n| {title} | Runs | ' + ' | '.join(COUNTS)
-          + ' | New/reborn/carried | Frames withheld | Complete | Typed stops | Failures |')
-    print('| --- ' + '| ---: ' * (len(COUNTS) + 6) + '|')
+          + ' | New/reborn/carried | Complete | Typed stops | Failures |')
+    print('| --- ' + '| ---: ' * (len(COUNTS) + 5) + '|')
     for g in sorted({key(r) for r in recs}):
         mine = [r for r in recs if key(r) == g]
         lv = '/'.join(str(sum(r.get('levels', {}).get(k, 0) for r in mine)) for k in ('new', 'reborn', 'carried'))
         stops = sum('witness' in r and 'fail' not in r for r in mine)
-        held = sum(bool(r.get('frames_withheld')) for r in mine)
         fails = sum('fail' in r for r in mine)
         print(f'| {g} | {len(mine)} | ' + ' | '.join(str(sum(r.get(c, 0) for r in mine)) for c in COUNTS)
-              + f' | {lv} | {held} | {len(mine) - stops - fails} | {stops} | {fails} |')
+              + f' | {lv} | {len(mine) - stops - fails} | {stops} | {fails} |')
 
 
 def summary(work):
@@ -253,10 +243,7 @@ def test_binary():
 def selftest(mode, ri):
     """Five faults on run `ri` in `own`, each at tic K: the first difference must be at K."""
     data = demo_of('own', mode, ri)
-    out, name, held = goldens('own', mode, ri, data)
-    if held:
-        print(f'selftest FAIL: the run\'s frames are withheld ({held}): select a first run without flagged columns')
-        return False
+    out, name = goldens('own', mode, ri, data)
     k = min(200, (len(data) - 14) // 8)
     m = f'm7a_session/{name}'
 
@@ -284,7 +271,7 @@ def selftest(mode, ri):
                              ('a changed frame at screen size 10', frame(f'{m}.sb10.frames'), 'PLAYCHECK'),
                              ('a changed frame at screen size 11', frame(f'{m}.sb11.frames'), 'PLAYCHECK11'),
                              ('an extra genuine P_Random draw', None, 'PLAYCHECK')):
-        if edit is None: bad, name2, _ = goldens('own', mode, ri, data, ('--selftest-extra-draw', str(k)), 'd')
+        if edit is None: bad, name2 = goldens('own', mode, ri, data, ('--selftest-extra-draw', str(k)), 'd')
         else:
             bad, name2 = CTX['work'] / 'check' / 'selftest', name
             shutil.rmtree(bad, ignore_errors=True); shutil.copytree(out, bad); edit(bad)

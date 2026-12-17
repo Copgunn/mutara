@@ -121,13 +121,13 @@ def rust(out):
     """{item: PLAYCHECK fields} of the Rust check over `out`, and its exit code."""
     p = subprocess.run([*TEST, 'play_check_recordings_equal_the_genuine_engine', '--nocapture'], cwd=ROOT,
                        capture_output=True, text=True, env={**os.environ, 'M7A_PLAY_CHECK': str(out)})
-    rows = {f[1]: f[2:] for f in (l.split(',', 8) for l in p.stdout.splitlines() if l.startswith('PLAYCHECK,'))}
+    rows = {f[1]: f[2:] for f in (l.split(',', 11) for l in p.stdout.splitlines() if l.startswith('PLAYCHECK,'))}
     if not rows: sys.exit(f'the Rust check printed no PLAYCHECK line: {p.stderr[-600:]}')
     return rows, p.returncode
 
 
 def first_tic(fields):
-    m = re.search(r' at (-?\d+)', fields[6])
+    m = re.search(r' at (-?\d+)', fields[9])
     return int(m[1]) if m else None
 
 
@@ -175,9 +175,9 @@ def main():
     rows, code = rust(out)
     if sorted(rows) != names: print(f'FAIL: PLAYCHECK lines for {sorted(rows)}, recordings {names}')
     for n, f in rows.items():
-        print(f'{n}: {f[0]} tics, session rows {f[1]}, captures {f[2]}, frames {f[3]}, sound rows {f[4]}, E2 rows {f[5]}; '
-              f'first difference: {f[6]}')
-    ok = code == 0 and sorted(rows) == names and all(f[6] == 'equal' for f in rows.values())
+        print(f'{n}: {f[0]} tics, session rows {f[1]}, captures {f[2]}, frames {f[3]} (masked {f[4]}, not compared by '
+              f'digest {f[5]}), sound rows {f[6]}, E2 rows {f[7]}, paused frames {f[8]}; first difference: {f[9]}')
+    ok = code == 0 and sorted(rows) == names and all(f[9] == 'equal' for f in rows.values())
     if a.selftest:
         tics = (recs[0].stat().st_size - 14) // 4
         k = min(20, tics // 2)
