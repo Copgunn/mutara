@@ -899,8 +899,9 @@ becomes supported. The facts, the labels (run, read, inferred) and the decisions
 
 ## The Episode 2 session against the genuine engine
 
-- [m7a_session_wad.py](m7a_session_wad.py) generates the demos and two small IWADs of the session items that
-  [e2_wad.py](e2_wad.py) leaves out (retail runs, a pause, the demo header's clamp). They are not committed; their digests are
+- [m7a_session_wad.py](m7a_session_wad.py) generates the demos and small IWADs of the session items that
+  [e2_wad.py](e2_wad.py) leaves out (retail runs, a pause, the demo header's clamp, a reborn reload and the finale after an
+  intermission). They are not committed; their digests are
   [m7a_session_inputs.txt](../../tests/reference/m7a_session_inputs.txt).
 - [m7a_session_goldens.py](m7a_session_goldens.py) runs those items and e2's session items in the Episode 2 runner (strict,
   overflow and address builds) and writes their session, sound, E2 and frame rows and the `DSIM` 48 digests of every level:

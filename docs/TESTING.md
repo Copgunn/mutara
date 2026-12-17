@@ -3806,7 +3806,7 @@ The genuine side of the Episode 2 session (the session pull request's step 2; it
 ```sh
 # the session items' demos and IWADs, generated in memory and compared with tests/reference/m7a_session_inputs.txt
 python3 tools/reference/m7a_session_wad.py --check
-# 14 items in the strict, overflow and address builds, the rendered runs, every level through the DSIM48 encoder,
+# 16 items in the strict, overflow and address builds, the rendered runs, every level through the DSIM48 encoder,
 # the planted-fault variants and four self-tests (--work is outside the repository)
 python3 tools/reference/m7a_session_goldens.py --work DIR --check --selftest
 ```
@@ -3814,7 +3814,8 @@ python3 tools/reference/m7a_session_goldens.py --work DIR --check --selftest
 - CI: both lines are a step of the "M6a genuine session" job, after the e2 step.
 - The Rust side, `crates/doom-game/tests/m7a_session.rs`, reads generated inputs (never committed) and compares every item's
   session (with the L rows), DSIM48, frame, sound (with the Z totals the session counts), E2 and pause rows at every tic (a finished
-  run must also have every genuine session and E2 row, and an E2 row after the genuine stream's end differs), the planted faults at
+  run must also have every genuine session and E2 row, and an E2 row after the genuine stream's end differs; the port writes an E2
+  row on a change only, as the genuine runner does, so a reborn reload writes none), the planted faults at
   the variants' places, the typed refusals of missing lumps, a planted sky and other episodes, and `DSES` 5's rules on an
   intermission's leftovers. "Restored before every tic" means: saved as `DSES` 5 before every tic and melt step, the session, its
   display (`DDSP` 6) and sound (`DSND` 4) rebuilt from those bytes, the level a clone of the live simulation accepted only when its
@@ -3845,9 +3846,11 @@ M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +1.85.0 test -p doom-
 
 `tools/local/m7a_play_check.py` replays a recording doom-play wrote (`E2M<map>-skill<n>-<retail|registered>-<stamp>.lmp`;
 the file name gives the game mode) in two places: the genuine Episode 2 runner, and the Rust episode session. It compares
-them tic for tic: session rows, DSIM48 level digests (the independent encoder), sound rows, E2 rows and frames at screen
-size 10. It prints the counts and the first difference by tic. Give it the WADs doom-play was given, the IWAD first, as a
-copy in scratch. `--work` must lie outside the repository and `/mnt`; everything it writes stays there.
+them tic for tic: session rows, DSIM48 level digests (the independent encoder), sound rows, E2 rows, frames at screen
+size 10 and the pause stream (the paused frames and music calls). It prints the counts and the first difference by tic.
+Give it the WADs doom-play was given, the IWAD first, as a copy in scratch. `--work` must lie outside the repository and
+`/mnt`, and be empty or a folder the tool made (it holds the marker file `.m7a_play_check`); everything it writes stays
+there.
 
 ```sh
 # a recording of yours
@@ -3858,10 +3861,12 @@ python3 tools/local/m7a_play_check.py --wad IWAD --record 1,2,300,retail --work 
 python3 tools/local/m7a_play_check.py --synthetic --record 1,2,300,registered --work DIR --selftest
 ```
 
-- A recording without its PLAYCHECK line from the Rust side fails the check.
-- `--selftest` proves the check can fail in two ways. First, one command of the recording is changed at tic 20, and the Rust
-  side must first differ at tic 20. Second, the genuine runs are given one more `P_Random` draw before tic 20, and the first
-  difference must again be at tic 20.
+- A recording without its PLAYCHECK line from the Rust side fails the check. A recording of zero tics compares only its
+  load; the verdict is then `ZERO TICS`, not `PASS`.
+- `--selftest` proves the check can fail in two ways, on the first recording only, at tic K = min(20, half its tics) (it
+  needs at least 2 tics). First, one command of the recording is changed at tic K, and the Rust side must first differ
+  at K. Second, the genuine runs are given one more `P_Random` draw before tic K, and the first difference must again be
+  at K.
 - The Rust side is the ignored test `play_check_recordings_equal_the_genuine_engine` with `M7A_PLAY_CHECK=DIR`. The scripted
   recorder is `record_a_scripted_episode_session` with `M7A_RECORD`. Without its variable, each does nothing, so CI's
   `--ignored` run passes over them.
@@ -3887,9 +3892,11 @@ python3 tools/local/episode_session_real.py --work ~/scratch/m7a/real --summary
 
 - The genuine outputs are kept in the work folder under a key of everything that decides them, so each genuine run is made
   once and a pass cut short resumes cheaply. `--no-cache` neither reads nor keeps them; use it for the record's figures.
-- The work folder rules, the lock, the 20 GB floor on `/mnt/c` and the job cap of 5 are `episode_real.py`'s.
-- A run whose genuine frames have flagged columns of undefined reads, or a frame excluded whole, has its frames withheld
-  and counted. Episode 1 compared those by a masked digest (decision R4); the episode session's frame reader does not.
+- The work folder rules, the lock, the 20 GB floor on `/mnt/c` and the job cap of 5 are `episode_real.py`'s. The work
+  folder must also be empty or hold the marker file `.episode_session_real`.
+- Frames are compared as Episode 1's real maps were (decision R4): a frame with flagged columns of undefined reads by its
+  digest with those columns zeroed, the columns equal; a frame the genuine runner excludes whole or refuses, or whose
+  switch parity the port does not know, in every field but its digest. Each run's line and the tables count both.
 - `--selftest` changes one command, adds a genuine `P_Random` draw, changes a frame at each screen size and changes a sound
   row, each at one tic. The first difference must be at that tic.
 
