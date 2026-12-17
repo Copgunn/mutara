@@ -905,8 +905,8 @@ fn e2_rows(s: &Session, tic: i64, e_row: bool, music: &mut String) -> Vec<String
     out
 }
 
-/// Saves `s` as `DSES` 5, decodes it, restores it over `data` and checks the restored session
-/// saves the same bytes.
+/// Saves `s` as `DSES` 5, decodes it, restores it over `data` and a clone of its live level
+/// (checked against the embedded capture) and checks the restored session saves the same bytes.
 fn round_trip(s: &Session, data: &Arc<SessionData>) -> Session {
     let bytes = s.save_v5().expect("saveable").encode();
     let decoded = SessionStateV5::decode(&bytes).expect("decodes");
@@ -1071,11 +1071,39 @@ fn drive(name: &str, o: &Opts) -> Drive {
             }
         }
     }
-    // The E2 stream in order: equal rows counted, the first differing one by its tic.
-    for (k, (a, b)) in e2.iter().zip(&g.e2).enumerate() {
+    // A finished run has every genuine session row (G, C, F, I, J; the L rows are counted apart).
+    let complete = d.refusal.is_none() && o.until.is_none();
+    let total: usize = ["G", "C", "F", "I", "J"]
+        .map(|k| g.session.of(k).len())
+        .iter()
+        .sum();
+    if complete && d.session_rows != total {
+        d.differ(
+            "session",
+            -1,
+            format!("{} rows, genuine {total}", d.session_rows),
+        );
+    }
+    // The E2 stream in order: equal rows counted, the first differing one by its tic; a port row
+    // after the genuine stream's end differs, and a finished run lacking a genuine row too.
+    let rows = if complete {
+        e2.len().max(g.e2.len())
+    } else {
+        e2.len()
+    };
+    for k in 0..rows {
+        let (a, b) = (e2.get(k), g.e2.get(k));
         if a != b {
-            let tic = b.split(',').nth(1).and_then(|t| t.parse().ok()).unwrap();
-            d.differ("e2", tic, format!("row {k}: {a} genuine {b}"));
+            let tic = b
+                .or(a)
+                .and_then(|r| r.split(',').nth(1)?.parse().ok())
+                .unwrap();
+            let none = |r: Option<&String>| r.map_or("<none>".to_owned(), String::clone);
+            d.differ(
+                "e2",
+                tic,
+                format!("row {k}: {} genuine {}", none(a), none(b)),
+            );
             break;
         }
         d.e2_rows += 1;
@@ -1161,7 +1189,10 @@ fn the_episode_session_equals_every_genuine_stream() {
 
 /// CHAIN2, SECRET2, PAUSE2 and the two E2M8 items (through the finale) saved as `DSES` 5,
 /// decoded and restored before every tic and melt step: the restored sessions follow every
-/// genuine stream as the uninterrupted one.
+/// genuine stream as the uninterrupted one. The session, its display (`DDSP` 6) and its sound
+/// (`DSND` 4) are rebuilt from the bytes; the level is a clone of the live simulation, accepted
+/// only when its canonical bytes are the embedded DSIM48 capture (no simulation decoder exists),
+/// as in every earlier session restore test.
 #[test]
 #[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
 fn a_session_restored_before_every_tic_follows_the_genuine_session() {
@@ -1359,7 +1390,7 @@ fn wide_patch() -> Vec<u8> {
 
 /// Where the genuine engine stops, the port refuses, typed (Rust-only safety, from the C):
 /// `SFLR6_1` missing stops the first finale frame (`F_TextWrite`'s `W_CacheLumpName`,
-/// f_finale.c:279; w_wad.c:399-409) and `VICTORY2` missing the first art frame (f_finale.c:723-724),
+/// f_finale.c:274; w_wad.c:399-409) and `VICTORY2` missing the first art frame (f_finale.c:723-724),
 /// each a refused frame that ends the session with the finale's state kept; a retail IWAD without
 /// `SKY3` stops every load (`R_TextureNumForName`, g_game.c:462; r_data.c:718-729), refused when the
 /// data loads, so no sky is ever shown; `D_E2M1` missing stops the first load (S_Start,
@@ -1749,6 +1780,147 @@ fn a_level_state_with_the_tenth_animation_written_is_refused() {
     assert!(x.check().is_err_and(|e| refused(&e)));
     assert!(SessionStateV5::decode(&x.encode()).is_err_and(|e| refused(&e)));
     assert!(Session::restore_v5(data, &x, s.level().clone()).is_err_and(|e| refused(&e)));
+}
+
+/// An item's episode session at screen size 10 after tic `tic` (melts included), and its data.
+fn session_at(name: &str, tic: usize, edit: &Inputs) -> (Arc<SessionData>, Session) {
+    let (data, cmds, settings, parameters) = item(name, 10, edit).expect("session data");
+    let mut s = Session::new_episode(data.clone(), settings, parameters, 2).expect("starts");
+    for &c in &cmds[..=tic] {
+        s.tic_finale_and_melt(c).expect("a tic");
+        while s.melt_in_progress() {
+            s.melt_step(&mut Frame::new()).expect("a melt step");
+        }
+    }
+    (data, s)
+}
+
+/// `DSES` 5's rules on what an intermission leaves (Rust-only safety, from the C; Z21): SECRET2
+/// after tic 136 is in E2M9 after E2M5's intermission, CHAIN2 after tic 73 in the tally at
+/// `sp_state` 1 (`bcnt` 2, `cnt_pause` 33) and after tic 118 at the last ten tics' first. Each
+/// genuine state is accepted; each edit, a value no tic of the C leaves there, is refused by the
+/// check and the reader with the rule named.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn dses_version_5_refuses_intermission_statics_no_tic_leaves() {
+    type Edit = fn(&mut SessionStateV5);
+    let statics = "the intermission's statics";
+    let cases: [(&str, usize, Edit, &str); 11] = [
+        (
+            "SECRET2",
+            136,
+            |x| x.base.wi.anims[0].ctr = 2,
+            "anim nexttic",
+        ),
+        (
+            "SECRET2",
+            136,
+            |x| x.base.wi.anims[0].nexttic = 99999,
+            "anim nexttic",
+        ),
+        ("SECRET2", 136, |x| x.base.wminfo.epsd = 0, "wminfo map"),
+        (
+            "SECRET2",
+            136,
+            |x| x.base.wminfo.partime = 0,
+            "wminfo partime",
+        ),
+        (
+            "SECRET2",
+            136,
+            |x| x.base.wi.bcnt = 0,
+            "firstrefresh or bcnt",
+        ),
+        (
+            "SECRET2",
+            136,
+            |x| x.base.wi.sp_state = 1,
+            "a finished tally",
+        ),
+        ("SECRET2", 136, |x| x.base.wi.snl_pointeron = false, statics),
+        ("CHAIN2", 73, |x| x.base.wi.cnt_pause = 35, statics),
+        ("CHAIN2", 73, |x| x.base.wi.cnt_pause = 34, statics),
+        ("CHAIN2", 118, |x| x.base.wi.acceleratestage = 1, statics),
+        ("CHAIN2", 118, |x| x.base.wi.snl_pointeron = false, statics),
+    ];
+    let mut states: BTreeMap<(&str, usize), SessionStateV5> = BTreeMap::new();
+    for (name, tic, edit, why) in cases {
+        let state = states.entry((name, tic)).or_insert_with(|| {
+            let state = session_at(name, tic, &Inputs::default()).1.save_v5();
+            let state = state.expect("saveable");
+            assert!(state.check().is_ok(), "{name} {tic}");
+            state
+        });
+        let mut x = state.clone();
+        edit(&mut x);
+        let refused = |e: DsesError| matches!(e, DsesError::Inconsistent(w) if w == why);
+        assert!(x.check().is_err_and(refused), "{name} {tic}: {why}");
+        assert!(
+            SessionStateV5::decode(&x.encode()).is_err_and(refused),
+            "{why}"
+        );
+    }
+}
+
+/// The episode session's typed refusals (Rust-only safety): a session over data with a planted
+/// sky (`sky2`) is not saved and no state is restored over that data, as every planted fault; an
+/// episode display refuses `DDSP` 3, 4 and 5 saves; the chain refuses episodes 0, 3 and 4 at a
+/// start and at a restore (`Music::level_in`, s_sound.c:218-238).
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn the_episode_session_refusal_values_are_typed() {
+    use doom_sound::chain::ChainSound;
+    use doom_sound::chain_pause::ChainSoundStateV4;
+    let sky = Inputs {
+        sky: Some(SessionMode::Retail),
+        ..Inputs::default()
+    };
+    let (planted, p) = session_at("CHAIN2S", 100, &sky);
+    assert!(matches!(p.save_v5(), Err(DsesError::NotSaveable)));
+    let (data, s) = session_at("CHAIN2S", 100, &Inputs::default());
+    let state = s.save_v5().expect("saveable");
+    let restore = |d: &Arc<SessionData>| Session::restore_v5(d.clone(), &state, s.level().clone());
+    assert!(matches!(restore(&planted), Err(DsesError::PlantedData)));
+    assert!(restore(&data).is_ok());
+    let (d, v6) = (
+        s.display(),
+        Err(doom_render::SessionStateRefusal::EpisodeSavesVersion6),
+    );
+    assert_eq!(d.session_state_v3_checked().map(drop), v6);
+    assert_eq!(d.session_state_v4_checked().map(drop), v6);
+    assert_eq!(d.session_state_v5_checked().map(drop), v6);
+    let mut dir = doom_render::LumpDirectory::new();
+    for f in files("CHAIN2S", &Inputs::default()).0 {
+        let wad = doom_wad::Wad::parse(&f, doom_wad::Limits::default()).expect("a WAD");
+        dir.add_wad(&wad).expect("lumps");
+    }
+    let caps = doom_sound::lumps::SoundCaps::default();
+    let set = Arc::new(doom_sound::lumps::SoundSet::load(&dir, caps).expect("sounds"));
+    let (music, config) = (data.music(), s.sound().config());
+    let sound = ChainSoundStateV4 {
+        state: state.base.sound.state.clone(),
+        pause: state.v4.sound,
+    };
+    for e in [0u8, 3, 4] {
+        let start = ChainSound::new_pause_episode(set.clone(), music, config, 1, e);
+        assert_eq!(start.err(), Some(ChainRefusal::Episode(e)));
+        let back = ChainSound::restore_v4_episode(set.clone(), music, &sound, s.level(), config, e);
+        assert_eq!(back.err(), Some(ChainStateError::Episode(e)));
+    }
+}
+
+/// `F_StartFinale`'s episodes and Episode 2's text time (Rust-only, from the C): the finale of
+/// episodes 1 and 2 starts, 0, 3 and 4 are refused with their value (f_finale.c:116-137); Episode
+/// 2's stage 1 comes after `strlen(e2text) * TEXTSPEED + TEXTWAIT` = 466 * 3 + 250 tics
+/// (f_finale.c:241).
+#[test]
+fn the_finale_starts_episodes_1_and_2_and_episode_2_waits_1648_tics() {
+    use doom_game::session::finale::{FinaleRefusal, stage_threshold, start_episode};
+    for e in [0, 3, 4] {
+        assert_eq!(start_episode(e), Err(FinaleRefusal::Episode(e)), "{e}");
+    }
+    assert!(start_episode(1).is_ok() && start_episode(2).is_ok());
+    assert_eq!((E2TEXT.len(), stage_threshold(E2TEXT)), (466, 1648));
 }
 
 /// A WAD set without `D_E2M2` (Rust-only safety, from the C): CHAIN2 runs E2M1 and its
