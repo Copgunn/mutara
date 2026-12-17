@@ -43,8 +43,10 @@
 //! app in the session's wire 28 configuration (decision D3 of 2026-11-25: the finale and the melt
 //! over wire 28, skills 0 to 3). [`GameData::load_wire29_session`] runs it in the wire 29
 //! configuration (M6b rulings N1, N4 and N7): skills 0 to 4 with the `-respawn` and `-fast`
-//! parameters, and the Pause key sends the original's pause command ([`App::key`]); doom-play
-//! plays only that one.
+//! parameters, and the Pause key sends the original's pause command ([`App::key`]).
+//! [`GameData::load_episode_session`] runs the same app in the episode session (Episode 2: its
+//! maps, intermission, sky, finale and music, the demo's episode byte and its file name);
+//! doom-play plays those two.
 
 mod audio;
 mod finale_melt;
@@ -516,6 +518,25 @@ impl GameData {
         Self::load_session_with(wads, setting, map, skill, config, parameters)
     }
 
+    /// The episode session ([`crate::session::Session::new_episode`]): `wads` loaded for episode
+    /// `episode` (2 only; [`SessionData::load_episode`]), every session a new game on
+    /// `E<episode>M<map>` at `skill` with `parameters`, as [`Self::load_wire29_session`] runs
+    /// Episode 1 (the same pause, finale, melt, sound and restart), its demo written with the
+    /// episode byte ([`Recorder::new_episode`]) under
+    /// [`crate::session::demo::episode_session_name`].
+    pub fn load_episode_session(
+        wads: &[&[u8]],
+        setting: ModeSetting,
+        episode: u8,
+        map: u8,
+        skill: u8,
+        parameters: GameParameters,
+    ) -> Result<Self, LoadError> {
+        let data = SessionData::load_episode(wads, &[], setting, episode);
+        let config = Configuration::EpisodeSession;
+        Self::with_data(data, map, skill, config, parameters)
+    }
+
     fn load_session_in(
         wads: &[&[u8]],
         setting: ModeSetting,
@@ -535,7 +556,23 @@ impl GameData {
         config: Configuration,
         parameters: GameParameters,
     ) -> Result<Self, LoadError> {
-        let data = Arc::new(SessionData::load(wads, setting).map_err(LoadError::Session)?);
+        Self::with_data(
+            SessionData::load(wads, setting),
+            map,
+            skill,
+            config,
+            parameters,
+        )
+    }
+
+    fn with_data(
+        data: Result<SessionData, crate::session::DataError>,
+        map: u8,
+        skill: u8,
+        config: Configuration,
+        parameters: GameParameters,
+    ) -> Result<Self, LoadError> {
+        let data = Arc::new(data.map_err(LoadError::Session)?);
         let settings = SessionSettings {
             map,
             skill,
@@ -576,7 +613,10 @@ impl GameData {
     /// demo writer in the wire 28 configuration ([`Recorder::new_v3`]), by the earlier one
     /// otherwise.
     fn recorder(&self, cap: usize) -> Recorder {
-        if self.original_pause() {
+        if self.session.is_some() && self.config == Configuration::EpisodeSession {
+            let e = self.episode();
+            Recorder::new_episode(e, self.map, self.skill, self.parameters, cap)
+        } else if self.original_pause() {
             Recorder::new_v4(self.map, self.skill, self.parameters, cap)
         } else if self.session.is_some() && self.config == Configuration::FinaleAndMeltWire28 {
             Recorder::new_v3(self.map, self.skill, cap)
@@ -585,9 +625,15 @@ impl GameData {
         }
     }
 
-    /// Whether the Pause key sends the original's pause command (the wire 29 configuration).
+    /// Whether the Pause key sends the original's pause command (the wire 29 configuration and
+    /// the episode session).
     fn original_pause(&self) -> bool {
-        self.session.is_some() && self.config == Configuration::FinaleAndMeltWire29
+        self.session.is_some() && self.config.pauses()
+    }
+
+    /// `gameepisode` of every session: [`Self::load_episode_session`]'s, otherwise 1.
+    pub fn episode(&self) -> u8 {
+        self.session.as_ref().map_or(1, |d| d.episode())
     }
 
     /// `respawnparm` and `fastparm` of every session ([`Self::load_wire29_session`]).
@@ -879,6 +925,23 @@ fn session_message(w: &SessionWitness) -> String {
         ),
         other => other.to_string(),
     }
+}
+
+/// [`session_message`]'s sentences that name the episode, for a session of episode `e` other
+/// than 1; `None` where the text has no episode in it.
+fn episode_message(w: &SessionWitness, e: u8) -> Option<String> {
+    Some(match w {
+        SessionWitness::Admission { map, error } => format!(
+            "E{e}M{map} is not admitted at this skill yet ({error:?}). The game stops at its load \
+             instead of playing it differently from the original."
+        ),
+        SessionWitness::Map { map, error } => format!("E{e}M{map} could not be loaded: {error:?}"),
+        SessionWitness::Display(doom_render::SessionError::Finale(err)) => format!(
+            "the finale art screen cannot be drawn ({err}). The original stops here too. The art \
+             screen of Episode {e} is VICTORY2 in every mode."
+        ),
+        _ => return None,
+    })
 }
 
 /// How a session ended.
@@ -1199,25 +1262,29 @@ impl App {
             (ModeSource::Probed, SessionMode::Retail) => "the IWAD has a fourth episode",
             (ModeSource::Probed, SessionMode::Registered) => "the IWAD has no fourth episode",
         };
+        let e = self.data.episode();
         let at = match self.session() {
             Some(s) if s.gamestate() == doom_render::GameState::Intermission => {
-                format!("in the intermission after E1M{}", s.map())
+                format!("in the intermission after E{e}M{}", s.map())
             }
             Some(s) if s.gamestate() == doom_render::GameState::Finale => {
-                format!("in the finale (after E1M{})", s.map())
+                format!("in the finale (after E{e}M{})", s.map())
             }
-            Some(s) => format!("in E1M{}", s.map()),
+            Some(s) => format!("in E{e}M{}", s.map()),
             None => "before its first tic".into(),
         };
         let how = match &self.mode {
             Mode::Ended(Ending::Refused { tic, witness }) => {
-                format!("; refused at session tic {tic}: {witness}")
+                format!(
+                    "; refused at session tic {tic}: {}",
+                    self.witness_text(witness)
+                )
             }
             Mode::Ended(Ending::TicCap) => "; at the session length cap".into(),
             _ => String::new(),
         };
         let finale = if self.finale_and_melt() {
-            self.finale_summary(mode.mode)
+            self.finale_summary(mode.mode, e)
         } else {
             String::new()
         };
@@ -1227,13 +1294,24 @@ impl App {
             .filter_map(|(on, name)| on.then_some(*name))
             .collect::<String>();
         Some(format!(
-            "session: game mode {} ({source}), started at E1M{} skill {}{parameters}, ended {at} \
+            "session: game mode {} ({source}), started at E{e}M{} skill {}{parameters}, ended {at} \
              after {} tics{finale}{how}",
             mode.mode.word(),
             self.data.map,
             self.data.skill,
             self.played()
         ))
+    }
+
+    /// The plain text of `w` for this app's sessions: the [`Witness`] text, with Episode 2's map
+    /// names and finale art screen (`VICTORY2` in every mode, f_finale.c:722-725) in the episode
+    /// session.
+    fn witness_text(&self, w: &Witness) -> String {
+        let e = self.data.episode();
+        match w {
+            Witness::Session(s) if e != 1 => episode_message(s, e).unwrap_or_else(|| w.to_string()),
+            _ => w.to_string(),
+        }
     }
 
     /// The run's layout-dependence line ([`layout_dependent_line`]) for the current session and
@@ -1249,6 +1327,13 @@ impl App {
     /// visibly.
     fn claim(&mut self, bytes: &[u8], host: &mut dyn Host) -> Result<(), String> {
         let base = match self.data.session_mode() {
+            Some(m) if self.data.episode() != 1 => crate::session::demo::episode_session_name(
+                self.data.episode(),
+                self.data.map,
+                self.data.skill,
+                m.mode,
+                self.started,
+            ),
             Some(m) => crate::session::demo::session_mode_name(
                 self.data.map,
                 self.data.skill,
@@ -1736,7 +1821,10 @@ impl App {
                 };
                 lines.push((head.into(), if not_yet { YELLOW } else { RED }));
                 lines.push((format!("SESSION TIC {tic}:"), WHITE));
-                for l in screens::wrap(&witness.to_string()).into_iter().take(9) {
+                for l in screens::wrap(&self.witness_text(witness))
+                    .into_iter()
+                    .take(9)
+                {
                     lines.push((l, WHITE));
                 }
             }
@@ -1756,7 +1844,8 @@ impl App {
         };
         lines.push((
             format!(
-                "E1M{map} SKILL {}  {} TICS{mode}",
+                "E{}M{map} SKILL {}  {} TICS{mode}",
+                self.data.episode(),
                 self.data.skill,
                 self.played()
             ),

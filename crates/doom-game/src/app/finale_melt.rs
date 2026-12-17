@@ -429,13 +429,15 @@ impl App {
 
     /// The finale's part of the exit line (rulings U4, U5): where the finale began and whether
     /// its art screen was reached or refused.
-    pub(super) fn finale_summary(&self, mode: SessionMode) -> String {
+    pub(super) fn finale_summary(&self, mode: SessionMode, episode: u8) -> String {
         let Some(began) = self.melt.finale_began else {
             return String::new();
         };
-        let art = match mode {
-            SessionMode::Retail => "CREDIT",
-            SessionMode::Registered => "HELP2",
+        // f_finale.c:714-725: Episode 1's art by mode, Episode 2's VICTORY2 in every mode
+        let art = match (episode, mode) {
+            (2, _) => "VICTORY2",
+            (_, SessionMode::Retail) => "CREDIT",
+            (_, SessionMode::Registered) => "HELP2",
         };
         let then = match (self.melt.art_began, self.melt.art_refused) {
             (Some(t), _) => format!("its art screen ({art}) began at session tic {t}"),
