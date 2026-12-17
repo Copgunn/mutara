@@ -751,7 +751,7 @@ impl SessionStateV2 {
             )?;
         }
         match self.gamestate {
-            GameState::Intermission => self.check_intermission(layout.episode()),
+            GameState::Intermission => self.check_intermission(layout),
             GameState::Finale => {
                 rule(self.map == 8, "the finale follows map 8")?;
                 rule(self.gameaction == 0, "gameaction in the finale")?;
@@ -770,16 +770,18 @@ impl SessionStateV2 {
                     _ => false,
                 };
                 rule(ok, "finalecount and the finale's tics")?;
-                self.check_outside_intermission()
+                self.check_outside_intermission(layout)
             }
-            GameState::Level => self.check_outside_intermission(),
+            GameState::Level => self.check_outside_intermission(layout),
         }
     }
 
     /// In a level or the finale: the statics of a fresh process with a fresh `wminfo`, or of a
     /// finished intermission (`NoState` with its count run out, wi_stuff.c:737-747) whose `next`
-    /// led to the current map.
-    fn check_outside_intermission(&self) -> Result<(), DsesError> {
+    /// led to the current map. Version 5 holds a finished intermission's statics to everything
+    /// its last tic can leave (Z21): its `wminfo`, the intermission's rules and `snl_pointeron`,
+    /// set by that tic's `WI_drawNoState` (wi_stuff.c:812-816).
+    fn check_outside_intermission(&self, layout: Layout) -> Result<(), DsesError> {
         let fresh = self.wi == Intermission::default();
         let finished = self.wi.state == -1 && self.wi.cnt == 0;
         let ok = if fresh {
@@ -787,17 +789,68 @@ impl SessionStateV2 {
         } else {
             finished && self.wminfo.next.checked_add(1) == Some(i32::from(self.map))
         };
+        if !ok {
+            return Err(DsesError::Inconsistent("the last intermission's statics"));
+        }
+        if fresh || !matches!(layout, Layout::V5 { .. }) {
+            return Ok(());
+        }
+        self.check_wminfo(layout.episode(), None)?;
+        self.wi
+            .reachable(&self.wminfo)
+            .map_err(DsesError::Inconsistent)?;
+        self.check_statics_v5()
+    }
+
+    /// Version 5's rules on the statics beyond the shared ones (Z21): `NoState` is drawn with
+    /// `snl_pointeron` set (wi_stuff.c:812-816); `WI_initNoState` clears `acceleratestage` after
+    /// the tic's `WI_checkForAccelerate` (730-735, 1518-1533); at `sp_state` 1 every tally tic has
+    /// counted `cnt_pause` down from `WI_initStats`'s 35 (1325, 1425-1431).
+    fn check_statics_v5(&self) -> Result<(), DsesError> {
+        let wi = &self.wi;
+        let ok = (wi.state != -1 || wi.snl_pointeron)
+            && !(wi.state == -1 && wi.cnt == 10 && wi.acceleratestage != 0)
+            && (wi.state != 0 || wi.sp_state != 1 || wi.cnt_pause.checked_add(wi.bcnt) == Some(35));
         if ok {
             Ok(())
         } else {
-            Err(DsesError::Inconsistent("the last intermission's statics"))
+            Err(DsesError::Inconsistent("the intermission's statics"))
         }
     }
 
-    /// Version 1's intermission rules (`SessionState::check`), for a session of episode
-    /// `episode`: `wminfo.epsd`, `next` and `partime` are the episode's (g_game.c:1065,
-    /// 1084-1119).
-    fn check_intermission(&self, episode: u8) -> Result<(), DsesError> {
+    /// Version 1's intermission rules (`SessionState::check`), for a session of the layout's
+    /// episode: `wminfo.epsd`, `next` and `partime` are the episode's (g_game.c:1065,
+    /// 1084-1119); version 5 adds [`Self::check_statics_v5`].
+    fn check_intermission(&self, layout: Layout) -> Result<(), DsesError> {
+        let rule = |ok: bool, name| {
+            if ok {
+                Ok(())
+            } else {
+                Err(DsesError::Inconsistent(name))
+            }
+        };
+        let m = &self.wminfo;
+        self.check_wminfo(layout.episode(), Some((self.map, self.secretexit)))?;
+        self.wi.reachable(m).map_err(DsesError::Inconsistent)?;
+        rule(
+            u64::try_from(self.wi.bcnt).ok()
+                == self.gametic.checked_sub(self.sound.state.level_end),
+            "bcnt and the intermission's tics",
+        )?;
+        rule(
+            (self.gameaction == 8) == (self.wi.state == -1 && self.wi.cnt == 0),
+            "gameaction 8 and the intermission's end",
+        )?;
+        if matches!(layout, Layout::V5 { .. }) {
+            self.check_statics_v5()?;
+        }
+        Ok(())
+    }
+
+    /// `wminfo` as `G_DoCompleted` writes it for episode `episode` (g_game.c:1039-1042,
+    /// 1064-1131) and `WI_initVariables` leaves it (wi_stuff.c:1824-1831): of the map `at` with
+    /// its `secretexit`, or after either exit of `last` (in a later level or the finale).
+    fn check_wminfo(&self, episode: u8, at: Option<(u8, bool)>) -> Result<(), DsesError> {
         let rule = |ok: bool, name| {
             if ok {
                 Ok(())
@@ -813,12 +866,18 @@ impl SessionStateV2 {
             .and_then(|v| u8::try_from(v).ok())
             .unwrap_or(0);
         rule(
-            m.epsd == i32::from(episode.number()) - 1 && last == self.map,
+            m.epsd == i32::from(episode.number()) - 1 && at.is_none_or(|(map, _)| last == map),
             "wminfo map",
         )?;
         rule((1..=9).contains(&last) && last != 8, "wminfo last")?;
+        let exits = match at {
+            Some((_, secretexit)) => vec![secretexit],
+            None => vec![false, true],
+        };
         rule(
-            m.next == episode.next_map(last, self.secretexit),
+            exits
+                .into_iter()
+                .any(|s| m.next == episode.next_map(last, s)),
             "wminfo next",
         )?;
         rule(
@@ -835,17 +894,7 @@ impl SessionStateV2 {
                 .all(|v| *v >= 0),
             "wminfo counts",
         )?;
-        rule(self.map != 9 || m.didsecret, "didsecret after map 9")?;
-        self.wi.reachable(m).map_err(DsesError::Inconsistent)?;
-        rule(
-            u64::try_from(self.wi.bcnt).ok()
-                == self.gametic.checked_sub(self.sound.state.level_end),
-            "bcnt and the intermission's tics",
-        )?;
-        rule(
-            (self.gameaction == 8) == (self.wi.state == -1 && self.wi.cnt == 0),
-            "gameaction 8 and the intermission's end",
-        )
+        rule(last != 9 || m.didsecret, "didsecret after map 9")
     }
 }
 
