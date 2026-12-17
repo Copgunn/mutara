@@ -417,12 +417,12 @@ the three skull keys, berserk and invulnerability with the colour map in play, t
 22 refusing at the read of the never-written `low` (J14), compared with the genuine engine on synthetic items in both game modes
 ([support](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md); the choices it took without a ruling, L1 to L15 in the note,
 were signed as written by the owner on 2026-12-03).
-**Wire 32**, the monsters, is built on the draft [PR #103](https://github.com/Copgunn/mutara/pull/103) and is not merged: the Cacodemon and floating, the Lost Soul, the Cyberdemon, `A_BossDeath` by episode with the E2M8 exit,
+**Wire 32**, the monsters, is built and merged ([PR #103](https://github.com/Copgunn/mutara/pull/103), 2026-12-17): the Cacodemon and floating, the Lost Soul, the Cyberdemon, `A_BossDeath` by episode with the E2M8 exit,
 the episode number as a constructor input and a monster's line clears outside its own turn, compared with the genuine engine on 53 synthetic items in both game modes, and the nine real maps played from recordings and
-compared at the simulation level, every capture equal and no typed stop in the cold run at the final code ([support](COMPATIBILITY.md#wire-32-the-episode-2-monsters), [evidence](validation/WIRE32.md); the choices it took without a ruling, Y1 to Y37 in the note, await the owner's sign-off except Y22 and Y26, which he took). The pull request is a draft awaiting the owner's review.
+compared at the simulation level, every capture equal and no typed stop in the cold run at the final code ([support](COMPATIBILITY.md#wire-32-the-episode-2-monsters), [evidence](validation/WIRE32.md); the choices it took without a ruling, Y1 to Y37 in the note, await the owner's sign-off except Y22 and Y26, which he took). The pull request is merged.
 The load rules that are stricter than the original are [listed below](#load-rules-stricter-than-the-original). **The Episode 2 session** (the fifth pull request) is built on the draft [PR #104](https://github.com/Copgunn/mutara/pull/104) and is not merged: `doom-play --episode 2` plays E2M1 to E2M9 in registered and retail mode, with the chain, the secret exit to E2M9 and the return to E2M6, Episode 2's intermission, sky by mode, E2M8's exit into the finale and the demo with its episode byte, compared with the genuine engine tic for tic on synthetic items, with real-map runs described in the record ([support](COMPATIBILITY.md#the-episode-2-session-m7a), [evidence](validation/M7A_SESSION.md); the choices it took without a ruling, Z1 to Z23 in the note, await the owner's sign-off). It awaits the owner's hand test of the Windows build and his review.
 **Tier 2 walks (decision Y35), moved to the owner's recordings (Z9).** One bounded search on E2M1 reached no exit, so no scripted route to any exit, the secret exit or E2M8's is committed, and no real-map run has reached an intermission or a finale. The goals stay those of [the wire 32 record](validation/WIRE32.md#14-what-was-not-run-and-the-tier-2-walks) (a walk to each exit, the secret route E2M5 to E2M9 and back to E2M6, the Cyberdemon's kill on E2M8); the owner's hand-played recordings are to be replayed against the genuine engine in a later session with `tools/local/m7a_play_check.py`.
-**To close M7a:** the owner's hand test and review of the session pull request, the replay of his recordings, and his sign-off of Y1 to Y37, Z1 to Z23 and D50. Music playback is a later milestone; the session carries the music names as data only.
+**To close M7a:** the owner's hand test and review of the session pull request, the replay of his recordings, and his sign-off of Y1 to Y37 (except Y22 and Y26, which he took), Z1 to Z23 and D50. Music playback is a later milestone; the session carries the music names as data only.
 
 Before it: M6a (Episode 1 as one session, with the finale, the easy skills and E1M7 on skill 3, wires 26 to 28) and M6b
 (Nightmare, `-fast`, `-respawn` and the original's pause, wire 29) are merged; both are described under
@@ -842,7 +842,7 @@ The entries marked merged below are done; they keep their place here because thi
   reads and the owner's rulings of 2026-12-02 ([rule](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md)). Not done, by design: the
   BFG and the super shotgun, the monsters (wire 32), the episode number and the session (pull request 5); a strength past `INT_MAX` and a damage request above 1,000 are
   refuse-the-tic stops; the owner signed the choices L1 to L15 as written on 2026-12-03.
-  **Wire 32** (`PlayerMonstersEpisode2V3`, `DSIM` 48; draft [PR #103](https://github.com/Copgunn/mutara/pull/103), not merged): floating, the Cacodemon, the Lost Soul's charge, slam and removal, the Cyberdemon with its radius of 40, `A_BossDeath`
+  **Wire 32** (`PlayerMonstersEpisode2V3`, `DSIM` 48; merged [PR #103](https://github.com/Copgunn/mutara/pull/103), 2026-12-17): floating, the Cacodemon, the Lost Soul's charge, slam and removal, the Cyberdemon with its radius of 40, `A_BossDeath`
   by episode with the E2M8 exit, the episode number as a constructor input, a monster's line clears outside its own turn and a berserk pack at full health. Built and compared with the genuine engine on 53 synthetic items, with planted faults, a
   real-map harness over the nine maps in both modes and the Episode 1 control ([rule](COMPATIBILITY.md#wire-32-the-episode-2-monsters), [evidence](validation/WIRE32.md)). Not done, by design: a read of a freed mobj (a removed Lost Soul, a respawned corpse) is a
   refuse-the-tic stop, not the original's behaviour (decision D50 for a later milestone); no Episode 2 map is played by a person or by the session, and no recording reached an exit (0 exits in the cold run at the final code; the record has the counts); Episode 2's
@@ -941,8 +941,8 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | `-devparm`: the development banner, F1 screenshots, the tic dots | `d_main.c:811`, `m_menu.c:1511`, `i_video.c:361` | not started |
 | `-deathmatch`, `-altdeath` | `d_main.c:812-815` | not started |
 | `-skill` | `d_main.c:967` | partly done (M5b): `doom-play --skill` picks medium or hard; the option itself not started |
-| `-episode` | `d_main.c:974` | not started |
-| `-warp` | `d_main.c:997` | partly done (M5b): `doom-play --map` starts E1M1-E1M9 directly; the option itself not started |
+| `-episode` | `d_main.c:974` | partly done (M7a session): `doom-play --episode 1` or `2`; the option itself not started |
+| `-warp` | `d_main.c:997` | partly done (M5b): `doom-play --map` starts E1M1-E1M9 and E2M1-E2M9 directly; the option itself not started |
 | `-turbo` | `d_main.c:885` | not started (the turbo message is done; see [single-player](#playing-a-single-player-game)) |
 | `-file` | `d_main.c:938` | not started |
 | `-playdemo` | `d_main.c:948`, `d_main.c:1135` | partly done (M4b): see [demos](#demos); the option itself not started |

@@ -4163,7 +4163,7 @@ line clears only from its own turn in the thinker list, so two cases differ from
 
 ## Wire 32: the Episode 2 monsters
 
-**Status: implemented on [PR #103](https://github.com/Copgunn/mutara/pull/103) (draft, 2026-12-15, not merged; the owner has taken Y22 and Y26 and has not yet signed the other choices of Y1 to Y37).**
+**Status: implemented and merged ([PR #103](https://github.com/Copgunn/mutara/pull/103), 2026-12-17); the owner has taken Y22 and Y26 and has not yet signed the other choices of Y1 to Y37.**
 `PlayerMonstersEpisode2V3` (32, `DSIM` 48, constructor `original_player_episode2_v3_level_at`, which takes the episode, reader `Diagnostic::decode_episode2_v3`) is wire 31
 in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are unchanged. It carries the owner's rulings K1 to K12 and the later ones in the
 [note](M7A_REFERENCE_INVESTIGATION.md#rulings); the choices taken without a ruling are Y1 to Y37 in the
@@ -4191,7 +4191,7 @@ in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are u
 
 ## The Episode 2 session (M7a)
 
-**Status: built on the draft [PR #104](https://github.com/Copgunn/mutara/pull/104) (2026-12-17), not merged; the owner's hand test of the Windows build has not been done, and he has not signed the choices Z1 to Z23 (or Y1 to Y37).**
+**Status: built on the draft [PR #104](https://github.com/Copgunn/mutara/pull/104) (2026-12-17), not merged; the owner's hand test of the Windows build has not been done, and he has not signed the choices Z1 to Z23 (or Y1 to Y37, except Y22 and Y26, which he took).**
 `doom-play --episode 2` plays Episode 2 as one session, in registered and in retail mode: a new session configuration
 (`Configuration::EpisodeSession`) on wire 32's levels (`DSIM` 48) with new session formats `DSES` 5 and `DDSP` 6 and the demo reader and writer
 with the episode byte; `DSND` 4 is unchanged. It is not a new wire, so there is no new row in the [policy table](#policies) (wire 32's row
@@ -4220,7 +4220,7 @@ In retail the launch line says what the original shows there: the Episode 1 sky,
 | `--map E1M<N> --episode 2`, or a repeated `--map` or `--episode` | the first `-warp` or `-episode` is read (m_argv.c:45-49); the last of two different ones wins | `Disagrees`, `Repeated`, before anything loads | Z6, Z23 |
 | A shareware IWAD, or one without Episode 2's lumps, given `--episode 2` | shareware plays Episode 1 (the clamp); otherwise `I_Error` at the first missing lump | refused at launch, the first missing lump named; there is no shareware probe | Z8 |
 | A demo whose clamped episode is not 2 (header episode byte 0 plays E1M1) | plays it | `EpisodeDemoError::Episode(1)` before tic 0 | Z7, Z10 |
-| Registered Episode 2 without `SKY1` | never looks `SKY1` up (g_game.c:1471) | refused: the resource loader has always required it | first independent read, finding 10 |
+| Registered Episode 2 without `SKY1` | never looks `SKY1` up (g_game.c:1471) | refused: the resource loader has always required it | g_game.c:1471 (the original asks for `SKY2` only) |
 | Retail without `SKY3` | `I_Error` at the first load's lookup (g_game.c:462) | refused when the data loads, before the first frame: the same stop, earlier | Z15 |
 | A "you are here" splat that fits at no node | `WI_drawOnLnode` reads past its one-patch variable (Q-wi_stuff-469) | `IntermissionRefusal::SplatDoesNotFit`, shown with a synthetic 320-wide `WISPLAT` only; the real IWAD's was not examined | none |
 | Episode 1's stale temporary files at start-up | n/a (port-only) | not removed: `is_session_name` lacks the mode token that recordings carry (existing, unchanged) | Z20 |
