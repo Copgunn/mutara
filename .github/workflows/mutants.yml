@@ -65,9 +65,9 @@ jobs:
     # The 159 missed mutants in the logs averaged 204 s of build and 354 s of test, the slowest
     # 829 s in all. With 120 shards a shard holds 8 or 9 of the 983. With 4 minutes for setup
     # and the baseline that is about 9 x 2.75 + 4 = 29 minutes at the measured rate, 41 minutes
-    # on a runner half as fast again (9 x 4.1 + 4), and 46 minutes if all nine were missed
-    # (9 x 558 s over two jobs, + 4). Raise the count as the diff grows; GitHub allows at most
-    # 256 jobs in a matrix.
+    # on a runner that takes half as long again (9 x 4.1 + 4), and 50 minutes if all nine
+    # were missed (five rounds of two jobs at 558 s, + 4). Raise the count as the diff grows;
+    # GitHub allows at most 256 jobs in a matrix.
     #
     # The job also lists every mutant of the diff (the summary counts what was not judged
     # against this list) and runs the scripts' self-test.

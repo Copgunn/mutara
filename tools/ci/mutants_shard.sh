@@ -168,8 +168,8 @@ mode_run() {
     while kill -0 "$pid" 2>/dev/null; do
       if [ "$SECONDS" -ge "$deadline" ]; then
         stopped=1
-        # cargo-mutants is a child of the session's leader, cargo; where no process has
-        # that name the leader itself is asked.
+        # Once rustup and cargo have exec'd, the session's leader is cargo-mutants itself;
+        # where no process has that name the leader is asked whatever it is.
         pkill -TERM -s "$(cat "$work/$group.sid")" -x cargo-mutants 2>/dev/null || kill -TERM "$pid" 2>/dev/null
         for ((i = 0; i < ${MUTANTS_GRACE_SECONDS:-30}; i++)); do
           kill -0 "$pid" 2>/dev/null || break
@@ -186,7 +186,11 @@ mode_run() {
     collect "$results" "$work"
     sweep "$group"
     # cargo-mutants: 0 all caught, 2 mutants missed, 3 timeouts; anything else is an error.
-    if [ "$stopped" -ne 0 ]; then rc=cut-off; fi
+    # A run that was asked to stop leaves with 1; one that ended by itself in that same
+    # moment, with 0, 2 or 3, did finish.
+    if [ "$stopped" -ne 0 ]; then
+      case "$rc" in 0 | 2 | 3) ;; *) rc=cut-off ;; esac
+    fi
     case "$rc" in
       0) echo "$group 0" >> "$results/groups.txt" ;;
       2)
