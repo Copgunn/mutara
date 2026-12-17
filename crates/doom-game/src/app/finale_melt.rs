@@ -433,11 +433,16 @@ impl App {
         let Some(began) = self.melt.finale_began else {
             return String::new();
         };
-        // f_finale.c:714-725: Episode 1's art by mode, Episode 2's VICTORY2 in every mode
+        // f_finale.c:712-733: Episode 1's art by mode, Episode 2's VICTORY2 in every mode,
+        // Episode 3's bunny scroll, Episode 4's ENDPIC (no session plays those two), and for any
+        // other episode nothing (the switch has no default)
         let art = match (episode, mode) {
+            (1, SessionMode::Retail) => "CREDIT",
+            (1, SessionMode::Registered) => "HELP2",
             (2, _) => "VICTORY2",
-            (_, SessionMode::Retail) => "CREDIT",
-            (_, SessionMode::Registered) => "HELP2",
+            (3, _) => "PFUB2 and PFUB1",
+            (4, _) => "ENDPIC",
+            _ => "none",
         };
         let then = match (self.melt.art_began, self.melt.art_refused) {
             (Some(t), _) => format!("its art screen ({art}) began at session tic {t}"),

@@ -1,6 +1,6 @@
 //! The version-110 demo of any episode (Rust-only, from the C): `parse_demo_episode` returns the
-//! header's raw skill, episode and map bytes as `G_DoPlayDemo` reads them (g_game.c:1590-1601),
-//! `DemoHeaderEpisode::start` applies `G_InitNew`'s clamps by game mode (g_game.c:1379-1411), and
+//! header's raw skill, episode and map bytes as `G_DoPlayDemo` reads them (g_game.c:1596-1601),
+//! `DemoHeaderEpisode::start` applies `G_InitNew`'s clamps by game mode (g_game.c:1379-1412), and
 //! `write_demo_episode` writes the episode byte as `G_BeginRecording` does (g_game.c:1555-1566),
 //! equal to `write_demo_episode1_v4` for episode 1.
 

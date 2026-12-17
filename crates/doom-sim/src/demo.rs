@@ -434,15 +434,15 @@ pub const DEMO_EPISODE_INDEX: usize = 2;
 pub const DEMO_EPISODES: RangeInclusive<u8> = 1..=4;
 
 /// The varying part of a version-110 demo header of any episode, as `G_DoPlayDemo` reads it
-/// (g_game.c:1590-1601): the raw skill, episode and map bytes and the two parameter bytes; every
+/// (g_game.c:1596-1601): the raw skill, episode and map bytes and the two parameter bytes; every
 /// other byte equals [`DEMO_HEADER`]'s. [`Self::start`] applies `G_InitNew`'s clamps.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub struct DemoHeaderEpisode {
-    /// The skill byte (g_game.c:1590).
+    /// The skill byte (g_game.c:1596).
     pub skill: u8,
-    /// The episode byte (g_game.c:1591).
+    /// The episode byte (g_game.c:1597).
     pub episode: u8,
-    /// The map byte (g_game.c:1592).
+    /// The map byte (g_game.c:1598).
     pub map: u8,
     /// `respawnparm` and `fastparm`, each set by any nonzero byte ([`DemoHeaderV4::parameters`]).
     pub parameters: GameParameters,
@@ -460,7 +460,7 @@ pub struct DemoStart {
 }
 
 impl DemoHeaderEpisode {
-    /// `G_InitNew`'s clamps in game mode `mode` (g_game.c:1379-1411): a skill above
+    /// `G_InitNew`'s clamps in game mode `mode` (g_game.c:1379-1412): a skill above
     /// `sk_nightmare` is 4; an episode below 1 is 1, above 4 in retail 4, above 1 in shareware 1
     /// and above 3 in every other mode 3; a map below 1 is 1 and above 9 is 9 outside commercial.
     pub fn start(&self, mode: crate::GameMode) -> DemoStart {

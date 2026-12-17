@@ -150,7 +150,7 @@ pub fn mode_of_session_name(name: &str) -> Option<SessionMode> {
 }
 
 /// A session demo of the episode session ([`Session::new_episode`]): the game `G_DoPlayDemo`
-/// starts from its header in a game mode, after `G_InitNew`'s clamps (g_game.c:1379-1411).
+/// starts from its header in a game mode, after `G_InitNew`'s clamps (g_game.c:1379-1412).
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct EpisodeDemo {
     /// `gameepisode` after the clamp.
@@ -177,7 +177,7 @@ pub enum EpisodeDemoError {
 
 impl EpisodeDemo {
     /// Reads a demo of any episode (doom-sim's `parse_demo_episode`) and starts it as
-    /// `G_DoPlayDemo` does in `mode`: the clamps of `G_InitNew` (g_game.c:1379-1411), then an
+    /// `G_DoPlayDemo` does in `mode`: the clamps of `G_InitNew` (g_game.c:1379-1412), then an
     /// episode other than 2 refused ([`EpisodeDemoError::Episode`]). A header episode byte 0 is
     /// episode 1 after the clamp and refused as such.
     pub fn parse(bytes: &[u8], mode: SessionMode) -> Result<Self, EpisodeDemoError> {
@@ -222,18 +222,6 @@ pub fn episode_session_name(
 ) -> String {
     let name = session_mode_name(map, skill, mode, t);
     format!("E{episode}{}", &name[2..])
-}
-
-/// The episode and game mode an episode session demo's file name declares (`E<1-4>M<1-9>-skill<n>-`
-/// then the mode token, as [`mode_of_session_name`] reads Episode 1's); `None` for any other name.
-pub fn mode_of_episode_session_name(name: &str) -> Option<(u8, SessionMode)> {
-    let base = name.rsplit(['/', '\\']).next().unwrap_or(name);
-    let episode = base.strip_prefix('E')?.bytes().next()?;
-    if !(b'1'..=b'4').contains(&episode) {
-        return None;
-    }
-    let mode = mode_of_session_name(&format!("E1{}", &base[2..]))?;
-    Some((episode - b'0', mode))
 }
 
 /// Why a replay tool cannot choose the game mode.

@@ -2056,14 +2056,12 @@ fn a_missing_episode_2_music_lump_is_named_at_its_load_and_at_a_restore() {
 
 /// The episode session's demo reader (Rust-only, from the C): a demo of any episode read with its
 /// raw header bytes and started as `G_DoPlayDemo` starts it after `G_InitNew`'s clamps in the
-/// mode (g_game.c:1379-1411), an episode other than 2 refused; the writer's bytes (g_game.c:1555-1566)
+/// mode (g_game.c:1379-1412), an episode other than 2 refused; the writer's bytes (g_game.c:1555-1566)
 /// read back; the file names with the episode and the mode token.
 #[test]
 fn the_episode_demo_reader_clamps_as_g_initnew_and_names_its_file() {
     use doom_game::app::Timestamp;
-    use doom_game::session::demo::{
-        episode_session_name, mode_of_episode_session_name, mode_of_session_name,
-    };
+    use doom_game::session::demo::{episode_session_name, mode_of_session_name};
     let (reg, ret) = (SessionMode::Registered, SessionMode::Retail);
     let both = GameParameters {
         respawn: true,
@@ -2132,19 +2130,9 @@ fn the_episode_demo_reader_clamps_as_g_initnew_and_names_its_file() {
     };
     let name = episode_session_name(2, 5, 4, ret, t);
     assert_eq!(name, "E2M5-skill4-retail-20261217-090507.lmp");
-    assert_eq!(mode_of_episode_session_name(&name), Some((2, ret)));
     assert_eq!(mode_of_session_name(&name), None, "not an Episode 1 name");
     let e1 = doom_game::session::demo::session_mode_name(5, 4, reg, t);
-    assert_eq!(mode_of_episode_session_name(&e1), Some((1, reg)));
-    for bad in [
-        "E5M1-skill2-retail-20261217-090507.lmp",
-        "E2M1-skill2-shareware-20261217-090507.lmp",
-        "E2M1-skill2-20261217-090507.lmp",
-        "E",
-        "",
-    ] {
-        assert_eq!(mode_of_episode_session_name(bad), None, "{bad}");
-    }
+    assert_eq!(e1, "E1M5-skill4-registered-20261217-090507.lmp");
 }
 
 /// `G_InitNew`'s clamp of a played demo's header (Z7): `CLAMPM0` (map byte 0) and `CLAMPM10`
