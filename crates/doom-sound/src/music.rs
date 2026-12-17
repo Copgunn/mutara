@@ -28,6 +28,15 @@ pub enum Music {
     Inter,
     /// `mus_victor` (`D_VICTOR`).
     Victor,
+    /// `mus_e1m1 + (gameepisode-1)*9 + gamemap-1` (s_sound.c:235-236) for an episode other than
+    /// 1: `D_E<episode>M<map>` (sounds.c:49-57 for episode 2). It shares the nine level slots of
+    /// [`MusicLumps`], whose lumps are the episode's ([`MusicLumps::from_directory_episode`]).
+    EpisodeLevel {
+        /// `gameepisode`, 2 or more.
+        episode: u8,
+        /// `gamemap`, 1..=9.
+        map: u8,
+    },
 }
 
 impl Music {
@@ -40,10 +49,21 @@ impl Music {
             .map(Self::Level)
     }
 
+    /// The level music of map `map` of episode `episode` (s_sound.c:235-236): [`Self::level`] for
+    /// episode 1, [`Self::EpisodeLevel`] otherwise; `None` outside maps 1..=9.
+    pub fn level_in(episode: u8, map: i32) -> Option<Self> {
+        let map = u8::try_from(map).ok().filter(|m| (1..=9).contains(m))?;
+        Some(match episode {
+            1 => Self::Level(map),
+            _ => Self::EpisodeLevel { episode, map },
+        })
+    }
+
     /// The lump name `W_GetNumForName` is given: `"d_" + name` (s_sound.c:673-674).
     pub fn lump_name(self) -> String {
         match self {
             Self::Level(m) => format!("d_e1m{m}"),
+            Self::EpisodeLevel { episode, map } => format!("d_e{episode}m{map}"),
             Self::Inter => "d_inter".to_string(),
             Self::Victor => "d_victor".to_string(),
         }
@@ -53,8 +73,10 @@ impl Music {
     /// number outside 1..=9 (which [`Self::level`] never makes).
     fn slot(self) -> Option<usize> {
         match self {
-            Self::Level(m @ 1..=9) => Some(usize::from(m - 1)),
-            Self::Level(_) => None,
+            Self::Level(m @ 1..=9) | Self::EpisodeLevel { map: m @ 1..=9, .. } => {
+                Some(usize::from(m - 1))
+            }
+            Self::Level(_) | Self::EpisodeLevel { .. } => None,
             Self::Inter => Some(9),
             Self::Victor => Some(10),
         }
@@ -86,6 +108,19 @@ impl MusicLumps {
             *p = dir.check_num_for_name(m.lump_name().as_bytes()).is_some();
         }
         Self { present }
+    }
+
+    /// [`Self::from_directory`] with the nine level slots holding episode `episode`'s lumps
+    /// (`d_e<episode>m1` to `d_e<episode>m9`, s_sound.c:235-236); `D_INTER` and `D_VICTOR` as there.
+    pub fn from_directory_episode(dir: &LumpDirectory, episode: u8) -> Self {
+        let mut lumps = Self::from_directory(dir);
+        for map in 1..=9u8 {
+            let music = Music::level_in(episode, i32::from(map)).expect("a map of 1..=9");
+            lumps.present[usize::from(map - 1)] = dir
+                .check_num_for_name(music.lump_name().as_bytes())
+                .is_some();
+        }
+        lumps
     }
 
     /// Every lump present (every IWAD of Episode 1 holds all eleven).

@@ -475,6 +475,7 @@ impl ChainSound {
             updates: state.tics,
             fault: None,
             pause: None,
+            episode: 1,
         })
     }
 }

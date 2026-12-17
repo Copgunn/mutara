@@ -329,6 +329,9 @@ pub struct ChainSound {
     pub(crate) fault: Option<ChainFault>,
     /// A pause session's pause part (M6b wire 29, `crate::chain_pause`); None otherwise.
     pub(crate) pause: Option<Pause>,
+    /// `gameepisode`, which names the level music (s_sound.c:235-236); 1 but in an episode
+    /// session ([`Self::new_pause_episode`]). Not saved: the session's state holds it.
+    pub(crate) episode: u8,
 }
 
 impl ChainSound {
@@ -342,7 +345,19 @@ impl ChainSound {
         config: ChainConfig,
         map: i32,
     ) -> Result<Self, ChainRefusal> {
-        let level = Music::level(map).ok_or(ChainRefusal::Map { map })?;
+        Self::new_in_episode(set, music, config, map, 1)
+    }
+
+    /// [`Self::new`] on map `map` of episode `episode`, whose level music is
+    /// [`Music::level_in`]'s (s_sound.c:235-236).
+    pub(crate) fn new_in_episode(
+        set: Arc<SoundSet>,
+        music: MusicLumps,
+        config: ChainConfig,
+        map: i32,
+        episode: u8,
+    ) -> Result<Self, ChainRefusal> {
+        let level = Music::level_in(episode, map).ok_or(ChainRefusal::Map { map })?;
         let sound = Sound::new(set, config.sound(map)).map_err(|_| ChainRefusal::Config)?;
         if !music.present(level) {
             return Err(ChainRefusal::MusicMissing {
@@ -363,6 +378,7 @@ impl ChainSound {
             updates: 0,
             fault: None,
             pause: None,
+            episode,
         })
     }
 
@@ -413,7 +429,8 @@ impl ChainSound {
     /// `D_VICTOR` in the finale (f_finale.c:114).
     pub fn music_playing(&self) -> Music {
         match self.state {
-            ChainState::Level => Music::Level(self.gamemap() as u8),
+            ChainState::Level => Music::level_in(self.episode, self.gamemap())
+                .unwrap_or(Music::Level(self.gamemap() as u8)),
             ChainState::Intermission => Music::Inter,
             ChainState::Finale => Music::Victor,
         }
@@ -517,7 +534,8 @@ impl ChainSound {
                 music: None,
             });
         };
-        let level = Music::level(load.map).ok_or(ChainRefusal::Map { map: load.map })?;
+        let level =
+            Music::level_in(self.episode, load.map).ok_or(ChainRefusal::Map { map: load.map })?;
         if self.state == ChainState::Level && load.map != self.gamemap() {
             return Err(ChainRefusal::ReloadMap {
                 current: self.gamemap(),

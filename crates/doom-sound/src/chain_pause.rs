@@ -39,7 +39,7 @@ use crate::chain::{ChainConfig, ChainRefusal, ChainSound};
 use crate::chain_melt::{ChainMode, ChainSaveRefusal};
 use crate::chain_state::{ChainSoundState, ChainStateError};
 use crate::lumps::SoundSet;
-use crate::music::MusicLumps;
+use crate::music::{Music, MusicLumps};
 use crate::state::StateError;
 
 /// `DSND` version 4: the saved state of a pause session.
@@ -221,6 +221,27 @@ impl ChainSound {
         Ok(s)
     }
 
+    /// [`Self::new_pause`] on map `map` of episode `episode`: every level music is that episode's
+    /// (`mus_e1m1 + (gameepisode-1)*9 + gamemap-1`, s_sound.c:235-236), looked up in `music`,
+    /// which holds the episode's lumps ([`MusicLumps::from_directory_episode`]).
+    pub fn new_pause_episode(
+        set: Arc<SoundSet>,
+        music: MusicLumps,
+        config: ChainConfig,
+        map: i32,
+        episode: u8,
+    ) -> Result<Self, ChainRefusal> {
+        let mut s = Self::new_in_episode(set, music, config, map, episode)?;
+        s.mode = ChainMode::FinaleAndMelt;
+        s.pause = Some(Pause::default());
+        Ok(s)
+    }
+
+    /// `gameepisode` of the session's level music.
+    pub fn episode(&self) -> u8 {
+        self.episode
+    }
+
     /// Whether this is a pause session.
     pub fn is_pause(&self) -> bool {
         self.pause.is_some()
@@ -285,6 +306,28 @@ impl ChainSound {
             fields: state.pause,
             ..Pause::default()
         });
+        Ok(s)
+    }
+
+    /// [`Self::restore_v4`] of a session of episode `episode` ([`Self::new_pause_episode`]), the
+    /// music playing named by the episode.
+    pub fn restore_v4_episode(
+        set: Arc<SoundSet>,
+        music: MusicLumps,
+        state: &ChainSoundStateV4,
+        sim: &Simulation,
+        expected: ChainConfig,
+        episode: u8,
+    ) -> Result<Self, ChainStateError> {
+        let playing = match state.state.music_playing() {
+            Music::Level(m) => Music::level_in(episode, i32::from(m)).unwrap_or(Music::Level(m)),
+            m => m,
+        };
+        if !music.present(playing) {
+            return Err(ChainStateError::MusicMissing(playing));
+        }
+        let mut s = Self::restore_v4(set, music, state, sim, expected)?;
+        s.episode = episode;
         Ok(s)
     }
 }
