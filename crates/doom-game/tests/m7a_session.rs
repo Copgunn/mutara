@@ -1341,18 +1341,17 @@ fn the_planted_faults_are_caught_at_the_variants_places() {
         let d = drive(item, &at(fault));
         let (_, got) = d.first.get("capture").expect(variant).clone();
         let got: Vec<&str> = got.split([':', ' ']).collect();
-        if c == 0 && l > 0 {
-            // A later level's capture 0 is inside the load tic: the session's first view of the
-            // level is its capture 1, which the variant's other map makes differ too.
-            assert_eq!(got[..2], [l.to_string(), "1".into()], "{variant} on {item}");
-        } else {
-            let want = [
-                l.to_string(),
-                c.to_string(),
-                p["dsim48_variant_sha256"].clone(),
-            ];
-            assert_eq!(got, want, "{variant} on {item}");
-        }
+        // A later level's capture 0 is inside the load tic: the session's first view of the
+        // level is its capture 1, whose variant digest the V row gives too.
+        let (c, sha) = match (c, l) {
+            (0, 1..) => (1, &p["dsim48_seen_sha256"]),
+            _ => (c, &p["dsim48_variant_sha256"]),
+        };
+        assert_eq!(
+            got,
+            [l.to_string(), c.to_string(), sha.clone()],
+            "{variant} on {item}"
+        );
         eprintln!(
             "planted {variant}: {item} caught at DSIM48 {}:{}",
             got[0], got[1]
