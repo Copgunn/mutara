@@ -28,6 +28,9 @@ pub(crate) enum EpisodeRefusal {
     },
     /// Episodes 3 and 4: not built yet.
     NotBuilt(u8),
+    /// `--map` or `--episode` given twice: linuxdoom-1.10's `M_CheckParm` finds the first
+    /// (m_argv.c:45-49), a last-wins reading the second.
+    Repeated(&'static str),
 }
 
 impl fmt::Display for EpisodeRefusal {
@@ -50,6 +53,7 @@ impl fmt::Display for EpisodeRefusal {
                 f,
                 "Episode {e} is not built yet: doom-play plays Episodes 1 and 2"
             ),
+            Self::Repeated(flag) => write!(f, "{flag} is given twice; give it once"),
         }
     }
 }
@@ -94,9 +98,10 @@ pub(crate) fn admit(episode: u8, mode: SessionMode) -> Result<(), EpisodeRefusal
     }
 }
 
-/// The launch line's sentence on Episode 2 in `mode` (ruling K3): the sky `G_DoLoadLevel` leaves
+/// The launch line's sentence on Episode 2 in `mode`: the sky `G_DoLoadLevel` leaves
 /// (g_game.c:458-468, Q-g_game-458) and the switch list `P_InitSwitchList` keeps
-/// (p_switch.c:113-119, Q-p_switch-224a).
+/// (p_switch.c:113-119, Q-p_switch-113a, the renderer's Q-p_switch-113b), on which the switches
+/// work or not (Q-p_switch-224a).
 pub(crate) fn episode2_line(mode: SessionMode) -> &'static str {
     match mode {
         SessionMode::Retail => {

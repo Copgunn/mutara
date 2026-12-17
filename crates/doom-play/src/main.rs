@@ -217,8 +217,10 @@ Cyberdemon dies, in the finale text and the art screen VICTORY2 (in both modes).
 named E2M<map>-skill<n>-<retail|registered>-<yyyymmdd-hhmmss>.lmp, its header's episode byte 2.
 As in linuxdoom-1.10, retail mode shows the Episode 1 sky over Episode 2 and its Episode 2
 switches work without changing picture or clicking; registered mode shows SKY2 and switches that
-change. The launch line says which. An IWAD without the start map, its music D_E2M<N> or (retail)
-the sky texture SKY3 is refused at launch, as the original stops at that load.
+change. The launch line says which. An IWAD without the start map, its music D_E2M<N> or the sky
+textures SKY1 and SKY2 (in retail also SKY3) is refused at launch. The original stops at that
+load for each of them but SKY1 in registered mode, which it does not look up on Episode 2; given a
+shareware IWAD, which has no Episode 2, it plays Episode 1 instead.
 
 Limits: an OpenGL 2.1 (or OpenGL ES 2) driver is required. There is no music, menu,
 automap or saving. Built: every change of screen melts; after E1M8 come the finale text and
@@ -302,7 +304,7 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<Options>, Stri
         audio_report: false,
         trial: Trial::DEFAULT,
     };
-    let (mut episode_flag, mut map_episode) = (None, None);
+    let (mut episode_flag, mut map_episode, mut seen) = (None, None, (false, false));
     let mut it = args.into_iter();
     while let Some(flag) = it.next() {
         let mut value = || it.next().ok_or_else(|| format!("{flag} needs a value"));
@@ -310,13 +312,20 @@ fn parse(args: impl IntoIterator<Item = String>) -> Result<Option<Options>, Stri
             "--help" | "-h" => return Ok(None),
             "--iwad" => iwad = Some(PathBuf::from(value()?)),
             "--wad" => o.wads.push(PathBuf::from(value()?)),
+            "--map" if seen.0 => return Err(episode::EpisodeRefusal::Repeated("--map").to_string()),
+            "--episode" if seen.1 => {
+                return Err(episode::EpisodeRefusal::Repeated("--episode").to_string());
+            }
             "--map" => {
                 let v = value()?;
                 let (e, n) = episode::split_map(&v);
                 o.map = number(&flag, n, |m| (1..=9).contains(m))?;
-                map_episode = e;
+                (map_episode, seen.0) = (e, true);
             }
-            "--episode" => episode_flag = Some(number(&flag, &value()?, |_: &u8| true)?),
+            "--episode" => {
+                episode_flag = Some(number(&flag, &value()?, |_: &u8| true)?);
+                seen.1 = true;
+            }
             "--skill" => {
                 o.skill = match value()?.as_str() {
                     "hmp" => 2,
@@ -440,7 +449,7 @@ fn mode_line(m: doom_game::session::DeclaredMode, iwad: &Path) -> String {
 }
 
 /// The launch line: [`mode_line`], and on Episode 2 what the mode shows there
-/// ([`episode::episode2_line`], ruling K3).
+/// ([`episode::episode2_line`]).
 fn launch_line(m: doom_game::session::DeclaredMode, iwad: &Path, episode: u8) -> String {
     match episode {
         2 => format!("{}. {}", mode_line(m, iwad), episode::episode2_line(m.mode)),
@@ -603,11 +612,11 @@ fn run(o: Options) -> Result<(), String> {
     Ok(())
 }
 
-/// The game data of `o` from the files `refs` (the IWAD first). Episode 1: the M6a session
-/// (sound across levels; rulings U2, U4, U6) in its wire 29 configuration for every skill (M6b
-/// rulings N1, N4, N7: skills 0 to 4, --respawn, --fast, the original's pause; the wire 28
-/// configuration, like the ones before it, is no longer offered). Episode 2: the episode session,
-/// after the game mode (forced, or the probe of ruling U4) admits the episode.
+/// The game data of `o` from the files `refs` (the IWAD first). Episode 1: the Episode 1 session
+/// (sound across levels, the declared game mode) in its wire 29 configuration for every skill
+/// (skills 0 to 4, --respawn, --fast, the original's pause; the wire 28 configuration, like the
+/// ones before it, is no longer offered). Episode 2: the episode session, after the game mode
+/// (forced, or probed from the IWAD) admits the episode.
 fn load(o: &Options, refs: &[&[u8]]) -> Result<GameData, String> {
     if o.episode == 1 {
         return GameData::load_wire29_session(refs, o.game_mode, o.map, o.skill, o.parameters)

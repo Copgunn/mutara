@@ -1,7 +1,7 @@
-//! Episode 2 in doom-play: `--episode` and `--map E2M<N>` read into the episode (Z6), the episode
-//! refusals (Z8: the count of `G_InitNew`'s clamp, g_game.c:1386-1403, refused instead of
-//! clamped), the launch line by game mode (ruling K3), the help's account, the start's clean-up of
-//! Episode 2 temporary names (Z20) and the loader's refusal of data without Episode 2. Rust-only;
+//! Episode 2 in doom-play: `--episode` and `--map E2M<N>` read into the episode, the episode
+//! refusals (the count of `G_InitNew`'s clamp, g_game.c:1386-1403, refused instead of clamped),
+//! the launch line by game mode, the help's account, the start's clean-up of Episode 2 temporary
+//! names and the loader's refusal of data without Episode 2. Rust-only;
 //! the sessions themselves are compared with the genuine engine in doom-game's `m7a_session`
 //! tests and, for doom-play's recordings, by `tools/local/m7a_play_check.py`.
 
@@ -215,7 +215,9 @@ fn the_help_describes_episode_2() {
         "the art screen VICTORY2 (in both modes)",
         "E2M<map>-skill<n>-<retail|registered>-<yyyymmdd-hhmmss>.lmp",
         "retail mode shows the Episode 1 sky over Episode 2",
-        "its music D_E2M<N> or (retail)\nthe sky texture SKY3 is refused at launch",
+        "its music D_E2M<N> or the sky\ntextures SKY1 and SKY2 (in retail also SKY3) is refused",
+        "but SKY1 in registered mode",
+        "shareware IWAD, which has no Episode 2, it plays Episode 1 instead",
     ] {
         assert!(HELP.contains(needle), "{needle}");
     }
