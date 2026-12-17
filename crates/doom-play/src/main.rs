@@ -437,6 +437,15 @@ fn mode_line(m: doom_game::session::DeclaredMode, iwad: &Path) -> String {
     )
 }
 
+/// The launch line: [`mode_line`], and on Episode 2 what the mode shows there
+/// ([`episode::episode2_line`], ruling K3).
+fn launch_line(m: doom_game::session::DeclaredMode, iwad: &Path, episode: u8) -> String {
+    match episode {
+        2 => format!("{}. {}", mode_line(m, iwad), episode::episode2_line(m.mode)),
+        _ => mode_line(m, iwad),
+    }
+}
+
 /// The sessions directory on disk and the sound output, writing on the caller's thread. In play
 /// it sits inside [`session_writer::WriterHost`], which uses it for the clock, the directory and
 /// the sound and makes every write of the session file on its writer thread with the same
@@ -538,11 +547,7 @@ fn run(o: Options) -> Result<(), String> {
     let data = load(&o, &refs)?;
     drop(files);
     if let Some(m) = data.session_mode() {
-        let line = mode_line(m, &o.iwad);
-        match data.episode() {
-            2 => eprintln!("doom-play: {line}. {}", episode::episode2_line(m.mode)),
-            _ => eprintln!("doom-play: {line}"),
-        }
+        eprintln!("doom-play: {}", launch_line(m, &o.iwad, data.episode()));
     }
     if !display_available() {
         return Err("no display: neither DISPLAY nor WAYLAND_DISPLAY is set".into());

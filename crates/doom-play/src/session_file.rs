@@ -436,9 +436,9 @@ pub(crate) fn is_stale(modified: std::time::SystemTime, now: std::time::SystemTi
 }
 
 /// Removes the leftover temporary files in `dir` (ruling 6): only regular files whose names
-/// [`is_leftover_name`] or [`is_episode_leftover_name`] matches and that [`is_stale`] at `now`. Returns how many were removed and
-/// the errors met (a missing directory is neither). Run once at start, before the session's
-/// first file.
+/// [`is_leftover_name`] or [`is_episode_leftover_name`] matches and that [`is_stale`] at `now`.
+/// Returns how many were removed and the errors met (a missing directory is neither). Run once at
+/// start, before the session's first file.
 pub(crate) fn remove_leftovers(dir: &Path, now: std::time::SystemTime) -> (u64, Vec<String>) {
     let mut removed = 0;
     let mut errors = Vec::new();
