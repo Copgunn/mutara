@@ -135,6 +135,8 @@ jobs:
           export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$RUNNER_TEMP/capped-runner.sh"
           results="$RUNNER_TEMP/mutants-results"
           mkdir -p "$results"
+          # cargo-mutants creates the --output directory itself but not its parent.
+          mkdir -p "$RUNNER_TEMP/mutants-out"
           judge() {
             local group=$1 limit=$2 rc
             shift 2
