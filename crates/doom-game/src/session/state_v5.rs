@@ -22,9 +22,14 @@
 //! least 2 in "you are here" and, in the last ten tics, at least 2 and 1 to 140 tics before their
 //! first (wi_stuff.c:730-769, 1335-1345, 1413-1422); the tenth animation slot is as a fresh
 //! process has it in every state, a level's and the finale's too (`NUMANIMS[1]` is 9,
-//! wi_stuff.c:263-268); in the finale `finalecount` and the tic of stage 1 follow the episode's
-//! text (466 * 3 + 250 = 1648 for Episode 2, f_finale.c:122-124, 241). A restore also needs
-//! session data of the episode ([`super::SessionData::load_episode`]).
+//! wi_stuff.c:263-268); `NoState` has `snl_pointeron` set (wi_stuff.c:812-816) and, at `cnt` 10,
+//! `acceleratestage` 0 (730-735), and `sp_state` 1 has `cnt_pause` = 35 - `bcnt` (1325,
+//! 1425-1431); in a level or the finale after an intermission, its leftover `wminfo` and statics
+//! pass the intermission's rules for a map whose either exit leads to the current one, finished
+//! (`state` -1, `cnt` 0) and drawn (`snl_pointeron` set); in the finale `finalecount` and the
+//! tic of stage 1 follow the episode's text (466 * 3 + 250 = 1648 for Episode 2,
+//! f_finale.c:122-124, 241). A restore also needs session data of the episode
+//! ([`super::SessionData::load_episode`]) without a planted sky.
 use super::Session;
 use super::SessionData;
 use super::state::DsesError;

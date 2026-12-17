@@ -3813,9 +3813,14 @@ python3 tools/reference/m7a_session_goldens.py --work DIR --check --selftest
 
 - CI: both lines are a step of the "M6a genuine session" job, after the e2 step.
 - The Rust side, `crates/doom-game/tests/m7a_session.rs`, reads generated inputs (never committed) and compares every item's
-  session (with the L rows), DSIM48, frame, sound (with the Z totals the session counts), E2 and pause rows at every tic, restores
-  at every tic, the planted faults at the variants' places and the typed refusals of missing lumps. One test of the file needs no
-  inputs and runs with `cargo test`: `DSES` 5's animation rule against every genuine J row and its bounds. CI runs, in the
+  session (with the L rows), DSIM48, frame, sound (with the Z totals the session counts), E2 and pause rows at every tic (a finished
+  run must also have every genuine session and E2 row, and an E2 row after the genuine stream's end differs), the planted faults at
+  the variants' places, the typed refusals of missing lumps, a planted sky and other episodes, and `DSES` 5's rules on an
+  intermission's leftovers. "Restored before every tic" means: saved as `DSES` 5 before every tic and melt step, the session, its
+  display (`DDSP` 6) and sound (`DSND` 4) rebuilt from those bytes, the level a clone of the live simulation accepted only when its
+  canonical bytes are the embedded DSIM48 capture (no simulation decoder exists). Three tests of the file need no inputs and run
+  with `cargo test`: `DSES` 5's animation rule against every genuine J row and its bounds, the episode demo reader, and the
+  finale's episodes with Episode 2's 1648 text tics. CI runs, in the
   "Stable" jobs (release) and the "Minimum Rust / 1.85.0" job (debug, without the `--check` line):
 
 ```sh
@@ -3853,6 +3858,7 @@ python3 tools/local/m7a_play_check.py --wad IWAD --record 1,2,300,retail --work 
 python3 tools/local/m7a_play_check.py --synthetic --record 1,2,300,registered --work DIR --selftest
 ```
 
+- A recording without its PLAYCHECK line from the Rust side fails the check.
 - `--selftest` proves the check can fail in two ways. First, one command of the recording is changed at tic 20, and the Rust
   side must first differ at tic 20. Second, the genuine runs are given one more `P_Random` draw before tic 20, and the first
   difference must again be at tic 20.
