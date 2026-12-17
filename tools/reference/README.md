@@ -896,3 +896,13 @@ becomes supported. The facts, the labels (run, read, inferred) and the decisions
 - Address runs use `detect_leaks=0`: leak detection is disabled, so they are not LeakSanitizer coverage.
 - No file is edited by the tools: variants are made in the build directory by exact-once replacements. The commands are in
   [TESTING](../../docs/TESTING.md#m6b-phase-1-nightmare-and-the-pause); in CI they run in the "M6a genuine session" job.
+
+## The Episode 2 session against the genuine engine
+
+- [m7a_session_wad.py](m7a_session_wad.py) generates the demos and two small IWADs of the session items that
+  [e2_wad.py](e2_wad.py) leaves out (retail runs, a pause, the demo header's clamp). They are not committed; their digests are
+  [m7a_session_inputs.txt](../../tests/reference/m7a_session_inputs.txt).
+- [m7a_session_goldens.py](m7a_session_goldens.py) runs those items and e2's session items in the Episode 2 runner (strict,
+  overflow and address builds) and writes their session, sound, E2 and frame rows and the `DSIM` 48 digests of every level:
+  [m7a_session.txt](../../tests/reference/m7a_session.txt) and [m7a_session](../../tests/reference/m7a_session). The commands
+  are in [TESTING](../../docs/TESTING.md#the-episode-2-session-against-the-genuine-engine).
