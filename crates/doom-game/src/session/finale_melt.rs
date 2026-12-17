@@ -716,7 +716,7 @@ impl Session {
         let mut display = self.display.clone();
         display.begin_finale().map_err(SessionWitness::Display)?;
         let entered = display.clone();
-        // `gameepisode` (f_finale.c:104-131): Episode 1's finale in the Episode 1
+        // `gameepisode` (f_finale.c:116-137): Episode 1's finale in the Episode 1
         // configurations, the episode's in an episode session.
         let episode = i32::from(self.data.episode());
         let mut view = match self.config {
