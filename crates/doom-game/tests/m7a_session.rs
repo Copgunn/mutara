@@ -537,18 +537,18 @@ enum Compared {
     Undefined,
 }
 
-/// The frames golden of an item at screen size `sb` (its own file, else its twin's), by tic. The
-/// origin names (N rows) are not read.
+/// The frames golden of an item at screen size `sb` (its own file, else its twin's), by tic. Not
+/// read, as Episode 1's session evidence does not: the origin names (N rows) and the messages the
+/// HUD takes (X rows, m5b_driver.c:868-880), whose text every frame's digest holds and whose
+/// `message_on` its P row.
 fn read_frames(name: &str, sb: u8) -> Option<BTreeMap<i64, GoldenFrame>> {
     let own = format!("m7a_session/{name}.sb{sb}.frames");
     let twin = format!("m7a_session/{}.sb{sb}.frames", index_row(name)["rows_as"]);
     let path = [own, twin].into_iter().find(|p| exists(p))?;
     let mut out: BTreeMap<i64, GoldenFrame> = BTreeMap::new();
     let text = read(&path);
-    for l in text
-        .lines()
-        .filter(|l| !l.starts_with('#') && !l.starts_with("N,"))
-    {
+    let skip = |l: &&str| ["#", "N,", "X,"].iter().any(|p| l.starts_with(p));
+    for l in text.lines().filter(|l| !skip(l)) {
         let c: Vec<&str> = l.split(',').collect();
         let n = |i: usize| {
             c[i].parse::<i64>()
