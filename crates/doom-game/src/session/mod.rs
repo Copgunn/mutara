@@ -263,8 +263,8 @@ pub struct SessionData {
     music: MusicLumps,
     /// `gameepisode` of the maps: 1, or [`Self::load_episode`]'s.
     episode: u8,
-    /// The textures' names and heights in `numtextures` order (r_data.c:480-520), which wire 32's
-    /// level reads.
+    /// The textures' names and heights in `numtextures` order (r_data.c:480-520), which the
+    /// Episode 2 levels read (`raiseToTexture`, p_floor.c:376-400).
     heights: doom_sim::TextureHeights,
 }
 
