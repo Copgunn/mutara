@@ -30,6 +30,7 @@ fn episode(line: &str) -> Result<(u8, u8), String> {
 fn the_episode_comes_from_episode_or_from_the_map_and_both_must_agree() {
     let disagree = |flag, map| Err(EpisodeRefusal::Disagrees { flag, map }.to_string());
     let outside = |e| Err(EpisodeRefusal::Outside(e).to_string());
+    let twice = |f| Err(EpisodeRefusal::Repeated(f).to_string());
     for (line, want) in [
         ("", Ok((1, 1))),
         ("--map 4", Ok((1, 4))),
@@ -52,6 +53,11 @@ fn the_episode_comes_from_episode_or_from_the_map_and_both_must_agree() {
         ("--episode 0", outside(0)),
         ("--episode 5", outside(5)),
         ("--episode 255 --map E2M1", outside(255)),
+        // M_CheckParm finds the first of a repeated flag (m_argv.c:45-49): refused
+        ("--map E2M3 --map 4", twice("--map")),
+        ("--map 4 --episode 2 --map 4", twice("--map")),
+        ("--episode 9 --episode 2", twice("--episode")),
+        ("--episode 2 --episode 2", twice("--episode")),
     ] {
         assert_eq!(episode(line), want, "{line}");
     }
@@ -113,6 +119,10 @@ fn an_episode_the_mode_lacks_and_episodes_3_and_4_are_refused() {
     assert_eq!(
         choose(Some(0), None).unwrap_err().to_string(),
         "--episode: there is no episode 0; DOOM's are 1 to 4"
+    );
+    assert_eq!(
+        EpisodeRefusal::Repeated("--map").to_string(),
+        "--map is given twice; give it once"
     );
     assert_eq!(
         choose(Some(2), Some(1)).unwrap_err().to_string(),
