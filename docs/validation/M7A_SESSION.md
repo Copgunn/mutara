@@ -9,7 +9,7 @@ commits and CI belong to GitHub. Only counts, pass/fail facts and digest prefixe
 maps and art, generated at check time and pinned by digest), except the real-map runs of section 5, which are played from local IWAD copies and keep counts only.
 
 **Status of this record: the synthetic evidence is written from the log of the steps; every figure not yet measured is a line marked `PENDING(orchestrator)`.** No pass is
-stated that the log does not record. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **Choices Z1 to Z23, Y1 to Y37 and D50 await the owner's sign-off;
+stated that the log does not record. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **Choices Z1 to Z23, Y1 to Y37 (except Y22 and Y26, which the owner took) and D50 await the owner's sign-off;
 nothing here records one as signed.**
 
 **Tic convention (as in [WIRE32](WIRE32.md)).** A session tic is the 0-based index of a `G_Ticker`; capture j is the state after j session tics; a later level's capture 0
@@ -40,7 +40,7 @@ genuine engine over them and writes `tests/reference/m7a_session.txt` and `tests
 - **16 items**: the seven Episode 2 items of wire 32 (E2START, E2STARTR, SWBLUE, SWBLUER, CHAIN2, SECRET2, BOSSE2M8, which reproduce their `e2_genuine.txt` rows and places), and CHAIN2S and CHAIN2R (the chain into a room open to the sky), BOSSE8R (E2M8 in retail),
   PAUSE2, CLAMPM0, CLAMPM10, CLAMPE0, REBORN2 and FINALE2.
 - **Three builds each** (strict, overflow and address); the address builds ran with `detect_leaks=0`: **leak detection is disabled, which is not LeakSanitizer coverage.**
-- **Rows:** 29 variant (`V`) rows, 11 rendered runs plus CHAIN2S at screen size 11, and four self-tests; the tool's `--check --selftest` ran with exit 0 at the final code
+- **Rows:** 29 variant (`V`) rows, 13 rendered runs at screen size 10 (12 `sb10.frames` files: BOSSE8R's frames equal BOSSE2M8's and are stored once) plus CHAIN2S at size 11, and four self-tests; the tool's `--check --selftest` ran with exit 0 at the final code
   (16 items, 29 `V`, 4 `S`).
 - **What the items show** (from the goldens): registered `SKY2` and retail `SKY1` at every Episode 2 load (E rows); `D_E2M<n>` at each load, `D_INTER` at the intermission and
   `D_VICTOR` at the finale (MU rows); E2M8's exit goes to the finale with no intermission (`ga_completed` at tic 132, the finale at 133); stage 1 of the finale from session tic 1,781 to the end
@@ -70,7 +70,7 @@ Per item to its end, with the count of each stream equal to the golden's (tics /
 | BOSSE2M8, BOSSE8R (each) | 1,980 | 5,807 | 134 | 1,980 | 2,201 | 4 |
 | REBORN2 | 365 | 844 | 309 | 365 | 412 | 6 |
 | FINALE2 | 419 | 1,109 | 206 | 419 | 460 | 8 |
-| **Total of these 13 items** | **6,282** | **17,693** | **1,806** | **6,282** | **7,184** | **74** |
+| **Total of these 13 items** (CHAIN2S counted at both sizes: 14 runs) | **6,282** | **17,693** | **1,806** | **6,282** | **7,184** | **74** |
 
 The three header-clamp items are compared separately: CLAMPM0 and CLAMPM10 equal every genuine stream (35 tics, 70 session rows, 36 captures, 35 sound rows each) and CLAMPE0's
 clamped start (episode 1, map 1) equals the genuine level row and is then refused (section 4). The 13 items above sum to the totals; the three clamp items are not in them. The later gates re-ran the whole file (17 of 17 tests, release and debug).
@@ -91,7 +91,7 @@ clamped start (episode 1, map 1) equals the genuine level row and is then refuse
   a frame the runner excludes whole is compared in every field but its digest. The HUD's `X` rows are not read, as in Episode 1. **Not compared:** the pixels of flagged columns (undefined in the original).
 - **Gates observed at the code of the third read's fixes** (head `1eb230ed`, whose last commit changes documents only; exit 0 each): `cargo fmt` (and the fuzz workspace), `cargo clippy --workspace --all-targets -D warnings`, build, `cargo test --workspace` (2,533 passed, 0 failed, 84
   ignored), CI's stable step verbatim (17 of 17) and its 1.85.0 step verbatim (17 of 17), the 1.85.0 build, `rustdoc -D warnings`, `check_docs.py`, `m7a_session_wad.py --check`, `m7a_session_goldens.py --check
-  --selftest`, `e2_goldens.py --check --selftest` (55 items). Not run at that head: the IR gate, mutation, fuzz.
+  --selftest`, `e2_goldens.py --check --selftest` (55 items), and, at the same head (gate log of 2026-12-17, 12:15 to 12:41), the synthetic play check in both modes (`pcreg`, `pcret`: 300 tics each, 10 paused frames each, equal, its two self-tests caught) and `episode_session_real.py`'s self-test (`esrself`: 5 of 5, 0 failures). Not run at that head: the IR gate, mutation, fuzz.
 - **The carried work:** ten of the eleven mutants of `floating.rs:94` and `skull.rs:241` fail the new doom-game tests by hand; `skull.rs:241:23`, `>` to `>=`, is equivalent (`momz` 0 gives 0 either way). CI's judging
   of them is `PENDING(orchestrator)`. `tools/ci/mutants_selftest.sh`: exit 0, 50 checks, 134 s measured, in CI's `bash -e` form.
 
@@ -100,7 +100,7 @@ clamped start (episode 1, map 1) equals the genuine level row and is then refuse
 - The demo reader and writer (`parse_demo_episode`, `write_demo_episode`, `EpisodeDemo::parse`): the clamps equal the genuine engine's on CLAMPM0, CLAMPM10 and CLAMPE0; the raw bytes handed straight to the
   session are refused (map 0 and 10: `StartError::Domain`; episode 0: `DataError::Episode(0)`); CLAMPE0 is `EpisodeDemoError::Episode(1)` before tic 0.
 - `tools/local/m7a_play_check.py` replays an Episode 2 recording through the genuine engine. Synthetic, registered and retail (PAUSE2's WADs, 300 tics, E2M1 to E2M2, two pause commands): 300 tics, 738 session rows, 232 captures,
-  300 frames, 306 sound rows, 6 E2 rows, equal; its self-tests (a changed command, a sound row, a frame) fail at the planted tic 20. On scratch copies of the retail and registered IWADs, 300 tics of E2M1 recorded by the
+  300 frames, 306 sound rows, 6 E2 rows, equal (observed again at head `1eb230ed`, with the pause stream compared: 10 paused frames in each mode); its self-tests (a changed command, a sound row, a frame) fail at the planted tic 20. On scratch copies of the retail and registered IWADs (observed on 2026-12-17 about 09:16, before the tool compared the pause stream, commit `7d96ae4e` being its first form; not re-run on the IWAD copies since), 300 tics of E2M1 recorded by the
   app: 600 session rows, 301 captures, 300 frames, 469 sound rows, 2 E2 rows, equal in both modes (counts only). After the third read the check also compares the pause stream, refuses a zero-tic recording and a work folder it did not mark.
 - `doom-play`'s argument tests are `crates/doom-play/src/m7a_session_tests.rs` and the demo reader's are `crates/doom-sim/tests/m7a_session_demo.rs`; both run with `cargo test` (inside the 2,533 above).
 
@@ -113,8 +113,7 @@ clamped start (episode 1, map 1) equals the genuine level row and is then refuse
   frames at each screen size (10 masked at size 10, 11 at size 11), 7,913 sound rows registered and 7,910 retail, 6 E2 rows; `pause` (chaos and no-use): 4,834 tics, 9,668 session rows, 4,836 captures, 4,834 frames at each size, 634 paused frames, 5,443 sound rows, 4 E2 rows.
   The first pilot (14 runs) failed 4 runs and withheld the frames of 10: both were comparator faults (the Rust E2 projection wrote a row at a reborn reload where the genuine runner writes on change only; the frame reader refused the genuine undefined-read rows), fixed and re-run as above.
 - **No run reached an exit.** Across the first pilot's 14 runs: 0 intermissions, 0 victories, 0 typed stops. **No real-map run of this record shows an intermission, the secret exit, E2M8's exit or the finale**; those are covered only by the synthetic items of section 3.
-- **Tier 2 (Z9).** One bounded search on E2M1, skill 0, retail: two jobs of 900 s, seeds 1 and 2, 311,262 and 308,800 explorations (18,506,192 and 18,371,130 simulated tics), 378 and 425 cells; one key picked up (blue) in both, the closest approach to the exit 361 units in
-  both, 0 deaths, **no exit**. Seed 2 met one Rust refusal, `MapScale(Intercepts)`, at tic 573 of a 574-command recording; the genuine engine, given the same recording, crashes in `PIT_AddThingIntercepts` in the tic the Rust session refuses (its session rows end at tic 572; the replay exits -11), which reproduces Q-p_maputl-544a on a real map. No Tier 2 route is committed;
+- **Tier 2 (Z9).** One bounded search on E2M1, skill 0, retail: two jobs of 900 s, seeds 1 and 2, 311,262 and 308,800 explorations (18,506,192 and 18,371,130 simulated tics), 378 and 425 cells; one of the map's keys picked up in both, 0 deaths, **no exit**. Seed 2 met one Rust refusal, `MapScale(Intercepts)`, at tic 573 of a 574-command recording; the genuine engine, given the same recording, crashes in `PIT_AddThingIntercepts` in the tic the Rust session refuses (its session rows end at tic 572; the replay exits -11), which is Q-p_maputl-544a witnessed in the genuine engine on a real map. No Tier 2 route is committed;
   the exits are left to the owner's hand-played recordings (decision Z9).
 - `PENDING(orchestrator)`: the real-map matrix figures by map, skill and mode (488 runs; the pilot's 10 above are the only runs recorded so far).
 - `PENDING(orchestrator)`: `DEMO2` in both modes at the full matrix (the pilot's `own` runs of `DEMO2`, one per mode, are among the 10 equal runs above; their separate counts are not recorded here).
@@ -148,8 +147,7 @@ Z9 (the Tier 2 walks are left to the owner's recordings), Z15 (retail without `S
 
 ## 9. Not run, and limits
 
-**Not run (as of this writing):** the full real-map matrix, a coverage-guided or sanitizer campaign on the new readers, mutation testing of the diff, the instruction-count gate, a LeakSanitizer run, the Windows and macOS CI at the final head, a retail synthetic play check at the last head (the retail play check ran on the earlier head
-and on the IWAD copies), a run on a shareware IWAD (there is no shareware mode), the music (nothing is played), and the Episode 2 mixer (Z12).
+**Not run (as of this writing):** the full real-map matrix, a coverage-guided or sanitizer campaign on the new readers, mutation testing of the diff, the instruction-count gate, a LeakSanitizer run, the Windows and macOS CI at the final head, a retail synthetic play check at the final head `7cf25c13` (both modes ran at the gate head `1eb230ed`, and the IWAD copies earlier, section 4), a run on a shareware IWAD (there is no shareware mode), the music (nothing is played), and the Episode 2 mixer (Z12).
 
 **Limits, plainly.**
 

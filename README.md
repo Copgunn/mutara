@@ -26,7 +26,7 @@ is built on top of it, and proven behavior is worth building on.
 - **More than 550,000** real-map tics from distinct recordings, each compared with the original and every one equal.
 - **More than 1,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
   settings: different games that no one played by hand. Every one equal.
-- **Episode 2:** more than 6,000 tics of synthetic items and more than 13,000 tics of real-map runs (both modes, pause variants not counted), each compared with the original and every one equal ([record](docs/validation/M7A_SESSION.md#5-the-real-maps-local-only-counts-only)). <!-- PENDING(orchestrator): the real-map matrix's tic total replaces the pilot's -->
+- **Episode 2:** more than 6,000 tics of synthetic items and more than 6,500 recorded tics of real-map runs, replayed in both modes (pause variants not counted), each compared with the original and every one equal ([record](docs/validation/M7A_SESSION.md#5-the-real-maps-local-only-counts-only)). <!-- PENDING(orchestrator): the real-map matrix's tic total replaces the pilot's -->
 - **More than 500** entries in the [quirk register](docs/QUIRKS.md), which catalogues bugs, accidents and surprises in the original
   source, each with the C file and line that causes it, what a player sees, and where this engine stands on it. None is fixed, on
   purpose, because vanilla means quirks included.
