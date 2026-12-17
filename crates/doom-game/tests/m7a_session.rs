@@ -15,11 +15,16 @@
 //! each load or game-state change, an MU row at each change of the music, the start's at tic -1)
 //! and, for PAUSE2, every paused frame and music call (`PAUSE2.sb10.pause`). A twin item (`rows_as`)
 //! reads its twin's session and sound files, and its twin's frames where its own are not written.
+//!
+//! Each item's demo is read by the episode session's reader (`EpisodeDemo::parse`, the header's
+//! episode byte and `G_InitNew`'s clamps in the item's mode). With `M7A_PLAY_CHECK=DIR` the goldens
+//! and inputs are those `tools/local/m7a_play_check.py` wrote under DIR for doom-play recordings
+//! (local only; the ignored test `play_check_recordings_equal_the_genuine_engine`).
 mod m6a;
 #[path = "../../doom-sound/tests/common/rows.rs"]
 mod rows;
 
-use doom_game::session::demo::SessionDemo;
+use doom_game::session::demo::{EpisodeDemo, EpisodeDemoError};
 use doom_game::session::finale_melt::{Configuration, FinaleMeltTicKind as Kind};
 use doom_game::session::intermission::{Anim, Intermission, Latches, WbPlayer, WbStart};
 use doom_game::session::sound::SoundWitness;
@@ -75,14 +80,27 @@ fn inputs() -> PathBuf {
     PathBuf::from(std::env::var_os("M7A_SESSION_INPUTS").expect("M7A_SESSION_INPUTS"))
 }
 
+/// The play-check directory `M7A_PLAY_CHECK` names, if any.
+fn play_check() -> Option<PathBuf> {
+    std::env::var_os("M7A_PLAY_CHECK").map(PathBuf::from)
+}
+
+/// A goldens file: under `tests/reference`, or under the play-check directory.
+fn golden_path(path: &str) -> PathBuf {
+    play_check().map_or_else(
+        || m6a::root(&format!("tests/reference/{path}")),
+        |d| d.join(path),
+    )
+}
+
 fn read(path: &str) -> String {
-    std::fs::read_to_string(m6a::root(&format!("tests/reference/{path}")))
+    std::fs::read_to_string(golden_path(path))
         .expect(path)
         .replace("\r\n", "\n")
 }
 
 fn exists(path: &str) -> bool {
-    m6a::root(&format!("tests/reference/{path}")).exists()
+    golden_path(path).exists()
 }
 
 /// The item's `I` row of `m7a_session.txt`.
@@ -138,6 +156,53 @@ fn rename(bytes: &mut [u8], from: &str, to: &str) {
     }
 }
 
+/// The header clamp items (`m7a_session_wad.ITEMS`) and their IWAD groups.
+const CLAMPS: [(&str, &str); 3] = [
+    ("CLAMPM0", "epi"),
+    ("CLAMPM10", "epi"),
+    ("CLAMPE0", "m7clmp"),
+];
+
+/// The item's WAD files in load order (`e2_wad.wads`, or the play check's list), lumps renamed as
+/// `edit` says, and its demo.
+fn files(name: &str, edit: &Inputs) -> (Vec<Vec<u8>>, Vec<u8>) {
+    let (paths, lmp): (Vec<PathBuf>, PathBuf) = match play_check() {
+        Some(dir) => (
+            (read("m7a_play_check.wads").lines())
+                .filter_map(|l| l.strip_prefix(&format!("{name},")))
+                .map(PathBuf::from)
+                .collect(),
+            dir.join(format!("demos/{name}.lmp")),
+        ),
+        None => {
+            let group = (ITEMS.iter().chain(&CLAMPS).find(|i| i.0 == name))
+                .expect("an item")
+                .1;
+            let dir = inputs();
+            let paths = std::iter::once(dir.join(format!("{group}.wad")))
+                .chain(WADSET.iter().map(|w| m6a::root(w)))
+                .chain([dir.join("e2_gfx.wad")]);
+            (paths.collect(), dir.join(format!("{name}.lmp")))
+        }
+    };
+    let mut files: Vec<Vec<u8>> = (paths.iter())
+        .map(|p| std::fs::read(p).unwrap_or_else(|e| panic!("{p:?}: {e}")))
+        .collect();
+    for f in &mut files {
+        edit.rename.iter().for_each(|(a, b)| rename(f, a, b));
+    }
+    (files, std::fs::read(&lmp).expect("demo"))
+}
+
+/// The game mode of the item's `I` row.
+fn mode_of(name: &str) -> SessionMode {
+    match index_row(name)["mode"].as_str() {
+        "registered" => SessionMode::Registered,
+        "retail" => SessionMode::Retail,
+        m => panic!("mode {m}"),
+    }
+}
+
 /// The item's session data (episode 2, its mode forced), commands, map, skill and parameters.
 fn item(
     name: &str,
@@ -152,25 +217,10 @@ fn item(
     ),
     DataError,
 > {
-    let group = ITEMS.iter().find(|i| i.0 == name).expect("an item").1;
-    let dir = inputs();
-    let mut files: Vec<Vec<u8>> = std::iter::once(dir.join(format!("{group}.wad")))
-        .chain(WADSET.iter().map(|w| m6a::root(w)))
-        .chain([dir.join("e2_gfx.wad")])
-        .map(|p| std::fs::read(&p).unwrap_or_else(|e| panic!("{p:?}: {e}")))
-        .collect();
-    for f in &mut files {
-        edit.rename.iter().for_each(|(a, b)| rename(f, a, b));
-    }
+    let (files, lmp) = files(name, edit);
     let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
     let lmp_name = format!("{name}.lmp");
-    let lmp = std::fs::read(dir.join(&lmp_name)).expect("demo");
-    assert_eq!(lmp[2], 2, "{name}: an episode 2 demo");
-    let mode = match index_row(name)["mode"].as_str() {
-        "registered" => SessionMode::Registered,
-        "retail" => SessionMode::Retail,
-        m => panic!("mode {m}"),
-    };
+    let mode = mode_of(name);
     let mut lumps: Vec<(&str, &[u8])> = vec![(&lmp_name, &lmp)];
     lumps.extend(edit.extra.iter().map(|(n, b)| (*n, b.as_slice())));
     let setting = ModeSetting::Force(mode);
@@ -178,16 +228,14 @@ fn item(
         None => SessionData::load_episode(&refs, &lumps, setting, 2),
         Some(sky) => SessionData::load_episode_with_sky_of(&refs, &lumps, setting, 2, sky),
     }?;
-    // The wire 29 reader reads the header and commands; the episode byte is the session's.
-    let mut header = lmp.clone();
-    header[2] = 1;
-    let (demo, parameters) = SessionDemo::parse_v4(&header).expect("the demo");
+    // The episode session's reader: the header's episode byte and G_InitNew's clamps.
+    let demo = EpisodeDemo::parse(&lmp, mode).expect("an Episode 2 demo");
     let settings = SessionSettings {
         map: demo.map,
         skill: demo.skill,
         screenblocks: sb,
     };
-    Ok((Arc::new(data), demo.commands, settings, parameters))
+    Ok((Arc::new(data), demo.commands, settings, demo.parameters))
 }
 
 /// The DSIM48 state digest (as doom-sim's `wire32_genuine_tests`).
@@ -1750,4 +1798,425 @@ fn a_missing_episode_2_music_lump_is_named_at_its_load_and_at_a_restore() {
         Session::restore_v5(data, &state, s.level().clone()),
         Err(DsesError::SoundRestore(ChainStateError::MusicMissing(m))) if m == missing
     ));
+}
+
+/// The episode session's demo reader (Rust-only, from the C): a demo of any episode read with its
+/// raw header bytes and started as `G_DoPlayDemo` starts it after `G_InitNew`'s clamps in the
+/// mode (g_game.c:1379-1411), an episode other than 2 refused; the writer's bytes (g_game.c:1555-1566)
+/// read back; the file names with the episode and the mode token.
+#[test]
+fn the_episode_demo_reader_clamps_as_g_initnew_and_names_its_file() {
+    use doom_game::app::Timestamp;
+    use doom_game::session::demo::{
+        episode_session_name, mode_of_episode_session_name, mode_of_session_name,
+    };
+    let (reg, ret) = (SessionMode::Registered, SessionMode::Retail);
+    let both = GameParameters {
+        respawn: true,
+        fast: true,
+    };
+    let cmd = |b| TicCommand {
+        forward: 25,
+        side: -3,
+        angle_turn: 0x0100,
+        buttons: b,
+    };
+    let demo = EpisodeDemo {
+        episode: 2,
+        map: 5,
+        skill: 4,
+        parameters: both,
+        commands: vec![cmd(0), cmd(0x81), cmd(1)],
+    };
+    let bytes = demo.bytes().expect("written");
+    assert_eq!(bytes[..13], [110, 4, 2, 5, 0, 1, 1, 0, 0, 1, 0, 0, 0]);
+    for mode in [reg, ret] {
+        assert_eq!(EpisodeDemo::parse(&bytes, mode), Ok(demo.clone()));
+    }
+    let with = |i: usize, v: u8| {
+        let mut b = bytes.clone();
+        b[i] = v;
+        b
+    };
+    // (byte, value, registered, retail): the clamped start, or the clamped episode refused
+    let start = |e: u8, m: u8, s: u8| Ok((e, m, s));
+    for (i, v, r, t) in [
+        (3, 0, start(2, 1, 4), start(2, 1, 4)),
+        (3, 10, start(2, 9, 4), start(2, 9, 4)),
+        (3, 255, start(2, 9, 4), start(2, 9, 4)),
+        (1, 9, start(2, 5, 4), start(2, 5, 4)),
+        (1, 0, start(2, 5, 0), start(2, 5, 0)),
+        (2, 0, Err(1), Err(1)),
+        (2, 1, Err(1), Err(1)),
+        (2, 3, Err(3), Err(3)),
+        (2, 4, Err(3), Err(4)),
+        (2, 200, Err(3), Err(4)),
+    ] {
+        let b = with(i, v);
+        for (mode, want) in [(reg, r), (ret, t)] {
+            let got = EpisodeDemo::parse(&b, mode)
+                .map(|d| (d.episode, d.map, d.skill))
+                .map_err(|e| match e {
+                    EpisodeDemoError::Episode(e) => e,
+                    other => panic!("{other:?}"),
+                });
+            assert_eq!(got, want, "byte {i} = {v}, {mode:?}");
+        }
+    }
+    for (i, v) in [(0, 109), (4, 1), (7, 1), (8, 1), (9, 0), (10, 1)] {
+        let e = EpisodeDemo::parse(&with(i, v), reg);
+        let header = doom_sim::demo::DemoError::Header { index: i, value: v };
+        assert_eq!(e, Err(EpisodeDemoError::Demo(header)));
+    }
+    let t = Timestamp {
+        year: 2026,
+        month: 12,
+        day: 17,
+        hour: 9,
+        minute: 5,
+        second: 7,
+    };
+    let name = episode_session_name(2, 5, 4, ret, t);
+    assert_eq!(name, "E2M5-skill4-retail-20261217-090507.lmp");
+    assert_eq!(mode_of_episode_session_name(&name), Some((2, ret)));
+    assert_eq!(mode_of_session_name(&name), None, "not an Episode 1 name");
+    let e1 = doom_game::session::demo::session_mode_name(5, 4, reg, t);
+    assert_eq!(mode_of_episode_session_name(&e1), Some((1, reg)));
+    for bad in [
+        "E5M1-skill2-retail-20261217-090507.lmp",
+        "E2M1-skill2-shareware-20261217-090507.lmp",
+        "E2M1-skill2-20261217-090507.lmp",
+        "E",
+        "",
+    ] {
+        assert_eq!(mode_of_episode_session_name(bad), None, "{bad}");
+    }
+}
+
+/// `G_InitNew`'s clamp of a played demo's header (Z7): `CLAMPM0` (map byte 0) and `CLAMPM10`
+/// (map byte 10) start where the genuine engine started them (their `L` rows: E2M1, E2M9) and
+/// equal every genuine stream; `CLAMPE0` (episode byte 0) is episode 1, map 1 after the clamp, as
+/// the genuine engine plays it, and the episode session refuses that before tic 0. The bytes
+/// without the clamp, as the variants `mapclamp`, `mapclamp9` and `epclamp` take them, are
+/// refused before the first level, where those variants stop (their `V` rows: session `L:-1`).
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn the_demo_header_clamps_start_where_the_genuine_engine_starts() {
+    let index = Rows::parse(&read("m7a_session.txt"));
+    let level0 = |name: &str| {
+        let l = (index.of("L").iter())
+            .find(|r| r["item"] == name && int(r, "level") == 0)
+            .expect("an L row")
+            .clone();
+        (int(&l, "episode") as u8, int(&l, "map") as u8)
+    };
+    for name in ["CLAMPM0", "CLAMPM10"] {
+        let (_, cmds, settings, _) = item(name, 10, &Inputs::default()).expect("data");
+        assert_eq!((2, settings.map), level0(name), "{name}");
+        let d = drive(name, &Opts::default());
+        assert_eq!(d.first, BTreeMap::new(), "{name}");
+        assert_eq!((d.tics, cmds.len(), &d.refusal), (35, 35, &None), "{name}");
+        assert_eq!(d.captures, seen_captures(name), "{name}");
+        assert_eq!(d.sound_rows, golden(name, 10).sound_rows, "{name}");
+        assert_eq!((d.e2_rows, d.z_totals), (golden(name, 10).e2.len(), 5));
+        eprintln!(
+            "{name}: E2M{}, {} tics, {} session rows, {} captures, {} sound rows equal",
+            settings.map, d.tics, d.session_rows, d.captures, d.sound_rows
+        );
+    }
+    let (files, lmp) = files("CLAMPE0", &Inputs::default());
+    let (h, _) = doom_sim::demo::parse_demo_episode(&lmp).expect("a demo");
+    let s = h.start(doom_sim::GameMode::Registered);
+    assert_eq!((h.episode, (s.episode, s.map)), (0, level0("CLAMPE0")));
+    let e = EpisodeDemo::parse(&lmp, SessionMode::Registered);
+    assert_eq!(e, Err(EpisodeDemoError::Episode(1)));
+    let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
+    let setting = ModeSetting::Force(SessionMode::Registered);
+    let raw = SessionData::load_episode(&refs, &[], setting, h.episode);
+    assert!(matches!(raw, Err(DataError::Episode(0))), "{raw:?}");
+    for (name, map) in [("CLAMPM0", 0), ("CLAMPM10", 10)] {
+        let (data, _, settings, parameters) = item(name, 10, &Inputs::default()).unwrap();
+        let raw = SessionSettings { map, ..settings };
+        let e = Session::new_episode(data, raw, parameters, 2).err();
+        assert_eq!(e, Some(StartError::Domain), "{name}");
+    }
+}
+
+/// A host keeping every file the app saves, and a clock of one update a millisecond.
+#[derive(Default)]
+struct Files {
+    saved: Vec<(String, Vec<u8>)>,
+    now: u64,
+}
+
+impl doom_game::app::Host for Files {
+    fn timestamp(&mut self) -> doom_game::app::Timestamp {
+        doom_game::app::Timestamp::default()
+    }
+    fn exists(&mut self, _: &str) -> bool {
+        false
+    }
+    fn save(&mut self, name: &str, bytes: &[u8]) -> Result<(), String> {
+        self.saved.push((name.to_owned(), bytes.to_vec()));
+        Ok(())
+    }
+}
+
+/// Runs the app until its session has run one more tic (melts included) or it stops playing.
+fn one_tic(app: &mut doom_game::app::App, host: &mut Files) {
+    let t = app.tic();
+    while app.tic() == t && app.mode() == &doom_game::app::Mode::Playing {
+        host.now += 1000;
+        assert!(host.now < 1 << 40, "stalled at {t}");
+        app.update(host.now, host);
+    }
+}
+
+/// The app on the episode session's data of an item's WADs, as doom-play loads it.
+fn episode_app(
+    name: &str,
+    edit: &Inputs,
+    mode: SessionMode,
+    map: u8,
+    skill: u8,
+    parameters: GameParameters,
+) -> (doom_game::app::App, Files) {
+    let (files, _) = files(name, edit);
+    let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
+    let setting = ModeSetting::Force(mode);
+    let data =
+        doom_game::app::GameData::load_episode_session(&refs, setting, 2, map, skill, parameters)
+            .expect("the episode session");
+    assert_eq!(data.episode(), 2);
+    let mut host = Files::default();
+    let cfg = doom_game::app::SessionConfig::default();
+    (doom_game::app::App::new(data, cfg, &mut host), host)
+}
+
+/// The app records an Episode 2 session (Rust-only, through the same code as doom-play): in each
+/// mode, walking E2M1 to its exit with the original's pause in the level and in the intermission
+/// (Nightmare with `-respawn` and `-fast` in registered, skill 3 in retail). The demo is named
+/// `E2M1-skill<n>-<mode>-...`, holds the episode byte 2, the skill, both parameter bytes and the
+/// three pause commands (g_game.c:426-430, 1555-1566), reads back through `EpisodeDemo`, and
+/// replays through a fresh episode session to the same `DSES` 5 state; a restart is a fresh
+/// session of the same settings with an empty recording.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn the_app_records_an_episode_session_that_replays_in_both_modes() {
+    use doom_game::app::PAUSE_COMMAND;
+    use doom_game::input::keys::{KEY_PAUSE, KEY_UPARROW};
+    use doom_game::session::demo::replay_finale_and_melt;
+    let both = GameParameters {
+        respawn: true,
+        fast: true,
+    };
+    let none = GameParameters::default();
+    for (mode, skill, p) in [
+        (SessionMode::Registered, 4, both),
+        (SessionMode::Retail, 3, none),
+    ] {
+        let (mut app, mut host) = episode_app("PAUSE2", &Inputs::default(), mode, 1, skill, p);
+        let mut held = false;
+        for t in 0..170 {
+            let up = t < 20 || (36..120).contains(&t);
+            if up != held {
+                app.key(KEY_UPARROW, up, &mut host);
+                held = up;
+            }
+            if [20, 36, 130].contains(&t) {
+                app.key(KEY_PAUSE, true, &mut host);
+                app.key(KEY_PAUSE, false, &mut host);
+            }
+            one_tic(&mut app, &mut host);
+        }
+        let played = app.session().expect("a session");
+        assert_eq!(
+            (played.gamestate(), played.map()),
+            (GameState::Intermission, 1)
+        );
+        let pauses: Vec<usize> = (app.recorder().commands().iter().enumerate())
+            .filter_map(|(t, c)| (c.buttons == PAUSE_COMMAND).then_some(t))
+            .collect();
+        assert_eq!(pauses, [20, 36, 130], "{mode:?}");
+        let state = |s: &Session| s.save_v5().expect("saveable").encode();
+        let (want, data) = (state(played), Arc::clone(played.data()));
+        app.quit(&mut host);
+        let (name, bytes) = host.saved.last().expect("a demo file").clone();
+        assert!(
+            name.starts_with(&format!("E2M1-skill{skill}-{}-", mode.word())),
+            "{name}"
+        );
+        let (r, f) = (u8::from(p.respawn), u8::from(p.fast));
+        assert_eq!(bytes[..7], [110, skill, 2, 1, 0, r, f]);
+        let demo = EpisodeDemo::parse(&bytes, mode).expect("the episode reader");
+        assert_eq!(demo.commands, app.recorder().commands());
+        assert_eq!(demo.bytes().expect("written"), bytes);
+        let settings = SessionSettings {
+            map: 1,
+            skill,
+            screenblocks: 10,
+        };
+        let mut s = Session::new_episode(data.clone(), settings, p, 2).expect("starts");
+        let end = replay_finale_and_melt(&mut s, &demo.commands, |_, _| {}, |_, _, _| {});
+        assert_eq!((end, state(&s)), (None, want), "{mode:?}");
+        app.restart(&mut host);
+        let fresh = Session::new_episode(data, settings, p, 2).expect("a new game");
+        let s = app.session().expect("restarted");
+        assert_eq!((s.gametic(), state(s)), (0, state(&fresh)));
+        assert!(app.recorder().is_empty());
+        eprintln!(
+            "{mode:?}: {name}, {} tics replayed equal",
+            demo.commands.len()
+        );
+    }
+}
+
+/// The app's text for Episode 2's art screen (Rust-only): BOSSE8R played through the app with
+/// `VICTORY2` missing (the up arrow held 30 tics, as its demo's walk) ends refused at session tic
+/// 1781, where the genuine engine's `F_Drawer` stops (f_finale.c:722-725; the item's golden), and
+/// the end line names `VICTORY2` and Episode 2's map, never Episode 1's art.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn the_app_names_victory2_when_episode_2_has_no_art_screen() {
+    use doom_game::app::{Ending, Mode};
+    let edit = Inputs {
+        rename: &[("VICTORY2", "VICTORYX")],
+        ..Inputs::default()
+    };
+    let none = GameParameters::default();
+    let (mut app, mut host) = episode_app("BOSSE8R", &edit, SessionMode::Retail, 8, 3, none);
+    app.key(doom_game::input::keys::KEY_UPARROW, true, &mut host);
+    while app.mode() == &Mode::Playing {
+        if app.tic() == 30 {
+            app.key(doom_game::input::keys::KEY_UPARROW, false, &mut host);
+        }
+        one_tic(&mut app, &mut host);
+    }
+    let Mode::Ended(Ending::Refused { tic, .. }) = app.mode().clone() else {
+        panic!("{:?}", app.mode());
+    };
+    let line = app.session_summary().expect("a session");
+    assert_eq!(tic, 1781, "{line}");
+    for want in [
+        "game mode retail (forced by --game-mode), started at E2M8 skill 3, ended in the finale \
+         (after E2M8) after 1782 tics",
+        "its art screen (VICTORY2) was refused at session tic 1781",
+        "The original stops here too. The art screen of Episode 2 is VICTORY2 in every mode.",
+    ] {
+        assert!(line.contains(want), "{line}");
+    }
+    assert!(
+        !line.contains("HELP2") && !line.contains("CREDIT"),
+        "{line}"
+    );
+    let (name, bytes) = host.saved.last().expect("the demo").clone();
+    let demo = EpisodeDemo::parse(&bytes, SessionMode::Retail).expect("the reader");
+    // the refused art tic's command is kept: its F_Ticker ran before the drawer stopped
+    assert_eq!((demo.map, demo.commands.len()), (8, 1782), "{name}");
+}
+
+/// The episode session's launch refusals (Rust-only, each where the genuine engine's first load
+/// stops): the start map missing (`P_SetupLevel`'s `W_GetNumForName`, p_setup.c:644), its music
+/// missing (`S_Start`, s_sound.c:235-236; U10), `SKY3` missing in retail (`G_DoLoadLevel`,
+/// g_game.c:458-464; Z15), Episode 1 asked of the episode session (Z10), and Episode 1's data
+/// alone (as a shareware IWAD's) asked for Episode 2 (Z8).
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn the_episode_session_refuses_a_launch_its_data_cannot_start() {
+    use doom_game::app::{GameData, LoadError};
+    let load = |files: Vec<Vec<u8>>, mode, episode| {
+        let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
+        let none = GameParameters::default();
+        GameData::load_episode_session(&refs, ModeSetting::Force(mode), episode, 1, 3, none)
+    };
+    let renamed = |from: &'static str, to: &'static str| Inputs {
+        rename: Box::leak(Box::new([(from, to)])),
+        ..Inputs::default()
+    };
+    let reg = SessionMode::Registered;
+    let e = load(files("E2START", &renamed("E2M1", "E2X1")).0, reg, 2).err();
+    assert!(
+        matches!(&e, Some(LoadError::SessionStart(StartError::Map(_)))),
+        "{e:?}"
+    );
+    let e = load(files("E2START", &renamed("D_E2M1", "D_E2MX")).0, reg, 2).err();
+    assert!(
+        matches!(&e, Some(LoadError::SessionStart(StartError::Sound(_)))),
+        "{e:?}"
+    );
+    assert!(e.unwrap().to_string().contains("a music lump is missing"));
+    let e = load(
+        files("E2STARTR", &renamed("SKY3", "SKZ3")).0,
+        SessionMode::Retail,
+        2,
+    )
+    .err();
+    assert!(
+        matches!(&e, Some(LoadError::Session(DataError::Resources(ResourceError::TextureNotFound(n)))) if n == "SKY3"),
+        "{e:?}"
+    );
+    let e = load(files("E2START", &Inputs::default()).0, reg, 1).err();
+    assert!(
+        matches!(&e, Some(LoadError::Session(DataError::Episode(1)))),
+        "{e:?}"
+    );
+    let episode1: Vec<Vec<u8>> = ["tests/reference/m6a_wads/episode.wad"]
+        .into_iter()
+        .chain(WADSET)
+        .map(|w| std::fs::read(m6a::root(w)).expect("WAD"))
+        .collect();
+    // the first of Episode 2's lumps the load looks up and finds missing: the start's music
+    let e = load(episode1, reg, 2).err();
+    assert!(
+        matches!(&e, Some(LoadError::SessionStart(StartError::Sound(_)))),
+        "{e:?}"
+    );
+}
+
+/// Recordings doom-play made, against the genuine engine (local only): `M7A_PLAY_CHECK` names the
+/// directory `tools/local/m7a_play_check.py` wrote (its `m7a_session.txt` with an `I` and `L`
+/// rows per recording, the genuine streams and DSIM48 digests under `m7a_session/`, the WADs in
+/// `m7a_play_check.wads` and the demos under `demos/`). Each recording is driven as an item; one
+/// line per recording, `PLAYCHECK,item,tics,session rows,captures,frames,sound rows,E2 rows,
+/// first difference` (by tic, or `equal`), which the tool reads.
+#[test]
+#[ignore = "local only: M7A_PLAY_CHECK (tools/local/m7a_play_check.py); nothing without it"]
+fn play_check_recordings_equal_the_genuine_engine() {
+    // CI runs every ignored test of this file with M7A_SESSION_INPUTS only
+    if play_check().is_none() {
+        eprintln!("M7A_PLAY_CHECK is not set: no recordings to check");
+        return;
+    }
+    let mut failed = 0;
+    for i in Rows::parse(&read("m7a_session.txt")).of("I") {
+        let name = i["item"].as_str();
+        let (d, g) = (drive(name, &Opts::default()), golden(name, 10));
+        let mut diff: Vec<(i64, String)> = (d.first.iter())
+            .map(|(k, (t, w))| (*t, format!("{k} at {t}: {w}")))
+            .collect();
+        let tics = usize::try_from(int(i, "tics")).unwrap();
+        let frames = g.frames.as_ref().map_or(0, BTreeMap::len);
+        for (what, got, want) in [
+            ("tics", d.tics, tics),
+            ("captures", d.captures, seen_captures(name)),
+            ("sound rows", d.sound_rows, g.sound_rows),
+            ("frames", d.frames, frames),
+            ("E2 rows", d.e2_rows, g.e2.len()),
+        ] {
+            if got != want {
+                diff.push((i64::MAX, format!("{what} {got} genuine {want}")));
+            }
+        }
+        if let Some((t, w)) = &d.refusal {
+            diff.push((*t as i64, format!("refused at {t}: {w:?}")));
+        }
+        diff.sort();
+        let first = diff.first().map_or("equal".into(), |d| d.1.clone());
+        println!(
+            "PLAYCHECK,{name},{},{},{},{},{},{},{first}",
+            d.tics, d.session_rows, d.captures, d.frames, d.sound_rows, d.e2_rows
+        );
+        failed += usize::from(!diff.is_empty());
+    }
+    assert_eq!(failed, 0, "recordings differing from the genuine engine");
 }

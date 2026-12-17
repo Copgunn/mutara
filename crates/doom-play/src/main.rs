@@ -18,6 +18,8 @@ mod keys;
 #[cfg(all(test, unix))]
 mod kill_tests;
 #[cfg(test)]
+mod m7a_session_tests;
+#[cfg(test)]
 mod melt_mutant_tests;
 #[cfg(test)]
 mod melt_tests;
