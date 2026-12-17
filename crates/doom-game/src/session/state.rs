@@ -133,6 +133,9 @@ pub enum DsesError {
     },
     /// `DSES` version 4: the display slot kind is not one this build reads.
     DisplayKind(u8),
+    /// `DSES` version 5 restore: the session data holds a planted fault (evidence self-tests
+    /// only, [`super::SessionData::load_episode_with_sky_of`]).
+    PlantedData,
 }
 
 impl fmt::Display for DsesError {

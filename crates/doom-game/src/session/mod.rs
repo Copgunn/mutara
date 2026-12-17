@@ -266,6 +266,9 @@ pub struct SessionData {
     /// The textures' names and heights in `numtextures` order (r_data.c:480, 530, 533, 556),
     /// which the Episode 2 levels read (`raiseToTexture`, p_floor.c:376-400).
     heights: doom_sim::TextureHeights,
+    /// The sky was chosen by another mode's rule ([`Self::load_episode_with_sky_of`]): a planted
+    /// fault, so no session over this data is saved or restored.
+    planted_sky: bool,
 }
 
 impl SessionData {
@@ -303,7 +306,9 @@ impl SessionData {
 
     /// [`Self::load_episode`] with the sky selected by `sky`'s rule instead of the declared
     /// mode's: the evidence self-tests' planted faults `sky2` (registered given `SKY1`,
-    /// g_game.c:1471) and `plut` (retail keeping `SKY2`, g_game.c:458). Never used by the app.
+    /// g_game.c:1471) and `plut` (retail keeping `SKY2`, g_game.c:458). Never used by the app; a
+    /// session over this data refuses `save_v5` ([`state::DsesError::NotSaveable`]) and a restore over
+    /// it is refused ([`state::DsesError::PlantedData`]).
     #[doc(hidden)]
     pub fn load_episode_with_sky_of(
         wads: &[&[u8]],
@@ -390,6 +395,7 @@ impl SessionData {
             music,
             episode,
             heights,
+            planted_sky: sky.is_some(),
         })
     }
 
@@ -419,6 +425,11 @@ impl SessionData {
     /// The music lumps present.
     pub fn music(&self) -> MusicLumps {
         self.music
+    }
+
+    /// Whether the data holds a planted sky ([`Self::load_episode_with_sky_of`]).
+    pub(crate) fn planted_sky(&self) -> bool {
+        self.planted_sky
     }
 
     pub(crate) fn map(&self, n: u8) -> Result<&(Map, Arc<Level>), MapLoadError> {

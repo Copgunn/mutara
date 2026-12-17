@@ -81,8 +81,12 @@ impl SessionStateV5 {
 impl Session {
     /// The saved state (`DSES` version 5) between two calls of an episode session, in a melt and
     /// a pause too. Refused: in another configuration ([`DsesError::Configuration`]), and after a
-    /// rule-2 refusal or with a planted fault ([`DsesError::NotSaveable`]).
+    /// rule-2 refusal or with a planted fault, a planted sky of its data included
+    /// ([`DsesError::NotSaveable`]).
     pub fn save_v5(&self) -> Result<SessionStateV5, DsesError> {
+        if self.data.planted_sky() {
+            return Err(DsesError::NotSaveable);
+        }
         let episode = self.data.episode();
         let (base, pause) = self.save_parts(Layout::V5 { episode })?;
         let (display, sound) = pause.ok_or(DsesError::NotSaveable)?;
@@ -100,12 +104,16 @@ impl Session {
 
     /// An episode session rebuilt from `state` over `data` (of the state's episode) and `level`
     /// (the level's simulation at the state's tic, whose capture must be the embedded one):
-    /// [`Session::restore_v4`]'s checks under version 5's rules. On an error nothing is built.
+    /// [`Session::restore_v4`]'s checks under version 5's rules; data with a planted sky is
+    /// refused ([`DsesError::PlantedData`]). On an error nothing is built.
     pub fn restore_v5(
         data: Arc<SessionData>,
         state: &SessionStateV5,
         level: Simulation,
     ) -> Result<Self, DsesError> {
+        if data.planted_sky() {
+            return Err(DsesError::PlantedData);
+        }
         let layout = Layout::V5 {
             episode: state.episode,
         };
