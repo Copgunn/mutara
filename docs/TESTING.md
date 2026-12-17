@@ -3830,6 +3830,35 @@ M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +1.85.0 test -p doom-
   reproduce their `e2_genuine.txt` rows and their variants' places, or the tool fails.
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite the goldens after a
   deliberate change, run the tool with `--selftest` and without `--check`.
+- The same file reads each item's demo with the episode session's reader (`EpisodeDemo::parse`). It also checks the header
+  clamps (CLAMPM0 and CLAMPM10 against every stream, and CLAMPE0 refused as episode 1). It records and replays Episode 2
+  through the app in both modes, with pauses and a restart. It also covers the `VICTORY2` refusal text and the launch
+  refusals. doom-play's `--episode` tests are in `crates/doom-play/src/m7a_session_tests.rs`, and the demo reader's are in
+  `crates/doom-sim/tests/m7a_session_demo.rs`. Both run with `cargo test`.
+
+#### Checking an Episode 2 recording against the genuine engine (local only)
+
+`tools/local/m7a_play_check.py` replays a recording doom-play wrote (`E2M<map>-skill<n>-<retail|registered>-<stamp>.lmp`;
+the file name gives the game mode) in two places: the genuine Episode 2 runner, and the Rust episode session. It compares
+them tic for tic: session rows, DSIM48 level digests (the independent encoder), sound rows, E2 rows and frames at screen
+size 10. It prints the counts and the first difference by tic. Give it the WADs doom-play was given, the IWAD first, as a
+copy in scratch. `--work` must lie outside the repository and `/mnt`; everything it writes stays there.
+
+```sh
+# a recording of yours
+python3 tools/local/m7a_play_check.py --wad ~/scratch/m7a/real/doomu.wad --recording FILE --work DIR
+# a scripted recording of ours, made through the app as doom-play records it (MAP,SKILL,TICS,MODE), and the self-tests
+python3 tools/local/m7a_play_check.py --wad IWAD --record 1,2,300,retail --work DIR --selftest
+# no IWAD: the generated Episode 2 WADs
+python3 tools/local/m7a_play_check.py --synthetic --record 1,2,300,registered --work DIR --selftest
+```
+
+- `--selftest` proves the check can fail in two ways. First, one command of the recording is changed at tic 20, and the Rust
+  side must first differ at tic 20. Second, the genuine runs are given one more `P_Random` draw before tic 20, and the first
+  difference must again be at tic 20.
+- The Rust side is the ignored test `play_check_recordings_equal_the_genuine_engine` with `M7A_PLAY_CHECK=DIR`. The scripted
+  recorder is `record_a_scripted_episode_session` with `M7A_RECORD`. Without its variable, each does nothing, so CI's
+  `--ignored` run passes over them.
 
 ## Mutation testing
 
