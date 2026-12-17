@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Demos (and two small IWADs) of the Episode 2 session items that e2_wad.py's items leave out: the chain and the E2M8
-exit into the finale in retail, the chain into a sky room in both modes, a pause on an Episode 2 session, and G_InitNew's clamp of the demo header's episode and
-map bytes (g_game.c:1386-1411). Read by tools/reference/m7a_session_goldens.py.
+"""Demos (and small IWADs) of the Episode 2 session items that e2_wad.py's items leave out: the chain and the E2M8
+exit into the finale in retail, the chain into a sky room in both modes, a pause on an Episode 2 session, G_InitNew's clamp of the demo header's episode and
+map bytes (g_game.c:1386-1412), a death and reborn reload after an intermission, and the finale after an intermission.
+Read by tools/reference/m7a_session_goldens.py.
 
 Everything is drawn or written by this tool and e2_wad.py (imported read-only; its tables are extended in memory by
 install(), the module file is not changed); nothing comes from any IWAD. The files are generated, not committed:
@@ -12,6 +13,9 @@ byte for byte with a fresh generation.
               read-only), which D_Display draws while paused (d_main.c:302-311)
   m7sky.wad   e2_wad's E2M1 corridor and, on E2M2, e2_wad's start room, open to the sky
   m7clmp.wad  an E1M1 corridor (e2_wad.epi_map), the map a demo whose episode byte is 0 plays (g_game.c:1386-1387)
+  m7rbn.wad   e2_wad's E2M1 corridor and, on E2M2, a corridor whose floor is sector special 16 (20 damage every 32
+              tics, p_spec.c:1036-1046)
+  m7fin.wad   e2_wad's E2M7 corridor and its E2M8 boss room (the Cyberdemon telefragged, A_BossDeath, p_enemy.c:1609-1756)
   ITEM.lmp    e2_wad.lump's version-110 demo, then the header bytes of `header` set ({offset: value}), and for every
               tic in `pauses` the ticcmd's buttons byte set to 0x81 (BT_SPECIAL | BTS_PAUSE, d_event.h:80, 91), on which
               G_Ticker toggles `paused` (g_game.c:701-711); the script line at such a tic is a still `cmd 1 0 0 0 0`
@@ -35,7 +39,9 @@ PAUSE, TICCMD, HEADER = 0x81, 4, 13             # g_game.c:1555-1566 (the header
 STILL = 'cmd 1 0 0 0 0'
 ROOMS = {'m7pse': {'E2M1': WAD.ROOMS['epi']['E2M1'], 'E2M2': WAD.ROOMS['epi']['E2M2']},
          'm7sky': {'E2M1': WAD.ROOMS['epi']['E2M1'], 'E2M2': WAD.start_room},
-         'm7clmp': {'E1M1': lambda: WAD.epi_map('e1m1')}}
+         'm7clmp': {'E1M1': lambda: WAD.epi_map('e1m1')},
+         'm7rbn': {'E2M1': WAD.ROOMS['epi']['E2M1'], 'E2M2': lambda: death_hall()},
+         'm7fin': {'E2M7': WAD.ROOMS['epi']['E2M7'], 'E2M8': WAD.ROOMS['boss']['E2M8']}}
 EXTRA = {'m7pse': [('M_PAUSE', M6B.pause_picture())]}
 # PAUSE2: paused at tic 20 while walking, unpaused at 36 (the level stands still in between, p_tick.c:135-136); E2M1's
 # exit; in the intermission three 0x81 presses, each also a fire press there (WI_checkForAccelerate reads the raw byte,
@@ -43,7 +49,22 @@ EXTRA = {'m7pse': [('M_PAUSE', M6B.pause_picture())]}
 # of E2M2 clears it (g_game.c:494).
 PAUSE_LINES = ['cmd 20 25 0 0 0', STILL, 'cmd 15 25 0 0 0', STILL, 'cmd 60 25 0 0 0', 'idle 8', STILL, 'idle 1', STILL,
                'idle 20', STILL, 'idle 40']
+
+
+def death_hall():
+    p = WAD.Room('death', wall='M5WALLA')
+    WAD.hall(p, 'HALL', -64, 512, special=16)
+    p.thing(0, 0, WAD.E, WAD.PLAYER)
+    return p
+
+
 ITEMS = {
+    'REBORN2': WAD.item('m7rbn', 1, WAD.ITEMS['CHAIN2']['lines'][:-1] + ['idle 200', 'cmd 1 0 0 0 USE', 'idle 40'],
+                        'CHAIN2\'s route, then a death on E2M2\'s damaging floor and a use: the reborn reload of E2M2 '
+                        '(G_DoReborn, g_game.c:924-931) after an intermission'),
+    'FINALE2': WAD.item('m7fin', 7, WAD.ITEMS['CHAIN2']['lines'][:-1] + ['cmd 35 25 0 0 0', 'idle 260'],
+                        'E2M7\'s exit, the intermission, E2M8\'s Cyberdemon telefragged: the victory and the E2TEXT finale '
+                        'after an intermission'),
     'CHAIN2S': WAD.item('m7sky', 1, WAD.ITEMS['CHAIN2']['lines'], 'CHAIN2\'s demo into a sky room on E2M2 (e2_wad.start_room): '
                         'the sky after a load, registered'),
     'CHAIN2R': WAD.item('m7sky', 1, WAD.ITEMS['CHAIN2']['lines'], 'the same in retail: G_DoLoadLevel\'s sky at the load '

@@ -789,7 +789,7 @@ jobs:
           python3 tools/reference/e2_wad.py --check
           python3 tools/reference/e2_build.py --check
           python3 tools/reference/e2_goldens.py --work "$RUNNER_TEMP/e2" --check --selftest
-      - name: The Episode 2 session in the genuine engine (session, sound, E2 and frame rows and the DSIM48 digests of every level of the e2 session items, which must reproduce their e2_genuine.txt rows, and seven new items; planted-fault variants; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0), and self-test
+      - name: The Episode 2 session in the genuine engine (session, sound, E2 and frame rows and the DSIM48 digests of every level of the e2 session items, which must reproduce their e2_genuine.txt rows, and nine new items; planted-fault variants; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0), and self-test
         if: env.DOCS_ONLY != 'true'
         run: |
           python3 tools/reference/m7a_session_wad.py --check

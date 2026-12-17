@@ -15,14 +15,16 @@ session, sound, M6b, E2 and screen size 10 frame digests must equal its I row of
 tool fails. NEW, m7a_session_wad.py's (inputs in tests/reference/m7a_session_inputs.txt): CHAIN2S and CHAIN2R
 (CHAIN2's demo into a sky room, registered and retail), BOSSE8R (BOSSE2M8 in retail), PAUSE2 (a pause in E2M1 and in
 the intermission, cleared by the next load), CLAMPM0, CLAMPM10 and CLAMPE0 (G_InitNew's clamp of the header's map and
-episode bytes, g_game.c:1386-1412). A TWINS item's session rows
+episode bytes, g_game.c:1386-1412), REBORN2 (a death and reborn reload of E2M2 after E2M1's intermission) and FINALE2
+(E2M7, the intermission, E2M8's victory and the finale). A TWINS item's session rows
 (without #config lines) and sound rows must equal its twin's, whose files hold them; so do its frame rows when equal to
 the twin's at that screen size (the file of the item is then not written).
 
 DSIM48: every level of a run, as wire31_carry.levels projects two (module text there): level 0 from load.txt, a later
 level from its later_T.txt and the tic dumps from T, with the previous level's K and RM rows dropped, a carried start
 group (level_snapshot_m6a.carried_from of the C row of tic T - 1, bob and the psprite fields from the previous level's
-last dump) and the sounds read with the offset T; the episode is the level's L row. No item has an active ceiling or
+last dump) or, when that C row's player is not live, a reborn one (level_snapshot_m6a.fresh, G_PlayerReborn's player,
+g_game.c:815-831) and the sounds read with the offset T; the episode is the level's L row. No item has an active ceiling or
 plat (the observer must write no slot row). Capture j of a level is its state after j level tics. BOSSE2M8's captures must
 equal its C rows in the frozen wire32_state.txt.
 
@@ -76,7 +78,7 @@ import m7a_session_wad as M7         # noqa: E402
 INDEX, SCHEMA, DIR = ROOT / 'tests/reference/m7a_session.txt', 'DOOM-M7A-SESSION-v1', ROOT / 'tests/reference/m7a_session'
 PINNED = ['E2START', 'E2STARTR', 'SWBLUE', 'SWBLUER', 'CHAIN2', 'SECRET2', 'BOSSE2M8']
 NEW = list(M7.ITEMS)
-RENDER = {**{n: [10] for n in PINNED + ['CHAIN2R', 'BOSSE8R', 'PAUSE2']}, 'CHAIN2S': [10, 11]}
+RENDER = {**{n: [10] for n in PINNED + ['CHAIN2R', 'BOSSE8R', 'PAUSE2', 'REBORN2', 'FINALE2']}, 'CHAIN2S': [10, 11]}
 TWINS = {'CHAIN2R': 'CHAIN2S', 'BOSSE8R': 'BOSSE2M8'}
 BUILDS = ('strict', 'overflow', 'address')
 RERUN = {'music': (G.VARIANTS['music'][0], ['CHAIN2', 'SECRET2'], G.VARIANTS['music'][2]),
@@ -140,13 +142,15 @@ def levels(r, name, inputs, perturb=None):
         if k == 0: start = ('new', dict(S6.fresh(0)))
         else:
             c = next(x for x in S6.rows(r['session'], 'C') if x['tic'] == l['tic'] - 1)
-            if c['playerstate'] != 0: sys.exit(f'{name}: level {k} is not a carried start')
-            p = S6.carried_from(c, l['prndindex_before'])
-            p.update({f: ST.p_row(last)[col] for f, col in ST.UNRECORDED.items()})
-            if any(ST.p_row(dumps[0])[col] != p[f] for f, col in ST.UNRECORDED.items()):
-                sys.exit(f'{name}: level {k}\'s load dump does not hold the carried bob and psprites')
+            if c['playerstate'] != 0: start = ('reborn', S6.fresh(l['prndindex_before']))   # G_PlayerReborn
+            else:
+                p = S6.carried_from(c, l['prndindex_before'])
+                p.update({f: ST.p_row(last)[col] for f, col in ST.UNRECORDED.items()})
+                if any(ST.p_row(dumps[0])[col] != p[f] for f, col in ST.UNRECORDED.items()):
+                    sys.exit(f'{name}: level {k}\'s load dump does not hold the carried bob and psprites')
+                start = ('carried', p)
             first = min(s for s, _ in dumps[0].serials.values())
-            dumps, start = [ST.drop_previous(d, first) for d in dumps], ('carried', p)
+            dumps = [ST.drop_previous(d, first) for d in dumps]
         proj = E.Projector(L.MapData(str(wads[0]), f'E{l["episode"]}M{l["map"]}', lumps), data[1], l['map'],
                            ST.Shifted(stream, max(l['tic'], 0)), start, data[5], data[6], textures, {}, W30G.game_mode(r),
                            episode=l['episode'])
