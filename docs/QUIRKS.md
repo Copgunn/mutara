@@ -43,7 +43,7 @@ original updates its row in the register (this index and the pages under
 
 ## Totals
 
-Updated on 2026-12-15 (America/Los_Angeles; certificate audit 1 added one row, M6b phase 1 ten, M6b phase 2 seven, M7a phase 1 forty-four, wire 30 seven, wire 31 ten and wire 32 eight, below).
+Updated on 2026-12-17 (America/Los_Angeles; certificate audit 1 added one row, M6b phase 1 ten, M6b phase 2 seven, M7a phase 1 forty-four, wire 30 seven, wire 31 ten and wire 32 eight, below; the Episode 2 session pull request added no row and changed four statuses).
 
 - **Rows: 595**, of which 586 are on the 54 C-file pages and 9 are on the [64-bit build only](quirks/64-bit-only.md) page.
 - How the number came about: the sweep wrote 890 raw entries; the merge made 443 rows; the first assembly (commit 2c2ee84) joined 23 pairs into 420 rows; the revision after the independent review and the owner's rulings joined 10 more (listed below), split 10 of the 11 mixed-status rows into 23 rows by status (one row per status; the 11th, Q-p_setup-536, became a row of the 64-bit page), moved 3 rows to the 64-bit page and added 6 rows there: 420 - 10 + 13 + 6 = 429. The later 2026-11-22 splits and additions raised it to 474, the M6a pull request to 486, M6a part 2 to 489 and then, by splitting seven rows by status, to 496, and wire 27 to 500 (below).
@@ -78,6 +78,7 @@ Updated on 2026-12-15 (America/Los_Angeles; certificate audit 1 added one row, M
 - Updated on 2026-12-15 (America/Los_Angeles) by wire 32 step 9 (the documents; draft PR #103), no row added: six rows from M7a phase 1 move from not yet ported to reproduced, the floating and the Cacodemon built at steps 2 and 3 and compared with the genuine engine: Q-p_enemy-183 (CACOHIGH), Q-p_enemy-298 (FLTSTEP), Q-p_mobj-204 (FLTPUSH), Q-p_mobj-273 (FLTLEDGE and FLTUP; the genuine targets are 56 high, so the run does not tell the two readings apart; see the correction below), Q-p_mobj-428-2 (CACOFLR, FLTKEEP) and Q-p_telept-106 (FLTTELE). Status counts: reproduced 363 + 6 = 369, not yet ported 57 - 6 = 51. Q-p_spec-1056 still says invulnerability is refused, which wire 31 made stale; it is not changed here (read, not run).
 - Corrected on 2026-12-16 (America/Los_Angeles) by wire 32 step 9 (the documents; draft PR #103), no row added or removed and no count changed: Q-p_mobj-273's effect text said a Cacodemon fighting a Cyberdemon hovers near its knees "(run, FLTLEDGE)", but no item ran a target taller than the floater (every genuine target was 56 high). The effect is now read from the formula and the status says "by reading" inside the reproduced status, as the register's rows that were read and not run do; the 369 reproduced rows stay 369.
 - Updated on 2026-12-17 (America/Los_Angeles) by the M7a session pull request (step 9, the real-map sessions; draft PR #104), no row added and no status changed: Q-p_maputl-544a now names a real-map reproduction, a generated E2M1 recording on which the genuine engine crashes in `PIT_AddThingIntercepts` during the tic the episode session refuses with the intercept witness.
+- Updated on 2026-12-17 (America/Los_Angeles) by the M7a session pull request (the Episode 2 session and `doom-play --episode 2`; draft PR #104; evidence in [M7A_SESSION](validation/M7A_SESSION.md)), no row added or removed (586 on the C-file pages). Status changed from not yet ported to reproduced: Q-wi_stuff-568 (the nine `ANIM_LEVEL` entries and the held entry 7; hack7 caught), Q-g_game-494 (the load clears the pause: PAUSE2) and Q-g_game-458b (the sky by mode in the session). Q-d_main-998 changed from not yet ported to not reproduced (declared): `doom-play`'s own `--map` refuses a value with no map number. Updated, no status changed: Q-wi_stuff-469 (the session refuses the splat that does not fit), Q-wi_stuff-588 and Q-wi_stuff-1480 (Episode 2's animations and PAUSE2), Q-g_game-458a, Q-g_game-1033a (E2M8 to the finale) and Q-g_game-1039 (E2M9 back to E2M6), Q-f_finale-207a, Q-f_finale-314a, Q-f_finale-321a, Q-f_finale-714a (Episode 2's art, `VICTORY2` in both modes), Q-f_finale-274a and Q-f_finale-274b (also `SFLR6_1`), Q-p_switch-113a, Q-p_switch-113b, Q-p_switch-113c and Q-p_switch-224a (the launch line in retail), Q-p_enemy-1682 (the exit to the finale). Status counts, recounted from the rows: reproduced 369 + 3 = 372, not yet ported 51 - 4 = 47, not reproduced (declared) 57 + 1 = 58.
 - Corrected on 2026-11-25 (America/Los_Angeles) by the M6a part 2 closeout, with no row added or removed: the status table below said 287 reproduced and 50 not yet ported where the rows give 288 and 49. The row is Q-i_video-641a: commit `77a0b6b9` (2026-11-24) changed its status from not yet ported to reproduced (the fresh-segment case) and left the table as it was, and the follow-up's Q-f_finale-274b then raised the stale 49 to 50. The rows were right and the index wrong. The total under the per-file table said 491 where its lines sum to 493 (the follow-up's two f_finale.c rows had not been added to it). The nine rows that still called pull request #80 unmerged with the hand test pending now say it merged on 2026-11-25 after the hand test of 2026-11-24; no status changed.
 - The separate lists: [recorded in only one place and in no note](quirks/only-one-place.md) (12 whole or partial rows and a list of readings); [not traced to a C line](quirks/not-traced.md) (none left); [dropped, and why](quirks/dropped.md) (54 entries); [where the documents disagree](quirks/disagreements.md) (76 entries, 7 marked policy claim); [the 64-bit build only](quirks/64-bit-only.md) (9 rows).
 
@@ -89,10 +90,10 @@ Each row carries one status. The 64-bit page records whether the reference harne
 
 | Status | Rows |
 | --- | ---: |
-| reproduced | 369 |
+| reproduced | 372 |
 | refused | 107 |
-| not yet ported | 51 |
-| not reproduced (declared …) | 57 |
+| not yet ported | 47 |
+| not reproduced (declared …) | 58 |
 | comment only | 1 |
 | not determined (the row says what is observed) | 1 |
 | Total | 586 |
