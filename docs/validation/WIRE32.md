@@ -42,7 +42,7 @@ with every other change a widened domain.
 ## 2. Decisions and rulings
 
 Decisions Y1 to Y37 are in the [note](../M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward), each with its C citation, what the original does, the port, why and the
-evidence. **Sign-off: Y22 and Y26 were taken by the owner (2026-12-16; the wording of his ruling is not in the repository's records); pending for every other one.** The right-hand column says what kind of evidence each rests on, as the note states it.
+evidence. **Sign-off: the owner took Y22 and Y26 on 2026-12-16 (Y22 as a widening of a value domain inside wire 32's own unfrozen format, not a format change; Y26 as written); pending for every other one.** The right-hand column says what kind of evidence each rests on, as the note states it.
 
 | Decision | Subject | Evidence the note gives |
 | --- | --- | --- |
@@ -233,7 +233,10 @@ The harness's `--summary` over the folder: 509 runs, 0 freed-read stops, 0 other
 The five planted checks each behave as required: a changed Rust command at session tic 20 first differs at (0, 21); an extra genuine `P_Random` draw at session tic 30 first differs at (0, 31); a Rust refusal of the first
 carried load **fails** the item (72 of 97 captures equal, then `Load(SelfTest)` at session tic 129), not a typed stop; and CHAIN2's and SECRET2's dump sets from the merged WAD equal `e2_genuine.txt`'s. The harness can fail.
 
-**The job-cap trial** (A-B-A) **was not repeated** for this record.
+**The job-cap trial (jobs 5, 8, 5) was measured once, and not at the final code.** It ran on 2026-12-15 at `ae85a4b5`, warm, with nothing else heavy on the machine and the work folder and binaries on ext4:
+the same 448 Episode 2 runs three times, every genuine run read from its kept digest, so it times the port's side and the digest comparison and not the genuine engine. Wall 2,732.6 s at 5 jobs,
+2,198.3 s at 8 and 2,712.3 s at 5 again; peak summed Pss of the process tree 261 MiB, 385 MiB and 261 MiB; no swap; the per-run results identical in all three and 0 failures. It was not repeated for the
+cold run at `6571bdce`, and no trial was ever run cold (with the genuine engine running). The committed cap stays 5: the trial's rule leaves raising it to the owner, who has not ruled.
 
 *Earlier observation, not this record's figures (kept-digest runs of the pre-fix tool version at `ae85a4b5`, logged in the session's scratch notes on 2026-12-15; the cold run above agrees with it in every count it
 gives):* 509 runs (448 on Episode 2 in 16 batches of 28, 61 on Episode 1), all complete, 0 typed stops, 0 failures; the genuine level lists equal the port's in 509 of 509; on Episode 2,
