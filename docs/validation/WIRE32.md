@@ -233,15 +233,15 @@ The harness's `--summary` over the folder: 509 runs, 0 freed-read stops, 0 other
 The five planted checks each behave as required: a changed Rust command at session tic 20 first differs at (0, 21); an extra genuine `P_Random` draw at session tic 30 first differs at (0, 31); a Rust refusal of the first
 carried load **fails** the item (72 of 97 captures equal, then `Load(SelfTest)` at session tic 129), not a typed stop; and CHAIN2's and SECRET2's dump sets from the merged WAD equal `e2_genuine.txt`'s. The harness can fail.
 
-**The job-cap trial (jobs 5, 8, 5) was measured once, and not at the final code.** It ran on 2026-12-15 at `ae85a4b5`, warm, with nothing else heavy on the machine and the work folder and binaries on ext4:
+**The job-cap trial (jobs 5, 8, 5) was measured once, and not at the final code.** *It is an earlier observation, not this record's figures:* it ran on 2026-12-15 with the pre-fix tool version at `ae85a4b5`,
+warm, with nothing else heavy on the machine, the work folder `~/scratch/m7a/real32` and the binaries (built from `~/src/DOOM`) both on ext4. It ran
 the same 448 Episode 2 runs three times, every genuine run read from its kept digest, so it times the port's side and the digest comparison and not the genuine engine. Wall 2,732.6 s at 5 jobs,
 2,198.3 s at 8 and 2,712.3 s at 5 again; peak summed Pss of the process tree 261 MiB, 385 MiB and 261 MiB; no swap; the per-run results identical in all three and 0 failures. It was not repeated for the
 cold run at `6571bdce`, and no trial was ever run cold (with the genuine engine running). The committed cap stays 5: the trial's rule leaves raising it to the owner, who has not ruled.
 
 *Earlier observation, not this record's figures (kept-digest runs of the pre-fix tool version at `ae85a4b5`, logged in the session's scratch notes on 2026-12-15; the cold run above agrees with it in every count it
 gives):* 509 runs (448 on Episode 2 in 16 batches of 28, 61 on Episode 1), all complete, 0 typed stops, 0 failures; the genuine level lists equal the port's in 509 of 509; on Episode 2,
-448 new levels, 490 reborn, 0 exits and 0 victories, and 10 respawns. The 27 recordings regenerated from their scripts matched their digests. The warm job-cap trial ran the same 448 runs three times, jobs 5 then
-8 then 5, with identical per-run results and 0 failures (wall 2,733 s, 2,198 s and 2,712 s; this measures the port's side and the digest comparison, not the genuine engine, as every genuine run was kept).
+448 new levels, 490 reborn, 0 exits and 0 victories, and 10 respawns. The 27 recordings regenerated from their scripts matched their digests. The warm job-cap trial of the same tool version is the paragraph above.
 **No recording reached an exit on a real map (0 exits in the cold run above); §14 says what covers the paths a Tier 2 walk would reach.**
 
 ## 7. Limits
@@ -298,7 +298,7 @@ coverage**, and the campaign above is LeakSanitizer coverage only because it ran
 ## 9. Mutation testing
 
 `cargo-mutants 27.1.0` with `cargo-nextest`, `-j 2`, over `git diff 3bb61d4 b6986581` of `crates/doom-sim/src` without the six wire 32 test files (4,582 patch lines, 33 files; `doom-render`'s
-sources do not change in the range), in a clone at `b6986581`; line numbers are those of that tree. Passes 1 and 3 ran beside the cold real-map pass or other work, so their durations are not timing figures.
+sources do not change in the range), in a clone at `b6986581`; line numbers are those of that tree, except in the visit-budget paragraph of §9.3, whose `planes.rs` numbers are those of `57f1f46c` (the hook it adds moves the later lines of that file down by five). Passes 1 and 3 ran beside the cold real-map pass or other work, so their durations are not timing figures.
 
 | Pass | Tests | Mutants | Caught | Missed | Unviable | Timeout |
 | --- | --- | ---: | ---: | ---: | ---: | ---: |
@@ -378,7 +378,7 @@ lines; only other crates' tests and `crates/doom-sim/tests` do, which is what CI
 `pursuit.rs:200` (2, `Floatret`), `demon_expanded_map.rs:1113` (`Deathexit`) and `planes.rs:409:58` (`Ownsec`): each runs only with its fault planted. For the visit-budget hook of `57f1f46c` (below) a release-build expansion was run: `cargo +nightly rustc --locked -p doom-sim --lib --release -- -Zunpretty=expanded` has no match of the hook's names, and the budget is followed directly by `let mut nofit`. For the other hooks no release-build expansion was run for this record; the statement that hooks are not in a release build is the one in §4 and stands on that.
 
 **The 8 visit-budget mutants of the live `P_ChangeSector` walk are killed.** They were the only survivors of pass 3 that were neither equivalent, nor hooks, nor unreachable (`change_sector_live`, `planes.rs`). With `n` the things linked, the budget is
-`B = 4 x cells x (n+1)` (planes.rs:380-383), and a walk past it refuses the tic with `StoreError::VisitLimit`; the C has no such bound (p_map.c:1330-1334, p_maputl.c:529-534), which is decision Y37. Without a slam a walk makes at most
+`B = 4 x cells x (n+1)` (planes.rs:380-384), and a walk past it refuses the tic with `StoreError::VisitLimit`; the C has no such bound (p_map.c:1330-1334, p_maputl.c:529-534), which is decision Y37. Without a slam a walk makes at most
 `n` visits, and no walk on any map or genuine item reached the budget. Whether a genuine walk can exceed it is **not proven either way**: each slam adds at most four victim relinks plus one drop, and a soul's own step after its slam leads the walk along
 its new cell's whole list (head insertion, p_maputl.c:436-441), so several charging Lost Souls in one walk could pass `4n`; none was built. The tests do not build such a walk. A `cfg(test)` cut, subtracted from the budget after it is computed
 (`cut_visit_budget`, one-shot, taken by the first live walk), reaches the refusal on the plats room (sector 10 lowered by plat 88; block box columns 5 to 6, row 3, so 2 cells and `n` = 6, `B` = 56; the walk makes `V` = 3 visits, three lamps):
