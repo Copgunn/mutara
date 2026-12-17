@@ -1873,15 +1873,17 @@ fn session_at(name: &str, tic: usize, edit: &Inputs) -> (Arc<SessionData>, Sessi
 
 /// `DSES` 5's rules on what an intermission leaves (Rust-only safety, from the C; Z21): SECRET2
 /// after tic 136 is in E2M9 after E2M5's intermission, CHAIN2 after tic 73 in the tally at
-/// `sp_state` 1 (`bcnt` 2, `cnt_pause` 33) and after tic 118 at the last ten tics' first. Each
-/// genuine state is accepted; each edit, a value no tic of the C leaves there, is refused by the
-/// check and the reader with the rule named.
+/// `sp_state` 1 (`bcnt` 2, `cnt_pause` 33), after tic 100 in "you are here" at `cnt` 117, after
+/// tic 118 at the last ten tics' first and after tic 140 in E2M2. Each genuine state is accepted;
+/// each edit, a value no tic of the C leaves there, is refused by the check and the reader with
+/// the rule named (`cnt_pause` 0 after the tally, wi_stuff.c:1427-1430; `snl_pointeron` against
+/// `(cnt & 31) < 20`, 761-768).
 #[test]
 #[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
 fn dses_version_5_refuses_intermission_statics_no_tic_leaves() {
     type Edit = fn(&mut SessionStateV5);
     let statics = "the intermission's statics";
-    let cases: [(&str, usize, Edit, &str); 11] = [
+    let cases: [(&str, usize, Edit, &str); 15] = [
         (
             "SECRET2",
             136,
@@ -1918,6 +1920,10 @@ fn dses_version_5_refuses_intermission_statics_no_tic_leaves() {
         ("CHAIN2", 73, |x| x.base.wi.cnt_pause = 34, statics),
         ("CHAIN2", 118, |x| x.base.wi.acceleratestage = 1, statics),
         ("CHAIN2", 118, |x| x.base.wi.snl_pointeron = false, statics),
+        ("SECRET2", 136, |x| x.base.wi.cnt_pause = 0, statics),
+        ("CHAIN2", 118, |x| x.base.wi.cnt_pause = 0, statics),
+        ("CHAIN2", 140, |x| x.base.wi.cnt_pause = 0, statics),
+        ("CHAIN2", 100, |x| x.base.wi.snl_pointeron ^= true, statics),
     ];
     let mut states: BTreeMap<(&str, usize), SessionStateV5> = BTreeMap::new();
     for (name, tic, edit, why) in cases {
