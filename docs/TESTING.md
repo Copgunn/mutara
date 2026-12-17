@@ -3866,6 +3866,33 @@ python3 tools/local/m7a_play_check.py --synthetic --record 1,2,300,registered --
   recorder is `record_a_scripted_episode_session` with `M7A_RECORD`. Without its variable, each does nothing, so CI's
   `--ignored` run passes over them.
 
+#### The Episode 2 session on the real maps (local only)
+
+`tools/local/episode_session_real.py` plays the recordings of `episode_real.py` (the 27 Tier 1 recordings and the IWAD's
+second demo) as sessions started on their maps, in both game modes. The kinds are `episode_real.py`'s eight and `pause`
+(pauses inserted at seeded level tics); the second demo is played in `own` only. Per run it writes the play check's
+goldens, with frames at screen sizes 10 and 11, and runs the play-check test and
+`play_check_recordings_at_screen_size_11_equal_the_genuine_engine` over them. A Rust refusal before any difference is a
+typed stop, counted; any other difference fails the run.
+
+```sh
+# the run matrix with counts, nothing run
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work ~/scratch/m7a/real --mode both \
+    --kind own,skill0,skill1,skill2,skill4,respawn,fast,both,pause --matrix
+# one batch (kind, mode), its self-test, then the tables from the logs
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work ~/scratch/m7a/real --mode retail --kind own \
+    --jobs 2 --selftest
+python3 tools/local/episode_session_real.py --work ~/scratch/m7a/real --summary
+```
+
+- The genuine outputs are kept in the work folder under a key of everything that decides them, so each genuine run is made
+  once and a pass cut short resumes cheaply. `--no-cache` neither reads nor keeps them; use it for the record's figures.
+- The work folder rules, the lock, the 20 GB floor on `/mnt/c` and the job cap of 5 are `episode_real.py`'s.
+- A run whose genuine frames have flagged columns of undefined reads, or a frame excluded whole, has its frames withheld
+  and counted. Episode 1 compared those by a masked digest (decision R4); the episode session's frame reader does not.
+- `--selftest` changes one command, adds a genuine `P_Random` draw, changes a frame at each screen size and changes a sound
+  row, each at one tic. The first difference must be at that tic.
+
 ## Mutation testing
 
 M4a used cargo-mutants 27.1.0 with cargo-nextest 0.9.151. These are separate
