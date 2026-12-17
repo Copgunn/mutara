@@ -39,7 +39,8 @@ use super::{
     SessionDisplayState, SessionError, SessionRestoreError, write_runs,
 };
 use crate::d_display::{
-    Display, DisplayConfig, DisplayRestoreError, MAGIC, WIPE_DRAWS, advanced, read_tail, write_tail,
+    Display, DisplayConfig, DisplayRestoreError, MAGIC, WIPE_DRAWS, advanced, read_tail_with,
+    write_tail,
 };
 use crate::f_wipe::{MELT_COLUMNS, Melt, melt_offsets};
 use crate::state::WallSteps;
@@ -112,6 +113,10 @@ pub enum SessionStateRefusal {
     PauseSavesVersion5,
     /// `DDSP` version 5 is the state of a pause display only.
     NotPauseDisplay,
+    /// An episode display is saved as `DDSP` version 6 only.
+    EpisodeSavesVersion6,
+    /// `DDSP` version 6 is the state of an episode display only.
+    NotEpisodeDisplay,
 }
 
 impl std::fmt::Display for SessionStateRefusal {
@@ -683,6 +688,14 @@ impl SessionDisplayStateV4 {
     /// [`SessionDisplayState::decode`]'s, and each refuses version 4). The rules across fields
     /// are [`Self::check`]'s.
     pub fn decode(bytes: &[u8]) -> Result<Self, StateDecodeError> {
+        Self::decode_with(bytes, &crate::hu_stuff::ALL_MESSAGES)
+    }
+
+    /// [`Self::decode`] with the HUD's stored message one of `messages`.
+    pub(crate) fn decode_with(
+        bytes: &[u8],
+        messages: &[doom_sim::PickupMessage],
+    ) -> Result<Self, StateDecodeError> {
         let mut r = Reader { b: bytes, at: 0 };
         if r.take(4)? != MAGIC {
             return Err(StateDecodeError::Magic);
@@ -771,7 +784,7 @@ impl SessionDisplayStateV4 {
             }
             _ => return Err(StateDecodeError::Invalid("melt")),
         };
-        let tail = read_tail(&bytes[r.at..])?;
+        let tail = read_tail_with(&bytes[r.at..], messages)?;
         Ok(Self {
             mode,
             session: SessionDisplayState {

@@ -260,6 +260,9 @@ pub(crate) struct Session {
     pub(crate) fault: Option<finale_melt::MeltFault>,
     /// The pause of a pause display (M6b wire 29, [`pause`]); None otherwise.
     pub(crate) pause: Option<pause::Pause>,
+    /// `gameepisode`: 1, or an episode display's ([`episode`]); its intermission graphics are
+    /// `wbs->epsd` = episode - 1's on a restore.
+    pub(crate) episode: u8,
 }
 
 impl Session {
@@ -277,6 +280,7 @@ impl Session {
             melt: None,
             fault: None,
             pause: None,
+            episode: 1,
         }
     }
 }
@@ -519,8 +523,14 @@ impl Display {
     /// tic, M6a note §1.1 item 2), before [`Self::observe_non_level`]. On an error nothing
     /// changes.
     pub fn begin_intermission(&mut self) -> Result<(), SessionError> {
+        self.begin_intermission_of(0)
+    }
+
+    /// [`Self::begin_intermission`] for `wbs->epsd` `epsd`, 0 or 1: `WI_loadData` builds every name
+    /// from it (wi_stuff.c:1548-1620; [`IntermissionGraphics::load_episode`]).
+    pub fn begin_intermission_of(&mut self, epsd: i32) -> Result<(), SessionError> {
         let carried = self.leave_level()?;
-        let g = IntermissionGraphics::load(&self.res, 0).map_err(SessionError::Load)?;
+        let g = IntermissionGraphics::load_episode(&self.res, epsd).map_err(SessionError::Load)?;
         self.enter(GameState::Intermission, carried, Some(Arc::new(g)));
         Ok(())
     }
@@ -618,7 +628,7 @@ impl Display {
             (Some(g), GameState::Intermission) => g,
             _ => return Err(SessionError::WrongGameState(s.gamestate)),
         };
-        let f = wi_stuff::draw(&self.res, g, view, out.pixels_mut())
+        let f = wi_stuff::draw_episode(&self.res, g, view, out.pixels_mut())
             .map_err(SessionError::Intermission)?;
         // The pause picture over the frame (d_main.c:303-311); the carried taint is cleared below.
         self.draw_pause(out.pixels_mut(), &mut vec![0; PIXELS])
@@ -765,6 +775,7 @@ impl Display {
             melt: None,
             fault: None,
             pause,
+            episode: own.episode,
         };
         match (&state.scene, level) {
             (Scene::Level(render), Some((lvl, sim))) => {
@@ -788,8 +799,9 @@ impl Display {
                 next.inputs = Some(inputs);
             }
             (Scene::Intermission(c), None) => {
-                let g =
-                    IntermissionGraphics::load(&next.res, 0).map_err(SessionRestoreError::Load)?;
+                let epsd = i32::from(session.episode) - 1;
+                let g = IntermissionGraphics::load_episode(&next.res, epsd)
+                    .map_err(SessionRestoreError::Load)?;
                 session.carried = Some(c.clone());
                 session.wi = Some(Arc::new(g));
                 next.inputs = None;
@@ -1201,3 +1213,6 @@ pub mod finale_melt;
 
 #[path = "pause.rs"]
 pub mod pause;
+
+#[path = "episode.rs"]
+pub mod episode;
