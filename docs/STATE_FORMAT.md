@@ -2786,7 +2786,8 @@ nine animations are exactly those of `epsd1animinfo` after the last `WI_initAnim
 is 0 in the tally, at least 2 in "you are here" and, in the last ten tics, at least 2 and 1 to 140 tics before their first
 (wi_stuff.c:730-769, 1335-1345, 1413-1422); the tenth animation slot is as a fresh process has it in every state, a level's and the
 finale's too (`NUMANIMS[1]` is 9, wi_stuff.c:263-268); in the intermission `NoState` has `snl_pointeron` 1 (wi_stuff.c:812-816) and
-`acceleratestage` 0 at `cnt` 10 (730-735), and `sp_state` 1 has `cnt_pause` = 35 - `bcnt` (1325, 1425-1431); in a level or the finale
+`acceleratestage` 0 at `cnt` 10 (730-735), `sp_state` 1 has `cnt_pause` = 35 - `bcnt` (1325, 1425-1431), after the tally `cnt_pause` is 1
+to 35 (1427-1430), and "you are here" below `cnt` 140 has `snl_pointeron` = `(cnt & 31) < 20` (752-768); in a level or the finale
 after an intermission the leftover `wminfo` and statics pass the intermission's rules, `wminfo` being that of a map whose either exit
 leads to the current one, with `state` -1, `cnt` 0 and `snl_pointeron` 1 (before any intermission: a fresh process's statics and a
 zero `wminfo`, as in the older versions; `wminfo` holds `G_DoCompleted`'s values in every version, not `P_SetupLevel`'s
