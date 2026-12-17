@@ -26,6 +26,7 @@ is built on top of it, and proven behavior is worth building on.
 - **More than 550,000** real-map tics from distinct recordings, each compared with the original and every one equal.
 - **More than 1,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
   settings: different games that no one played by hand. Every one equal.
+- **Episode 2:** more than 6,000 tics of synthetic items and more than 13,000 tics of real-map runs (both modes, pause variants not counted), each compared with the original and every one equal ([record](docs/validation/M7A_SESSION.md#5-the-real-maps-local-only-counts-only)). <!-- PENDING(orchestrator): the real-map matrix's tic total replaces the pilot's -->
 - **More than 500** entries in the [quirk register](docs/QUIRKS.md), which catalogues bugs, accidents and surprises in the original
   source, each with the C file and line that causes it, what a player sees, and where this engine stands on it. None is fixed, on
   purpose, because vanilla means quirks included.
@@ -55,6 +56,7 @@ Who writes the code, who decides and how each change is reviewed: [how it's buil
 **Works now**
 
 - **Episode 1, playable as one session** from any start map: all nine maps including the secret level, intermissions, the screen melt and the finale ([details](docs/COMPATIBILITY.md#episode-1-as-one-session-m6a)).
+- **Episode 2 as one session** in registered and retail mode: E2M1 to E2M9 with the secret route, the intermission, the sky by mode and the finale ([details](docs/COMPATIBILITY.md#the-episode-2-session-m7a)).
 - **All five skills**, Nightmare included, with `-fast`, `-respawn` and the original's pause ([details](docs/COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause)).
 - **Picture.** Renderer, status bar, messages and palette flashes; frames equal the original's wherever compared ([details](docs/COMPATIBILITY.md#playable-build-m5b)).
 - **Sound effects**, equal to the original's own sound code on the runs checked ([details](docs/COMPATIBILITY.md#sound-effects-m5c)). No music yet.
@@ -63,7 +65,7 @@ Where the original does something this engine has not proven, such as throwing a
 
 **Not yet**
 
-Episodes 2 to 4, menus, the automap, music and general playback of recorded demos ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)). Episode 2's rules, things and monsters are built into the simulation and compared with the original on synthetic maps and recordings, but no Episode 2 map can be played yet ([what is admitted](docs/COMPATIBILITY.md#wire-32-the-episode-2-monsters)).
+Episodes 3 and 4, menus, the automap, music and general playback of recorded demos ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)). Episode 2 is compared with the original tic by tic on synthetic maps, but no recording of a real Episode 2 map has yet reached an exit, so its intermission, secret route and finale are not yet compared on real maps, and the owner's hand test of it is still to come ([what is admitted](docs/COMPATIBILITY.md#the-episode-2-session-m7a)).
 
 ## Play it
 
@@ -76,7 +78,7 @@ cd mutara
 cargo run --release -p doom-play -- --iwad /path/to/DOOM.WAD --map 1 --skill hmp
 ```
 
-- **Options.** `--map 1` to `9` picks the start map. `--skill` takes 0 (easiest) to 4 (Nightmare); `hmp` and `uv` also work for 2 and 3. `--respawn` and `--fast` are the original's flags. Each session is recorded to `doom-sessions/`, so it can be checked against the original afterwards.
+- **Options.** `--map 1` to `9` picks the start map; `--episode 2` plays Episode 2 from E2M1, and `--map E2M3` starts it at E2M3 (retail mode shows the Episode 1 sky over it, as the original does; the launch line says so). `--skill` takes 0 (easiest) to 4 (Nightmare); `hmp` and `uv` also work for 2 and 3. `--respawn` and `--fast` are the original's flags. Each session is recorded to `doom-sessions/` (Episode 2's as `E2M<map>-skill<n>-<mode>-<time>.lmp`), so it can be checked against the original afterwards.
 - **Controls.** The original's defaults: arrows move and turn, right Ctrl fires, Space uses, right Shift runs, `1`-`8` pick weapons, left mouse fires. `--bindings modern` gives WASD.
 - **Other keys.** Esc pauses; from there R restarts and Q quits. End mutes.
 - **Limits.** Needs an OpenGL 2.1 driver. No menus, saving or cheat codes ([every limit](docs/COMPATIBILITY.md#playable-build-m5b)).
