@@ -231,6 +231,7 @@ impl ChainSound {
         map: i32,
         episode: u8,
     ) -> Result<Self, ChainRefusal> {
+        Music::level_in(episode, 1).ok_or(ChainRefusal::Episode(episode))?;
         let mut s = Self::new_in_episode(set, music, config, map, episode)?;
         s.mode = ChainMode::FinaleAndMelt;
         s.pause = Some(Pause::default());
@@ -309,8 +310,9 @@ impl ChainSound {
         Ok(s)
     }
 
-    /// [`Self::restore_v4`] of a session of episode `episode` ([`Self::new_pause_episode`]), the
-    /// music playing named by the episode.
+    /// [`Self::restore_v4`] of a session of episode `episode` ([`Self::new_pause_episode`]; another
+    /// than 1 or 2 is [`ChainStateError::Episode`]), the music playing named by the episode, also
+    /// in [`ChainStateError::MusicMissing`].
     pub fn restore_v4_episode(
         set: Arc<SoundSet>,
         music: MusicLumps,
@@ -319,14 +321,14 @@ impl ChainSound {
         expected: ChainConfig,
         episode: u8,
     ) -> Result<Self, ChainStateError> {
-        let playing = match state.state.music_playing() {
-            Music::Level(m) => Music::level_in(episode, i32::from(m)).unwrap_or(Music::Level(m)),
-            m => m,
-        };
-        if !music.present(playing) {
-            return Err(ChainStateError::MusicMissing(playing));
-        }
-        let mut s = Self::restore_v4(set, music, state, sim, expected)?;
+        Music::level_in(episode, 1).ok_or(ChainStateError::Episode(episode))?;
+        // The level slots of `music` hold the episode's lumps ([`MusicLumps`]).
+        let mut s = Self::restore_v4(set, music, state, sim, expected).map_err(|e| match e {
+            ChainStateError::MusicMissing(Music::Level(map)) if episode == 2 => {
+                ChainStateError::MusicMissing(Music::EpisodeLevel { episode, map })
+            }
+            e => e,
+        })?;
         s.episode = episode;
         Ok(s)
     }

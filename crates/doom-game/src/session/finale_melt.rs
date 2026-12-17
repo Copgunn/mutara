@@ -137,8 +137,9 @@ impl Configuration {
     }
 
     /// The skill of the settings' skill byte in this configuration: 2 and 3 in every one, 0
-    /// (`sk_baby`) and 1 (`sk_easy`) under wires 28 and 29 only; the two older configurations
-    /// refuse them as before (`NotYet::EasySkill`); 4 (`sk_nightmare`) under wire 29 only, and
+    /// (`sk_baby`) and 1 (`sk_easy`) under wires 28 and 29 and the episode session only; the two
+    /// older configurations refuse them as before (`NotYet::EasySkill`); 4 (`sk_nightmare`) under
+    /// wire 29 and the episode session only, and
     /// every other configuration refuses 4 and above (`StartError::Domain`). A byte above 4 is the
     /// demo reader's to clamp (g_game.c:1379-1380), not the session's.
     pub(crate) fn skill(self, byte: u8) -> Result<Skill, StartError> {
@@ -179,7 +180,7 @@ impl Configuration {
                 };
                 return Simulation::original_player_episode2_v3_level_at(
                     map,
-                    data.episode,
+                    data.episode.number(),
                     map_number,
                     skill,
                     parameters,
@@ -239,9 +240,13 @@ impl Configuration {
             Self::FinaleAndMeltWire29 => {
                 Display::new_session_pause(data.res.clone(), level, cfg, mode)
             }
-            Self::EpisodeSession => {
-                Display::new_session_pause_episode(data.res.clone(), level, cfg, mode, data.episode)
-            }
+            Self::EpisodeSession => Display::new_session_pause_episode(
+                data.res.clone(),
+                level,
+                cfg,
+                mode,
+                data.episode.number(),
+            ),
             _ => Display::new_session_with(data.res.clone(), level, cfg, self.display_config(mode)),
         }
     }
@@ -258,7 +263,7 @@ impl Configuration {
         match self {
             Self::FinaleAndMeltWire29 => ChainSound::new_pause(set, music, config, map),
             Self::EpisodeSession => {
-                ChainSound::new_pause_episode(set, music, config, map, data.episode)
+                ChainSound::new_pause_episode(set, music, config, map, data.episode.number())
             }
             _ => ChainSound::new_with(set, music, config, map, self.chain_mode()),
         }
@@ -426,18 +431,20 @@ impl Session {
         parameters: GameParameters,
         episode: u8,
     ) -> Result<Self, StartError> {
-        if data.episode != episode {
+        if data.episode() != episode {
             return Err(StartError::Domain);
         }
         Self::new_in_with(data, settings, Configuration::EpisodeSession, parameters)
     }
 
-    /// `respawnparm` and `fastparm` (the default outside [`Configuration::FinaleAndMeltWire29`]).
+    /// `respawnparm` and `fastparm` (the default outside [`Configuration::FinaleAndMeltWire29`]
+    /// and [`Configuration::EpisodeSession`]).
     pub fn parameters(&self) -> GameParameters {
         self.parameters
     }
 
-    /// `paused` after the last tic (always false outside [`Configuration::FinaleAndMeltWire29`]).
+    /// `paused` after the last tic (always false outside [`Configuration::FinaleAndMeltWire29`]
+    /// and [`Configuration::EpisodeSession`]).
     pub fn paused(&self) -> bool {
         self.paused
     }
@@ -711,7 +718,7 @@ impl Session {
         let entered = display.clone();
         // `gameepisode` (f_finale.c:104-131): Episode 1's finale in the Episode 1
         // configurations, the episode's in an episode session.
-        let episode = i32::from(self.data.episode);
+        let episode = i32::from(self.data.episode());
         let mut view = match self.config {
             Configuration::EpisodeSession => finale::start_episode(episode),
             _ => finale::start(episode),

@@ -65,7 +65,7 @@ pub struct IntermissionView {
     /// `snl_pointeron` before this frame (wi_stuff.c:749): false in a fresh process, written by
     /// `WI_updateShowNextLoc` (wi_stuff.c:768) and set by `WI_drawNoState` (wi_stuff.c:814).
     pub snl_pointeron: bool,
-    /// `wbs->epsd` (0-based); only Episode 1 (0) is admitted.
+    /// `wbs->epsd` (0-based): 0 for [`draw`], the graphics' (0 or 1) for [`draw_episode`].
     pub epsd: i32,
     /// `wbs->last` (0-based map number just finished).
     pub last: i32,
@@ -80,8 +80,8 @@ pub struct IntermissionView {
 pub enum IntermissionRefusal {
     /// A 2D draw the genuine code would make outside its memory (decision S17).
     Draw(DrawError),
-    /// `wbs->epsd` other than 0: only Episode 1 is admitted (episodes 2 to 4 are a later
-    /// milestone, to be named by the owner).
+    /// `wbs->epsd` other than 0 ([`draw`]) or than the graphics' ([`draw_episode`]): Episodes 1
+    /// and 2 are admitted, 3 and 4 are not.
     Episode(i32),
     /// `wbs->last` or `wbs->next` outside 0..=8: `lnames[]` holds nine entries
     /// (wi_stuff.c:1585-1591), and `lnodes[epsd][]` nine (wi_stuff.c:177-203).
@@ -152,11 +152,12 @@ const SP_TIMEY: i32 = SCREENHEIGHT as i32 - 32;
 /// wi_stuff.c:226-251).
 const NANIMS: [&[usize]; 2] = [&[3; 10], &[1, 1, 1, 1, 1, 1, 1, 3, 1]];
 
-/// The intermission graphics of Episode 1, resolved as `WI_loadData` resolves them
+/// The intermission graphics of Episode 1 or 2, resolved as `WI_loadData` resolves them
 /// (wi_stuff.c:1538-1706, in its order; `W_CacheLumpName` is `W_GetNumForName`: the last match
 /// wins and a missing name is `I_Error`, w_wad.c:399-409), and the background buffer.
 ///
-/// Every one of the 79 names must exist, also those single player never draws. The pictures
+/// Every one of the 79 names (59 for Episode 2: ten animation frames, wi_stuff.c:240-251,
+/// 1609-1617) must exist, also those single player never draws. The pictures
 /// the single-player drawer can draw are validated as patches (header and column directory in
 /// the lump; posts when drawn), a conservative refusal where the genuine code would read past
 /// the lump; the pictures only cached (the animation frames, `WIOSTS`, `WIFRGS`, `WIKILRS`,
@@ -194,7 +195,8 @@ pub enum IntermissionLoadError {
     Resource(ResourceError),
     /// Drawing the background into `screens[1]` (wi_stuff.c:1558) would leave its memory.
     Background(DrawError),
-    /// Only Episode 1 (`wbs->epsd` 0) is admitted.
+    /// `wbs->epsd` other than 0 ([`IntermissionGraphics::load`]), or than 0 and 1
+    /// ([`IntermissionGraphics::load_episode`]).
     Episode(i32),
 }
 

@@ -16,11 +16,15 @@
 //!
 //! Rules (besides version 4's): the episode is 2 and equals the level capture's `level.episode`
 //! and the display's; in the intermission `wminfo.epsd` is the episode less one, `next` and
-//! `partime` are the episode's (g_game.c:1065, 1084-1119), and the animations are those of the
-//! episode's `ANIM_LEVEL` table after the intermission's tics (wi_stuff.c:240-251, 506-575;
-//! `Intermission::reachable`); in the finale `finalecount` and the tic of stage 1 follow the
-//! episode's text (466 * 3 + 250 = 1648 for Episode 2, f_finale.c:122-124, 241). A restore also
-//! needs session data of the episode ([`super::SessionData::load_episode`]).
+//! `partime` are the episode's (g_game.c:1065, 1084-1119), and the nine animations are exactly
+//! those of the episode's `ANIM_LEVEL` table after the last `WI_initAnimatedBack`
+//! (wi_stuff.c:240-251, 506-575; `Intermission::reachable`), whose `bcnt` is 0 in the tally, at
+//! least 2 in "you are here" and, in the last ten tics, at least 2 and 1 to 140 tics before their
+//! first (wi_stuff.c:730-769, 1335-1345, 1413-1422); the tenth animation slot is as a fresh
+//! process has it in every state, a level's and the finale's too (`NUMANIMS[1]` is 9,
+//! wi_stuff.c:263-268); in the finale `finalecount` and the tic of stage 1 follow the episode's
+//! text (466 * 3 + 250 = 1648 for Episode 2, f_finale.c:122-124, 241). A restore also needs
+//! session data of the episode ([`super::SessionData::load_episode`]).
 use super::Session;
 use super::SessionData;
 use super::state::DsesError;
@@ -79,7 +83,7 @@ impl Session {
     /// a pause too. Refused: in another configuration ([`DsesError::Configuration`]), and after a
     /// rule-2 refusal or with a planted fault ([`DsesError::NotSaveable`]).
     pub fn save_v5(&self) -> Result<SessionStateV5, DsesError> {
-        let episode = self.data.episode;
+        let episode = self.data.episode();
         let (base, pause) = self.save_parts(Layout::V5 { episode })?;
         let (display, sound) = pause.ok_or(DsesError::NotSaveable)?;
         Ok(SessionStateV5 {

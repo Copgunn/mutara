@@ -130,7 +130,7 @@ use doom_sound::chain::{ChainRefusal, ChainSound, ChainTic, IntermissionSound};
 use doom_sound::lumps::{SoundCaps, SoundLoadError, SoundSet};
 use doom_types::{DoomRng, Fixed};
 use finale_melt::Configuration;
-use intermission::{Intermission, Latches, PARS_E1, WbPlayer, WbStart};
+use intermission::{Episode, Intermission, Latches, PARS_E1, WbPlayer, WbStart};
 use sound::{Music, MusicLumps, SoundWitness};
 use std::fmt;
 use std::sync::Arc;
@@ -262,9 +262,9 @@ pub struct SessionData {
     textures: u32,
     music: MusicLumps,
     /// `gameepisode` of the maps: 1, or [`Self::load_episode`]'s.
-    episode: u8,
-    /// The textures' names and heights in `numtextures` order (r_data.c:480-520), which the
-    /// Episode 2 levels read (`raiseToTexture`, p_floor.c:376-400).
+    episode: Episode,
+    /// The textures' names and heights in `numtextures` order (r_data.c:480, 530, 533, 556),
+    /// which the Episode 2 levels read (`raiseToTexture`, p_floor.c:376-400).
     heights: doom_sim::TextureHeights,
 }
 
@@ -282,7 +282,7 @@ impl SessionData {
         lumps: &[(&str, &[u8])],
         setting: ModeSetting,
     ) -> Result<Self, DataError> {
-        Self::load_in(wads, lumps, setting, 1, None)
+        Self::load_in(wads, lumps, setting, Episode::One, None)
     }
 
     /// [`Self::load_with`] for episode `episode` (2 only, else [`DataError::Episode`]): the maps
@@ -298,7 +298,7 @@ impl SessionData {
         if episode != 2 {
             return Err(DataError::Episode(episode));
         }
-        Self::load_in(wads, lumps, setting, episode, None)
+        Self::load_in(wads, lumps, setting, Episode::Two, None)
     }
 
     /// [`Self::load_episode`] with the sky selected by `sky`'s rule instead of the declared
@@ -315,14 +315,14 @@ impl SessionData {
         if episode != 2 {
             return Err(DataError::Episode(episode));
         }
-        Self::load_in(wads, lumps, setting, episode, Some(sky))
+        Self::load_in(wads, lumps, setting, Episode::Two, Some(sky))
     }
 
     fn load_in(
         wads: &[&[u8]],
         lumps: &[(&str, &[u8])],
         setting: ModeSetting,
-        episode: u8,
+        episode: Episode,
         sky: Option<SessionMode>,
     ) -> Result<Self, DataError> {
         let iwad = wads.first().ok_or(DataError::NoWad)?;
@@ -353,13 +353,13 @@ impl SessionData {
                 .map_err(DataError::Resources)?;
         }
         let music = match episode {
-            1 => MusicLumps::from_directory(&dir),
-            e => MusicLumps::from_directory_episode(&dir, e),
+            Episode::One => MusicLumps::from_directory(&dir),
+            Episode::Two => MusicLumps::from_directory_episode(&dir, 2),
         };
         let sound_set =
             Arc::new(SoundSet::load(&dir, SoundCaps::default()).map_err(DataError::SoundData)?);
         let mut res = Resources::load(dir, mode.mode.game_mode()).map_err(DataError::Resources)?;
-        if episode == 2 {
+        if episode == Episode::Two {
             res.select_episode2_sky(sky.unwrap_or(mode.mode).game_mode())
                 .map_err(DataError::Resources)?;
         }
@@ -370,12 +370,12 @@ impl SessionData {
         let set = doom_wad::WadSet::new(&parsed);
         let maps = (1..=9u8)
             .map(|n| {
-                let name = format!("E{episode}M{n}");
+                let name = format!("E{}M{n}", episode.number());
                 let map = Map::load(&set, &name, doom_map::MapLimits::default())
                     .map_err(MapLoadError::Map)?;
                 let level = match episode {
-                    1 => Level::load(&res, &map, 1),
-                    _ => Level::load_episode2(&res, &map),
+                    Episode::One => Level::load(&res, &map, 1),
+                    Episode::Two => Level::load_episode2(&res, &map),
                 }
                 .map_err(MapLoadError::Level)?;
                 Ok((map, Arc::new(level)))
@@ -395,12 +395,15 @@ impl SessionData {
 
     /// `gameepisode` of the maps (1, or [`Self::load_episode`]'s).
     pub fn episode(&self) -> u8 {
-        self.episode
+        self.episode.number()
     }
 
     /// The level music of map `map` (s_sound.c:235-236).
     pub(crate) fn level_music(&self, map: u8) -> Music {
-        Music::level_in(self.episode, i32::from(map)).unwrap_or(Music::Level(map))
+        match self.episode {
+            Episode::One => Music::Level(map),
+            Episode::Two => Music::EpisodeLevel { episode: 2, map },
+        }
     }
 
     /// The declared game mode.
@@ -821,7 +824,7 @@ impl Session {
             return Err(StartError::Domain);
         }
         let skill = config.skill(settings.skill)?;
-        if data.episode != config.episode() {
+        if data.episode.number() != config.episode() {
             return Err(StartError::Domain);
         }
         let sound = config
@@ -1325,13 +1328,13 @@ impl Session {
         let mut wminfo = WbStart {
             epsd: match self.fault {
                 Some(PlantedFault::EpisodeZero) => 0,
-                _ => i32::from(episode) - 1,
+                _ => i32::from(episode.number()) - 1,
             },
             didsecret,
             last: i32::from(self.map) - 1,
             next: match self.fault {
                 Some(PlantedFault::SecretReturnToFour) if self.map == 9 && !secretexit => 3,
-                _ => intermission::next_map_in(episode, self.map, secretexit),
+                _ => episode.next_map(self.map, secretexit),
             },
             maxkills: n(finish.totals[0]),
             maxitems: n(finish.totals[1]),
@@ -1339,7 +1342,7 @@ impl Session {
             partime: 35
                 * match self.fault {
                     Some(PlantedFault::EpisodeOnePars) => PARS_E1,
-                    _ => *intermission::pars(episode),
+                    _ => *episode.pars(),
                 }[usize::from(self.map) - 1],
             plyr: WbPlayer {
                 skills: finish.counts[0],
@@ -1489,7 +1492,7 @@ impl Session {
                 map,
                 error: MapLoadError::Level(ResourceError::LumpNotFound(format!(
                     "E{}M{map}",
-                    self.data.episode
+                    self.data.episode.number()
                 ))),
             });
         }

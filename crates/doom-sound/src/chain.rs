@@ -181,6 +181,9 @@ pub enum ChainRefusal {
     Config,
     /// Not yet ([`NotYet`]).
     NotYet(NotYet),
+    /// [`ChainSound::new_pause_episode`]: an episode whose level music is not named here
+    /// ([`Music::level_in`]: 1 and 2 only).
+    Episode(u8),
     /// [`ChainMode::FinaleAndMelt`]: a tic called while the previous tic's display is still
     /// pending (its melt steps, if any, and [`ChainSound::mix_after_display`] not yet done): the C
     /// mixes the buffer of a pass before the next pass runs its tics (d_main.c:374-405).
@@ -230,6 +233,7 @@ impl std::fmt::Display for ChainRefusal {
             }
             Self::Config => write!(f, "the sound configuration is out of range"),
             Self::NotYet(n) => write!(f, "not yet: {n:?}"),
+            Self::Episode(e) => write!(f, "episode {e} has no level music here"),
             Self::DisplayPending { call } => write!(
                 f,
                 "the sound session cannot run {call:?} before the previous tic's display is mixed"
@@ -429,8 +433,14 @@ impl ChainSound {
     /// `D_VICTOR` in the finale (f_finale.c:114).
     pub fn music_playing(&self) -> Music {
         match self.state {
-            ChainState::Level => Music::level_in(self.music_episode(), self.gamemap())
-                .unwrap_or(Music::Level(self.gamemap() as u8)),
+            // The episode is 1 or 2 (`new_pause_episode` and `restore_v4_episode` refuse another).
+            ChainState::Level => match self.music_episode() {
+                1 => Music::Level(self.gamemap() as u8),
+                episode => Music::EpisodeLevel {
+                    episode,
+                    map: self.gamemap() as u8,
+                },
+            },
             ChainState::Intermission => Music::Inter,
             ChainState::Finale => Music::Victor,
         }

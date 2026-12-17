@@ -33,9 +33,7 @@
 //! what it must share with the level.
 use super::finale::{STAGE_THRESHOLD, stage_threshold};
 use super::finale_melt::Configuration;
-use super::intermission::{
-    Anim, Intermission, Latches, NUM_ANIMS, WbPlayer, WbStart, next_map_in, pars,
-};
+use super::intermission::{Anim, Episode, Intermission, Latches, NUM_ANIMS, WbPlayer, WbStart};
 use super::state::{
     DsesError, MAGIC, MAX_BYTES, Reader, VIEWHEIGHT, Writer, game_state_byte, read_start,
     wi_fields, wminfo_fields, write_start,
@@ -597,6 +595,12 @@ impl SessionStateV2 {
                 level.field("level.episode") == Some(&[episode][..]),
                 "the level capture's episode",
             )?;
+            // Episode 2's map has nine animations (`NUMANIMS[1]`, wi_stuff.c:263-268): no tic of
+            // the session writes the tenth slot. An intermission's rule covers it there.
+            rule(
+                self.gamestate == GameState::Intermission || self.wi.tenth_anim_fresh(),
+                "the tenth animation",
+            )?;
         }
         // `strlen(finaletext) * TEXTSPEED + TEXTWAIT` (f_finale.c:241) of the layout's episode:
         // STAGE_THRESHOLD for Episode 1, 1648 for Episode 2's text (f_finale.c:122-124).
@@ -802,22 +806,23 @@ impl SessionStateV2 {
             }
         };
         let m = &self.wminfo;
+        let episode = Episode::new(episode).ok_or(DsesError::Inconsistent("wminfo map"))?;
         let last = m
             .last
             .checked_add(1)
             .and_then(|v| u8::try_from(v).ok())
             .unwrap_or(0);
         rule(
-            m.epsd == i32::from(episode) - 1 && last == self.map,
+            m.epsd == i32::from(episode.number()) - 1 && last == self.map,
             "wminfo map",
         )?;
         rule((1..=9).contains(&last) && last != 8, "wminfo last")?;
         rule(
-            m.next == next_map_in(episode, last, self.secretexit),
+            m.next == episode.next_map(last, self.secretexit),
             "wminfo next",
         )?;
         rule(
-            m.partime == 35 * pars(episode)[usize::from(last) - 1],
+            m.partime == 35 * episode.pars()[usize::from(last) - 1],
             "wminfo partime",
         )?;
         rule(
@@ -964,7 +969,7 @@ impl Session {
         if data.mode != state.mode {
             return Err(DsesError::Mode);
         }
-        if data.episode != layout.episode() {
+        if data.episode() != layout.episode() {
             return Err(DsesError::Inconsistent("the session data's episode"));
         }
         if level.snapshot().canonical_bytes() != state.level {
