@@ -136,15 +136,18 @@ fn the_loader_refuses_episodes_it_does_not_play_and_data_without_episode_2() {
     for (line, want) in [
         (
             "--episode 3 --game-mode retail",
-            "Episode 3 is not built yet: doom-play plays Episodes 1 and 2",
+            EpisodeRefusal::NotBuilt(3),
         ),
         (
             "--episode 4 --game-mode registered",
-            "episode 4 is above the registered mode's 3 episodes; linuxdoom-1.10 would play \
-             episode 3 instead, doom-play refuses",
+            admit(4, SessionMode::Registered).unwrap_err(),
         ),
     ] {
-        assert_eq!(load(&options(line), not_a_wad).err().as_deref(), Some(want));
+        assert_eq!(
+            load(&options(line), not_a_wad).err(),
+            Some(want.to_string()),
+            "{line}"
+        );
     }
     let e = load(&options("--episode 2"), not_a_wad).err();
     assert!(

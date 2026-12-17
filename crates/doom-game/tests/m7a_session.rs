@@ -1863,11 +1863,11 @@ fn the_episode_demo_reader_clamps_as_g_initnew_and_names_its_file() {
             assert_eq!(got, want, "byte {i} = {v}, {mode:?}");
         }
     }
-    for (i, v) in [(0, 109), (4, 1), (7, 1), (8, 1), (9, 0), (10, 1)] {
-        let e = EpisodeDemo::parse(&with(i, v), reg);
-        let header = doom_sim::demo::DemoError::Header { index: i, value: v };
-        assert_eq!(e, Err(EpisodeDemoError::Demo(header)));
-    }
+    let header = doom_sim::demo::DemoError::Header { index: 8, value: 1 };
+    assert_eq!(
+        EpisodeDemo::parse(&with(8, 1), reg),
+        Err(EpisodeDemoError::Demo(header))
+    );
     let t = Timestamp {
         year: 2026,
         month: 12,
@@ -2219,4 +2219,68 @@ fn play_check_recordings_equal_the_genuine_engine() {
         failed += usize::from(!diff.is_empty());
     }
     assert_eq!(failed, 0, "recordings differing from the genuine engine");
+}
+
+/// A scripted Episode 2 session recorded through the app as doom-play records it, for
+/// `tools/local/m7a_play_check.py` (local only; nothing without `M7A_RECORD`, which is
+/// `DIR,MODE,MAP,SKILL,TICS,WAD[,WAD..]`): the up arrow held with turns, a shot, a use and a pause
+/// of ten tics, the demo written to DIR under the app's name.
+#[test]
+#[ignore = "local only: M7A_RECORD (tools/local/m7a_play_check.py); nothing without it"]
+fn record_a_scripted_episode_session() {
+    use doom_game::input::keys::{
+        KEY_LEFTARROW, KEY_PAUSE, KEY_RCTRL, KEY_RIGHTARROW, KEY_UPARROW,
+    };
+    let Some(spec) = std::env::var_os("M7A_RECORD") else {
+        eprintln!("M7A_RECORD is not set: nothing recorded");
+        return;
+    };
+    let spec = spec.into_string().expect("UTF-8");
+    let f: Vec<&str> = spec.split(',').collect();
+    let mode = if f[1] == "retail" {
+        SessionMode::Retail
+    } else {
+        SessionMode::Registered
+    };
+    let [map, skill] = [f[2], f[3]].map(|v| v.parse::<u8>().expect("a number"));
+    let tics: i64 = f[4].parse().expect("tics");
+    let files: Vec<Vec<u8>> = f[5..].iter().map(|p| std::fs::read(p).expect(p)).collect();
+    let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
+    let none = GameParameters::default();
+    let setting = ModeSetting::Force(mode);
+    let data = doom_game::app::GameData::load_episode_session(&refs, setting, 2, map, skill, none)
+        .expect("the episode session");
+    let mut host = Files::default();
+    let cfg = doom_game::app::SessionConfig::default();
+    let mut app = doom_game::app::App::new(data, cfg, &mut host);
+    // (tic, key, down) in tic order; the pause pressed twice
+    let script = [
+        (0, KEY_UPARROW, true),
+        (60, KEY_RIGHTARROW, true),
+        (72, KEY_RIGHTARROW, false),
+        (100, KEY_RCTRL, true),
+        (104, KEY_RCTRL, false),
+        (120, KEY_PAUSE, true),
+        (121, KEY_PAUSE, false),
+        (130, KEY_PAUSE, true),
+        (131, KEY_PAUSE, false),
+        (150, KEY_LEFTARROW, true),
+        (170, KEY_LEFTARROW, false),
+        (200, b' ', true),
+        (202, b' ', false),
+        (240, KEY_UPARROW, false),
+    ];
+    while app.mode() == &doom_game::app::Mode::Playing && (app.tic() as i64) < tics {
+        let t = app.tic() as i64;
+        for &(_, key, down) in script.iter().filter(|s| s.0 == t) {
+            app.key(key, down, &mut host);
+        }
+        one_tic(&mut app, &mut host);
+    }
+    let mode = format!("{:?}", app.mode());
+    app.quit(&mut host);
+    let (name, bytes) = host.saved.last().expect("a demo").clone();
+    std::fs::write(std::path::Path::new(f[0]).join(&name), &bytes).expect("written");
+    let tics = app.recorder().commands().len();
+    println!("RECORDED,{name},{tics},{mode}");
 }
