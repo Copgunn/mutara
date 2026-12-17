@@ -376,6 +376,30 @@ pub(crate) mod tests {
         assert_eq!(gaps, 69);
     }
 
+    /// d_englsh.h:377-395, read from the original source: [`E2TEXT`] byte for byte, so stage 1
+    /// begins when `finalecount` exceeds 466 * 3 + 250 = 1648 (f_finale.c:241).
+    #[test]
+    fn the_episode_2_text_is_the_originals() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../linuxdoom-1.10/d_englsh.h");
+        let h = String::from_utf8(std::fs::read(path).expect("d_englsh.h")).expect("ASCII");
+        let h = h.replace("\r\n", "\n");
+        let body = h.split("#define E2TEXT \\\n").nth(1).expect("E2TEXT");
+        let mut text = String::new();
+        for line in body.split("\n\n").next().expect("body").lines() {
+            let (a, b) = (
+                line.find('"').expect("a string"),
+                line.rfind('"').expect("its end"),
+            );
+            text.push_str(&line[a + 1..b].replace("\\n", "\n"));
+        }
+        assert_eq!(text.as_bytes(), E2TEXT);
+        assert_eq!(E2TEXT.len(), 466);
+        let s = episode_screens(GameMode::Retail, 2).expect("episode 2");
+        assert_eq!((s.flat, s.art), ("SFLR6_1", "VICTORY2"));
+        assert_eq!(episode_screens(GameMode::Registered, 2), Some(s));
+        assert_eq!(episode_screens(GameMode::Registered, 3), None);
+    }
+
     /// f_finale.c:714-720 and w_wad.c:399-409: registered mode without `HELP2` refuses the
     /// stage-1 frame with the genuine message and leaves the screen alone; retail draws
     /// `CREDIT`; stage 2 is refused.
