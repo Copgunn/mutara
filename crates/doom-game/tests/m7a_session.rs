@@ -5,34 +5,40 @@
 //!
 //! The inputs are generated, never committed: `python3 tools/reference/e2_wad.py --out DIR` and
 //! `python3 tools/reference/m7a_session_wad.py --out DIR`, then `M7A_SESSION_INPUTS=DIR`. Every
-//! test here is ignored without it.
+//! test here is ignored without it, and fails when an input it names is missing.
 //!
-//! Every tic: the G row (game state, `gameaction`, the episode, map, `leveltime`, `gametic`,
-//! `levelstarttic`, both random indices, the cumulative draws, `secretexit`, `paused`, loads and
-//! wipes), the C row (the player; outside a level the finished one), the I row (`wminfo`, `epsd`
-//! included) and the J row (the wi_stuff.c statics and the nine `ANIM_LEVEL` counters). After every
-//! tic in a level, the level's DSIM48 digest against the golden capture of that session tic (the
-//! state after it; a later level's capture 0, its state before its first tic, is inside the load
-//! tic and not seen by the session). BOSSE2M8 and BOSSE8R stop at the victory tic 133 with the
-//! typed refusal of the Episode 2 finale (`FinaleRefusal::Episode(2)`), which a later step builds.
+//! Every tic, each stream against its golden: the session rows (`ITEM.session`: G, C, I, J and F,
+//! the finale's stage, count, flat and text), the level's DSIM48 digest (`ITEM.dsim48`, the
+//! capture of that session tic; a later level's capture 0 is inside its load tic and not seen by
+//! the session), the frame (`ITEM.sbN.frames`: a level frame's F, M, P and Q rows, another's G row),
+//! the sound rows (`ITEM.sound`), the E2 stream (`ITEM.e2`: an E row with the sky at tic 0 and at
+//! each load or game-state change, an MU row at each change of the music, the start's at tic -1)
+//! and, for PAUSE2, every paused frame and music call (`PAUSE2.sb10.pause`). A twin item (`rows_as`)
+//! reads its twin's session and sound files, and its twin's frames where its own are not written.
 mod m6a;
+#[path = "../../doom-sound/tests/common/rows.rs"]
+mod rows;
 
 use doom_game::session::demo::SessionDemo;
-use doom_game::session::finale::FinaleRefusal;
 use doom_game::session::finale_melt::{Configuration, FinaleMeltTicKind as Kind};
 use doom_game::session::state::DsesError;
 use doom_game::session::state_v4::SessionStateV4;
 use doom_game::session::state_v5::SessionStateV5;
 use doom_game::session::{
-    ModeSetting, PlantedFault, Session, SessionData, SessionMode, SessionSettings, SessionWitness,
-    StartError,
+    DataError, ModeSetting, PlantedFault, Session, SessionData, SessionMode, SessionSettings,
+    SessionWitness, StartError,
 };
+use doom_render::f_finale::{DrawRefusal, E1TEXT, E2TEXT, FinaleScreens};
 use doom_render::{
-    Frame, GameState, SessionDisplayStateV5, SessionDisplayStateV6, StateDecodeError,
+    Frame, GameState, ResourceError, SCREENHEIGHT, SCREENWIDTH, SessionDisplayStateV5,
+    SessionDisplayStateV6, SessionError, StateDecodeError, WiFault,
 };
 use doom_sim::{GameParameters, PlayerBodyState, PlayerSlot, Snapshot, StateField, TicCommand};
+use doom_sound::chain_pause::{MUSIC_HANDLE, MusicCall};
+use doom_sound::logic::{SoundOrigin, SoundRecord};
 use doom_test_evidence::sha256;
 use m6a::{Rows, int, list};
+use rows::{Carry, stream_rows_with};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -58,8 +64,6 @@ const ITEMS: [(&str, &str); 11] = [
     ("BOSSE2M8", "boss"),
     ("BOSSE8R", "boss"),
 ];
-/// The tic at which the two E2M8 items stop: the victory, whose Episode 2 finale is not built.
-const VICTORY_TIC: usize = 133;
 
 fn inputs() -> PathBuf {
     PathBuf::from(std::env::var_os("M7A_SESSION_INPUTS").expect("M7A_SESSION_INPUTS"))
@@ -71,17 +75,15 @@ fn read(path: &str) -> String {
         .replace("\r\n", "\n")
 }
 
+fn exists(path: &str) -> bool {
+    m6a::root(&format!("tests/reference/{path}")).exists()
+}
+
 /// The item's `I` row of `m7a_session.txt`.
 fn index_row(name: &str) -> BTreeMap<String, String> {
     let rows = Rows::parse(&read("m7a_session.txt"));
     let row = rows.of("I").iter().find(|r| r["item"] == name);
     row.unwrap_or_else(|| panic!("I row {name}")).clone()
-}
-
-/// The genuine session stream (the `rows_as` twin's for CHAIN2R and BOSSE8R).
-fn stream(name: &str) -> Rows {
-    let twin = &index_row(name)["rows_as"];
-    Rows::parse(&read(&format!("m7a_session/{twin}.session")))
 }
 
 /// The golden DSIM48 digest of each session tic in a level: the last capture of that tic (the
@@ -105,22 +107,55 @@ fn captures(name: &str) -> (BTreeMap<i64, (i64, i64, String)>, usize) {
     (out, count)
 }
 
+/// Changes to an item's inputs for a planted fault or a refusal: lump names renamed in every WAD
+/// (so the lump is missing, as `W_GetNumForName` would find it), single lumps appended after the
+/// demo, the sky chosen by another mode's rule.
+#[derive(Default)]
+struct Inputs {
+    rename: &'static [(&'static str, &'static str)],
+    extra: Vec<(&'static str, Vec<u8>)>,
+    sky: Option<SessionMode>,
+}
+
+/// Every 8-byte, NUL-padded occurrence of `from` in `bytes` made `to`.
+fn rename(bytes: &mut [u8], from: &str, to: &str) {
+    let pad = |n: &str| {
+        let mut b = [0u8; 8];
+        b[..n.len()].copy_from_slice(n.as_bytes());
+        b
+    };
+    let (from, to) = (pad(from), pad(to));
+    for i in 0..bytes.len().saturating_sub(7) {
+        if bytes[i..i + 8] == from {
+            bytes[i..i + 8].copy_from_slice(&to);
+        }
+    }
+}
+
 /// The item's session data (episode 2, its mode forced), commands, map, skill and parameters.
 fn item(
     name: &str,
-) -> (
-    Arc<SessionData>,
-    Vec<TicCommand>,
-    SessionSettings,
-    GameParameters,
-) {
+    sb: u8,
+    edit: &Inputs,
+) -> Result<
+    (
+        Arc<SessionData>,
+        Vec<TicCommand>,
+        SessionSettings,
+        GameParameters,
+    ),
+    DataError,
+> {
     let group = ITEMS.iter().find(|i| i.0 == name).expect("an item").1;
     let dir = inputs();
-    let files: Vec<Vec<u8>> = std::iter::once(dir.join(format!("{group}.wad")))
+    let mut files: Vec<Vec<u8>> = std::iter::once(dir.join(format!("{group}.wad")))
         .chain(WADSET.iter().map(|w| m6a::root(w)))
         .chain([dir.join("e2_gfx.wad")])
         .map(|p| std::fs::read(&p).unwrap_or_else(|e| panic!("{p:?}: {e}")))
         .collect();
+    for f in &mut files {
+        edit.rename.iter().for_each(|(a, b)| rename(f, a, b));
+    }
     let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
     let lmp_name = format!("{name}.lmp");
     let lmp = std::fs::read(dir.join(&lmp_name)).expect("demo");
@@ -130,8 +165,13 @@ fn item(
         "retail" => SessionMode::Retail,
         m => panic!("mode {m}"),
     };
-    let data = SessionData::load_episode(&refs, &[(&lmp_name, &lmp)], ModeSetting::Force(mode), 2)
-        .expect("session data");
+    let mut lumps: Vec<(&str, &[u8])> = vec![(&lmp_name, &lmp)];
+    lumps.extend(edit.extra.iter().map(|(n, b)| (*n, b.as_slice())));
+    let setting = ModeSetting::Force(mode);
+    let data = match edit.sky {
+        None => SessionData::load_episode(&refs, &lumps, setting, 2),
+        Some(sky) => SessionData::load_episode_with_sky_of(&refs, &lumps, setting, 2, sky),
+    }?;
     // The wire 29 reader reads the header and commands; the episode byte is the session's.
     let mut header = lmp.clone();
     header[2] = 1;
@@ -139,9 +179,9 @@ fn item(
     let settings = SessionSettings {
         map: demo.map,
         skill: demo.skill,
-        screenblocks: 10,
+        screenblocks: sb,
     };
-    (Arc::new(data), demo.commands, settings, parameters)
+    Ok((Arc::new(data), demo.commands, settings, parameters))
 }
 
 /// The DSIM48 state digest (as doom-sim's `wire32_genuine_tests`).
@@ -272,19 +312,25 @@ fn player(s: &Session) -> Vec<(&'static str, i64)> {
     m
 }
 
-/// The G, C, I and J rows of tic `tic`.
+/// `gamestate` (doomdef.h:127-133).
+fn state_of(s: &Session) -> i64 {
+    [GameState::Level, GameState::Intermission, GameState::Finale]
+        .iter()
+        .position(|x| *x == s.gamestate())
+        .unwrap() as i64
+}
+
+/// The session rows of tic `tic` (G, then C, F, I and J where the genuine stream has them):
+/// the number compared.
 fn tic_rows(
     s: &Session,
     g: &Rows,
     tic: i64,
     draws: &[i64; 4],
     counts: [i64; 2],
-) -> Result<(), String> {
+) -> Result<usize, String> {
     let at = |k: &str| g.at(k, tic);
-    let state = [GameState::Level, GameState::Intermission, GameState::Finale]
-        .iter()
-        .position(|x| *x == s.gamestate())
-        .unwrap() as i64;
+    let state = state_of(s);
     let lv = s.level();
     check(
         at("G"),
@@ -312,16 +358,36 @@ fn tic_rows(
             ("wipes", counts[1]),
         ],
     )?;
+    let mut rows = 1;
     if at("C").is_some() {
         check(at("C"), "C", &player(s))?;
+        rows += 1;
     }
-    if at("F").is_some() {
-        return Err("a genuine F row".into());
+    match (s.finale(), at("F")) {
+        (None, None) => {}
+        (Some(v), Some(f)) => {
+            let screens = s.display().finale_screens().expect("a finale display");
+            let text = [E1TEXT, E2TEXT].iter().position(|t| *t == screens.text);
+            check(
+                Some(f),
+                "F",
+                &[
+                    ("finalestage", i64::from(v.stage)),
+                    ("finalecount", i64::from(v.count)),
+                    ("text", text.map_or(0, |k| k as i64 + 1)),
+                ],
+            )?;
+            if f["flat"] != screens.flat {
+                return Err(format!("F flat {} genuine {}", screens.flat, f["flat"]));
+            }
+            rows += 1;
+        }
+        (v, f) => return Err(format!("F: the port's {v:?}, genuine {f:?}")),
     }
     if at("I").is_none() {
         return match state {
             1 => Err("no genuine I row in the intermission".into()),
-            _ => Ok(()),
+            _ => Ok(rows),
         };
     }
     let (w, wi, p) = (s.wminfo(), s.intermission(), &s.wminfo().plyr);
@@ -371,19 +437,403 @@ fn tic_rows(
             j["anim_ctr"], j["anim_nexttic"]
         ));
     }
-    Ok(())
+    Ok(rows + 2)
 }
 
-/// One drive of an item: the first differing row, the first differing level capture (level,
-/// capture, the port's digest), the tics run, the captures compared and the refusal.
+/// A frame of a frames golden: the F line (or the G row's columns) and the P and Q rows.
+#[derive(Clone, Debug, Default)]
+struct GoldenFrame {
+    gamestate: i64,
+    f_line: String,
+    sha256: String,
+    mapped: Vec<u16>,
+    status: Vec<i64>,
+    noface: String,
+    q: [i64; 6],
+}
+
+/// The frames golden of an item at screen size `sb` (its own file, else its twin's), by tic.
+fn read_frames(name: &str, sb: u8) -> Option<BTreeMap<i64, GoldenFrame>> {
+    let own = format!("m7a_session/{name}.sb{sb}.frames");
+    let twin = format!("m7a_session/{}.sb{sb}.frames", index_row(name)["rows_as"]);
+    let path = [own, twin].into_iter().find(|p| exists(p))?;
+    let mut out: BTreeMap<i64, GoldenFrame> = BTreeMap::new();
+    for l in read(&path).lines().filter(|l| !l.starts_with('#')) {
+        let c: Vec<&str> = l.split(',').collect();
+        let n = |i: usize| {
+            c[i].parse::<i64>()
+                .unwrap_or_else(|_| panic!("{path}: {l}"))
+        };
+        let at = n(1);
+        match c[0] {
+            "F" => drop(out.insert(
+                at,
+                GoldenFrame {
+                    f_line: l.to_owned(),
+                    sha256: c[2].into(),
+                    ..GoldenFrame::default()
+                },
+            )),
+            "M" => {
+                out.get_mut(&at).unwrap().mapped =
+                    c[2].split(' ').map(|v| v.parse().unwrap()).collect()
+            }
+            "P" => out.get_mut(&at).unwrap().status = (2..=6).map(n).collect(),
+            "Q" => {
+                let g = out.get_mut(&at).unwrap();
+                g.noface = c[2].into();
+                g.q = std::array::from_fn(|i| n(3 + i));
+            }
+            "G" => drop(out.insert(
+                at,
+                GoldenFrame {
+                    gamestate: n(2),
+                    sha256: c[3].into(),
+                    status: vec![n(4), n(5), n(6)],
+                    ..GoldenFrame::default()
+                },
+            )),
+            _ => panic!("{path}: unexpected row {l}"),
+        }
+    }
+    Some(out)
+}
+
+/// The genuine goldens of one run.
+struct Golden {
+    session: Rows,
+    captures: BTreeMap<i64, (i64, i64, String)>,
+    frames: Option<BTreeMap<i64, GoldenFrame>>,
+    sound: BTreeMap<i64, Vec<String>>,
+    sound_rows: usize,
+    /// The E2 stream's E and MU rows, in order.
+    e2: Vec<String>,
+    /// PAUSE2's B rows and its MP rows by tic.
+    pause: Option<(Rows, BTreeMap<i64, Vec<String>>)>,
+}
+
+fn golden(name: &str, sb: u8) -> Golden {
+    let twin = index_row(name)["rows_as"].clone();
+    let mut sound: BTreeMap<i64, Vec<String>> = BTreeMap::new();
+    let text = read(&format!("m7a_session/{twin}.sound"));
+    let skip = |l: &&str| ["#", "Z,", "W,", "LV,"].iter().any(|p| l.starts_with(p));
+    for l in text.lines().filter(|l| !skip(l)) {
+        let tic = l.split(',').nth(1).and_then(|t| t.parse().ok()).expect(l);
+        sound.entry(tic).or_default().push(l.to_owned());
+    }
+    let pause = format!("m7a_session/{name}.sb{sb}.pause");
+    Golden {
+        session: Rows::parse(&read(&format!("m7a_session/{twin}.session"))),
+        captures: captures(name).0,
+        frames: read_frames(name, sb),
+        sound_rows: sound.values().map(Vec::len).sum(),
+        sound,
+        e2: (read(&format!("m7a_session/{name}.e2")).lines())
+            .filter(|l| l.starts_with("E,") || l.starts_with("MU,"))
+            .map(String::from)
+            .collect(),
+        pause: exists(&pause).then(|| {
+            let text = read(&pause);
+            let mut mp: BTreeMap<i64, Vec<String>> = BTreeMap::new();
+            for l in text.lines().filter(|l| l.starts_with("MP,")) {
+                let f: Vec<&str> = l.split(',').collect();
+                mp.entry(f[1].parse().unwrap())
+                    .or_default()
+                    .push(format!("{},{}", f[2], f[3]));
+            }
+            (Rows::parse(&text), mp)
+        }),
+    }
+}
+
+/// How a run is made.
+#[derive(Default)]
+struct Opts {
+    fault: Option<PlantedFault>,
+    /// Saved as `DSES` 5 and restored before every tic and melt step.
+    restore: bool,
+    /// Screen size (10 when 0).
+    sb: u8,
+    inputs: Inputs,
+    /// Stop after the tic in which this stream first differs.
+    until: Option<&'static str>,
+}
+
+/// One drive of an item: the first difference of each stream (tic and what), the counts compared,
+/// the tics run and the refusal.
 #[derive(Debug, Default)]
 struct Drive {
-    row: Option<(i64, String)>,
-    capture: Option<(i64, i64, String)>,
+    first: BTreeMap<&'static str, (i64, String)>,
     tics: usize,
+    session_rows: usize,
     captures: usize,
+    frames: usize,
+    sound_rows: usize,
+    e2_rows: usize,
+    paused_frames: usize,
+    music_calls: usize,
     refusal: Option<(usize, SessionWitness)>,
     restores: usize,
+}
+
+impl Drive {
+    fn differ(&mut self, stream: &'static str, tic: i64, what: String) {
+        self.first.entry(stream).or_insert((tic, what));
+    }
+
+    fn judge(&mut self, stream: &'static str, tic: i64, r: Result<usize, String>) -> usize {
+        r.unwrap_or_else(|e| {
+            self.differ(stream, tic, e);
+            0
+        })
+    }
+}
+
+/// Per-run sound state: the handle bijection, the carried stream state, the level ordinal.
+#[derive(Default)]
+struct SoundRun {
+    to_c: BTreeMap<String, String>,
+    to_rust: BTreeMap<String, String>,
+    carry: Carry,
+    ordinal: usize,
+    owed: usize,
+}
+
+impl SoundRun {
+    /// One sound row against the genuine one (as `wire29_frames.rs`): equal but for actor
+    /// handles, matched to serials one to one; an unplaced start's listener columns unrecorded.
+    fn row(&mut self, rust: &str, genuine: &str) -> Result<(), String> {
+        let (r, mut g): (Vec<&str>, Vec<&str>) =
+            (rust.split(',').collect(), genuine.split(',').collect());
+        let unplaced = |f: &[&str]| f.len() == 22 && f[0] == "S";
+        if unplaced(&r)
+            && unplaced(&g)
+            && r[17..].iter().all(|f| *f == "-")
+            && g[17..19] == ["-", "-"]
+        {
+            g.truncate(19);
+            g.extend(["-", "-", "-"]);
+        }
+        if r.len() != g.len() {
+            return Err("field count".into());
+        }
+        for (i, (a, b)) in r.iter().zip(&g).enumerate() {
+            let Some(h) = a.strip_prefix('A') else {
+                if a != b {
+                    return Err(format!("field {i}"));
+                }
+                continue;
+            };
+            let (h, s) = (h.to_string(), b.to_string());
+            match (self.to_c.get(&h), self.to_rust.get(&s)) {
+                (None, None) => {
+                    self.to_c.insert(h.clone(), s.clone());
+                    self.to_rust.insert(s, h);
+                }
+                (Some(c), Some(x)) if *c == s && *x == h => {}
+                _ => return Err(format!("field {i}: handle {h} against serial {s}")),
+            }
+        }
+        Ok(())
+    }
+}
+
+fn tag(rows: Vec<String>, n: usize) -> Vec<String> {
+    let field = |f: &str| {
+        f.strip_prefix('A')
+            .map_or_else(|| f.to_string(), |h| format!("A{n}/{h}"))
+    };
+    rows.into_iter()
+        .map(|r| r.split(',').map(field).collect::<Vec<_>>().join(","))
+        .collect()
+}
+
+/// The frame of tic `tic` against its golden: the number of frames compared equal (0 or 1).
+fn frame_rows(
+    s: &Session,
+    r: &doom_game::session::finale_melt::FinaleMeltTicReport,
+    gf: Option<&GoldenFrame>,
+    tic: i64,
+    draws: &[i64; 4],
+) -> Result<usize, String> {
+    let gf = gf.ok_or("no genuine frame")?;
+    let px = s.frame().pixels();
+    let index = i64::from(s.display().random_index());
+    let Some(f) = &r.level_frame else {
+        let status = vec![
+            i64::from(r.palette),
+            r.palette_set.map_or(-1, i64::from),
+            index,
+        ];
+        let state = state_of(s);
+        return if state != 0
+            && (gf.gamestate, gf.sha256.as_str(), &gf.status)
+                == (state, sha256(px).as_str(), &status)
+        {
+            Ok(1)
+        } else {
+            Err(format!("game state {state} frame differs"))
+        };
+    };
+    let c = f.view.counters;
+    let line = format!(
+        "F,{tic},{},-,{},{},0,{},{},{},{},{},{},{},0",
+        sha256(px),
+        f.view.fuzzpos,
+        c.mapped,
+        c.visplanes,
+        c.drawsegs,
+        c.vissprites,
+        c.openings,
+        c.solidsegs_peak,
+        c.drawseg_drops,
+        u8::from(c.vissprite_drop)
+    );
+    let q = gf.q;
+    let mut nf = px.to_vec();
+    for y in q[3] as usize..(q[5] as usize).min(SCREENHEIGHT) {
+        nf[y * SCREENWIDTH + q[2] as usize..y * SCREENWIDTH + (q[4] as usize).min(SCREENWIDTH)]
+            .fill(0);
+    }
+    let status = [
+        i64::from(f.palette),
+        f.palette_set.map_or(-1, i64::from),
+        i64::from(f.face),
+        i64::from(f.message_on),
+        index,
+    ];
+    if gf.gamestate == 0
+        && line == gf.f_line
+        && sha256(&nf) == gf.noface
+        && [q[0], q[1]] == [draws[0], draws[2]]
+        && f.view.newly_mapped == gf.mapped
+        && !f.view.switch_parity_unknown
+        && f.view.flagged_columns.is_empty()
+        && status[..] == gf.status[..]
+    {
+        Ok(1)
+    } else {
+        Err(format!("level frame differs: {line}"))
+    }
+}
+
+/// The sound rows of tic `tic` (as `wire29_frames.rs` rebuilds them): the number equal.
+#[allow(clippy::too_many_arguments, reason = "one tic's parts")]
+fn sound_rows(
+    s: &Session,
+    r: &doom_game::session::finale_melt::FinaleMeltTicReport,
+    run: &mut SoundRun,
+    listener: Option<doom_sim::ActorId>,
+    genuine: &[String],
+    tic: i64,
+    draws: &[i64; 4],
+    d: &mut Drive,
+) -> usize {
+    let new_level = matches!(r.kind, Kind::Load { .. });
+    let level = matches!(r.kind, Kind::Level | Kind::Load { .. });
+    run.ordinal += usize::from(new_level);
+    let lv = s.level();
+    let records: Vec<SoundRecord> = if new_level && lv.tic() == 0 {
+        run.owed = lv.load_sound_records().len();
+        lv.load_sound_records().to_vec()
+    } else if level && lv.tic() == 1 && run.owed > 0 {
+        run.owed = 0;
+        lv.sound_records()[lv.load_sound_records().len()..].to_vec()
+    } else if level {
+        lv.sound_records().to_vec()
+    } else {
+        (r.wi_starts.iter())
+            .map(|x| SoundRecord::Start {
+                sfx: x.sfx(),
+                origin: SoundOrigin::None,
+                at: None,
+            })
+            .collect()
+    };
+    let t = &r.sound.sound;
+    let mut rows = stream_rows_with(
+        t,
+        &records,
+        s.sound().sound(),
+        lv.sound_listener().map(|l| l.actor),
+        &mut run.carry,
+        t.rndindex.wrapping_add(1),
+        s.display().random_index(),
+    );
+    let origin = |o: SoundOrigin| match o {
+        SoundOrigin::None => "none,-1".to_string(),
+        SoundOrigin::Actor(a) => format!(
+            "{},A{}:{}",
+            if Some(a) == listener {
+                "player"
+            } else {
+                "mobj"
+            },
+            a.slot(),
+            a.generation()
+        ),
+        SoundOrigin::Sector(x) => format!("sector,{x}"),
+        SoundOrigin::Button(b) => format!("button,{b}"),
+    };
+    let k_rows: Vec<String> = (r.sound.level_start.iter())
+        .map(|k| {
+            format!(
+                "K,{tic},0,{},{},{},{},level_start,{}",
+                k.cnum,
+                k.entry.sfx.get(),
+                origin(k.entry.origin),
+                k.entry.handle,
+                u8::from(k.playing)
+            )
+        })
+        .collect();
+    let last = rows.last_mut().expect("an R row");
+    let mut f: Vec<String> = last.split(',').map(str::to_string).collect();
+    (f[6], f[7]) = (draws[1].to_string(), draws[2].to_string());
+    if !level {
+        (f[2], f[3]) = ("-1".into(), "-1".into());
+    }
+    *last = f.join(",");
+    let mut rows = tag(rows, run.ordinal);
+    rows.splice(0..0, tag(k_rows, run.ordinal - usize::from(new_level)));
+    let mut equal = 0;
+    for i in 0..rows.len().max(genuine.len()) {
+        let (a, b) = (
+            rows.get(i).map_or("<none>", String::as_str),
+            genuine.get(i).map_or("<none>", String::as_str),
+        );
+        match run.row(a, b) {
+            Ok(()) => equal += 1,
+            Err(e) => d.differ("sound", tic, format!("row {i} ({e}): {b} / {a}")),
+        }
+    }
+    equal
+}
+
+/// The E2 stream's rows of the port at tic `tic`: an E row (the sky) when `e_row`, an MU row when
+/// the music playing is not `music`'s.
+fn e2_rows(s: &Session, tic: i64, e_row: bool, music: &mut String) -> Vec<String> {
+    let mut out = Vec::new();
+    let playing = s.sound().music_playing().lump_name().to_uppercase();
+    if playing != *music {
+        out.push(format!("MU,{tic},{playing}"));
+        *music = playing;
+    }
+    if e_row {
+        let res = s.data().resources();
+        let name = res.textures[res.skytexture].name;
+        let name = String::from_utf8_lossy(&name);
+        out.push(format!(
+            "E,{tic},{},{},{},{},{},{}",
+            state_of(s),
+            s.data().episode(),
+            s.map(),
+            res.skytexture,
+            name.trim_end_matches('\0'),
+            res.skyflatnum.map_or(-1, |n| n as i64)
+        ));
+    }
+    out
 }
 
 /// Saves `s` as `DSES` 5, decodes it, restores it over `data` and checks the restored session
@@ -401,34 +851,34 @@ fn round_trip(s: &Session, data: &Arc<SessionData>) -> Session {
     r
 }
 
-fn drive(name: &str, fault: Option<PlantedFault>, restore: bool) -> Drive {
-    let (data, cmds, settings, parameters) = item(name);
-    let g = stream(name);
-    let (want, _) = captures(name);
+fn drive(name: &str, o: &Opts) -> Drive {
+    let sb = if o.sb == 0 { 10 } else { o.sb };
+    let (data, cmds, settings, parameters) = item(name, sb, &o.inputs).expect("session data");
+    let g = golden(name, sb);
     let mut s = Session::new_episode(data.clone(), settings, parameters, 2).expect("starts");
     assert_eq!(s.configuration(), Configuration::EpisodeSession);
-    if let Some(f) = fault {
+    if let Some(f) = o.fault {
         s.plant_fault(f);
     }
     let mut d = Drive::default();
     let (mut draws, mut counts) = ([0i64; 4], [1i64, 0]);
-    let compare = |d: &mut Drive, tic: i64, got: String| match want.get(&tic) {
+    let compare = |d: &mut Drive, tic: i64, got: String| match g.captures.get(&tic) {
         Some((_, _, w)) if *w == got => d.captures += 1,
-        Some((l, c, _)) => {
-            d.capture.get_or_insert((*l, *c, got));
-        }
-        None => {
-            d.capture
-                .get_or_insert((-1, tic, format!("no golden capture at tic {tic}")));
-        }
+        Some((l, c, _)) => d.differ("capture", tic, format!("{l}:{c} {got}")),
+        None => d.differ("capture", tic, "no golden capture".into()),
     };
     compare(&mut d, -1, digest(&s.level().snapshot()));
+    let (mut music, mut e2) = (String::new(), Vec::new());
+    e2.extend(e2_rows(&s, -1, false, &mut music));
+    let mut run = SoundRun::default();
+    let mut listener = s.level().sound_listener().map(|l| l.actor);
     let mut unseen = Frame::new();
     for (t, &cmd) in cmds.iter().enumerate() {
-        if restore {
+        if o.restore {
             s = round_trip(&s, &data);
             d.restores += 1;
         }
+        let state = s.gamestate();
         let r = match s.tic_finale_and_melt(cmd) {
             Ok(r) => r,
             Err(e) => {
@@ -438,7 +888,8 @@ fn drive(name: &str, fault: Option<PlantedFault>, restore: bool) -> Drive {
         };
         let tic = t as i64;
         let level = matches!(r.kind, Kind::Level | Kind::Load { .. });
-        counts[0] += i64::from(matches!(r.kind, Kind::Load { .. }));
+        let load = matches!(r.kind, Kind::Load { .. });
+        counts[0] += i64::from(load);
         counts[1] += i64::from(r.wiped);
         let add = [
             i64::from(r.sound.sound.draws),
@@ -447,14 +898,69 @@ fn drive(name: &str, fault: Option<PlantedFault>, restore: bool) -> Drive {
             i64::from(r.wi_draws),
         ];
         (0..4).for_each(|k| draws[k] += add[k]);
-        if let (None, Err(e)) = (&d.row, tic_rows(&s, &g, tic, &draws, counts)) {
-            d.row = Some((tic, e));
-        }
+        let n = tic_rows(&s, &g.session, tic, &draws, counts);
+        d.session_rows += d.judge("session", tic, n);
         if level {
             compare(&mut d, tic, digest(&s.level().snapshot()));
         }
+        if let Some(frames) = &g.frames {
+            let n = frame_rows(&s, &r, frames.get(&tic), tic, &draws);
+            d.frames += d.judge("frames", tic, n);
+        }
+        let genuine = g.sound.get(&tic).map_or(&[][..], Vec::as_slice);
+        d.sound_rows += sound_rows(&s, &r, &mut run, listener, genuine, tic, &draws, &mut d);
+        listener = s.level().sound_listener().map(|l| l.actor);
+        e2.extend(e2_rows(
+            &s,
+            tic,
+            t == 0 || load || s.gamestate() != state,
+            &mut music,
+        ));
+        if let Some((pause, mp)) = &g.pause {
+            let b = pause.at("B", tic);
+            let px = sha256(s.frame().pixels());
+            match (s.paused(), b) {
+                (false, None) => {}
+                (true, Some(b)) => {
+                    let lv = s.level();
+                    let got = [
+                        state_of(&s),
+                        lv.tic() as i64,
+                        s.gametic() as i64,
+                        i64::from(lv.rng().indices()[0]),
+                        i64::from(s.display().random_index()),
+                        1,
+                    ];
+                    let want = [
+                        "gamestate",
+                        "leveltime",
+                        "gametic",
+                        "prndindex",
+                        "rndindex",
+                        "drawn",
+                    ]
+                    .map(|k| int(b, k));
+                    if got == want && b["frame_sha256"] == px {
+                        d.paused_frames += 1;
+                    } else {
+                        d.differ("pause", tic, format!("B {want:?} genuine, {got:?}"));
+                    }
+                }
+                (p, b) => d.differ("pause", tic, format!("paused {p}, B row {}", b.is_some())),
+            }
+            let calls: Vec<String> = (s.sound().music_calls().iter())
+                .map(|c| match c {
+                    MusicCall::Pause => format!("pause,{MUSIC_HANDLE}"),
+                    MusicCall::Resume => format!("resume,{MUSIC_HANDLE}"),
+                })
+                .collect();
+            if calls != mp.get(&tic).cloned().unwrap_or_default() {
+                d.differ("pause", tic, format!("music calls {calls:?}"));
+            }
+            d.music_calls += calls.len();
+        }
         while s.melt_in_progress() {
-            if restore {
+            if o.restore {
                 // A melt in progress is saved and restored too.
                 s = round_trip(&s, &data);
                 d.restores += 1;
@@ -462,6 +968,18 @@ fn drive(name: &str, fault: Option<PlantedFault>, restore: bool) -> Drive {
             s.melt_step(&mut unseen).expect("a melt step");
         }
         d.tics += 1;
+        if o.until.is_some_and(|u| d.first.contains_key(u)) {
+            break;
+        }
+    }
+    // The E2 stream in order: equal rows counted, the first differing one by its tic.
+    for (k, (a, b)) in e2.iter().zip(&g.e2).enumerate() {
+        if a != b {
+            let tic = b.split(',').nth(1).and_then(|t| t.parse().ok()).unwrap();
+            d.differ("e2", tic, format!("row {k}: {a} genuine {b}"));
+            break;
+        }
+        d.e2_rows += 1;
     }
     d
 }
@@ -477,66 +995,99 @@ fn seen_captures(name: &str) -> usize {
     count - later
 }
 
-/// Every item through the episode session equals the genuine session stream at every tic and the
-/// DSIM48 golden at every capture the session sees, up to the end of the demo or, for the two E2M8
-/// items, up to the victory tic, refused with the Episode 2 finale.
+/// Every item through the episode session, at screen size 10 (and CHAIN2S at 11), equals every
+/// genuine stream at every tic to the end of its demo (the two E2M8 items through the finale's
+/// text and art screen); every golden row and capture the session sees is compared.
 #[test]
 #[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
-fn the_episode_session_equals_every_genuine_session_stream() {
-    let (mut tics, mut caps) = (0, 0);
-    for (name, _) in ITEMS {
-        let d = drive(name, None, false);
+fn the_episode_session_equals_every_genuine_stream() {
+    let mut total = Drive::default();
+    let runs = ITEMS.iter().map(|i| (i.0, 10)).chain([("CHAIN2S", 11)]);
+    for (name, sb) in runs {
+        let d = drive(
+            name,
+            &Opts {
+                sb,
+                ..Opts::default()
+            },
+        );
         let i = index_row(name);
-        assert_eq!((&d.row, &d.capture), (&None, &None), "{name}");
-        let all = usize::try_from(int(&i, "tics")).unwrap();
-        if name.starts_with("BOSSE") {
-            assert_eq!(d.tics, VICTORY_TIC, "{name}");
+        assert_eq!(d.first, BTreeMap::new(), "{name} sb{sb}");
+        let tics = usize::try_from(int(&i, "tics")).unwrap();
+        assert_eq!((d.tics, &d.refusal), (tics, &None), "{name}");
+        let g = golden(name, sb);
+        assert_eq!(d.captures, seen_captures(name), "{name}: captures");
+        assert_eq!(d.e2_rows, g.e2.len(), "{name}: E2 rows");
+        assert_eq!(d.sound_rows, g.sound_rows, "{name}: sound rows");
+        let frames = g.frames.as_ref().map_or(0, BTreeMap::len);
+        assert_eq!(d.frames, frames, "{name}: frames");
+        assert!(
+            sb == 11 || frames == tics,
+            "{name}: a frames golden at size 10"
+        );
+        if let Some((pause, mp)) = &g.pause {
             assert_eq!(
-                d.refusal,
-                Some((
-                    VICTORY_TIC,
-                    SessionWitness::Finale(FinaleRefusal::Episode(2))
-                )),
+                d.paused_frames,
+                pause.of("B").len(),
+                "{name}: paused frames"
+            );
+            assert_eq!(
+                d.music_calls,
+                mp.values().map(Vec::len).sum::<usize>(),
                 "{name}"
             );
-        } else {
-            assert_eq!((d.tics, &d.refusal), (all, &None), "{name}");
         }
-        assert_eq!(d.captures, seen_captures(name), "{name}: captures");
         eprintln!(
-            "{name}: {} tics, {} captures, refusal {:?}",
-            d.tics, d.captures, d.refusal
+            "{name} sb{sb}: {} tics, {} session rows, {} captures, {} frames, {} sound rows, {} E2 rows, {} paused frames, {} music calls",
+            d.tics,
+            d.session_rows,
+            d.captures,
+            d.frames,
+            d.sound_rows,
+            d.e2_rows,
+            d.paused_frames,
+            d.music_calls
         );
-        (tics, caps) = (tics + d.tics, caps + d.captures);
+        total.tics += d.tics;
+        total.session_rows += d.session_rows;
+        total.captures += d.captures;
+        total.frames += d.frames;
+        total.sound_rows += d.sound_rows;
+        total.e2_rows += d.e2_rows;
     }
-    eprintln!(
-        "episode session: {} items, {tics} tics, {caps} captures",
-        ITEMS.len()
-    );
+    eprintln!("episode session totals: {total:?}");
 }
 
-/// CHAIN2 and SECRET2 saved as `DSES` 5, decoded and restored before every tic: the restored
-/// sessions follow the genuine streams and captures exactly as the uninterrupted one.
+/// CHAIN2, SECRET2, PAUSE2 and the two E2M8 items (through the finale) saved as `DSES` 5,
+/// decoded and restored before every tic and melt step: the restored sessions follow every
+/// genuine stream as the uninterrupted one.
 #[test]
 #[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
 fn a_session_restored_before_every_tic_follows_the_genuine_session() {
-    for name in ["CHAIN2", "SECRET2", "PAUSE2"] {
-        let d = drive(name, None, true);
-        assert_eq!(
-            (&d.row, &d.capture, &d.refusal),
-            (&None, &None, &None),
-            "{name}"
-        );
+    for name in ["CHAIN2", "SECRET2", "PAUSE2", "BOSSE2M8", "BOSSE8R"] {
+        let o = Opts {
+            restore: true,
+            ..Opts::default()
+        };
+        let d = drive(name, &o);
+        assert_eq!((&d.first, &d.refusal), (&BTreeMap::new(), &None), "{name}");
         assert!(d.restores > d.tics, "{name}: every tic and melt step");
         eprintln!("{name}: {} restores over {} tics", d.restores, d.tics);
     }
 }
 
-/// The planted faults of the chain are caught where the altered genuine engines of
-/// `tools/reference/m7a_session_goldens.py` and `e2_goldens.py` first differ (`V` rows).
+/// The finale an altered genuine engine shows: Episode 2's with one part replaced.
+fn finale(flat: &'static str, text: &'static [u8], art: &'static str) -> PlantedFault {
+    PlantedFault::Finale(FinaleScreens { flat, text, art })
+}
+
+/// The planted faults of the chain, the intermission, the sky, the finale and the music are
+/// caught where the altered genuine engines of `tools/reference/m7a_session_goldens.py` and
+/// `e2_goldens.py` first differ (`V` rows): the same stream, the same tic, the same row kind for
+/// a session row; `mondo`, which stops the genuine engine, is refused at that tic.
 #[test]
 #[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
-fn the_chains_planted_faults_are_caught_at_the_variants_places() {
+fn the_planted_faults_are_caught_at_the_variants_places() {
     let v = Rows::parse(&read("m7a_session.txt"));
     let place = |variant: &str, item: &str| {
         let r = v
@@ -545,32 +1096,98 @@ fn the_chains_planted_faults_are_caught_at_the_variants_places() {
             .find(|r| r["variant"] == variant && r["item"] == item);
         r.unwrap_or_else(|| panic!("V {variant} {item}")).clone()
     };
-    // Session-stream places: the first differing row, at the row kind and tic the V row names.
-    for (variant, item, fault) in [
-        ("parsrow", "CHAIN2", PlantedFault::EpisodeOnePars),
-        ("parsrow", "SECRET2", PlantedFault::EpisodeOnePars),
-        ("victory8", "BOSSE2M8", PlantedFault::VictoryAsIntermission),
-        ("epsd", "CHAIN2", PlantedFault::EpisodeZero),
-    ] {
+    let at = |fault| Opts {
+        fault: Some(fault),
+        ..Opts::default()
+    };
+    let sky = |mode| Opts {
+        inputs: Inputs {
+            sky: Some(mode),
+            ..Inputs::default()
+        },
+        ..Opts::default()
+    };
+    let node = WiFault::Node {
+        node: 8,
+        xy: [235, 150],
+    };
+    let cases: Vec<(&str, &str, Opts)> = vec![
+        ("parsrow", "CHAIN2", at(PlantedFault::EpisodeOnePars)),
+        ("parsrow", "SECRET2", at(PlantedFault::EpisodeOnePars)),
+        (
+            "victory8",
+            "BOSSE2M8",
+            at(PlantedFault::VictoryAsIntermission),
+        ),
+        ("epsd", "CHAIN2", at(PlantedFault::EpisodeZero)),
+        ("animdraw", "CHAIN2", at(PlantedFault::LevelAnimationDraws)),
+        ("hack7", "SECRET2", at(PlantedFault::AnimationSevenNotHeld)),
+        ("lnodes", "SECRET2", at(PlantedFault::Intermission(node))),
+        (
+            "e1text",
+            "BOSSE2M8",
+            at(finale("SFLR6_1", E1TEXT, "VICTORY2")),
+        ),
+        (
+            "e1text",
+            "BOSSE8R",
+            at(finale("SFLR6_1", E1TEXT, "VICTORY2")),
+        ),
+        (
+            "e2flat",
+            "BOSSE2M8",
+            at(finale("FLOOR4_8", E2TEXT, "VICTORY2")),
+        ),
+        (
+            "victory2",
+            "BOSSE2M8",
+            at(finale("SFLR6_1", E2TEXT, "HELP2")),
+        ),
+        (
+            "victoryr",
+            "BOSSE8R",
+            at(finale("SFLR6_1", E2TEXT, "CREDIT")),
+        ),
+        ("sky2", "E2START", sky(SessionMode::Retail)),
+        ("sky2", "CHAIN2S", sky(SessionMode::Retail)),
+        ("plut", "E2STARTR", sky(SessionMode::Registered)),
+        ("plut", "CHAIN2R", sky(SessionMode::Registered)),
+        ("music", "E2START", at(PlantedFault::EpisodeOneMusic)),
+        ("music", "CHAIN2", at(PlantedFault::EpisodeOneMusic)),
+        ("music", "SECRET2", at(PlantedFault::EpisodeOneMusic)),
+    ];
+    for (variant, item, mut o) in cases {
         let p = place(variant, item);
+        let stream = match p["stream"].as_str() {
+            "session" => "session",
+            "frames" => "frames",
+            "e2" => "e2",
+            s => panic!("{variant}: stream {s}"),
+        };
+        o.until = Some(stream);
         let (kind, tic) = p["genuine_row"].split_once(':').unwrap();
         let tic: i64 = tic.parse().unwrap();
-        let d = drive(item, Some(fault), false);
-        let found = match (&d.row, &d.refusal) {
-            (Some((t, e)), _) => (*t, e.clone()),
-            (None, Some((t, w))) => (*t as i64, format!("refused: {w:?}")),
-            _ => panic!("{variant} on {item}: not caught"),
-        };
-        assert_eq!(found.0, tic, "{variant} on {item}: {}", found.1);
+        let d = drive(item, &o);
+        let (t, what) = d
+            .first
+            .get(stream)
+            .unwrap_or_else(|| panic!("{variant} on {item}: not caught: {d:?}"));
+        assert_eq!(*t, tic, "{variant} on {item}: {what}");
+        // A session row: its kind; the E2 stream: an E or MU row as the V row's.
         assert!(
-            found.1.starts_with(kind) || found.1.starts_with("refused"),
-            "{variant} on {item}: {}",
-            found.1
+            stream == "frames" || what.starts_with(kind) || what.contains(&format!(" {kind},")),
+            "{variant} on {item}: {what}"
         );
-        eprintln!(
-            "planted {variant}: {item} caught at {kind}:{tic} ({})",
-            found.1
-        );
+        if stream == "e2" {
+            // The port's row is the altered engine's, byte for byte.
+            let row = what.split(' ').nth(2).expect("the port's row");
+            assert_eq!(
+                sha256(row.as_bytes()),
+                p["variant_sha256"],
+                "{variant} on {item}"
+            );
+        }
+        eprintln!("planted {variant}: {item} caught at {stream} {kind}:{tic} ({what})");
     }
     // DSIM48 places (level:capture and the variant's digest).
     for (variant, item, fault) in [
@@ -580,26 +1197,151 @@ fn the_chains_planted_faults_are_caught_at_the_variants_places() {
         let p = place(variant, item);
         let (l, c) = p["dsim48_place"].split_once(':').unwrap();
         let (l, c): (i64, i64) = (l.parse().unwrap(), c.parse().unwrap());
-        let d = drive(item, Some(fault), false);
-        let got = d
-            .capture
-            .clone()
-            .unwrap_or_else(|| panic!("{variant}: {d:?}"));
+        let d = drive(item, &at(fault));
+        let (_, got) = d.first.get("capture").expect(variant).clone();
+        let got: Vec<&str> = got.split([':', ' ']).collect();
         if c == 0 && l > 0 {
             // A later level's capture 0 is inside the load tic: the session's first view of the
             // level is its capture 1, which the variant's other map makes differ too.
-            assert_eq!((got.0, got.1), (l, 1), "{variant} on {item}: {got:?}");
+            assert_eq!(got[..2], [l.to_string(), "1".into()], "{variant} on {item}");
         } else {
-            assert_eq!(
-                got,
-                (l, c, p["dsim48_variant_sha256"].clone()),
-                "{variant} on {item}"
-            );
+            let want = [
+                l.to_string(),
+                c.to_string(),
+                p["dsim48_variant_sha256"].clone(),
+            ];
+            assert_eq!(got, want, "{variant} on {item}");
         }
         eprintln!(
-            "planted {variant}: {item} caught at DSIM48 {}:{} (row {:?})",
-            got.0, got.1, d.row
+            "planted {variant}: {item} caught at DSIM48 {}:{}",
+            got[0], got[1]
         );
+    }
+    // `mondo` stops the genuine engine at WI_loadData's lookup of WIA10800 (wi_stuff.c:1614-1615)
+    // in the G_Ticker of the intermission's first tic: the port refuses that tic, typed.
+    let p = place("mondo", "CHAIN2");
+    let tic: i64 = p["genuine_row"].split_once(':').unwrap().1.parse().unwrap();
+    let d = drive(
+        "CHAIN2",
+        &at(PlantedFault::Intermission(WiFault::NoMondoHack)),
+    );
+    let missing = ResourceError::LumpNotFound("WIA10800".into());
+    let load = doom_render::wi_stuff::IntermissionLoadError::Resource(missing);
+    let witness = SessionWitness::Display(SessionError::Load(load));
+    assert_eq!(d.refusal, Some((tic as usize, witness)), "mondo: {d:?}");
+    assert!(d.first.is_empty(), "mondo: equal up to the stop: {d:?}");
+    eprintln!("planted mondo: CHAIN2 refused at tic {tic} (WIA10800 not found)");
+}
+
+/// A patch 320 wide and one row high, which fits at no node (as `m6a_display.rs`'s).
+fn wide_patch() -> Vec<u8> {
+    let mut wide = Vec::new();
+    for x in [320i16, 1, 0, 0] {
+        wide.extend(x.to_le_bytes());
+    }
+    let post: i32 = 8 + 4 * 320;
+    for _ in 0..320 {
+        wide.extend(post.to_le_bytes());
+    }
+    wide.extend([0u8, 1, 0, 4, 0, 0xff]);
+    wide
+}
+
+/// Where the genuine engine stops, the port refuses, typed (Rust-only safety, from the C):
+/// `SFLR6_1` missing stops the first finale frame (`F_TextWrite`'s `W_CacheLumpName`,
+/// f_finale.c:279; w_wad.c:399-409) and `VICTORY2` missing the first art frame (f_finale.c:723-724),
+/// each a refused frame that ends the session with the finale's state kept; a retail IWAD without
+/// `SKY3` stops every load (`R_TextureNumForName`, g_game.c:462; r_data.c:718-729), refused when the
+/// data loads, so no sky is ever shown; `D_E2M1` missing stops the first load (S_Start,
+/// s_sound.c:235-236, 675), refused at the start. A splat that fits at no node of `lnodes[1]` is
+/// refused rather than read past (`WI_drawOnLnode` tests `c[1]` of a one-patch array,
+/// wi_stuff.c:455-499, 794; Q-wi_stuff-469).
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn missing_lumps_and_an_unplaceable_splat_are_refused() {
+    let renamed = |names: &'static [(&'static str, &'static str)]| Opts {
+        inputs: Inputs {
+            rename: names,
+            ..Inputs::default()
+        },
+        ..Opts::default()
+    };
+    let missing = |n: &str| DrawRefusal::Lump(ResourceError::LumpNotFound(n.into()));
+    let d = drive("BOSSE2M8", &renamed(&[("SFLR6_1", "SFLR6_X")]));
+    let w = SessionWitness::FinaleText(missing("SFLR6_1"));
+    assert_eq!((&d.refusal, d.first.is_empty()), (&Some((133, w)), true));
+    let d = drive("BOSSE8R", &renamed(&[("VICTORY2", "VICTORYX")]));
+    let w = SessionWitness::Display(SessionError::Finale(missing("VICTORY2")));
+    assert_eq!((&d.refusal, d.first.is_empty()), (&Some((1781, w)), true));
+    let no_sky3 = Inputs {
+        rename: &[("SKY3", "SKZ3")],
+        ..Inputs::default()
+    };
+    assert!(
+        item("E2START", 10, &no_sky3).is_ok(),
+        "registered never looks up SKY3"
+    );
+    assert!(matches!(
+        item("E2STARTR", 10, &no_sky3),
+        Err(DataError::Resources(ResourceError::TextureNotFound(n))) if n == "SKY3"
+    ));
+    let no_music = Inputs {
+        rename: &[("D_E2M1", "D_E2MX")],
+        ..Inputs::default()
+    };
+    let (data, _, settings, parameters) = item("E2START", 10, &no_music).expect("data");
+    let e = Session::new_episode(data, settings, parameters, 2).err();
+    assert!(
+        matches!(&e, Some(StartError::Sound(w)) if format!("{w:?}").contains("MusicMissing")),
+        "{e:?}"
+    );
+    let splat = Opts {
+        inputs: Inputs {
+            extra: vec![("WISPLAT", wide_patch())],
+            ..Inputs::default()
+        },
+        ..Opts::default()
+    };
+    let d = drive("SECRET2", &splat);
+    let j = Rows::parse(&read("m7a_session/SECRET2.session"));
+    let shown = j
+        .of("J")
+        .iter()
+        .find(|r| int(r, "state") == 1)
+        .expect("ShowNextLoc");
+    let refused = doom_render::wi_stuff::IntermissionRefusal::SplatDoesNotFit { node: 0 };
+    let w = SessionWitness::Display(SessionError::Intermission(refused));
+    assert_eq!(d.refusal, Some((int(shown, "tic") as usize, w)), "{d:?}");
+}
+
+/// The finale in `DSES` 5 (Rust-only safety): saved after stage 1 begins, its count is checked
+/// against Episode 2's threshold (1648, f_finale.c:241), so Episode 1's (1570) is refused.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn dses_version_5_holds_the_episode_2_finale() {
+    let (data, cmds, settings, parameters) = item("BOSSE2M8", 10, &Inputs::default()).unwrap();
+    let mut s = Session::new_episode(data, settings, parameters, 2).expect("starts");
+    for &c in &cmds[..1790] {
+        s.tic_finale_and_melt(c).expect("a tic");
+        while s.melt_in_progress() {
+            s.melt_step(&mut Frame::new()).expect("a melt step");
+        }
+    }
+    let state = s.save_v5().expect("saveable");
+    let f = state.base.finale.expect("the finale");
+    assert_eq!((f.stage, f.count), (1, 1790 - 1782));
+    assert_eq!(
+        SessionStateV5::decode(&state.encode()).expect("decodes"),
+        state
+    );
+    for (stage, count) in [
+        (1, f.count + 1),
+        (0, 1790 - 133),
+        (1, f.count + 1648 - 1570),
+    ] {
+        let mut x = state.clone();
+        x.base.finale = Some(doom_render::FinaleView { stage, count });
+        assert!(x.check().is_err(), "{stage} {count}");
     }
 }
 
@@ -609,7 +1351,7 @@ fn the_chains_planted_faults_are_caught_at_the_variants_places() {
 #[test]
 #[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
 fn dses_version_5_and_ddsp_version_6_readers() {
-    let (data, cmds, settings, parameters) = item("CHAIN2");
+    let (data, cmds, settings, parameters) = item("CHAIN2", 10, &Inputs::default()).unwrap();
     let mut s = Session::new_episode(data.clone(), settings, parameters, 2).expect("starts");
     assert!(matches!(
         Session::new_episode(data.clone(), settings, parameters, 1),
@@ -680,13 +1422,6 @@ fn dses_version_5_and_ddsp_version_6_readers() {
         "Inconsistent(\"anim nexttic\")",
     );
     refused(&|x| x.episode = 1, "Value(\"episode\")");
-    refused(
-        &|x| {
-            x.base.gamestate = GameState::Finale;
-            x.base.finale = Some(doom_render::FinaleView { stage: 0, count: 1 });
-        },
-        "NotYetFinale",
-    );
     // DDSP 6 inside: version 5's reader refuses it and version 6's reader version 5's bytes.
     let ddsp6 = s
         .display()
@@ -742,4 +1477,7 @@ fn dses_version_5_and_ddsp_version_6_readers() {
         Err(DsesError::Inconsistent("the session data's episode"))
     ));
     assert_eq!(state.episode, 2);
+    // A planted fault's display is not saved.
+    s.plant_fault(PlantedFault::Intermission(WiFault::NoMondoHack));
+    assert!(s.save_v5().is_err());
 }
