@@ -168,13 +168,16 @@ def main():
     if not recs: sys.exit('--recording or --record is required')
     binary = EGEN.build(work / 'runner', a.cc)
     out = work / 'check'; fresh(out)
+    names = []
     for k, rec in enumerate(recs):
-        print(goldens(binary, rec, a.wad, work, out, k)[1])
+        name, line = goldens(binary, rec, a.wad, work, out, k)
+        names.append(name); print(line)
     rows, code = rust(out)
+    if sorted(rows) != names: print(f'FAIL: PLAYCHECK lines for {sorted(rows)}, recordings {names}')
     for n, f in rows.items():
         print(f'{n}: {f[0]} tics, session rows {f[1]}, captures {f[2]}, frames {f[3]}, sound rows {f[4]}, E2 rows {f[5]}; '
               f'first difference: {f[6]}')
-    ok = code == 0 and all(f[6] == 'equal' for f in rows.values())
+    ok = code == 0 and sorted(rows) == names and all(f[6] == 'equal' for f in rows.values())
     if a.selftest:
         tics = (recs[0].stat().st_size - 14) // 4
         k = min(20, tics // 2)

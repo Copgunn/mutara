@@ -32,7 +32,8 @@ first difference (e2_goldens.place) must be the V row's. RERUN: e2's and m6b's r
 VARIANTS. Each must differ from the genuine run; a STOPS variant must end the run with its I_Error text, its place the
 first session row the run does not write. A V row gives the first differing place (capture, or stream and line with that line's row kind and tic in the genuine stream) and the
 first DSIM48 capture (level:capture) that differs, - when every projected capture is equal, or stop: for a STOPS
-variant (the observer stream of a run that ends in I_Error is not written, so it is not projected).
+variant (the observer stream of a run that ends in I_Error is not written, so it is not projected); when that capture is
+a later level's capture 0 (inside its load tic, unseen by the session), the variant's digest of that level's capture 1.
 
 --selftest: an extra P_Random draw before session tic 20 of CHAIN2 (first differing capture 21, DSIM48 0:21, the G row
 of tic 20); a flipped pixel in the frame of session tic 5 of E2START (frame row 5, dumps equal); one changed session
@@ -227,13 +228,17 @@ def variant_row(v, binary, name, recs, inputs, work):
     k = G.first_diff([l for _i, l in a], [l for _i, l in b]) if v in STOPS else None   # the first row a stop leaves out
     p = ('session', a[k][0] + 1, sha(b[k][1]) if k < len(b) else '-') if k is not None else G.place(base, r)
     if p is None: sys.exit(f'variant {v}: {name} equals the genuine run')
+    seen = '-'                                       # a later level's capture 0 is inside its load tic: capture 1's digest
     if v in STOPS: lv = ('stop', '', '-')            # the run ends inside I_Error, the observer stream unwritten
     elif r['digests'] == rec['strict']['digests']: lv = None
     else:
-        try: lv = first_capture(rec['levels'], levels(r, name, inputs))
+        try:
+            alt = levels(r, name, inputs); lv = first_capture(rec['levels'], alt)
+            if lv and lv[0] > 0 and lv[1] == 0 and len(alt[lv[0]]['captures']) > 1: seen = alt[lv[0]]['captures'][1][2]
         except L.ProjectionError as e: lv = ('refused', e.kind, '-')
     row = row_at(base[p[0]], p[1]) if p[0] != 'capture' else '-'
-    return v, name, p[0], p[1], row, p[2], '-' if lv is None else f'{lv[0]}:{lv[1]}'.rstrip(':'), '-' if lv is None else lv[2]
+    return (v, name, p[0], p[1], row, p[2], '-' if lv is None else f'{lv[0]}:{lv[1]}'.rstrip(':'), '-' if lv is None else lv[2],
+            seen)
 
 
 def selftests(bins, recs, inputs, work, files):
@@ -264,8 +269,9 @@ def selftests(bins, recs, inputs, work, files):
         alt = levels(rec['strict'], 'SECRET2', inputs, (k, 10, ep))
         changed = [(i, j) for i, (a, b) in enumerate(zip(rec['levels'], alt)) for j, (x, y) in enumerate(zip(a['captures'], b['captures']))
                    if x != y]
+        same = [len(v['captures']) for v in alt] == [len(v['captures']) for v in rec['levels']]
         out.append(('level.episode 1 in capture 10 of SECRET2\'s E2M9', 'digests changed at ' + ' '.join(f'{i}:{j}' for i, j in changed),
-                    changed == [(k, 10)]))
+                    changed == [(k, 10)] and same))
     return out
 
 
@@ -315,7 +321,7 @@ def index_text(recs, variants, tests):
             '#columns,I,item,mode,skill,episode_byte,map_byte,tics,captures,end,dumps_sha256,session_sha256,sound_sha256,'
             'm6b_sha256,e2_sha256,frames10_sha256,frames11_sha256,rows_as,e2_pinned',
             '#columns,L,item,level,episode,map,load_tic,start_gametic,kind,captures,map_sha256,sequence_sha256',
-            '#columns,V,variant,item,stream,place,genuine_row,variant_sha256,dsim48_place,dsim48_variant_sha256',
+            '#columns,V,variant,item,stream,place,genuine_row,variant_sha256,dsim48_place,dsim48_variant_sha256,dsim48_seen_sha256',
             '#columns,S,selftest,detail,pass']
     rows = []
     for n, rec in recs.items():
