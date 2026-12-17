@@ -32,6 +32,10 @@ pub(crate) fn death_turn(
     let p = host.player.as_deref().ok_or(PlayerBodyError::Profile)?;
     let mo = p.mo.ok_or(PlayerBodyError::Binding)?;
     let attacker = p.attacker.filter(|a| *a != mo);
+    // `deathturn`: no turn toward the attacker (p_user.c:200).
+    #[cfg(test)]
+    let attacker =
+        attacker.filter(|_| !crate::floating::planted(crate::floating::Fault::Deathturn));
     let mut decay = true;
     if let Some(attacker) = attacker {
         let wire29 = host.world.parameters.is_some();
@@ -41,7 +45,7 @@ pub(crate) fn death_turn(
         let target = host
             .access
             .get(attacker)
-            .ok_or(SimError::FreedRead)?
+            .ok_or_else(|| SimError::freed_read(host.world, FreedReadKind::DeathThinkAttacker))?
             .position();
         let body = host.access.get_mut(mo).ok_or(PlayerBodyError::Binding)?;
         let position = body.position();

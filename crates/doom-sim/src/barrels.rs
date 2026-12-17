@@ -498,10 +498,14 @@ fn pit_radius_attack<A: ActorAccess>(
         walk_trace::outcome(id, 0, -1);
         return Ok(());
     }
-    // 1175: never present under this policy; kept for fidelity.
-    if life.actor_type.0 == OriginalActorType::MT_CYBORG.ordinal()
-        || life.actor_type.0 == OriginalActorType::MT_SPIDER.ordinal()
-    {
+    // 1173-1177: the Cyberdemon (under the Episode 2 monster policy) and the
+    // Spider Mastermind take no blast damage, before the distance test.
+    #[cfg(test)]
+    let cyborg = life.actor_type.0 == OriginalActorType::MT_CYBORG.ordinal()
+        && !crate::floating::planted(crate::floating::Fault::Immune);
+    #[cfg(not(test))]
+    let cyborg = life.actor_type.0 == OriginalActorType::MT_CYBORG.ordinal();
+    if cyborg || life.actor_type.0 == OriginalActorType::MT_SPIDER.ordinal() {
         #[cfg(test)]
         walk_trace::outcome(id, 1, -1);
         return Ok(());

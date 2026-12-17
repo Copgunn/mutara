@@ -1,0 +1,5 @@
+# output: E28IDLE.lmp
+# E28IDLE: E2M8, 2,100 tics of zero ticcmds (60 seconds of game time). Tier 1 of the nine maps (docs/TESTING.md, "The nine maps of
+# Episode 2"); its .lmp holds 3 in header byte 1 (the skill), set after the generator (which writes 2); the manifest names it.
+map E2M8
+idle 2100

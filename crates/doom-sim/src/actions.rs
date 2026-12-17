@@ -50,6 +50,11 @@ original_actions! {
     GunFlash = "A_GunFlash",
     BruisAttack = "A_BruisAttack",
     BossDeath = "A_BossDeath",
+    HeadAttack = "A_HeadAttack",
+    SkullAttack = "A_SkullAttack",
+    Hoof = "A_Hoof",
+    Metal = "A_Metal",
+    CyberAttack = "A_CyberAttack",
 }
 const fn same(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());

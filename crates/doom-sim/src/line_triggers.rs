@@ -40,6 +40,95 @@ impl SpecHit {
     pub(crate) fn lines(&self) -> &[u16] {
         &self.lines[..self.len()]
     }
+    /// The entries without those in `cleared`, in their order: the `spechit`
+    /// of the same check with those lines read as 0.
+    pub(crate) fn without(&self, cleared: &[u16]) -> SpecHit {
+        let mut out = SpecHit::default();
+        for &line in self.lines().iter().filter(|l| !cleared.contains(l)) {
+            out.lines[out.len()] = line;
+            out.len += 1;
+        }
+        out
+    }
+}
+
+/// The lines `events` record as cleared: a crossing whose special went from
+/// nonzero to 0 (`P_CrossSpecialLine` writes `line->special = 0` at once,
+/// p_spec.c:579-583 and its other W1 cases). A W1 line is never set again, so
+/// each reads 0 in the original from then on, while a staged view taken before
+/// the crossing still shows it until the clears are staged.
+pub(crate) fn cleared_by(events: &[Event]) -> impl Iterator<Item = u16> + '_ {
+    events
+        .iter()
+        .filter(|e| clears_line(e))
+        .filter_map(|event| match event {
+            Event::Mover(MoverEvent::Crossed { line, .. }) => Some(*line),
+            _ => None,
+        })
+}
+
+/// The lines `events` record as cleared by the player, which the players phase
+/// stages when it ends: a use that cleared its line, recorded with its special
+/// at exit 0 (`P_ChangeSwitchTexture(line, 0)` writes `line->special = 0` at
+/// once, p_switch.c:211-212; so does `EV_VerticalDoor` for 31-34,
+/// p_doors.c:477-482), and a shot at a gun line, which clears it whatever the
+/// call returns (p_spec.c:982-985), recorded by its `EV_DoFloor` call naming a
+/// line `special` still reads as 24 (no crossing or use has a case for 24).
+/// Under the planted `gun24` fault the line keeps its 24, as its staging does.
+pub(crate) fn cleared_by_player<'a>(
+    events: &'a [Event],
+    special: impl Fn(u16) -> i16 + 'a,
+) -> impl Iterator<Item = u16> + 'a {
+    events.iter().filter_map(move |event| match *event {
+        Event::Mover(MoverEvent::SpecialUse {
+            line,
+            before,
+            after: 0,
+            ..
+        }) if before != 0 => Some(line),
+        Event::Mover(MoverEvent::Call {
+            function: crate::planes::MoverFunction::DoFloor,
+            line,
+            ..
+        }) if special(line) == crate::episode2_movers::LINE_GUN
+            && !crate::lines::planted(crate::lines::Fault::Gun24) =>
+        {
+            Some(line)
+        }
+        _ => None,
+    })
+}
+
+/// The lines `events` record as cleared ([`cleared_by`], [`cleared_by_player`])
+/// that the view `special` still shows with a special, once per record: the
+/// lines a later check of the tic leaves out of `spechit` (p_map.c:239-244).
+pub(crate) fn cleared_in_view(events: &[Event], special: impl Fn(u16) -> i16 + Copy) -> Vec<u16> {
+    cleared_by(events)
+        .chain(cleared_by_player(events, special))
+        .filter(|&line| special(line) != 0)
+        .collect()
+}
+
+/// Whether `event` records a crossing that cleared its line.
+fn clears_line(event: &Event) -> bool {
+    matches!(
+        event,
+        Event::Mover(MoverEvent::Crossed { before, after: 0, .. }) if *before != 0
+    )
+}
+
+/// Appends to `out` the records of `events` (a motion's) that cleared a line:
+/// the crossings' own and those of earlier nested moves. Returns how many it
+/// appended, which the caller takes out again.
+#[cold]
+#[inline(never)]
+pub(crate) fn seed_clears(events: &[crate::movement::MotionEvent], out: &mut Vec<Event>) -> usize {
+    let before = out.len();
+    out.extend(events.iter().filter_map(|event| match event {
+        crate::movement::MotionEvent::Outer(e) if clears_line(e) => Some(e.clone()),
+        _ => None,
+    }));
+    out.len() - before
 }
 
 /// The ninth `spechit` write of one position check.
@@ -140,6 +229,11 @@ pub(crate) enum Crosser {
 /// (579-583: it is in the non-player list, 528, unless the planted `plat10`
 /// fault drops it).
 pub(crate) fn clears(crosser: Crosser, special: i16) -> bool {
+    // `platkeep`: the plat line 10 keeps its special (p_spec.c:582).
+    #[cfg(test)]
+    if special == 10 && crate::floating::planted(crate::floating::Fault::Platkeep) {
+        return false;
+    }
     (crosser == Crosser::Player
         && matches!(
             special,
@@ -288,3 +382,7 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
 #[cfg(test)]
 #[path = "line_triggers_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "wire32_line_clear_tests.rs"]
+mod wire32_line_clear_tests;

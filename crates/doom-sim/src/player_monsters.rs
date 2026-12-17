@@ -421,18 +421,52 @@ pub(crate) fn attack<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId, kind:
     }
 }
 
+/// The attacker's `target`, which the attack's first read (`kind`) reads.
+/// Under the Episode 2 monster policy a target that no longer resolves was
+/// freed (a Lost Soul at `S_NULL`, p_mobj.c:65, p_tick.c:107-113; a corpse
+/// `P_NightmareRespawn` removed, p_mobj.c:408) and the read is refused with its
+/// kind; the older policies keep `MonsterError::Target`, outside their domain.
 fn readable_target<A: ActorAccess>(
     h: &LifeHost<'_, A>,
     id: ActorId,
+    kind: FreedReadKind,
 ) -> Result<Option<ActorId>, SimError> {
     let actor = h.access.get(id).ok_or(CombatError::Reference)?;
     let target = actor.life().ok_or(MonsterError::Definition)?.target;
     if let Some(t) = target {
-        // Original targets stay allocated in this world (no corpse removal);
-        // an unreadable handle is outside the admitted domain.
-        h.access.get(t).ok_or(MonsterError::Target)?;
+        if h.access.get(t).is_none() {
+            return Err(unreadable_target(h.world, kind));
+        }
     }
     Ok(target)
+}
+/// The refusal of an attack's read of a target that no longer resolves:
+/// [`SimError::FreedReadOf`] under the Episode 2 monster policy, whose world
+/// records the episode, `MonsterError::Target` under the older ones.
+#[cold]
+#[inline(never)]
+pub(crate) fn unreadable_target(
+    world: &crate::geometry::StaticWorld,
+    kind: FreedReadKind,
+) -> SimError {
+    if world.episode.is_some() {
+        SimError::FreedReadOf(kind)
+    } else {
+        MonsterError::Target.into()
+    }
+}
+
+/// Whether `id` names a target that no longer resolves: a mobj removed and
+/// then freed by `P_RunThinkers` (p_tick.c:107-113), a corpse
+/// `P_NightmareRespawn` removed (p_mobj.c:408) or a Lost Soul its `S_NULL`
+/// death state removed (info.c:736, p_mobj.c:62-66).
+#[cold]
+pub(crate) fn freed_target<A: ActorAccess>(h: &LifeHost<'_, A>, id: ActorId) -> bool {
+    h.access
+        .get(id)
+        .and_then(|a| a.life)
+        .and_then(|l| l.target)
+        .is_some_and(|t| h.access.get(t).is_none())
 }
 
 fn attack_checked<A: ActorAccess>(
@@ -440,7 +474,7 @@ fn attack_checked<A: ActorAccess>(
     id: ActorId,
     kind: Hitscan,
 ) -> Result<(), SimError> {
-    if readable_target(h, id)?.is_none() {
+    if readable_target(h, id, FreedReadKind::FaceTarget)?.is_none() {
         return Ok(());
     }
     if kind == Hitscan::Shotgun {
@@ -609,7 +643,7 @@ fn troop_attack_checked<A: ActorAccess>(
     h: &mut LifeHost<'_, A>,
     id: ActorId,
 ) -> Result<(), SimError> {
-    let Some(target) = readable_target(h, id)? else {
+    let Some(target) = readable_target(h, id, FreedReadKind::FaceTarget)? else {
         return Ok(());
     };
     crate::monsters::face(h, id);
@@ -661,7 +695,7 @@ fn bruis_attack_checked<A: ActorAccess>(
         return Err(PlayerBodyError::Unsupported.into());
     }
     // `if (!actor->target) return;` (983–984).
-    let Some(target) = readable_target(h, id)? else {
+    let Some(target) = readable_target(h, id, FreedReadKind::MeleeTarget)? else {
         return Ok(());
     };
     // `P_CheckMeleeRange` (986; p_enemy.c:174–191): no draw.
@@ -696,6 +730,201 @@ fn bruis_attack_checked<A: ActorAccess>(
     )
 }
 
+/// `A_HeadAttack` (p_enemy.c:950-967): the Cacodemon's `S_HEAD_ATK3`. With a
+/// target it faces it (`A_FaceTarget`, 957), then bites one in melee range for
+/// `(P_Random()%6+1)*10` with no sound (958-962), else launches `MT_HEADSHOT`
+/// (966). Any late error is latched and discards the whole staged tic.
+pub(crate) fn head_attack<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) {
+    if let Err(error) = head_attack_checked(h, id) {
+        if !h.sight_failed() {
+            h.fail_sight(error);
+        }
+    }
+}
+fn head_attack_checked<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+) -> Result<(), SimError> {
+    if !h
+        .player
+        .as_deref()
+        .is_some_and(|p| p.policy.has_episode2_monsters())
+    {
+        return Err(PlayerBodyError::Unsupported.into());
+    }
+    // `if (!actor->target) return;` (954-955); a freed target is first read by
+    // `A_FaceTarget` (957, p_enemy.c:789-794).
+    if freed_target(h, id) {
+        return Err(SimError::FreedReadOf(FreedReadKind::FaceTarget));
+    }
+    let Some(target) = readable_target(h, id, FreedReadKind::FaceTarget)? else {
+        return Ok(());
+    };
+    #[cfg(test)]
+    let face = !crate::floating::planted(crate::floating::Fault::Headface);
+    #[cfg(not(test))]
+    let face = true;
+    if face {
+        crate::monsters::face(h, id);
+    }
+    // `P_CheckMeleeRange` (958; p_enemy.c:174-191): no draw.
+    if crate::monsters::melee_host(h, id) {
+        let draw = crate::monsters::draw(h, id, IMP_DAMAGE_DRAW);
+        #[cfg(test)]
+        let choices = if crate::floating::planted(crate::floating::Fault::Biteroll) {
+            BARON_DAMAGE_CHOICES
+        } else {
+            HEAD_DAMAGE_CHOICES
+        };
+        #[cfg(not(test))]
+        let choices = HEAD_DAMAGE_CHOICES;
+        let amount = (i32::from(draw) % choices + 1) * HEAD_DAMAGE_UNIT;
+        // `P_DamageMobj (actor->target, actor, actor, damage)` (961).
+        let plan = combat::DamagePlan::current_original(
+            h,
+            DamageRequest {
+                target,
+                inflictor: Some(id),
+                source: Some(id),
+                amount,
+            },
+        )?;
+        h.access.reserve(plan.spawn_count())?;
+        h.apply_damage(plan);
+        return Ok(());
+    }
+    if h.sight_failed() {
+        return Ok(());
+    }
+    // `P_SpawnMissile (actor, actor->target, MT_HEADSHOT)` (966).
+    projectiles::launch_missile(
+        h,
+        id,
+        target,
+        ActorTypeId(crate::identity::OriginalActorType::MT_HEADSHOT.ordinal()),
+    )
+}
+/// `A_CyberAttack` (p_enemy.c:969-976): with a target, `A_FaceTarget` and
+/// `P_SpawnMissile (actor, actor->target, MT_ROCKET)`. Only the pointer is
+/// tested, so the volley goes on at a dead target; P_SpawnMissile aims at the
+/// target itself (p_mobj.c:906), the turn sets the actor's angle alone.
+pub(crate) fn cyber_attack<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) {
+    if let Err(error) = cyber_attack_checked(h, id) {
+        if !h.sight_failed() {
+            h.fail_sight(error);
+        }
+    }
+}
+fn cyber_attack_checked<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+) -> Result<(), SimError> {
+    if !h
+        .player
+        .as_deref()
+        .is_some_and(|p| p.policy.has_episode2_monsters())
+    {
+        return Err(PlayerBodyError::Unsupported.into());
+    }
+    // `if (!actor->target) return;` (971-972); a freed target is first read by
+    // `A_FaceTarget` (974, p_enemy.c:789-792).
+    let Some(target) = readable_target(h, id, FreedReadKind::FaceTarget)? else {
+        return Ok(());
+    };
+    #[cfg(test)]
+    if crate::floating::planted(crate::floating::Fault::Cybdead)
+        && h.access
+            .get(target)
+            .and_then(|a| a.life)
+            .is_some_and(|l| l.health <= 0)
+    {
+        return Ok(());
+    }
+    #[cfg(test)]
+    let face = !crate::floating::planted(crate::floating::Fault::Cybface);
+    #[cfg(not(test))]
+    let face = true;
+    if face {
+        crate::monsters::face(h, id);
+    }
+    if h.sight_failed() {
+        return Ok(());
+    }
+    // `P_SpawnMissile (actor, actor->target, MT_ROCKET)` (975).
+    projectiles::launch_missile(
+        h,
+        id,
+        target,
+        ActorTypeId(crate::identity::OriginalActorType::MT_ROCKET.ordinal()),
+    )
+}
+/// `A_SkullAttack` (p_enemy.c:1419-1442): with a target, `MF_SKULLFLY` set,
+/// the attack sound, `A_FaceTarget`, then momentum `SKULLSPEED` along the new
+/// angle and a vertical momentum that reaches the target's middle height in
+/// the whole number of `SKULLSPEED` steps its distance takes, at least one.
+pub(crate) fn skull_attack<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) {
+    if let Err(error) = skull_attack_checked(h, id) {
+        if !h.sight_failed() {
+            h.fail_sight(error);
+        }
+    }
+}
+fn skull_attack_checked<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+) -> Result<(), SimError> {
+    if !h
+        .player
+        .as_deref()
+        .is_some_and(|p| p.policy.has_episode2_monsters())
+    {
+        return Err(PlayerBodyError::Unsupported.into());
+    }
+    // `if (!actor->target) return;` (1425-1426); a freed target is first read by
+    // `A_FaceTarget` (1432, p_enemy.c:789-794), after the flag and the sound.
+    if freed_target(h, id) {
+        return Err(SimError::FreedReadOf(FreedReadKind::FaceTarget));
+    }
+    let Some(target) = readable_target(h, id, FreedReadKind::FaceTarget)? else {
+        return Ok(());
+    };
+    let actor = h.access.get_mut(id).ok_or(CombatError::Reference)?;
+    let life = actor.life.as_mut().ok_or(MonsterError::Definition)?;
+    life.flags |= crate::original_player::MF_SKULLFLY;
+    let ty = life.actor_type;
+    let sound = h
+        .registry
+        .actor_type(ty)
+        .ok_or(MonsterError::Definition)?
+        .sounds()[1];
+    h.sound(Some(id), sound);
+    crate::monsters::face(h, id);
+    let actor = *h.access.get(id).ok_or(CombatError::Reference)?;
+    let dest = *h.access.get(target).ok_or(MonsterError::Target)?;
+    let an = (actor.angle() >> 19) as usize;
+    let speed = Fixed::from_map_units(SKULLSPEED_UNITS);
+    let momentum = [
+        speed * Fixed::from_bits(crate::FINE_SINE[an + 2048]),
+        speed * Fixed::from_bits(crate::FINE_SINE[an]),
+    ];
+    let distance = crate::movement::approx_distance([
+        dest.position()[0] - actor.position()[0],
+        dest.position()[1] - actor.position()[1],
+    ]);
+    let steps = (distance.bits() / speed.bits()).max(1);
+    let rise = dest.z() + Fixed::from_bits(dest.spec.height.bits() >> 1) - actor.z();
+    let a = h.access.get_mut(id).ok_or(CombatError::Reference)?;
+    a.spec.momentum = momentum;
+    a.momz = Fixed::from_bits(rise.bits() / steps);
+    Ok(())
+}
+/// `SKULLSPEED`, `20*FRACUNIT` (p_enemy.c:1417).
+const SKULLSPEED_UNITS: i16 = 20;
+/// `A_HeadAttack`'s bite: `P_Random()%6` (p_enemy.c:960).
+const HEAD_DAMAGE_CHOICES: i32 = 6;
+/// `A_HeadAttack`'s bite unit: `(P_Random()%6+1)*10` (p_enemy.c:960).
+const HEAD_DAMAGE_UNIT: i32 = 10;
+
 /// A_CPosRefire with the checked expanded sight query; decision order is the
 /// shared source short-circuit in `chaingunner::decide`.
 pub(crate) fn refire<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId, work: &mut usize) {
@@ -711,7 +940,7 @@ fn refire_checked<A: ActorAccess>(
     id: ActorId,
     work: &mut usize,
 ) -> Result<(), SimError> {
-    let target = readable_target(h, id)?;
+    let target = readable_target(h, id, FreedReadKind::FaceTarget)?;
     crate::monsters::face(h, id);
     let roll = crate::monsters::draw(h, id, 6);
     let a = *h.access.get(id).ok_or(CombatError::Reference)?;

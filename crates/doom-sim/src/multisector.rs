@@ -103,7 +103,8 @@ pub struct SectorMoveAttempt {
     pub ceiling: Fixed,
     /// Lowest contacted floor across openings.
     pub dropoff: Fixed,
-    /// Source floatok flag (not implemented floating-monster behavior).
+    /// Source `floatok` flag (p_map.c:462-471), read by a floater's `P_Move`
+    /// (p_enemy.c:298).
     pub float_ok: bool,
     /// First rejection or None.
     pub failure: MoveFailure,
@@ -304,7 +305,14 @@ pub(crate) struct SectorBlockBox {
 pub(crate) fn sector_block_boxes(
     map: &doom_map::Map,
 ) -> Result<Vec<Option<SectorBlockBox>>, crate::SimError> {
-    const MAXRADIUS: i64 = 32 << 16;
+    #[cfg(test)]
+    let maxradius: i64 = if crate::floating::planted(crate::floating::Fault::Maxradius) {
+        40 << 16
+    } else {
+        32 << 16
+    };
+    #[cfg(not(test))]
+    let maxradius: i64 = 32 << 16;
     // [top, bottom, left, right] in 16.16, M_ClearBox.
     let mut boxes = crate::line_work::reserved(map.sectors().len())?;
     boxes.resize(
@@ -352,10 +360,10 @@ pub(crate) fn sector_block_boxes(
     };
     out.extend(boxes.into_iter().map(|[top, bottom, left, right]| {
         Some(SectorBlockBox {
-            top: cell(top, oy, MAXRADIUS)?.min(height - 1),
-            bottom: cell(bottom, oy, -MAXRADIUS)?.max(0),
-            left: cell(left, ox, -MAXRADIUS)?.max(0),
-            right: cell(right, ox, MAXRADIUS)?.min(width - 1),
+            top: cell(top, oy, maxradius)?.min(height - 1),
+            bottom: cell(bottom, oy, -maxradius)?.max(0),
+            left: cell(left, ox, -maxradius)?.max(0),
+            right: cell(right, ox, maxradius)?.min(width - 1),
         })
     }));
     Ok(out)
@@ -475,7 +483,9 @@ pub(crate) fn check_move_from_things(
             MoveFailure::Headroom
         } else if result.floor - actor.z > Fixed::from_map_units(24) {
             MoveFailure::Step
-        } else if !actor.allow_dropoff && result.floor - result.dropoff > Fixed::from_map_units(24)
+        } else if !actor.allow_dropoff
+            && result.floor - result.dropoff > Fixed::from_map_units(24)
+            && !floats_over_dropoff(actor)
         {
             MoveFailure::Dropoff
         } else {
@@ -483,6 +493,16 @@ pub(crate) fn check_move_from_things(
         }
     };
     result
+}
+/// `P_TryMove`'s dropoff test passes `MF_FLOAT` as it passes `MF_DROPOFF`
+/// (p_map.c:481); only the Episode 2 monster policy builds a floater.
+#[cold]
+fn floats_over_dropoff(actor: &Actor) -> bool {
+    #[cfg(test)]
+    if crate::floating::planted(crate::floating::Fault::Dropfloat) {
+        return false;
+    }
+    crate::floating::floats(actor)
 }
 pub(crate) fn slide_blocks(
     world: &StaticWorld,
@@ -499,7 +519,20 @@ pub(crate) fn slide_blocks(
     }
 }
 pub(crate) fn move_z(actor: &mut Actor) -> Option<VerticalEvent> {
-    if actor.z == actor.floor && actor.momz == Fixed::ZERO {
+    move_z_with(actor, |_| {})
+}
+/// [`move_z`] with `float` run between the momentum step and the clips, where
+/// `P_ZMovement` applies its float rule (p_mobj.c:263-279).
+#[inline(always)]
+pub(crate) fn move_z_with(
+    actor: &mut Actor,
+    float: impl FnOnce(&mut Actor),
+) -> Option<VerticalEvent> {
+    let resting = actor.z == actor.floor && actor.momz == Fixed::ZERO;
+    // `floatrest`: a floater runs at rest too (p_mobj.c:428).
+    #[cfg(test)]
+    let resting = resting && !crate::floating::rests_moving(actor);
+    if resting {
         return None;
     }
     // `zbelow`: never run for a thing below its floor (p_mobj.c:428).
@@ -520,6 +553,7 @@ pub(crate) fn move_z(actor: &mut Actor) -> Option<VerticalEvent> {
         gravity_applied: false,
     };
     actor.z = actor.z + actor.momz;
+    float(actor);
     if actor.z <= actor.floor {
         event.floor_contact = true;
         if actor.momz < Fixed::ZERO {

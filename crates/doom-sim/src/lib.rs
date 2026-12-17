@@ -58,7 +58,9 @@ mod things;
 pub use things::Wire31Stop;
 mod ceilings;
 mod episode2_floors;
+mod episode2_monsters;
 mod episode2_movers;
+mod floating;
 pub use ceilings::{Ceiling, CeilingKind};
 mod nightmare;
 pub use nightmare::{BT_SPECIAL, GameParameters, save_command, toggles_pause};
@@ -67,7 +69,8 @@ pub use carried_start::{
     CarriedField, CarriedStart, LevelExit, LevelFinish, LevelStart, LevelStartError,
     PLAYER_EPISODE1_V4_CONTEXT_SCHEMA, PLAYER_EPISODE1_V5_CONTEXT_SCHEMA,
     PLAYER_EPISODE1_V6_CONTEXT_SCHEMA, PLAYER_EPISODE1_V7_CONTEXT_SCHEMA,
-    PLAYER_EPISODE2_V1_CONTEXT_SCHEMA, PLAYER_EPISODE2_V2_CONTEXT_SCHEMA, StartKind,
+    PLAYER_EPISODE2_V1_CONTEXT_SCHEMA, PLAYER_EPISODE2_V2_CONTEXT_SCHEMA,
+    PLAYER_EPISODE2_V3_CONTEXT_SCHEMA, StartKind,
 };
 mod player_commands;
 mod player_pistol;
@@ -114,6 +117,7 @@ pub use monsters::{MonsterError, MonsterEvent, RangeDecision};
 pub use pursuit::{PursuitError, PursuitEvent, PursuitOperation, PursuitSetup};
 mod intercept_vector;
 mod sight;
+mod skull;
 pub use perception::{PerceptionError, PerceptionEvent, PerceptionPlayer};
 pub use sight::{SightResult, SightVisit};
 mod projectiles;
@@ -355,6 +359,48 @@ pub enum SimError {
     /// Wire 31: the original's result is undefined in C (ruling K6); no state is
     /// advanced.
     Wire31Stop(Wire31Stop),
+    /// Under the Episode 2 monster policy, [`SimError::FreedRead`] with the
+    /// reader that would read the freed mobj ([`FreedReadKind`]); no state is
+    /// advanced.
+    FreedReadOf(FreedReadKind),
+}
+/// The reader of a freed mobj that refuses a tic ([`SimError::FreedReadOf`]):
+/// each reads a pointer to a mobj that `P_RunThinkers` has freed
+/// (p_tick.c:107-113) after its removal: a corpse `P_NightmareRespawn` removed
+/// (p_mobj.c:408), or a Lost Soul that its last death state, `S_NULL`, removed
+/// (info.c:736, p_mobj.c:62-66).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum FreedReadKind {
+    /// `A_Chase` reads its `target` (p_enemy.c:683-705).
+    ChaseTarget,
+    /// `A_FaceTarget` reads its `target` (p_enemy.c:789-794), also as the
+    /// first read of `A_HeadAttack` (p_enemy.c:957).
+    FaceTarget,
+    /// `P_ZMovement`'s float rule reads its `target` (p_mobj.c:263-273).
+    FloatTarget,
+    /// `P_DeathThink` reads the player's `attacker` (p_user.c:200-207).
+    DeathThinkAttacker,
+    /// `P_DamageMobj` reads its `source` (p_inter.c:806-809).
+    DamageSource,
+    /// `PIT_CheckThing` reads a missile's `target`, its owner (p_map.c:298-301).
+    MissileOwner,
+    /// `P_CheckMeleeRange` reads its `target` (p_enemy.c:182-183), the first
+    /// read of `A_BruisAttack` (p_enemy.c:983-986).
+    MeleeTarget,
+}
+impl SimError {
+    /// The refusal of a read of a freed mobj by `kind`: [`SimError::FreedReadOf`]
+    /// under the Episode 2 monster policy (the only one whose world records the
+    /// episode), the unit [`SimError::FreedRead`] under the older ones.
+    #[cold]
+    #[inline(never)]
+    pub(crate) fn freed_read(world: &geometry::StaticWorld, kind: FreedReadKind) -> Self {
+        if world.episode.is_some() {
+            Self::FreedReadOf(kind)
+        } else {
+            Self::FreedRead
+        }
+    }
 }
 impl From<Wire30Stop> for SimError {
     fn from(e: Wire30Stop) -> Self {
@@ -1773,3 +1819,15 @@ mod wire30_tests;
 mod wire31_genuine_tests;
 #[cfg(test)]
 mod wire31_tests;
+#[cfg(test)]
+mod wire32_genuine_tests;
+#[cfg(test)]
+mod wire32_mutation_tests;
+#[cfg(test)]
+mod wire32_reader_boundary_tests;
+#[cfg(test)]
+mod wire32_reader_mutation_tests;
+#[cfg(test)]
+mod wire32_tests;
+#[cfg(test)]
+mod wire32_wake_genuine_tests;

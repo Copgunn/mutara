@@ -256,7 +256,21 @@ pub(crate) fn for_things(
     get: &impl Fn(ActorId) -> Option<Actor>,
     mut visit: impl FnMut(ActorId, Actor) -> bool,
 ) {
-    let margin = actor.spec.radius + Fixed::from_map_units(32);
+    // `MAXRADIUS`, 32 (p_local.h:51), by which P_CheckPosition and
+    // P_TeleportMove widen the mover's box (p_map.c:420-423, 155-158): a thing
+    // whose centre lies outside the widened box is not found, even when its
+    // radius (the Cyberdemon's 40, info.c:1671) reaches the mover.
+    #[cfg(test)]
+    let search = Fixed::from_map_units(
+        if crate::floating::planted(crate::floating::Fault::Maxradius) {
+            40
+        } else {
+            32
+        },
+    );
+    #[cfg(not(test))]
+    let search = Fixed::from_map_units(32);
+    let margin = actor.spec.radius + search;
     let [xl, yl] = cell(world, [target[0] - margin, target[1] - margin]);
     let [xh, yh] = cell(world, [target[0] + margin, target[1] + margin]);
     let [w, h] = world.map().blockmap().dimensions().map(i32::from);
@@ -634,6 +648,21 @@ pub(crate) trait MotionAccess {
     ) -> Result<(), Self::Error> {
         Ok(())
     }
+    /// `PIT_CheckThing`'s slam of a charging mover (p_map.c:274-287), run after
+    /// the things pass of each attempt: whether the mover slammed a thing, which
+    /// fails the attempt before its lines are checked. Only an access whose
+    /// movers can charge (the teleport policy's, which the Episode 2 monster
+    /// policy uses) overrides it.
+    fn slam(
+        &mut self,
+        _id: ActorId,
+        _actor: &mut Actor,
+        _attempt: &ActorMoveAttempt,
+        _spatial: &mut SpatialIndex,
+        _events: &mut Vec<MotionEvent>,
+    ) -> Result<bool, Self::Error> {
+        Ok(false)
+    }
     /// Called once a projected slide move (`P_HitSlideLine` then `P_TryMove`) has
     /// been accepted, with the actor at its new position: the diagonal policy's
     /// escape witness (M3h5 note §4.5). No-op elsewhere.
@@ -738,6 +767,15 @@ impl<F: MotionAccess> Mover<'_, F> {
             self.spatial,
             &|id| self.access.get(id),
         );
+        // Only a charging mover can slam; the flags are the mover's own.
+        if crate::skull::charging(self.actor)
+            && self
+                .access
+                .slam(self.id, self.actor, &things, self.spatial, &mut self.events)?
+        {
+            mask_nested_clears(&self.events, &mut self.cleared);
+            return Ok(false);
+        }
         self.access
             .contacts(self.id, self.actor, &things, self.spatial, &mut self.events)?;
         if let Some(sectors) = self.profile.sectors {
@@ -971,6 +1009,25 @@ pub(crate) fn move_xy_multisector(
         },
     ))
 }
+/// The lines a slam's nested moves crossed and cleared (a W1 10 a monster
+/// crossed: `P_CrossSpecialLine` writes 0 at once, p_spec.c:579-583), added to
+/// `cleared`, which the rest of the motion reads as 0: the second half of a
+/// split step that recrosses such a line finds no special, as in the original
+/// (p_mobj.c:150-191, p_map.c:239-244). The caller stages the clears from the
+/// crossings' own records.
+#[cold]
+#[inline(never)]
+pub(crate) fn mask_nested_clears(events: &[MotionEvent], cleared: &mut Vec<u16>) {
+    for event in events {
+        if let MotionEvent::Outer(event) = event {
+            for line in crate::line_triggers::cleared_by(std::slice::from_ref(event)) {
+                if !cleared.contains(&line) {
+                    cleared.push(line);
+                }
+            }
+        }
+    }
+}
 struct MotionProfile<'a> {
     command: Option<TicCommand>,
     sectors: Option<crate::staging::Sectors<'a>>,
@@ -1019,13 +1076,27 @@ fn move_xy_profile<F: MotionAccess>(
                 mover.slide()?;
             } else {
                 mover.actor.spec.momentum = [Fixed::ZERO; 2];
+                // `splitstop`: the loop ends here (p_mobj.c:189).
+                #[cfg(test)]
+                if crate::floating::planted(crate::floating::Fault::Splitstop) {
+                    (x, y) = (0, 0);
+                }
             }
         }
         if x == 0 && y == 0 {
             break;
         }
     }
-    if mover.profile.sectors.is_some() && mover.actor.z > mover.actor.floor {
+    #[cfg(test)]
+    let airborne = mover.actor.z > mover.actor.floor
+        && !crate::floating::planted(crate::floating::Fault::Airfrict);
+    #[cfg(not(test))]
+    let airborne = mover.actor.z > mover.actor.floor;
+    if mover.profile.sectors.is_some() && airborne {
+        return Ok(mover.events);
+    }
+    // No friction for a charging thing (p_mobj.c:201-202).
+    if crate::skull::charging(mover.actor) {
         return Ok(mover.events);
     }
     if mover

@@ -997,6 +997,11 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                 let nightmare = nightmare && !crate::lines::planted(crate::lines::Fault::Celldbl);
                 let double = baby
                     || (nightmare && !crate::nightmare::planted(crate::nightmare::Fault::NoDouble));
+                // The `bergive` fault: a berserk pack at 100 health or more is
+                // left (p_inter.c:321).
+                #[cfg(test)]
+                let bergive = crate::floating::planted(crate::floating::Fault::Bergive)
+                    && self.player.health >= 100;
                 let weapon = self.player.weapon.as_mut().ok_or(WeaponError::Player)?;
                 let PlayerWeaponRuntime::Pack(w) = weapon else {
                     return Err(WeaponError::Inventory.into());
@@ -1227,6 +1232,8 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         sound = "sfx_getpow";
                         true
                     }
+                    #[cfg(test)]
+                    PickupKind::Berserk if bergive => false,
                     PickupKind::Berserk => {
                         // P_GivePower (p_inter.c:319-323): P_GiveBody (229-242:
                         // nothing at 100 or more, else +100 capped at 100), then
@@ -1244,6 +1251,11 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                         }
                         let before = self.player.health;
                         let healed = before < 100;
+                        // The `berclamp` fault: no early return, so health above
+                        // 100 is capped down to 100 (p_inter.c:233).
+                        #[cfg(test)]
+                        let healed =
+                            healed || crate::floating::planted(crate::floating::Fault::Berclamp);
                         if healed {
                             let after = before
                                 .checked_add(100)
@@ -1272,8 +1284,18 @@ impl<A: ActorAccess> movement::MotionAccess for Contacts<'_, A> {
                             .as_mut()
                             .ok_or(PlayerBodyError::Profile)?;
                         let strength = powers.powers[POWER_STRENGTH];
-                        powers.powers[POWER_STRENGTH] = 1;
-                        observe(events, PickupEvent::Power(1, true, strength, 1));
+                        let given = 1;
+                        // The `berstr` fault: a running counter is kept (p_inter.c:322).
+                        #[cfg(test)]
+                        let given = if strength != 0
+                            && crate::floating::planted(crate::floating::Fault::Berstr)
+                        {
+                            strength
+                        } else {
+                            given
+                        };
+                        powers.powers[POWER_STRENGTH] = given;
+                        observe(events, PickupEvent::Power(1, true, strength, given));
                         sound = "sfx_getpow";
                         true
                     }

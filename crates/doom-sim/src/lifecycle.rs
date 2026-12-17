@@ -222,6 +222,28 @@ pub(crate) fn source_type_is(ty: ActorTypeId, name: &str) -> bool {
         .is_some_and(|(original, _)| *original == name)
 }
 const ALLOWED_FLAGS: u32 = 2 | 4 | 8 | 16 | 32 | 256 | 512 | 1024 | 2048 | 262144 | 33554432;
+/// `MAXRADIUS` (p_local.h:51), the largest radius admitted for every type but
+/// the Cyberdemon.
+const MAX_RADIUS: Fixed = Fixed::from_map_units(32);
+/// The Cyberdemon's radius (info.c:1671), above `MAXRADIUS`: the block searches
+/// widened by `MAXRADIUS` can miss it, which the simulation follows
+/// (`crate::movement::for_things`, `crate::multisector::sector_block_boxes`).
+const CYBORG_RADIUS: Fixed = Fixed::from_map_units(40);
+/// Whether `action` is one of the Cyberdemon's own callbacks at a state that
+/// names it: `A_Hoof` at `S_CYBER_RUN1`, `A_Metal` at `S_CYBER_RUN7`,
+/// `A_CyberAttack` at `S_CYBER_ATK2`, `ATK4` and `ATK6` and `A_BossDeath` at
+/// `S_CYBER_DIE10` (info.c:812, 818, 821, 823, 825, 836).
+fn cyborg_callback(id: StateId, action: Option<&str>) -> bool {
+    use crate::identity::OriginalState as S;
+    let at = |s: S| id.0 == s.ordinal();
+    match action {
+        Some("A_Hoof") => at(S::S_CYBER_RUN1),
+        Some("A_Metal") => at(S::S_CYBER_RUN7),
+        Some("A_CyberAttack") => at(S::S_CYBER_ATK2) || at(S::S_CYBER_ATK4) || at(S::S_CYBER_ATK6),
+        Some("A_BossDeath") => at(S::S_CYBER_DIE10),
+        _ => false,
+    }
+}
 #[derive(Clone, Copy)]
 struct Admission {
     flags: u32,
@@ -267,6 +289,10 @@ enum SpecialActions {
     /// `A_Explode` in `S_EXPLODE1`, the rocket's death chain (Episode 1 policy
     /// only, M4a plan §E.4).
     Rocket,
+    /// The Cyberdemon's closure (the Episode 2 monster policy only):
+    /// `A_FaceTarget`, and `A_Hoof`, `A_Metal`, `A_CyberAttack` and
+    /// `A_BossDeath` each at the states that name it.
+    Cyborg,
 }
 const ENTRY_LIMIT: usize = 128;
 const STEP_LIMIT: usize = 8192;
@@ -454,7 +480,19 @@ impl ActorRegistry {
                         && ((id.0 == crate::identity::OriginalState::S_BOSS_ATK3.ordinal()
                             && self.action_name(action) == Some("A_BruisAttack"))
                             || (id.0 == crate::identity::OriginalState::S_BOSS_DIE7.ordinal()
-                                && self.action_name(action) == Some("A_BossDeath"))))
+                                && self.action_name(action) == Some("A_BossDeath"))
+                            // The Cacodemon's own callback at its one state (info.c:642).
+                            || (id.0 == crate::identity::OriginalState::S_HEAD_ATK3.ordinal()
+                                && self.action_name(action) == Some("A_HeadAttack"))
+                            // The Lost Soul's own callback at its one state (info.c:726).
+                            || (id.0 == crate::identity::OriginalState::S_SKULL_ATK2.ordinal()
+                                && self.action_name(action) == Some("A_SkullAttack"))))
+                    // The Cyberdemon's: `A_FaceTarget` and its own callbacks, each
+                    // at the states that name it (info.c:812, 818, 821, 823, 825,
+                    // 836); its role is the Episode 2 monster policy's alone.
+                    && !(specialized == SpecialActions::Cyborg
+                        && (self.action_name(action) == Some("A_FaceTarget")
+                            || cyborg_callback(id, self.action_name(action))))
                     && !(specialized == SpecialActions::Barrel
                         && id.0 == crate::identity::OriginalState::S_BEXP4.ordinal()
                         && self.action_name(action) == Some("A_Explode"))
@@ -605,6 +643,28 @@ impl ActorRegistry {
         work: &mut usize,
         admission: Admission,
     ) -> Result<(), ActorError> {
+        self.admit_type_within(ty, sectors, path, done, work, admission, false)
+    }
+    /// [`Self::admit_type`], or with `cyborg` the Cyberdemon's: its radius of 40
+    /// above `MAXRADIUS` (p_local.h:51) and its callbacks
+    /// ([`SpecialActions::Cyborg`]). Its spawn targets are admitted as
+    /// [`Self::admit_type`] admits them (the Cyberdemon's closure has none).
+    #[allow(clippy::too_many_arguments)]
+    fn admit_type_within(
+        &self,
+        ty: ActorTypeId,
+        sectors: &[crate::SectorState],
+        path: &mut BTreeSet<ActorTypeId>,
+        done: &mut BTreeSet<ActorTypeId>,
+        work: &mut usize,
+        admission: Admission,
+        cyborg: bool,
+    ) -> Result<(), ActorError> {
+        let (max_radius, special) = if cyborg {
+            (CYBORG_RADIUS, SpecialActions::Cyborg)
+        } else {
+            (MAX_RADIUS, admission.special())
+        };
         if done.contains(&ty) {
             return Ok(());
         }
@@ -620,7 +680,7 @@ impl ActorRegistry {
             return Err(ActorError::UnsupportedFlags(t.flags() & !admission.flags));
         }
         if t.radius() < Fixed::ZERO
-            || t.radius() > Fixed::from_map_units(32)
+            || t.radius() > max_radius
             || t.height() <= Fixed::ZERO
             || sectors.iter().any(|s| t.height() > s.ceiling - s.floor)
         {
@@ -633,7 +693,7 @@ impl ActorRegistry {
                 admission.chase,
                 admission.attacks,
                 admission.shotgun,
-                admission.special(),
+                special,
             )?;
             let mut seen = BTreeSet::new();
             let mut todo = vec![root];
@@ -876,6 +936,11 @@ impl ActorRegistry {
             SpecialActions::OriginalMonsters,
         )
     }
+    /// The Cyberdemon's state closure ([`SpecialActions::Cyborg`]), under the
+    /// Episode 2 monster policy only.
+    pub(crate) fn validate_state_cyborg(&self, state: StateId) -> Result<(), ActorError> {
+        self.validate_state_with(state, true, true, false, false, SpecialActions::Cyborg)
+    }
     /// The barrel's state closure (M3h9b note §2.1): `S_BAR1`/`S_BAR2` without an
     /// action, the `S_BEXP` chain with `A_Scream` and `A_Explode` (in `S_BEXP4`
     /// only), no look, chase or attack.
@@ -943,6 +1008,7 @@ impl ActorRegistry {
         if crate::original_registry::is_fireball(ty)
             || crate::original_registry::is_bruiser_shot(ty)
             || crate::original_registry::is_plasma(ty)
+            || crate::original_registry::is_head_shot(ty)
         {
             // Caller already required the PlayerMonstersImpV1 role (the Imp's
             // fireball), wire 24's (the Baron's, the same flags and an action-free
@@ -993,15 +1059,31 @@ impl ActorRegistry {
         }
         if crate::original_registry::is_extended_monster(ty) {
             // Caller already required the policy role; the original registry
-            // policy proves the exact per-type closure and raise exclusion.
-            self.admit_type(
+            // policy proves the exact per-type closure and raise exclusion. The
+            // Cyberdemon alone is wider than `MAXRADIUS`.
+            self.admit_type_within(
                 ty,
                 sectors,
                 &mut BTreeSet::new(),
                 &mut BTreeSet::new(),
                 &mut 0,
                 Admission {
-                    flags: ALLOWED_FLAGS | 64 | 128 | 524288 | 2097152 | 4194304,
+                    // The Cacodemon also carries `MF_FLOAT` (info.c:1494), the Lost
+                    // Soul `MF_FLOAT` and, charging, `MF_SKULLFLY` (info.c:1598,
+                    // p_enemy.c:1429).
+                    flags: ALLOWED_FLAGS
+                        | 64
+                        | 128
+                        | 524288
+                        | 2097152
+                        | 4194304
+                        | if crate::original_registry::is_head(ty) {
+                            crate::original_player::MF_FLOAT
+                        } else if crate::original_registry::is_skull(ty) {
+                            crate::original_player::MF_FLOAT | crate::original_player::MF_SKULLFLY
+                        } else {
+                            0
+                        },
                     look: true,
                     chase: true,
                     attacks: false,
@@ -1011,10 +1093,15 @@ impl ActorRegistry {
                     barrel: false,
                     rocket: false,
                 },
+                crate::original_registry::is_cyborg(ty),
             )?;
             let info = self.actor_type(ty).ok_or(ActorError::InvalidType)?;
             for state in info.states().into_iter().take(7) {
-                self.validate_state_original_monsters(state)?;
+                if crate::original_registry::is_cyborg(ty) {
+                    self.validate_state_cyborg(state)?;
+                } else {
+                    self.validate_state_original_monsters(state)?;
+                }
             }
             return Ok(());
         }
@@ -1595,8 +1682,37 @@ impl<A: ActorAccess> LifeHost<'_, A> {
             }
             *work += 1;
             assert!(*work <= ENTRY_LIMIT, "validated state-entry bound");
+            // `soulnull`: `S_SKULL_DIE6` loops instead of ending in `S_NULL`
+            // (info.c:736).
+            #[cfg(test)]
+            if state.0 == 0
+                && crate::floating::planted(crate::floating::Fault::Soulnull)
+                && self
+                    .access
+                    .get(id)
+                    .and_then(|a| a.life)
+                    .and_then(|l| l.state)
+                    == Some(StateId(
+                        crate::identity::OriginalState::S_SKULL_DIE6.ordinal(),
+                    ))
+            {
+                state = StateId(crate::identity::OriginalState::S_SKULL_DIE6.ordinal());
+            }
             self.observe(ActorStateEvent::Entered { actor: id, state });
             if state.0 == 0 {
+                // `soulswp`: every live thing's `target` naming it is cleared
+                // first (p_mobj.c:65).
+                #[cfg(test)]
+                if crate::floating::planted(crate::floating::Fault::Soulswp) {
+                    for other in self.access.live_order().unwrap_or_default() {
+                        if let Some(life) = self.access.get_mut(other).and_then(|a| a.life.as_mut())
+                        {
+                            if life.target == Some(id) {
+                                life.target = None;
+                            }
+                        }
+                    }
+                }
                 self.access
                     .get_mut(id)
                     .expect("pending storage remains readable")
@@ -1673,7 +1789,17 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                 match OriginalAction::of(action) {
                     Some(OriginalAction::FaceTarget) => {
                         assert!(self.perception.is_some_and(|p| p.monsters));
-                        crate::monsters::face(self, id);
+                        // Under the Episode 2 monster policy a freed target is
+                        // refused at its read (p_enemy.c:789-794).
+                        if self.world.episode.is_some()
+                            && crate::player_monsters::freed_target(self, id)
+                        {
+                            self.fail_sight(crate::SimError::FreedReadOf(
+                                crate::FreedReadKind::FaceTarget,
+                            ));
+                        } else {
+                            crate::monsters::face(self, id);
+                        }
                     }
                     Some(OriginalAction::SargAttack) => {
                         assert!(self.perception.is_some_and(|p| p.demon));
@@ -1713,6 +1839,33 @@ impl<A: ActorAccess> LifeHost<'_, A> {
                         crate::player_monsters::bruis_attack(self, id);
                     }
                     Some(OriginalAction::BossDeath) => crate::boss::boss_death(self, id),
+                    // The Cacodemon's role admits it at its one state.
+                    Some(OriginalAction::HeadAttack) => {
+                        assert!(crate::player_monsters::uses_current_monsters(self));
+                        crate::player_monsters::head_attack(self, id);
+                    }
+                    // The Lost Soul's role admits it at its one state.
+                    Some(OriginalAction::SkullAttack) => {
+                        assert!(crate::player_monsters::uses_current_monsters(self));
+                        crate::player_monsters::skull_attack(self, id);
+                    }
+                    // The Cyberdemon's role admits each at the states that name
+                    // it: `S_StartSound (mo, sfx_hoof)` or `sfx_metal`, then
+                    // `A_Chase` (p_enemy.c:1759-1769).
+                    Some(OriginalAction::Hoof | OriginalAction::Metal) => {
+                        assert!(self.perception.is_some_and(|p| p.pursuit));
+                        let name = if OriginalAction::of(action) == Some(OriginalAction::Hoof) {
+                            "sfx_hoof"
+                        } else {
+                            "sfx_metal"
+                        };
+                        self.sound(Some(id), sound_id(name));
+                        crate::pursuit::chase::chase(self, id, work);
+                    }
+                    Some(OriginalAction::CyberAttack) => {
+                        assert!(crate::player_monsters::uses_current_monsters(self));
+                        crate::player_monsters::cyber_attack(self, id);
+                    }
                     Some(OriginalAction::CPosAttack) => {
                         assert!(self.perception.is_some_and(|p| p.chaingunner));
                         crate::chaingunner::attack(self, id);

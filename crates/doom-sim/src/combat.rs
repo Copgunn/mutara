@@ -429,7 +429,10 @@ pub(crate) fn hell_cap<A: ActorAccess>(
 fn freed_source<A: ActorAccess>(host: &LifeHost<'_, A>, live: bool) -> Result<(), SimError> {
     match (host.world.parameters.is_some(), live) {
         (false, _) => Err(PlayerBodyError::Invariant.into()),
-        (true, true) => Err(SimError::FreedRead),
+        (true, true) => Err(SimError::freed_read(
+            host.world,
+            FreedReadKind::DamageSource,
+        )),
         (true, false) => Ok(()),
     }
 }
@@ -506,6 +509,9 @@ impl DamagePlan {
                 .weapon
                 .and_then(crate::player_weapons::PlayerWeaponRuntime::pack)
                 .is_some_and(|w| w.ready == Weapon::Chainsaw));
+        // `sawthrust`: the chainsaw thrusts too (p_inter.c:810).
+        #[cfg(test)]
+        let thrust = thrust || crate::floating::planted(crate::floating::Fault::Sawthrust);
         let impulse = |origin: &Actor, mass: i32| {
             let airborne = origin
                 .life()
@@ -589,6 +595,8 @@ impl DamagePlan {
                     .map_err(|_| MonsterError::Definition)?;
                 if barrel {
                     host.registry.validate_state_barrel(state)?;
+                } else if crate::original_registry::is_cyborg(life.actor_type) {
+                    host.registry.validate_state_cyborg(state)?;
                 } else {
                     host.registry.validate_state_original_monsters(state)?;
                 }
@@ -679,6 +687,8 @@ impl DamagePlan {
                     .map_err(|_| MonsterError::Definition)?;
                 if barrel {
                     host.registry.validate_state_barrel(state)?;
+                } else if crate::original_registry::is_cyborg(life.actor_type) {
+                    host.registry.validate_state_cyborg(state)?;
                 } else {
                     host.registry.validate_state_original_monsters(state)?;
                 }
@@ -1090,6 +1100,19 @@ impl Simulation {
         }
     }
 }
+/// `P_DamageMobj` of a charging thing: its three momenta zeroed
+/// (p_inter.c:793-796).
+#[cold]
+#[inline(never)]
+fn charge_hit<A: ActorAccess>(host: &mut LifeHost<'_, A>, id: ActorId) {
+    #[cfg(test)]
+    if crate::floating::planted(crate::floating::Fault::Shotfly) {
+        return;
+    }
+    let a = host.access.get_mut(id).unwrap();
+    a.spec.momentum = [Fixed::ZERO; 2];
+    a.momz = Fixed::ZERO;
+}
 pub(crate) fn pain_decision(draw: u8, chance: i32) -> bool {
     i32::from(draw) < chance
 }
@@ -1128,6 +1151,10 @@ impl<A: ActorAccess> LifeHost<'_, A> {
         let old = *self.access.get(id).unwrap();
         let life = old.life.unwrap();
         let info = self.registry.actor_type(life.actor_type).unwrap().clone();
+        // A charging thing stops (p_inter.c:793-796) before the thrust.
+        if life.flags & MF_SKULLFLY != 0 {
+            charge_hit(self, id);
+        }
         // Wire 31: `damage < 1000 && invulnerability` (p_inter.c:847-852), read
         // after the thrust and its fall-forward draw (806-832).
         let invulnerable = self
@@ -1213,8 +1240,24 @@ impl<A: ActorAccess> LifeHost<'_, A> {
         if killed {
             let a = self.access.get_mut(id).unwrap();
             let life = a.life.as_mut().unwrap();
+            #[cfg(test)]
+            let float = life.flags & MF_FLOAT;
             life.flags &= !(MF_SHOOTABLE | MF_FLOAT | MF_SKULLFLY);
-            if !lifecycle::source_type_is(life.actor_type, "MT_SKULL") {
+            // `killfloat`: `MF_FLOAT` kept (p_inter.c:675).
+            #[cfg(test)]
+            if crate::floating::planted(crate::floating::Fault::Killfloat) {
+                life.flags |= float;
+            }
+            #[cfg(test)]
+            let keep = crate::floating::planted(crate::floating::Fault::Cacograv)
+                && lifecycle::source_type_is(life.actor_type, "MT_HEAD");
+            #[cfg(not(test))]
+            let keep = false;
+            let clear = !lifecycle::source_type_is(life.actor_type, "MT_SKULL") && !keep;
+            // `soulgrav`: a killed Lost Soul loses `MF_NOGRAVITY` (p_inter.c:677).
+            #[cfg(test)]
+            let clear = clear || crate::floating::planted(crate::floating::Fault::Soulgrav);
+            if clear {
                 life.flags &= !MF_NOGRAVITY;
             }
             life.flags |= MF_CORPSE | MF_DROPOFF;
@@ -1331,7 +1374,8 @@ impl<A: ActorAccess> LifeHost<'_, A> {
             return result;
         }
         let random = self.combat_random(1);
-        if pain_decision(random, info.pain_chance()) {
+        // No pain for a charging thing (p_inter.c:894-895).
+        if pain_decision(random, info.pain_chance()) && life.flags & MF_SKULLFLY == 0 {
             result.pain = true;
             self.access
                 .get_mut(id)

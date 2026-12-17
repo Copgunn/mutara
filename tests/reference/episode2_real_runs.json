@@ -1,0 +1,249 @@
+{
+ "schema": "DOOM-EPISODE2-REAL-RUNS-v1",
+ "note": "The Episode 2 recordings of tools/local/episode_real.py: each .lmp is tools/e1m1_scripts.py's output of its .txt with header byte 1 (the skill) set to `skill`; `--check-scripts` regenerates and compares. Our own commands only; nothing IWAD-derived.",
+ "runs": [
+  {
+   "name": "E21IDLE",
+   "map": 1,
+   "skill": 3,
+   "txt": "tests/reference/e2m1_scripts/idle.txt",
+   "lmp": "tests/reference/e2m1_scripts/E21IDLE.lmp",
+   "sha256": "1c8c0c316f24918718c41e81d58e077d0eaa8ca761283545fb316440dce0ed5a",
+   "tics": 2100
+  },
+  {
+   "name": "E21CHAOS",
+   "map": 1,
+   "skill": 3,
+   "txt": "tests/reference/e2m1_scripts/chaos.txt",
+   "lmp": "tests/reference/e2m1_scripts/E21CHAOS.lmp",
+   "sha256": "d0eb8fdfe0a678fa05a10d8b7a8252c9cef5b3a3565c3d3a6028c0d055cd7582",
+   "tics": 2100
+  },
+  {
+   "name": "E21NOUSE",
+   "map": 1,
+   "skill": 3,
+   "txt": "tests/reference/e2m1_scripts/nouse.txt",
+   "lmp": "tests/reference/e2m1_scripts/E21NOUSE.lmp",
+   "sha256": "c1367e4ba9ceab032cc06f2b7ae08143472db757bf9c025f39cec7b7b504b6cd",
+   "tics": 2100
+  },
+  {
+   "name": "E22IDLE",
+   "map": 2,
+   "skill": 3,
+   "txt": "tests/reference/e2m2_scripts/idle.txt",
+   "lmp": "tests/reference/e2m2_scripts/E22IDLE.lmp",
+   "sha256": "c077340b38f337dc1cddc53f931585143a5c5737cade6a01ad983646356a2491",
+   "tics": 2100
+  },
+  {
+   "name": "E22CHAOS",
+   "map": 2,
+   "skill": 3,
+   "txt": "tests/reference/e2m2_scripts/chaos.txt",
+   "lmp": "tests/reference/e2m2_scripts/E22CHAOS.lmp",
+   "sha256": "f16b489cf45d9785f48984233653f39c067ba0fa1ae3066569b36bdd4276f5e3",
+   "tics": 2100
+  },
+  {
+   "name": "E22NOUSE",
+   "map": 2,
+   "skill": 3,
+   "txt": "tests/reference/e2m2_scripts/nouse.txt",
+   "lmp": "tests/reference/e2m2_scripts/E22NOUSE.lmp",
+   "sha256": "b37c2f5f43d76c326c2eb80f939fc2bd90ec40436a095eac873ba6047fd2c80b",
+   "tics": 2100
+  },
+  {
+   "name": "E23IDLE",
+   "map": 3,
+   "skill": 3,
+   "txt": "tests/reference/e2m3_scripts/idle.txt",
+   "lmp": "tests/reference/e2m3_scripts/E23IDLE.lmp",
+   "sha256": "ec64c1eabb210cb22d2b8d722c63f17d6e7dc811b8e524d143977d038779077f",
+   "tics": 2100
+  },
+  {
+   "name": "E23CHAOS",
+   "map": 3,
+   "skill": 3,
+   "txt": "tests/reference/e2m3_scripts/chaos.txt",
+   "lmp": "tests/reference/e2m3_scripts/E23CHAOS.lmp",
+   "sha256": "9df8a19656942e545ed2d986485c57b6fa0e1b42fcdf9ad74e94e336c67fe331",
+   "tics": 2100
+  },
+  {
+   "name": "E23NOUSE",
+   "map": 3,
+   "skill": 3,
+   "txt": "tests/reference/e2m3_scripts/nouse.txt",
+   "lmp": "tests/reference/e2m3_scripts/E23NOUSE.lmp",
+   "sha256": "f1525e7c6ef85919d33eb2734ef836042f806b09a3506b27828697182661d1f1",
+   "tics": 2100
+  },
+  {
+   "name": "E24IDLE",
+   "map": 4,
+   "skill": 3,
+   "txt": "tests/reference/e2m4_scripts/idle.txt",
+   "lmp": "tests/reference/e2m4_scripts/E24IDLE.lmp",
+   "sha256": "30888ae21f629293a02b37b0c6e1a55f5830836fad337b72129e693415f31e62",
+   "tics": 2100
+  },
+  {
+   "name": "E24CHAOS",
+   "map": 4,
+   "skill": 3,
+   "txt": "tests/reference/e2m4_scripts/chaos.txt",
+   "lmp": "tests/reference/e2m4_scripts/E24CHAOS.lmp",
+   "sha256": "799ccc1550faed018605cb5e417a775e07967d988a0813c2267e6ee072e2796f",
+   "tics": 2100
+  },
+  {
+   "name": "E24NOUSE",
+   "map": 4,
+   "skill": 3,
+   "txt": "tests/reference/e2m4_scripts/nouse.txt",
+   "lmp": "tests/reference/e2m4_scripts/E24NOUSE.lmp",
+   "sha256": "fa3793aae028364b92c1167465d6c26468c402ec10ad0eddca6c20e4b132c357",
+   "tics": 2100
+  },
+  {
+   "name": "E25IDLE",
+   "map": 5,
+   "skill": 3,
+   "txt": "tests/reference/e2m5_scripts/idle.txt",
+   "lmp": "tests/reference/e2m5_scripts/E25IDLE.lmp",
+   "sha256": "03a4ac498b32ed0394e82e059e1a922efae3bced6976103fc3786ab2518783a5",
+   "tics": 2100
+  },
+  {
+   "name": "E25CHAOS",
+   "map": 5,
+   "skill": 3,
+   "txt": "tests/reference/e2m5_scripts/chaos.txt",
+   "lmp": "tests/reference/e2m5_scripts/E25CHAOS.lmp",
+   "sha256": "bc816f2c902368d33041bf02dec5507fdf7cd92f8f485795cc18d95a6e3a4d38",
+   "tics": 2100
+  },
+  {
+   "name": "E25NOUSE",
+   "map": 5,
+   "skill": 3,
+   "txt": "tests/reference/e2m5_scripts/nouse.txt",
+   "lmp": "tests/reference/e2m5_scripts/E25NOUSE.lmp",
+   "sha256": "5b108938bec49248f5d2db1d44741af475a09bcc750d5e20613c0f1af9b8af27",
+   "tics": 2100
+  },
+  {
+   "name": "E26IDLE",
+   "map": 6,
+   "skill": 3,
+   "txt": "tests/reference/e2m6_scripts/idle.txt",
+   "lmp": "tests/reference/e2m6_scripts/E26IDLE.lmp",
+   "sha256": "2370da929534bbfed1b2e3b60e868bd3fa78c37f53d8954cf4abe7fdd0a84505",
+   "tics": 2100
+  },
+  {
+   "name": "E26CHAOS",
+   "map": 6,
+   "skill": 3,
+   "txt": "tests/reference/e2m6_scripts/chaos.txt",
+   "lmp": "tests/reference/e2m6_scripts/E26CHAOS.lmp",
+   "sha256": "1108be35ffef6ce0a079b1e1bd701debfd01e59b320efc0abc49862168136198",
+   "tics": 2100
+  },
+  {
+   "name": "E26NOUSE",
+   "map": 6,
+   "skill": 3,
+   "txt": "tests/reference/e2m6_scripts/nouse.txt",
+   "lmp": "tests/reference/e2m6_scripts/E26NOUSE.lmp",
+   "sha256": "a9e1a30d46d823338facc41dc4eae7891662202522362a41a1d7f18c9aee5f04",
+   "tics": 2100
+  },
+  {
+   "name": "E27IDLE",
+   "map": 7,
+   "skill": 3,
+   "txt": "tests/reference/e2m7_scripts/idle.txt",
+   "lmp": "tests/reference/e2m7_scripts/E27IDLE.lmp",
+   "sha256": "1e8bf5c1dda9131508530ed7f573be5068422037d7ff5c538ee1f3f5240c9dd3",
+   "tics": 2100
+  },
+  {
+   "name": "E27CHAOS",
+   "map": 7,
+   "skill": 3,
+   "txt": "tests/reference/e2m7_scripts/chaos.txt",
+   "lmp": "tests/reference/e2m7_scripts/E27CHAOS.lmp",
+   "sha256": "d3f6c6d0e8c2e6472dff7f26f6afb33b9e60e1565c7cf4c5664286ac8637df73",
+   "tics": 2100
+  },
+  {
+   "name": "E27NOUSE",
+   "map": 7,
+   "skill": 3,
+   "txt": "tests/reference/e2m7_scripts/nouse.txt",
+   "lmp": "tests/reference/e2m7_scripts/E27NOUSE.lmp",
+   "sha256": "69e014cf114780abe7ae7d87dffedda0c50a090ee85d64299ea6b7349135ea11",
+   "tics": 2100
+  },
+  {
+   "name": "E28IDLE",
+   "map": 8,
+   "skill": 3,
+   "txt": "tests/reference/e2m8_scripts/idle.txt",
+   "lmp": "tests/reference/e2m8_scripts/E28IDLE.lmp",
+   "sha256": "1e23328acb89403b00b3c592f4359b68488227b7219b0a5a0c5af933bba3bdeb",
+   "tics": 2100
+  },
+  {
+   "name": "E28CHAOS",
+   "map": 8,
+   "skill": 3,
+   "txt": "tests/reference/e2m8_scripts/chaos.txt",
+   "lmp": "tests/reference/e2m8_scripts/E28CHAOS.lmp",
+   "sha256": "1c5b61213e89fbe527004f664e9eb7cc6fb1c9b8b22515b591a789ecbd93adf9",
+   "tics": 2100
+  },
+  {
+   "name": "E28NOUSE",
+   "map": 8,
+   "skill": 3,
+   "txt": "tests/reference/e2m8_scripts/nouse.txt",
+   "lmp": "tests/reference/e2m8_scripts/E28NOUSE.lmp",
+   "sha256": "6b7ffe4694f9a7069341892c3bf51dbfbc02480885a285a04e36c358bc9ba316",
+   "tics": 2100
+  },
+  {
+   "name": "E29IDLE",
+   "map": 9,
+   "skill": 3,
+   "txt": "tests/reference/e2m9_scripts/idle.txt",
+   "lmp": "tests/reference/e2m9_scripts/E29IDLE.lmp",
+   "sha256": "18b7065b350831131fde2008256dbcae653a0c44ca8d96642b8ab5191193c8a5",
+   "tics": 2100
+  },
+  {
+   "name": "E29CHAOS",
+   "map": 9,
+   "skill": 3,
+   "txt": "tests/reference/e2m9_scripts/chaos.txt",
+   "lmp": "tests/reference/e2m9_scripts/E29CHAOS.lmp",
+   "sha256": "423d490d1cb78113048c010f2110dab40100f3c158f8080d5d7294923f42160c",
+   "tics": 2100
+  },
+  {
+   "name": "E29NOUSE",
+   "map": 9,
+   "skill": 3,
+   "txt": "tests/reference/e2m9_scripts/nouse.txt",
+   "lmp": "tests/reference/e2m9_scripts/E29NOUSE.lmp",
+   "sha256": "5f39e4dc6234e9e6c17752730b8173f40d5ab3878c6a35ed1c15873e2c5da550",
+   "tics": 2100
+  }
+ ]
+}

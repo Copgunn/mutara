@@ -249,6 +249,12 @@ impl Simulation {
             {
                 // The rocket's states (M4a plan §E.4): `A_Explode` in `S_EXPLODE1`.
                 registry.validate_state_rocket(state)?;
+            } else if self.player_policy().has_episode2_monsters()
+                && crate::original_registry::is_cyborg_state(state)
+            {
+                // The Cyberdemon's states (info.c:810-836), its callbacks at the
+                // states that name them.
+                registry.validate_state_cyborg(state)?;
             } else {
                 registry.validate_state_original_monsters(state)?;
             }

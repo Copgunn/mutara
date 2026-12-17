@@ -3719,6 +3719,85 @@ WIRE31_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-render --locked --lib wire31
   writes it and `--check` regenerates it under `--work` (outside the repository) and compares; it runs cargo.
 - **Instruction counts**: the gate of [Advance benchmarks](#advance-benchmarks-m4p) with its one-codegen-unit build (decision J22); the nine rows of the final head are recorded in the [wire 31 record](validation/WIRE31.md#10-frozen-wires-and-compile-only-edits).
 
+### Wire 32: the Episode 2 monsters against the genuine engine
+
+The genuine-engine tools and Rust tests of wire 32 ([draft PR #103](https://github.com/Copgunn/mutara/pull/103); the figures are in the [wire 32 record](validation/WIRE32.md)). Each tool writes its goldens without
+`--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers. These are the commands the CI jobs run
+(`.github/workflows/rust.yml`).
+
+```sh
+# the synthetic IWADs, graphics and demos of the wire 32 items, generated in memory and compared with their digest file
+python3 tools/reference/wire32_wad.py --check
+# the genuine engine on the 53 items in the strict, overflow and address builds, the planted-fault variants, the DSIM48 projection, the self-test, and every capture's DSIM48 bytes written for the reader check (--work is outside the repository)
+python3 tools/reference/wire32_goldens.py --work DIR/state --check --selftest --emit DIR/captures
+# the items that keep wire 30 and 31 as they are (WAKEHIT, WAKEROCK over DSIM46 and DSIM47, BERFULL over DSIM47)
+python3 tools/reference/wire32_wake_goldens.py --work DIR/wake --check --selftest
+# the inputs for the Rust comparisons, then the Rust side (CI runs the reader check and the first comparison in release on the stable jobs and the second in debug on Minimum Rust)
+python3 tools/reference/e2_wad.py --out DIR/inputs
+python3 tools/reference/wire32_wad.py --out DIR/inputs
+WIRE32_CAPTURES=DIR/captures cargo +stable test -p doom-sim --release --locked --lib wire32_genuine_tests::the_dsim48_reader_reads -- --ignored
+WIRE32_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv wire32_genuine_tests::the_bite wire32_genuine_tests::the_float_branch wire32_genuine_tests::the_head_attack wire32_genuine_tests::the_press wire32_genuine_tests::the_killfloat wire32_genuine_tests::the_floatlow wire32_genuine_tests::the_null_target wire32_genuine_tests::the_lost_soul wire32_genuine_tests::the_target_sweep wire32_genuine_tests::the_soul_item_faults wire32_genuine_tests::the_wake_clear wire32_genuine_tests::the_cyberdemon_faults wire32_genuine_tests::the_boss wire32_genuine_tests::the_berserk wire32_wake_genuine_tests::
+```
+
+- The second `cargo test` line is the filter list of the CI steps (the Linux and Minimum Rust jobs, the latter with `cargo +1.85.0` and no `--release`; `the_dsim48_reader_reads` is left out because it needs `WIRE32_CAPTURES`). The comparisons are `crates/doom-sim/src/wire32_genuine_tests.rs` and `wire32_wake_genuine_tests.rs` (ignored tests; `WIRE32_INPUTS` names the directory above): every capture of every item against the golden (the items the port refuses, up to the refusal tic), the `DSIM` 48 reader on every capture, each planted fault run as a port that behaves like the variant, and the `T` rows. The Rust-only tests run with plain `cargo test -p doom-sim`: `wire32_tests.rs`, `wire32_line_clear_tests.rs`, `wire32_change_sector_tests.rs`, `wire32_reader_boundary_tests.rs`, `wire32_reader_mutation_tests.rs` and `wire32_mutation_tests.rs` (the last two pin the mutation survivors; the record's section 9 lists them). Nothing in them is compared with the genuine engine.
+- CI: `wire32_wad.py --check`, `wire32_goldens.py --check --selftest --emit` and `wire32_wake_goldens.py --check --selftest` are steps of the "M6a genuine session" job, followed by the `DSIM` 48 reader check; the inputs are generated and digest-checked there, not committed.
+- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a deliberate change run the tool without `--check`.
+- **The animations** (`docs/media/wire32-cyberdemon-volley.gif` and `docs/media/wire32-e2m8-exit.gif`, items CYBVOLL and BOSSE2M8, the Rust display's frames over synthetic maps; the frames are **not** compared with the genuine engine, the state behind them is): `python3 tools/media/wire32_readme_visual.py --work DIR [--cargo-target DIR]`
+  writes them and `--check` regenerates both under `--work` (outside the repository) and compares; it builds the `wire32_frames` example of `doom-render` with cargo.
+- **Fuzz** (`wire32_dsim48`, the DSIM48 reader; the workspace forbids `unsafe`, so the sanitizer covers only the reader): `python3 tools/reference/wire32_fuzz_seeds.py OUT_DIR WORK_DIR`
+  writes the seeds outside the repository (the independent encoder's first, middle and last capture of each item and the first capture of each of sixteen cases; it exits 1 if a case has no seed;
+  it needs the C build), then `cargo +nightly fuzz build --sanitizer address wire32_dsim48` and
+  `cargo +nightly fuzz run wire32_dsim48 OUT_DIR --sanitizer address -- -max_len=131072 -seed=1 -timeout=20 -rss_limit_mb=2048 -max_total_time=601`
+  (leak detection on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset; to replay the seeds only, add `-runs=0`; a coverage-guided run uses `--sanitizer none` on the build and the run). No CI step runs the fuzz target; CI checks only that the fuzz workspace is formatted.
+- Mutation and instruction-count commands for wire 32 are recorded with their figures in the [wire 32 record](validation/WIRE32.md); the records of earlier wires hold the form ([wire 31](#wire-31-the-episode-2-things-against-the-genuine-engine)).
+- The real-map form of the same policy is [the next section](#the-nine-maps-of-episode-2).
+
+### The nine maps of Episode 2
+
+Policy 32 against the genuine engine on recordings of the real Episode 2 maps, at the simulation level (wire 32, step 8; the figures are in
+the [wire 32 record](validation/WIRE32.md#6-the-nine-maps-the-load-table-and-the-real-recordings)). The real-map passes read the IWAD from scratch copies and never run in CI; the synthetic form and the script check do.
+
+```sh
+# CI (the "M6a genuine session" job): the recordings regenerated from their scripts, then the harness on the generated two-level items
+# CHAIN2 and SECRET2 (no IWAD): each level's DSIM48 captures, the merged WAD's dump sets equal to e2_genuine.txt, and three planted faults caught
+cargo +stable build --release -p doom-sim --example episode_real --locked
+python3 tools/local/episode_real.py --check-scripts
+python3 tools/local/episode_real.py --synthetic --selftest --no-cache --work DIR/episode_real --jobs 2
+# local only: IWAD copies named doom.wad (registered) and doomu.wad (retail) under IWADDIR, one fixed --work folder outside the repository
+cargo build --release -p doom-sim --example episode_real --example episode_load_probe
+python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --load-table                      # 90 (map, skill, mode) triples, 45 per mode
+python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --episode 2 --mode both \
+    --kind own,skill0,skill1,skill2,skill4,respawn,fast,both --jobs 5 --selftest
+python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --episode 1 --mode retail --kind own --jobs 5   # the Episode 1 control
+python3 tools/local/episode_real.py --work DIR --summary                                            # markdown tables, counts only
+python3 tools/local/episode_limits.py --iwad-dir IWADDIR --work DIR --jobs 2                        # the section 7 limits on the recordings
+```
+
+- **What it compares.** `tools/local/episode_genuine.py` is the genuine side: the Episode 2 runner with wire 30's slot observer and the
+  later loads' dumps, every level of a run projected by the `DSIM` 48 encoder, the kept digests of `wire29_genuine.py` (reused through its
+  own globals: it reopens that module's keyed set, so every module and table of the Episode 2 side is in the key; wire 29's own entries
+  are never hits). `crates/doom-sim/examples/episode_real.rs` plays the same demo under policy 32 and the two are compared level by level,
+  capture by capture (`wire29_real.compare`). On the real maps a Rust refusal is a typed stop, not a failure: it is counted by its error
+  (a freed read by its kind), the map at the stop, the skill and the mode. Playing past a freed read is not built. Failures: a differing
+  capture or level, a complete run whose levels are not the genuine engine's, a projection refusal, an unclean genuine run, a failed Rust
+  run. On the synthetic items nothing may end early: a Rust refusal fails the item, and each must give its pinned captures and levels
+  (`CHAIN2` 97 in 2, `SECRET2` 310 in 4, the `level_tics` of its `e2_genuine.txt` `I` row) and reach the end marker. `--selftest` must
+  catch a changed Rust command and an extra genuine `P_Random` draw in the first level, and with `--synthetic` a Rust refusal of the
+  first carried load (the example's `--selftest-refuse-load 1`).
+- **The recordings** are `tests/reference/e2m1_scripts` to `e2m9_scripts` (Tier 1: idle, seeded chaos, chaos without use; 2,100 tics,
+  skill byte 3), listed with their digests in `tests/reference/episode2_real_runs.json`; `--check-scripts` regenerates each `.lmp` with
+  `tools/e1m1_scripts.py` and compares. The kinds set header bytes in a copy: `own`, `skill0`, `skill1`, `skill2`, `skill4`, `respawn`,
+  `fast`, `both`. The same IWAD content is played in both game modes (the runner's `--game-mode`, the Rust side's `GameMode`).
+- **Disk and the job cap.** Before each batch the tool stops below `--min-free-gb` (20) free on `/mnt/c` and prints the work folder's size;
+  where there is no `/mnt/c` (CI) it says so and checks no floor. `--work` must lie outside the repository, `/mnt` and the IWAD folder,
+  and a lock file lets one process at a time use it (`episode_limits.py` takes the same lock and floor).
+  `--jobs` is clamped to 5. The job-cap trial runs only on a warm folder, alone on the machine, in A-B-A order: `--measure --jobs 5`,
+  `--cap-trial --jobs 8`, `--measure --jobs 5` with the same runs; each prints the wall time, the peak summed Pss of its process tree, the
+  largest VmHWM, the lowest MemAvailable and the swap used.
+- **Limits.** `tools/local/episode_limits.py` builds a counters variant of the strict Episode 2 runner (`e2_build.variant`: read-only
+  additions that keep high-water marks) and runs every recording of each kind in both modes rendered at screen size 10; it prints per
+  limit and mode the highest value, the map and the C's limit.
+
 ## Mutation testing
 
 M4a used cargo-mutants 27.1.0 with cargo-nextest 0.9.151. These are separate
@@ -3812,20 +3891,41 @@ The [`Mutants` workflow](../.github/workflows/mutants.yml) runs cargo-mutants
 diff of `crates/` against `master`, `-p doom-sim -p doom-render -p doom-sound -p doom-game --test-tool nextest --in-diff`
 (`-p doom-game` since M5b, `-p doom-sound` since M5c),
 in matrix shards (`--shard k/N`; N is 8 for the M4b and M5a runs and, since M5b, one value set in the
-`Mutants plan` job, 24 since M5c, with `--sharding round-robin`). It is informational and not a required
+`Mutants plan` job, 24 since M5c and 120 since wire 32, with `--sharding round-robin`; the workflow's comment gives the figures the count was sized from). It is informational and not a required
 check. Start it by adding the `run-mutants` label to the pull request (the
 trigger that works before merge; a push does not re-run it, so remove and
 re-add the label for a new head), or with `workflow_dispatch` from the Actions
 tab once the file is on `master`. Each shard uploads `outcomes.json` and the
 `missed`, `caught`, `timeout` and `unviable` lists as artifacts
 `mutants-shard-k`; the `Mutants summary` job prints combined counts and the
-missed and timed-out lists in the run's step summary. A shard fails only for a
-usage error or a failing baseline; missed mutants and timeouts are findings,
+missed and timed-out lists in the run's step summary. A shard fails for any cargo-mutants
+status but "missed" and "timeout" (a usage error, a failing baseline, an internal error) and, since wire 32, when its time budget runs out;
+missed mutants and timeouts are findings,
 triaged as above (the local procedure and the M4a rules for timeouts and
-equivalent mutants apply unchanged). Since M5a the run covers the `doom-render` lines of the diff too
+equivalent mutants apply unchanged).
+
+Since wire 32 the shard and summary logic is in two scripts, so that it can be run without GitHub:
+[`tools/ci/mutants_shard.sh`](../tools/ci/mutants_shard.sh) and [`tools/ci/mutants_summary.py`](../tools/ci/mutants_summary.py).
+The shard script reads cargo-mutants' exit status itself (GitHub starts a `bash` step with `-e`, under which the
+earlier inline script stopped at status 2, "mutants missed", before reading it, and uploaded nothing). It stops a
+run that passes its time budget (`MUTANTS_BUDGET_SECONDS`, 90 minutes in the workflow, under the job's limit of 120)
+and keeps the lists of the mutants already judged: a watchdog in the script asks cargo-mutants to stop (`SIGTERM`, which it
+answers by stopping its builds and tests) and after 30 seconds kills whatever is left of the run, which is a session of its own. A job stopped from outside (its own limit, a cancel) may not let the script finish, so the
+workflow copies the lists again in a step of its own (`mutants_shard.sh collect`) before the upload. The `Mutants plan` job lists every mutant of the diff
+(artifact `mutants-plan`); the summary counts each one no shard judged as "not judged", lists them, and **fails**
+when there is any, when the plan's list is absent or when the shards' lists disagree with it, so a partial run cannot
+read as a whole one. Missed mutants and timeouts still do not fail it. The report is also uploaded as the
+artifact `mutants-summary`. The scripts have a self-test with a stand-in for `cargo` (no build; a little over two minutes, as it waits out
+two 61-second budgets), which the plan job runs first:
+
+```sh
+bash tools/ci/mutants_selftest.sh
+```
+
+Since M5a the run covers the `doom-render` lines of the diff too
 (`-p doom-render`), the crate whose diff M5a adds.
 
-Since M5b each shard caps its test processes: the step writes a runner script and exports it as
+Since M5b each shard caps its test processes: it (since wire 32, `tools/ci/mutants_shard.sh`) writes a runner script and exports it as
 `CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER`, so cargo starts every test executable (not `rustc`) through it,
 and passes `--cargo-test-arg=--test-threads=2` to cargo-mutants:
 

@@ -196,6 +196,13 @@ fn range_observation<A: ActorAccess>(
 pub(crate) fn melee_host<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -> bool {
     let a = *h.access.get(id).unwrap();
     let target = a.life.unwrap().target.map(|t| *h.access.get(t).unwrap());
+    // `biteheight`: a height test in `P_CheckMeleeRange` (p_enemy.c:188).
+    #[cfg(test)]
+    if crate::floating::planted(crate::floating::Fault::Biteheight)
+        && target.is_some_and(|t| t.z > a.z + a.spec.height || a.z > t.z + t.spec.height)
+    {
+        return false;
+    }
     let d = match checked_melee(
         h.world,
         h.sectors,
@@ -265,7 +272,19 @@ fn missile<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -> bool {
             if [5, 18, 19, 21].contains(&life.actor_type.0) {
                 distance >>= 1;
             }
-            distance = distance.min(if life.actor_type.0 == 21 { 160 } else { 200 });
+            #[cfg(test)]
+            let cyborg_cap = if crate::floating::planted(crate::floating::Fault::Cybcap) {
+                100
+            } else {
+                160
+            };
+            #[cfg(not(test))]
+            let cyborg_cap = 160;
+            distance = distance.min(if life.actor_type.0 == 21 {
+                cyborg_cap
+            } else {
+                200
+            });
             let accepted = i32::from(draw(h, id, 5)) >= distance;
             let mut d = decision(accepted, if accepted { 0 } else { 8 });
             d.distance = Some(distance);

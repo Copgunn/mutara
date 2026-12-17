@@ -191,6 +191,11 @@ pub struct StaticWorld {
     /// (DSIM40 `level.map`); set once by the wire-24 constructor and constant for
     /// the run. `None` under every other policy.
     pub(crate) map_number: Option<u8>,
+    /// Under the Episode 2 monster policy alone, the run's episode (`gameepisode`,
+    /// 1 or 2, g_game.c:1448), read by `A_BossDeath` (p_enemy.c:1627, 1729) and
+    /// written as DSIM48 `level.episode`; set once by the constructor and
+    /// constant for the run. `None` under every other policy.
+    pub(crate) episode: Option<u8>,
     /// Under wire 25 alone, every sector's sound origin (`sector->soundorg`,
     /// computed once by `P_GroupLines`, p_setup.c:536-557), in sector order.
     /// Derived from the immutable map at load; never canonical state.
@@ -307,6 +312,7 @@ impl StaticWorld {
             episode1: None,
             teleport: false,
             map_number: None,
+            episode: None,
             sound_origins: None,
             sight_query_limit: 64,
             checked_arithmetic: false,

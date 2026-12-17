@@ -1001,6 +1001,28 @@ impl Simulation {
                 plan.writes
                     .write_line_special(&self.line_specials, line, 0)?;
             }
+            // A line a monster crossed in a nested move of the players phase
+            // (woken by the player's damage, p_inter.c:912-914) is staged as
+            // cleared when the phase ends, under the Episode 2 monster policy;
+            // the original clears it at once (p_spec.c:579-583), and later
+            // checks in the phase already read it as 0 (`pursuit::move_actor`,
+            // `cross_lines`, `use_lines_blocked`), as they read the lines the
+            // player's use and shots cleared, staged below and above.
+            if self.world.episode.is_some() {
+                let events = plan.events.as_slice();
+                #[cfg(test)]
+                let events =
+                    if crate::floating::planted(crate::floating::Fault::PhaseClearsUnstaged) {
+                        &[]
+                    } else {
+                        events
+                    };
+                crate::episode2_movers::stage_clears(
+                    events,
+                    &mut plan.writes,
+                    &self.line_specials,
+                )?;
+            }
             // Wire 30: the gun lines the player's shots cleared.
             if self.world.episode2_lines {
                 crate::episode2_movers::stage_gun_clears(
@@ -1073,10 +1095,28 @@ impl Simulation {
         // 25 has, this is its result (sector 11 precedes the use lines in
         // `P_PlayerThink`, p_user.c:274-275, 322-328).
         if self.player_policy().has_carried_start() {
-            if let Some(secret) = plan.events.iter().rev().find_map(|e| match e {
+            let exit = plan.events.iter().rev().find_map(|e| match e {
                 Event::Mover(MoverEvent::Exit { secret }) => Some(*secret),
                 _ => None,
-            }) {
+            });
+            // The `deathexit` fault: a death after the tic's last exit call
+            // cancels it (the fault adds `gameaction = ga_nothing` at
+            // p_inter.c:706).
+            #[cfg(test)]
+            let exit = exit.filter(|_| {
+                !crate::floating::planted(crate::floating::Fault::Deathexit)
+                    || plan
+                        .events
+                        .iter()
+                        .rev()
+                        .find_map(|e| match e {
+                            Event::Mover(MoverEvent::Exit { .. }) => Some(true),
+                            Event::PlayerBody(crate::PlayerBodyEvent::Died { .. }) => Some(false),
+                            _ => None,
+                        })
+                        .unwrap_or(true)
+            });
+            if let Some(secret) = exit {
                 plan.exit = true;
                 plan.secret_exit = secret;
             }

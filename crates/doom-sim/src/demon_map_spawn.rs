@@ -157,8 +157,15 @@ impl Simulation {
                 // monster's target (p_mobj.c:408 sweeps no reference). The C holds
                 // the pointer without reading it until A_Chase (p_enemy.c:683-705),
                 // where `pursuit::chase` reads a pending corpse and refuses a freed
-                // one (`SimError::FreedRead`), so it is not refused here.
-                let removed = |t: ActorId| respawning && self.actors.is_pending(t) != Some(false);
+                // one (`SimError::FreedRead`), so it is not refused here. Under the
+                // Episode 2 monster policy a Lost Soul removed at `S_NULL` (p_mobj.c:65,
+                // p_tick.c:107-113) is the same: a monster in its spawn state keeps it
+                // as its target (p_enemy.c:704-712) until a read names it
+                // (`SimError::FreedReadOf`).
+                let removed = |t: ActorId| {
+                    (respawning || self.world.episode.is_some())
+                        && self.actors.is_pending(t) != Some(false)
+                };
                 if life.health > 0 {
                     if let Some(target) = life.target.filter(|t| !removed(*t)) {
                         self.validate_perception_reference(target)?;

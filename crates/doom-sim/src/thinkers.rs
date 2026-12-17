@@ -57,6 +57,10 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
         mut buttons,
     } = input;
     let recoverable_refill = player.as_ref().is_some_and(|p| p.policy.has_imps());
+    // Only the Episode 2 monster policy builds a floater (info.c:1494, 1598).
+    let floaters = player
+        .as_ref()
+        .is_some_and(|p| p.policy.has_episode2_monsters());
     // A refused sector-thinker visit outside the checked transaction; the checked
     // transaction instead records it and discards the tic.
     let mut refused = None;
@@ -122,6 +126,14 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     return;
                 }
                 events.push(Event::Think(id));
+                // Under the Episode 2 monster policy a line a monster crosses in
+                // a nested move of this turn (a slam's chase step, p_map.c:284;
+                // a victim woken by damage, p_inter.c:912-914) is staged as
+                // cleared when the turn ends, however the turn reached it; the
+                // original clears it at once (p_spec.c:579-583), and the turn's
+                // later checks already read it as 0 (`movement`'s motion after a
+                // slam, `pursuit::cross_lines`, `use_lines_blocked`).
+                let turn = events.len();
                 let mut actor = *context.get(id).expect("live thinker handle");
                 if profile == Profile::OriginalDemon
                     && actor
@@ -130,6 +142,8 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                 {
                     // P_MobjThinker of a missile: its movement owns contact and
                     // explosion, then ordinary state countdown.
+                    #[cfg(test)]
+                    let mark = events.len();
                     let mut host = lifecycle::LifeHost {
                         specials: specials.as_deref(),
                         buttons: None,
@@ -152,7 +166,67 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     if !projectiles::fly(&mut host, id) {
                         host.tick(id);
                     }
+                    // `headline`: the lines a ball crossed as a monster are
+                    // cleared as a monster's are (p_spec.c:512).
+                    #[cfg(test)]
+                    if crate::floating::planted(crate::floating::Fault::Headline) {
+                        if let Err(error) = crate::episode2_movers::stage_clears(
+                            &events[mark..],
+                            writes,
+                            committed_lines,
+                        ) {
+                            refuse(perception_inputs, &mut refused, error);
+                        }
+                    }
+                    // A missile cleared no line (p_spec.c:505-514); a monster its
+                    // damage woke may have crossed one.
+                    if world.episode.is_some() {
+                        let staged = &events[turn..];
+                        #[cfg(test)]
+                        let staged = if crate::floating::planted(
+                            crate::floating::Fault::MissileClearsUnstaged,
+                        ) {
+                            &[]
+                        } else {
+                            staged
+                        };
+                        if let Err(error) =
+                            crate::episode2_movers::stage_clears(staged, writes, committed_lines)
+                        {
+                            refuse(perception_inputs, &mut refused, error);
+                        }
+                    }
                     return;
+                }
+                if floaters
+                    && crate::skull::charging(&actor)
+                    && actor.momentum() == [Fixed::ZERO; 2]
+                {
+                    // `P_XYMovement` of a charging thing without momentum
+                    // (p_mobj.c:122-131): its charge ends in the spawn state.
+                    if let Err(error) = charge_end(
+                        id,
+                        &mut actor,
+                        &mut lifecycle::LifeHost {
+                            specials: specials.as_deref(),
+                            buttons: None,
+                            player: player.as_deref_mut(),
+                            statistics: statistics.as_mut(),
+                            perception: perception_inputs,
+                            access: &mut *context,
+                            registry: registry.as_deref().unwrap(),
+                            world,
+                            sectors,
+                            options,
+                            rng,
+                            spatial,
+                            bindings: live_bindings,
+                            events,
+                        },
+                    ) {
+                        refuse(perception_inputs, &mut refused, error);
+                        return;
+                    }
                 }
                 let had_xy_momentum = actor.momentum().iter().any(|m| *m != Fixed::ZERO);
                 let source_player = player.as_ref().is_some_and(|p| p.mo == Some(id));
@@ -423,7 +497,18 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     }
                 }
                 if profile.uses_sectors() {
-                    if let Some(update) = multisector::move_z(&mut actor) {
+                    let update = if floaters && floating::floats(&actor) {
+                        match float_target(&actor, |t| context.get(t).copied()) {
+                            Ok(target) => floating::move_z(&mut actor, target),
+                            Err(error) => {
+                                refuse(perception_inputs, &mut refused, error);
+                                return;
+                            }
+                        }
+                    } else {
+                        multisector::move_z(&mut actor)
+                    };
+                    if let Some(update) = update {
                         // p_mobj.c P_ZMovement: on floor contact a player whose
                         // momz was below -GRAVITY*8 requests sfx_oof before momz is
                         // zeroed. Reachable only off the flat floor (heights policy).
@@ -464,8 +549,9 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     .tick_at(id, Some(leveltime));
                     // Wire 30: a monster's crossing of 10 in its turn clears the line.
                     if world.episode2_lines {
+                        let from = if world.episode.is_some() { turn } else { mark };
                         if let Err(error) = crate::episode2_movers::stage_clears(
-                            &events[mark..],
+                            &events[from..],
                             writes,
                             committed_lines,
                         ) {
@@ -492,6 +578,68 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
             "no admitted policy runs movers or sector thinkers outside the checked plan: {error}"
         );
     }
+}
+/// The end of a charge without momentum (p_mobj.c:122-131) for `actor`, the
+/// thinker's record, synchronised with the store around the state entry.
+#[cold]
+#[inline(never)]
+fn charge_end(
+    id: ActorId,
+    actor: &mut Actor,
+    host: &mut lifecycle::LifeHost<'_, &mut ThinkerContext<'_, Actor>>,
+) -> Result<(), SimError> {
+    *host.access.get_mut(id).ok_or(StoreError::InvalidHandle)? = *actor;
+    let ty = actor.life.ok_or(MonsterError::Definition)?.actor_type;
+    let spawn = host
+        .registry
+        .actor_type(ty)
+        .ok_or(MonsterError::Definition)?
+        .states()[0];
+    #[cfg(test)]
+    let momz = actor.momz;
+    crate::skull::stop(host, id, spawn)?;
+    // `walmomz`: `momz` kept (p_mobj.c:128).
+    #[cfg(test)]
+    if floating::planted(floating::Fault::Walmomz) {
+        host.access
+            .get_mut(id)
+            .ok_or(StoreError::InvalidHandle)?
+            .momz = momz;
+    }
+    *actor = *host.access.get(id).ok_or(StoreError::InvalidHandle)?;
+    Ok(())
+}
+/// The target a floater's float rule reads (p_mobj.c:263-279): its position and
+/// `z`, or none when the rule reads nothing. The rule runs only when
+/// `P_ZMovement` does (p_mobj.c:428-436), tests the target pointer (264) and
+/// then the flags, reading the target only without `MF_SKULLFLY` and
+/// `MF_INFLOAT` (267-268); it reads through a raw pointer: a target already
+/// freed is zone memory whose contents the C leaves to the allocator, so the
+/// tic is refused ([`FreedReadKind::FloatTarget`]; only the Episode 2 monster
+/// policy builds a floater).
+#[cold]
+fn float_target(
+    actor: &Actor,
+    get: impl Fn(ActorId) -> Option<Actor>,
+) -> Result<Option<([Fixed; 2], Fixed)>, SimError> {
+    if actor.z == actor.floor && actor.momz == Fixed::ZERO && !floating::rests_moving(actor) {
+        return Ok(None);
+    }
+    let Some(life) = actor.life else {
+        return Ok(None);
+    };
+    let Some(target) = life.target else {
+        #[cfg(test)]
+        if floating::planted(floating::Fault::Nulltgt) && floating::reads_target(life.flags) {
+            return Err(SimError::Monster(MonsterError::Target));
+        }
+        return Ok(None);
+    };
+    if !floating::reads_target(life.flags) {
+        return Ok(None);
+    }
+    let t = get(target).ok_or(SimError::FreedReadOf(FreedReadKind::FloatTarget))?;
+    Ok(Some((t.spec.position, t.z)))
 }
 /// Records a refused visit: in the checked transaction's failure, which discards the
 /// tic, or (no admitted policy) in `refused`.

@@ -1,0 +1,5 @@
+# output: E24NOUSE.lmp
+# E24NOUSE: E2M4, seed 20261319, 2,100 tics of the fixed-seed generator without USE. Tier 1 of the nine maps (docs/TESTING.md, "The nine maps of
+# Episode 2"); its .lmp holds 3 in header byte 1 (the skill), set after the generator (which writes 2); the manifest names it.
+map E2M4
+seed 20261319 chaos 2100 nouse

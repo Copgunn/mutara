@@ -61,6 +61,7 @@ impl Simulation {
                 | OriginalExecutionProfile::PlayerMonstersEpisode1V7
                 | OriginalExecutionProfile::PlayerMonstersEpisode2V1
                 | OriginalExecutionProfile::PlayerMonstersEpisode2V2
+                | OriginalExecutionProfile::PlayerMonstersEpisode2V3
         )
     }
 
@@ -163,6 +164,7 @@ impl PerceptionRoster<'_> {
                     | OriginalExecutionProfile::PlayerMonstersEpisode1V7
                     | OriginalExecutionProfile::PlayerMonstersEpisode2V1
                     | OriginalExecutionProfile::PlayerMonstersEpisode2V2
+                    | OriginalExecutionProfile::PlayerMonstersEpisode2V3
             )
         )
     }

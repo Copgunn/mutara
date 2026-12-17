@@ -181,14 +181,28 @@ pub(crate) fn move_actor<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -
         &|id| h.access.get(id).copied(),
         false,
     );
-    // The movers policy's spechit (empty for every other policy's view).
-    let Ok(hit) = line_triggers::spechit(h.sectors, &attempt, &[]) else {
+    // The movers policy's spechit (empty for every other policy's view). Under
+    // the Episode 2 monster policy a line cleared earlier in the tic reads 0
+    // (p_map.c:239-244), so it is neither an entry nor a ninth one.
+    let Ok(hit) = move_spechit(h.world, h.sectors, &attempt, h.events) else {
         h.events.push(Event::SectorMovement { actor: id, attempt });
         h.fail_sight(MapScaleError::SpecialCross.into());
         end(h, id, PursuitOperation::Move, false);
         return false;
     };
     let allowed = attempt.allowed();
+    if !allowed && attempt.float_ok && floating::floats(&actor) {
+        // `floatret`: the float branch goes on to the special lines (p_enemy.c:307).
+        #[cfg(test)]
+        if floating::planted(floating::Fault::Floatret) {
+            floating::float_branch(h.access.get_mut(id).unwrap(), attempt.floor);
+            h.events.push(Event::SectorMovement { actor: id, attempt });
+            let result = !hit.is_empty() && use_lines_blocked(h, id, &hit);
+            end(h, id, PursuitOperation::Move, result);
+            return result;
+        }
+        return float_move(h, id, attempt);
+    }
     if allowed {
         let a = h.access.get_mut(id).unwrap();
         a.spec.position = target;
@@ -203,16 +217,25 @@ pub(crate) fn move_actor<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -
     }
     if allowed {
         // p_enemy.c:319–328, after P_TryMove has returned, so after its crossing
-        // loop (p_map.c:500–514): `MF_INFLOAT` cleared and `z = floorz` (no admitted
-        // floater). `EV_Teleport` inside that loop reads the pre-move z for fog 1
+        // loop (p_map.c:500–514): `MF_INFLOAT` cleared and `z = floorz` for a
+        // walker. `EV_Teleport` inside that loop reads the pre-move z for fog 1
         // (p_telept.c:100–111; M4b step 14, review finding F1), and a teleport has set
         // `floorz` to the landing's (p_map.c:169). Nothing before wire 24 reads the
         // crosser's z or flags in the loop: a mover `Starter` holds no actor store and
         // `teleport::cross` refuses before reading the actor unless the world teleports,
         // so every older policy ends with the same record as before this order.
         let a = h.access.get_mut(id).unwrap();
-        a.z = a.floor;
-        a.life.as_mut().unwrap().flags &= !2097152;
+        // p_enemy.c:332-333: a floater keeps its height.
+        if !floating::floats(a) || zsnap() {
+            a.z = a.floor;
+        }
+        #[cfg(test)]
+        let keep = floating::planted(floating::Fault::Inflt);
+        #[cfg(not(test))]
+        let keep = false;
+        if !keep {
+            a.life.as_mut().unwrap().flags &= !2097152;
+        }
         // Wire 28: the monster escape witness after the accepted `P_TryMove` and
         // its crossings (a teleport included), the barrel's parity test; even
         // parity refuses the whole staged tic.
@@ -230,11 +253,38 @@ pub(crate) fn move_actor<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -
             }
         }
     }
-    // p_enemy.c:310–324 (no admitted floater): a failed move with special lines in
+    // p_enemy.c:310–324 (a floater with `floatok` returned above): a failed move with special lines in
     // spechit resets movedir and uses each of them, in reverse, from side 0.
     let result = allowed || (!hit.is_empty() && use_lines_blocked(h, id, &hit));
     end(h, id, PursuitOperation::Move, result);
     result
+}
+/// The `zsnap` fault: p_enemy.c:332 puts every mover on its floor.
+#[inline(always)]
+fn zsnap() -> bool {
+    #[cfg(test)]
+    {
+        floating::planted(floating::Fault::Zsnap)
+    }
+    #[cfg(not(test))]
+    {
+        false
+    }
+}
+/// `P_Move`'s float branch (p_enemy.c:298-307): `P_TryMove` failed with
+/// `floatok` set, so a floater moves toward the destination's `tmfloorz`
+/// ([`floating::float_branch`]) and the move counts as made, before any line in
+/// `spechit` is used (p_enemy.c:310-324).
+#[cold]
+fn float_move<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+    attempt: multisector::SectorMoveAttempt,
+) -> bool {
+    floating::float_branch(h.access.get_mut(id).unwrap(), attempt.floor);
+    h.events.push(Event::SectorMovement { actor: id, attempt });
+    end(h, id, PursuitOperation::Move, true);
+    true
 }
 /// The `P_Move` failure branch with `numspechit > 0`: `movedir = DI_NODIR` (no
 /// direction event: the source assigns it outside any observed call), then
@@ -242,6 +292,68 @@ pub(crate) fn move_actor<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) -
 /// returned true. A monster's DR use always returns true, so pressing against a door
 /// succeeds every time; any other special line still resets `movedir`.
 fn use_lines_blocked<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+    hit: &line_triggers::SpecHit,
+) -> bool {
+    if h.world.episode.is_some() {
+        return use_lines_uncleared(h, id, hit);
+    }
+    use_lines(h, id, hit)
+}
+/// [`use_lines_blocked`] under the Episode 2 monster policy, whose slams and
+/// wakes nest moves inside a turn: a line cleared earlier in the tic that the
+/// view still shows ([`cleared_in_turn`]) reads 0 in the original, so it is not
+/// in `spechit` (p_map.c:239-244); with no entry left, `P_Move` returns false
+/// at once (p_enemy.c:310-311).
+#[cold]
+#[inline(never)]
+fn use_lines_uncleared<A: ActorAccess>(
+    h: &mut LifeHost<'_, A>,
+    id: ActorId,
+    hit: &line_triggers::SpecHit,
+) -> bool {
+    let hit = hit.without(&cleared_in_turn(h));
+    if hit.is_empty() {
+        return false;
+    }
+    use_lines(h, id, &hit)
+}
+/// The lines cleared earlier in the tic that `h`'s staged view still shows:
+/// cleared in this turn by a nested move (`line_triggers::cleared_by`), or in
+/// the players phase by the player's use or shot before a nested move of the
+/// same phase (`line_triggers::cleared_by_player`; the use block runs before
+/// the weapon, p_user.c:326, 334).
+#[cold]
+fn cleared_in_turn<A: ActorAccess>(h: &LifeHost<'_, A>) -> Vec<u16> {
+    line_triggers::cleared_in_view(h.events, |line| h.sectors.line_special(line))
+}
+/// `P_Move`'s `spechit` for `attempt` (p_map.c:239-244). Under the Episode 2
+/// monster policy the lines `events` record as cleared earlier in the tic that
+/// the view still shows ([`line_triggers::cleared_in_view`]) read 0, so they
+/// are neither entries nor a ninth one; they are looked for only when the
+/// attempt met a line the view shows with a special. Every other policy reads
+/// the view alone.
+pub(crate) fn move_spechit(
+    world: &crate::StaticWorld,
+    sectors: crate::staging::Sectors<'_>,
+    attempt: &multisector::SectorMoveAttempt,
+    events: &[Event],
+) -> Result<line_triggers::SpecHit, line_triggers::SpecialCrossOverflow> {
+    let cleared = if world.episode.is_none()
+        || attempt
+            .openings
+            .iter()
+            .all(|visit| sectors.line_special(visit.line) == 0)
+    {
+        Vec::new()
+    } else {
+        line_triggers::cleared_in_view(events, |line| sectors.line_special(line))
+    };
+    line_triggers::spechit(sectors, attempt, &cleared)
+}
+/// The body of [`use_lines_blocked`].
+fn use_lines<A: ActorAccess>(
     h: &mut LifeHost<'_, A>,
     id: ActorId,
     hit: &line_triggers::SpecHit,
@@ -287,16 +399,24 @@ fn use_lines_blocked<A: ActorAccess>(
     }
     good
 }
-/// The crossing loop of a monster's successful `P_TryMove` (a monster never clears
-/// a line, so the view stays current); a refused starter refuses the tic.
-fn cross_lines<A: ActorAccess>(
+/// The crossing loop of a monster's successful `P_TryMove`; a refused starter
+/// refuses the tic. Under the Episode 2 monster policy a line cleared earlier
+/// in the tic (a W1 10 a monster crossed in a nested move, p_spec.c:579-583, or
+/// a line the player used or shot in the players phase, [`cleared_in_turn`])
+/// reads 0, as in the original, though the turn's staged view still shows it.
+pub(crate) fn cross_lines<A: ActorAccess>(
     h: &mut LifeHost<'_, A>,
     id: ActorId,
     hit: &line_triggers::SpecHit,
     old: [Fixed; 2],
     new: [Fixed; 2],
 ) {
-    for crossing in line_triggers::crossings(h.world, h.sectors, hit, old, new, &[]) {
+    let cleared = if h.world.episode.is_some() {
+        cleared_in_turn(h)
+    } else {
+        Vec::new()
+    };
+    for crossing in line_triggers::crossings(h.world, h.sectors, hit, old, new, &cleared) {
         // Wire 24: `EV_Teleport` inside the loop (p_map.c:511); once it reached
         // `P_TeleportMove`, `numspechit` is 0 and the loop ends (p_map.c:152).
         if crossing.special == teleport::LINE_TELEPORT {

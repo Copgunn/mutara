@@ -196,7 +196,13 @@ pub(crate) fn ev_teleport<A: ActorAccess>(
         a.ceiling = sector.ceiling;
         a.location = Some(location);
         // p_telept.c:106: `thing->z = thing->floorz`.
-        a.z = a.floor;
+        #[cfg(test)]
+        let keep = crate::floating::planted(crate::floating::Fault::Teleflr);
+        #[cfg(not(test))]
+        let keep = false;
+        if !keep {
+            a.z = a.floor;
+        }
     }
     // P_SetThingPosition (p_map.c:174): the head of the cell and sector lists.
     h.spatial.link(id);
@@ -226,7 +232,14 @@ pub(crate) fn ev_teleport<A: ActorAccess>(
         l.reaction_time = PLAYER_TELEPORT_FREEZE;
     }
     a.spec.angle = m.spec.angle;
-    a.spec.momentum = [Fixed::ZERO; 2];
+    // `telemom`: the horizontal momenta kept (p_telept.c:125).
+    #[cfg(test)]
+    let keep = crate::floating::planted(crate::floating::Fault::Telemom);
+    #[cfg(not(test))]
+    let keep = false;
+    if !keep {
+        a.spec.momentum = [Fixed::ZERO; 2];
+    }
     a.momz = Fixed::ZERO;
     h.events.push(Event::Mover(MoverEvent::Teleported {
         actor: id,
@@ -274,7 +287,7 @@ fn latched<A: ActorAccess>(h: &LifeHost<'_, A>) -> Option<SimError> {
 /// before any mutation of the teleport. A pending (removed) thinker is skipped, as
 /// the source skips a thinker whose function is −1 (p_tick.c:80–84); a landing is
 /// never removed.
-fn find_landing<A: ActorAccess>(
+pub(crate) fn find_landing<A: ActorAccess>(
     h: &LifeHost<'_, A>,
     line: u16,
 ) -> Result<Option<ActorId>, SimError> {
@@ -426,6 +439,71 @@ impl crate::movement::MotionAccess for Motion<'_, '_, '_> {
                 .contacts(id, actor, attempt, spatial, events),
             Mover::Barrel | Mover::Other => Ok(()),
         }
+    }
+    fn slam(
+        &mut self,
+        id: ActorId,
+        actor: &mut crate::Actor,
+        attempt: &crate::ActorMoveAttempt,
+        spatial: &mut crate::movement::SpatialIndex,
+        events: &mut Vec<crate::movement::MotionEvent>,
+    ) -> Result<bool, SimError> {
+        if self.mover != Mover::Other || !crate::skull::charging(actor) {
+            return Ok(false);
+        }
+        let Some(victim) =
+            crate::skull::slam_victim(id, actor, attempt, |t| self.access.get(t).copied())
+        else {
+            return Ok(false);
+        };
+        // The store holds the mover's record as of the tic's start; the slam's
+        // damage reads its position as the inflictor's, and its state entry may
+        // move it (`A_Look`, then `A_Chase`'s `P_Move`), so it is synchronised
+        // around the call.
+        *self.access.get_mut(id).ok_or(StoreError::InvalidHandle)? = *actor;
+        let mut out = Vec::new();
+        // Under the Episode 2 monster policy the slam's nested moves read the
+        // lines this motion's earlier crossings cleared as 0, as the original
+        // does (p_spec.c:579-583): those records head the nested host's list
+        // and are taken out after the call.
+        let seeded = if self.world.episode.is_some() {
+            crate::line_triggers::seed_clears(events, &mut out)
+        } else {
+            0
+        };
+        let mut host = LifeHost {
+            statistics: self.statistics.as_deref_mut(),
+            player: self.player.as_deref_mut(),
+            perception: self.perception,
+            access: &mut *self.access,
+            registry: self.registry,
+            world: self.world,
+            sectors: self.sectors,
+            options: self.options,
+            rng: &mut *self.rng,
+            spatial,
+            bindings: &mut *self.bindings,
+            events: &mut out,
+            buttons: None,
+            specials: self.specials.as_deref(),
+        };
+        let result = crate::skull::slam(&mut host, id, victim).and_then(|()| {
+            match host
+                .perception
+                .and_then(|p| p.checked)
+                .and_then(|c| c.failure.get())
+            {
+                Some(error) => Err(error),
+                None => Ok(()),
+            }
+        });
+        *actor = *self.access.get(id).ok_or(StoreError::InvalidHandle)?;
+        events.extend(
+            out.into_iter()
+                .skip(seeded)
+                .map(crate::movement::MotionEvent::Outer),
+        );
+        result.map(|()| true)
     }
     fn after_slide(&mut self, actor: &crate::Actor) -> Result<(), SimError> {
         match self.mover {

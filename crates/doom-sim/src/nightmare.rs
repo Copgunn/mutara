@@ -182,6 +182,12 @@ pub(crate) fn missile_speed(world: &StaticWorld, skill: Skill, ty: ActorTypeId, 
         && fast(world, skill)
         && !(planted(Fault::FastSpeeds) && ty.0 != T::MT_HEADSHOT.ordinal())
     {
+        #[cfg(test)]
+        if crate::floating::planted(crate::floating::Fault::Headfast)
+            && ty.0 == T::MT_HEADSHOT.ordinal()
+        {
+            return 15 << 16;
+        }
         20 << 16
     } else {
         speed
