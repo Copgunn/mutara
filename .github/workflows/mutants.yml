@@ -58,15 +58,16 @@ jobs:
     #
     # Sizing: no shard should run much past 40 minutes. The figures are those of run
     # 49952168861 (wire 32: 983 mutants, all of doom-sim, judged by doom-sim's and doom-game's
-    # tests, 24 shards of 41). The five shards that finished took 102 to 115 minutes for their
+    # tests, 23 shards of 41 and one of 40). The five shards that finished took 102 to 115 minutes for their
     # 41 mutants, of which the unmutated baseline was 2.5 to 3.2 minutes: 2.4 to 2.75 minutes a
     # mutant with two jobs. The other nineteen did not finish 41 in the 120 minutes of the job
     # limit (over 2.8 minutes a mutant); their baselines ran up to 249 s against 149 to 193 s.
     # The 159 missed mutants in the logs averaged 204 s of build and 354 s of test, the slowest
-    # 829 s in all. With 120 shards a shard holds 8 or 9 of the 983: about 9 x 2.75 + 4 = 29
-    # minutes at the measured rate, 42 minutes on a runner half as fast again, and 42 minutes
-    # if all nine were missed (9 x 558 s over two jobs). Raise the count as the diff grows;
-    # GitHub allows at most 256 jobs in a matrix.
+    # 829 s in all. With 120 shards a shard holds 8 or 9 of the 983. With 4 minutes for setup
+    # and the baseline that is about 9 x 2.75 + 4 = 29 minutes at the measured rate, 41 minutes
+    # on a runner half as fast again (9 x 4.1 + 4), and 46 minutes if all nine were missed
+    # (9 x 558 s over two jobs, + 4). Raise the count as the diff grows; GitHub allows at most
+    # 256 jobs in a matrix.
     #
     # The job also lists every mutant of the diff (the summary counts what was not judged
     # against this list) and runs the scripts' self-test.
@@ -123,7 +124,8 @@ jobs:
     runs-on: ubuntu-latest
     # Each shard is sized for about 40 minutes (see the plan job). The script stops itself
     # after MUTANTS_BUDGET_SECONDS and keeps what it finished; this limit sits above that
-    # budget with room for setup and the upload, which runs whatever ended the step.
+    # budget with room for setup and the upload. The collect and upload steps run whatever
+    # ended the run step, so a job stopped from outside still uploads its finished mutants.
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -166,6 +168,10 @@ jobs:
         run: |
           bash tools/ci/mutants_shard.sh run "$RUNNER_TEMP/mutants.patch" "$SHARD" "$SHARDS" \
             "$RUNNER_TEMP/mutants-results" "$RUNNER_TEMP/mutants-work"
+      - name: Collect what was finished
+        # The run step does this itself unless the job was stopped under it.
+        if: ${{ always() }}
+        run: bash tools/ci/mutants_shard.sh collect "$RUNNER_TEMP/mutants-results" "$RUNNER_TEMP/mutants-work"
       - name: Upload this shard's results
         if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4

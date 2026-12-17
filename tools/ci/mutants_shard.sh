@@ -7,6 +7,9 @@
 #       judges shard SHARD of SHARDS and leaves in RESULTS_DIR, per group, the list it was
 #       given (<group>.assigned.txt), cargo-mutants' lists (<group>.<kind>.txt),
 #       <group>.outcomes.json, and one "<group> <status>" line in groups.txt
+#   mutants_shard.sh collect RESULTS_DIR WORK_DIR
+#       copies cargo-mutants' lists as they stand into RESULTS_DIR (for a `run` that was
+#       stopped from outside before it could)
 #
 # The status of `run`: 0 when every group was judged, whether or not mutants were missed or
 # timed out (those are findings for the summary); 1 when the time budget cut a group off or
@@ -29,7 +32,7 @@ doom-game 300 -p doom-game'
 KINDS='caught missed timeout unviable'
 
 usage() {
-  echo "usage: $0 list PATCH OUT_DIR | run PATCH SHARD SHARDS RESULTS_DIR WORK_DIR" >&2
+  echo "usage: $0 list PATCH OUT_DIR | run PATCH SHARD SHARDS RESULTS_DIR WORK_DIR | collect RESULTS_DIR WORK_DIR" >&2
   exit 64
 }
 
@@ -62,35 +65,54 @@ mode_list() {
   done <<< "$GROUPS_TABLE"
 }
 
+# collect RESULTS_DIR WORK_DIR: copy what cargo-mutants has written so far, for every group.
+# cargo-mutants appends to its lists as each mutant ends, so this is right at any moment.
+collect() {
+  local results=$1 work=$2 group rest kind
+  mkdir -p "$results"
+  while read -r group rest; do
+    for kind in $KINDS; do
+      cp "$work/out/$group/mutants.out/$kind.txt" "$results/$group.$kind.txt" 2>/dev/null || true
+    done
+    cp "$work/out/$group/mutants.out/outcomes.json" "$results/$group.outcomes.json" 2>/dev/null || true
+  done <<< "$GROUPS_TABLE"
+}
+
+mode_collect() {
+  [ $# -eq 2 ] || usage
+  collect "$1" "$2"
+}
+
 mode_run() {
   [ $# -eq 5 ] || usage
   local patch=$1 shard=$2 shards=$3 results=$4 work=$5
   # Seconds this script may spend; the job's own limit must leave room above it for setup
-  # and the upload. A group still running at the end is interrupted and its finished
-  # mutants are kept.
+  # and the upload. A group still running at the end is stopped and its finished mutants
+  # are kept.
   local budget=${MUTANTS_BUDGET_SECONDS:-5400}
   local deadline=$((SECONDS + budget))
-  local group limit args rc remaining cut=0 failed=0
+  local group limit args rc pid stopped i cut=0 failed=0
   mkdir -p "$results" "$work/out"   # cargo-mutants creates --output itself, not its parent
   : > "$results/groups.txt"
 
-  collect() {   # copy what cargo-mutants has written so far for one group
-    local kind
-    for kind in $KINDS; do
-      cp "$work/out/$1/mutants.out/$kind.txt" "$results/$1.$kind.txt" 2>/dev/null || true
-    done
-    cp "$work/out/$1/mutants.out/outcomes.json" "$results/$1.outcomes.json" 2>/dev/null || true
+  # Each cargo-mutants run is the leader of a session of its own, so that the watchdog below
+  # can reach it and everything it started (its cargo-nextest and test processes are in
+  # process groups of their own).
+  sweep() {   # kill what is left of one group's session
+    local sid
+    sid=$(cat "$work/$1.sid" 2>/dev/null) || return 0
+    [ -n "$sid" ] && pkill -KILL -s "$sid" 2>/dev/null
+    return 0
   }
-  # The job being cancelled from outside (its own limit, a newer run) still keeps the lists.
+  # A script that is stopped from outside leaves no run behind. (A cancelled job may not get
+  # this far: the workflow runs `collect` in a step of its own before the upload.)
   # shellcheck disable=SC2317  # reached through the trap
-  on_exit() { [ -n "${group:-}" ] && collect "$group"; return 0; }
+  on_exit() { if [ -n "${group:-}" ]; then collect "$results" "$work"; sweep "$group"; fi; return 0; }
   trap on_exit EXIT
 
+  # What each group is to judge in this shard, before anything runs: the summary counts a
+  # shard's unjudged mutants against these lists even when a group never starts.
   while read -r group limit args; do
-    if [ "$cut" -ne 0 ]; then
-      echo "$group not-started" >> "$results/groups.txt"
-      continue
-    fi
     # shellcheck disable=SC2086
     list_mutants "$patch" "$results/$group.assigned.txt" \
       --shard "$shard/$shards" --sharding round-robin -- $args
@@ -98,16 +120,18 @@ mode_run() {
     if [ "$rc" -ne 0 ]; then
       echo "::error::shard $shard/$shards, $group: cargo mutants --list exit status $rc"
       echo "$group error-$rc" >> "$results/groups.txt"
-      failed=$rc
-      break
+      group=""
+      exit "$rc"
     fi
+  done <<< "$GROUPS_TABLE"
+
+  while read -r group limit args; do
     if [ ! -s "$results/$group.assigned.txt" ]; then
       echo "$group: no mutants in this shard"
       echo "$group 0" >> "$results/groups.txt"
       continue
     fi
-    remaining=$((deadline - SECONDS))
-    if [ "$remaining" -lt 60 ]; then
+    if [ "$cut" -ne 0 ] || [ $((deadline - SECONDS)) -lt 60 ]; then
       echo "::error::shard $shard/$shards, $group: not started, the time budget of $budget s is spent"
       echo "$group not-started" >> "$results/groups.txt"
       cut=1
@@ -124,20 +148,45 @@ mode_run() {
     chmod +x "$work/capped-runner.sh"
     export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$work/capped-runner.sh"
     echo "::group::$group: $(wc -l < "$results/$group.assigned.txt") mutants, cargo mutants $args"
+    # The run goes in the background and is watched: at the deadline cargo-mutants is asked
+    # to stop (it answers SIGTERM by stopping its builds and tests and leaving with status 1,
+    # which is also its usage-error status, so the cut is known from here and not from the
+    # status), and what has not gone within MUTANTS_GRACE_SECONDS is killed. timeout(1) is
+    # not used for this: its implementations differ in what --kill-after does.
     rc=0
+    stopped=0
+    rm -f -- "$work/$group.sid"
     # shellcheck disable=SC2086
-    timeout --signal=INT --kill-after=60 "$remaining" \
+    setsid --wait bash -c 'echo "$$" > "$0"; exec "$@"' "$work/$group.sid" \
       cargo mutants $args --test-tool nextest --jobs 2 \
       --cargo-test-arg=--test-threads=2 \
       --timeout "$limit" --build-timeout 900 \
       --in-diff "$patch" \
       --shard "$shard/$shards" --sharding round-robin \
-      --output "$work/out/$group" < /dev/null || rc=$?
+      --output "$work/out/$group" < /dev/null &
+    pid=$!
+    while kill -0 "$pid" 2>/dev/null; do
+      if [ "$SECONDS" -ge "$deadline" ]; then
+        stopped=1
+        # cargo-mutants is a child of the session's leader, cargo; where no process has
+        # that name the leader itself is asked.
+        pkill -TERM -s "$(cat "$work/$group.sid")" -x cargo-mutants 2>/dev/null || kill -TERM "$pid" 2>/dev/null
+        for ((i = 0; i < ${MUTANTS_GRACE_SECONDS:-30}; i++)); do
+          kill -0 "$pid" 2>/dev/null || break
+          sleep 1
+        done
+        sweep "$group"
+        break
+      fi
+      sleep 1
+    done
+    wait "$pid" || rc=$?
     echo "::endgroup::"
     echo "$group: cargo-mutants exit status: $rc"
-    collect "$group"
+    collect "$results" "$work"
+    sweep "$group"
     # cargo-mutants: 0 all caught, 2 mutants missed, 3 timeouts; anything else is an error.
-    # timeout(1): 124 the budget ran out, 137 the interrupt was not obeyed and it was killed.
+    if [ "$stopped" -ne 0 ]; then rc=cut-off; fi
     case "$rc" in
       0) echo "$group 0" >> "$results/groups.txt" ;;
       2)
@@ -148,7 +197,7 @@ mode_run() {
         echo "$group 3" >> "$results/groups.txt"
         echo "::warning::shard $shard/$shards, $group: mutant timeouts (see the summary job)"
         ;;
-      124 | 137)
+      cut-off)
         echo "$group cut-off" >> "$results/groups.txt"
         echo "::error::shard $shard/$shards, $group: cut off by the time budget of $budget s; the mutants it finished are uploaded"
         cut=1
@@ -173,5 +222,6 @@ shift
 case "$mode" in
   list) mode_list "$@" ;;
   run) mode_run "$@" ;;
+  collect) mode_collect "$@" ;;
   *) usage ;;
 esac

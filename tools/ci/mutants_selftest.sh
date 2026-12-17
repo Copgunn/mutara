@@ -2,8 +2,9 @@
 # Self-test of tools/ci/mutants_shard.sh and tools/ci/mutants_summary.py with a stand-in for
 # cargo: no build and no cargo-mutants. It shows that "mutants missed" (status 2) and
 # timeouts (3) are results, that a real error still fails, that a shard cut off by the time
-# budget keeps what it finished, and that the summary fails on a partial set and says how
-# many mutants were not judged. Takes a little over a minute (it waits out one budget).
+# budget keeps what it finished and leaves no process behind, and that the summary fails on a
+# partial set and says how many mutants were not judged. Takes a little over two minutes (it
+# waits out two budgets of 61 seconds).
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
@@ -20,7 +21,9 @@ is() { [ "$1" = "$2" ] || { echo "      got '$1', want '$2'"; return 1; }; }
 # --sharding round-robin; a mutant's outcome is the last word of its line. Statuses are
 # cargo-mutants': 2 when any is missed, else 3 when any timed out, else 0; $FAKE/<package>.rc
 # overrides the status of a run, $FAKE/<package>.listrc that of --list, and
-# $FAKE/<package>.hang makes the run write half its outcomes and then wait to be interrupted.
+# $FAKE/<package>.hang makes the run write half its outcomes and then wait, deaf to the
+# request to stop, beside a child in a process group of its own (the worst case); with
+# $FAKE/<package>.obeys too it stops when asked, with status 1, as cargo-mutants does.
 mkdir -p "$tmp/bin" "$tmp/fake"
 cat > "$tmp/bin/cargo" <<'STUB'
 #!/usr/bin/env bash
@@ -49,7 +52,16 @@ for kind in caught missed timeout unviable; do : > "$out/mutants.out/$kind.txt";
 echo '{}' > "$out/mutants.out/outcomes.json"
 total=$(mine | wc -l) done_=0
 while read -r line; do
-  if [ -f "$FAKE/$pkg.hang" ] && [ "$done_" -ge $((total / 2)) ]; then sleep 600; exit 70; fi
+  if [ -f "$FAKE/$pkg.hang" ] && [ "$done_" -ge $((total / 2)) ]; then
+    if [ -f "$FAKE/$pkg.obeys" ]; then trap 'exit 1' TERM; sleep 600 & wait; exit 70; fi
+    trap '' TERM INT
+    set -m
+    sleep 601 &
+    set +m
+    echo "$!" > "$FAKE/$pkg.child"
+    sleep 600
+    exit 70
+  fi
   echo "$line" >> "$out/mutants.out/${line##* }.txt"
   done_=$((done_ + 1))
 done < <(mine)
@@ -129,6 +141,7 @@ check "baseline failure is recorded" is "$(groups_of base 0)" "doom-sim error-4,
 reset_fake; echo 1 > "$FAKE/doom-sim.listrc"
 run_shard usage 0 1; rc=$?
 check "usage error (status 1) fails the shard with 1" is "$rc" 1
+check "usage error is recorded as an error, not a cut" is "$(groups_of usage 0)" "doom-sim error-1,"
 check "list mode fails on it too" is "$("$here/mutants_shard.sh" list "$tmp/patch" "$tmp/usage/plan" > /dev/null; echo $?)" 1
 
 # 6. An empty diff: nothing to judge, a whole (empty) run.
@@ -142,15 +155,35 @@ check "empty diff: summary exit 0, 0 mutants" grep -q "^Complete: all 0 mutants"
 # 7. A shard cut off by its budget: fails, keeps what finished, and the summary counts the rest.
 reset_fake; touch "$FAKE/doom-sim.hang"; mkdir -p "$tmp/cut"
 "$here/mutants_shard.sh" list "$tmp/patch" "$tmp/cut/plan" > /dev/null
-MUTANTS_BUDGET_SECONDS=61 run_shard cut 0 1; rc=$?
+MUTANTS_BUDGET_SECONDS=61 MUTANTS_GRACE_SECONDS=3 run_shard cut 0 1; rc=$?
 check "cut-off shard: exit 1" is "$rc" 1
-check "cut-off shard: group states" is "$(groups_of cut 0)" "doom-sim cut-off,doom-render not-started,doom-sound not-started,doom-game not-started,"
+check "cut-off shard: group states" is "$(groups_of cut 0)" "doom-sim cut-off,doom-render 0,doom-sound 0,doom-game not-started,"
 check "cut-off shard: the 4 finished mutants are kept" is "$(count cut caught)" 4
+child=$(cat "$FAKE/doom-sim.child")
+check "cut-off shard: the run's stray child is gone" is "$(kill -0 "$child" 2>/dev/null; echo $?)" 1
+check "cut-off shard: the stand-in itself is gone" is "$(pgrep -f "^bash $tmp/bin/cargo " > /dev/null; echo $?)" 1
 summary cut 1; rc=$?
 check "summary of the cut-off run: exit 1" is "$rc" 1
 check "summary: 6 of 10 not judged" grep -q "INCOMPLETE RUN: 6 of 10 mutants were not judged" "$tmp/cut.md"
 check "summary totals row of the cut-off run" grep -q "^| 10 | 4 | 4 | 0 | 0 | 0 | 6 |$" "$tmp/cut.md"
-check "summary notes the cut-off group" grep -q "doom-sim cut-off; doom-render not-started" "$tmp/cut.md"
+check "summary: the shard's row counts its 6 unjudged" grep -q "^| 0/1 | 10 | 4 | 0 | 0 | 0 | 6 | doom-sim cut-off; doom-game not-started |$" "$tmp/cut.md"
+
+# 8. A run that stops when asked (as cargo-mutants does, with status 1) is a cut, not an error.
+reset_fake; touch "$FAKE/doom-sim.hang" "$FAKE/doom-sim.obeys"
+t0=$SECONDS
+MUTANTS_BUDGET_SECONDS=61 run_shard obey 0 1; rc=$?
+took=$((SECONDS - t0))
+check "obedient cut-off: exit 1" is "$rc" 1
+check "obedient cut-off: it went when asked, well inside the 30 s of grace" [ "$took" -lt 75 ]
+check "obedient cut-off: recorded as a cut" is "$(groups_of obey 0)" "doom-sim cut-off,doom-render 0,doom-sound 0,doom-game not-started,"
+check "obedient cut-off: the 4 finished mutants are kept" is "$(count obey caught)" 4
+
+# 9. collect alone (the workflow's step for a job stopped from outside) copies the lists.
+mkdir -p "$tmp/coll/work/out/doom-sim/mutants.out"
+echo "crates/doom-sim/src/a.rs:1:1: replace x with caught" > "$tmp/coll/work/out/doom-sim/mutants.out/caught.txt"
+"$here/mutants_shard.sh" collect "$tmp/coll/results" "$tmp/coll/work"; rc=$?
+check "collect: exit 0" is "$rc" 0
+check "collect: the list is copied" is "$(wc -l < "$tmp/coll/results/doom-sim.caught.txt")" 1
 
 if [ "$fails" -ne 0 ]; then echo "$fails check(s) failed"; exit 1; fi
 echo "all checks passed"
