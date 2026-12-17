@@ -405,6 +405,29 @@ fn is_session_name(name: &str) -> bool {
     parts.next().is_none() && suffix_ok && map_ok && skill_ok && digits(date, 8) && digits(time, 6)
 }
 
+/// Whether `name` is an episode session demo's name as doom-game builds it for Episode 2
+/// (`E2M<1-9>-skill<digit>-<retail|registered>-<8 digits>-<6 digits>.lmp`, or with a suffix `-2`
+/// to `-9999` before `.lmp`): [`is_session_name`]'s rule with the game mode's token.
+pub(crate) fn is_episode_session_name(name: &str) -> bool {
+    let Some(rest) = name.strip_prefix("E2M") else {
+        return false;
+    };
+    let mut parts: Vec<&str> = rest.split('-').collect();
+    parts.len() > 2
+        && ["retail", "registered"].contains(&parts.remove(2))
+        && is_session_name(&format!("E1M{}", parts.join("-")))
+}
+
+/// Whether `name` is one of this module's temporary names ([`is_leftover_name`]'s rule) made from
+/// an Episode 2 session demo's name ([`is_episode_session_name`]).
+pub(crate) fn is_episode_leftover_name(name: &str) -> bool {
+    let Some((session, tail)) = name.split_once(".lmp.") else {
+        return false;
+    };
+    is_episode_session_name(&format!("{session}.lmp"))
+        && is_leftover_name(&format!("E1M1-skill0-00000000-000000.lmp.{tail}"))
+}
+
 /// Whether a file last modified at `modified` is more than [`LEFTOVER_AGE`] old at `now` (a
 /// modification time in the future is not old).
 pub(crate) fn is_stale(modified: std::time::SystemTime, now: std::time::SystemTime) -> bool {
@@ -413,7 +436,7 @@ pub(crate) fn is_stale(modified: std::time::SystemTime, now: std::time::SystemTi
 }
 
 /// Removes the leftover temporary files in `dir` (ruling 6): only regular files whose names
-/// [`is_leftover_name`] matches and that [`is_stale`] at `now`. Returns how many were removed and
+/// [`is_leftover_name`] or [`is_episode_leftover_name`] matches and that [`is_stale`] at `now`. Returns how many were removed and
 /// the errors met (a missing directory is neither). Run once at start, before the session's
 /// first file.
 pub(crate) fn remove_leftovers(dir: &Path, now: std::time::SystemTime) -> (u64, Vec<String>) {
@@ -432,7 +455,7 @@ pub(crate) fn remove_leftovers(dir: &Path, now: std::time::SystemTime) -> (u64, 
         };
         let name = entry.file_name();
         let Some(name) = name.to_str() else { continue };
-        if !is_leftover_name(name) {
+        if !(is_leftover_name(name) || is_episode_leftover_name(name)) {
             continue;
         }
         let path = entry.path();
