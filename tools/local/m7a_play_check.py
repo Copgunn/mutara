@@ -11,7 +11,7 @@ every copy stays in --work.
 Genuine: tools/local/episode_genuine.py's Episode 2 runner (the slot observer, the later loads' dumps) with
 --render none, every level projected by the independent DSIM48 encoder level_snapshot_wire32.py (cut at the victory,
 as there), and the same runner at screenblocks 10 for the session, sound, E2 and frame streams (golden rows of
-m6a_goldens). The goldens go under --out in the layout of tests/reference/m7a_session; then
+m6a_goldens) and the pause stream (the M6b stream's B rows of paused tics and MP music calls). The goldens go under --out in the layout of tests/reference/m7a_session; then
 
     M7A_PLAY_CHECK=OUT cargo test --release -p doom-game --test m7a_session -- --ignored --exact \\
         play_check_recordings_equal_the_genuine_engine --nocapture
@@ -19,9 +19,11 @@ m6a_goldens). The goldens go under --out in the layout of tests/reference/m7a_se
 drives each recording through the episode session and prints a PLAYCHECK line per recording: its counts and the first
 difference by tic. Expected values come from the genuine engine and the independent encoder, never from Rust output.
 
---selftest proves the check can fail: the first recording with one command changed at tic K (the Rust side must
-first differ at K) and the genuine runs with --selftest-extra-draw K (one more P_Random before session tic K; first
-difference at K). --record builds a recording of ours first: the scripted session of the m7a_session test
+--selftest proves the check can fail, on the first recording only (it needs 2 tics or more), at K = min(20, half its
+tics): one command changed at tic K (the Rust side must first differ at K) and the genuine runs with
+--selftest-extra-draw K (one more P_Random before session tic K; first difference at K). A recording of zero tics
+compares only its load: the verdict is then ZERO TICS, not PASS. --work must be empty or hold the tool's marker file
+.m7a_play_check (written into an empty one); only folders under it are replaced. --record builds a recording of ours first: the scripted session of the m7a_session test
 record_a_scripted_episode_session through the app, as doom-play records it (--record MAP,SKILL,TICS,MODE).
 --synthetic uses the generated Episode 2 WADs (tools/reference/e2_wad.py and m7a_session_wad.py: PAUSE2's set, E2M1
 and E2M2 with a sky and M_PAUSE) in place of --wad. Only counts, tics and pass/fail are printed.
@@ -48,15 +50,19 @@ GEN.CACHE.update(on=False)
 # wire29_genuine.py's levels for runs with paused tics (used for every run: a run without one has consecutive session
 # tics too), with episode_genuine.py's two replacements for any episode, and each level's load dump kept as its capture 0
 # (session tic -1 for the first level, the load tic for a later one, which the tic dump of that G_Ticker shares), as
-# tests/reference/m7a_session's .dsim48 files hold it. In memory; every module file unchanged.
-exec(EGEN._patched(GEN._SRC, [
+# tests/reference/m7a_session's .dsim48 files hold it. In memory; every module file unchanged; each replacement must
+# occur exactly once.
+PATCHES = [
     ("f'E1M{l[\"map\"]}'", "f'E{l[\"episode\"]}M{l[\"map\"]}'"),
     ('Shifted(stream, max(T, 0)), (kind, p))', "Shifted(stream, max(T, 0)), (kind, p), episode=l['episode'])"),
     ('            if j == 0: continue\n', ''),
     ('        if caps and [c[1] for c in caps] != list(range(caps[0][1], caps[0][1] + len(caps))):',
-     '        if caps[1:] and [c[1] for c in caps[1:]] != list(range(caps[1][1], caps[1][1] + len(caps) - 1)):')]),
-     EGEN.ST.__dict__)
+     '        if caps[1:] and [c[1] for c in caps[1:]] != list(range(caps[1][1], caps[1][1] + len(caps) - 1)):')]
+if any(GEN._SRC.count(old) != 1 for old, _new in PATCHES):    # checked even under python -O, which drops asserts
+    raise SystemExit('wire29_genuine.levels_paused changed: a replacement does not occur exactly once')
+exec(EGEN._patched(GEN._SRC, PATCHES), EGEN.ST.__dict__)
 
+MARKER = '.m7a_play_check'
 NAME = re.compile(r'E2M([1-9])-skill([0-9])-(retail|registered)-[0-9]{8}-[0-9]{6}(-[0-9]+)?\.lmp$')
 TEST = ['cargo', 'test', '--release', '-p', 'doom-game', '--test', 'm7a_session', '--', '--ignored', '--exact']
 COLUMNS = ['#schema,DOOM-M7A-SESSION-v1', '#generator,tools/local/m7a_play_check.py (local only)',
@@ -74,7 +80,7 @@ def rendered(binary, item, out, extra):
            *[x for s in ('session', 'sound', 'e2', 'm6b') for x in (f'--{s}-out', str(out / f'{s}.txt'))], *extra]
     p = subprocess.run(cmd, capture_output=True, text=True, env=GEN.G.ENV, timeout=3600)
     if p.returncode or ' end=marker ' not in p.stdout: return dict(fail=f'rendered run exit {p.returncode}: {p.stderr[-300:]}')
-    return {s: (out / f'{s}.txt').read_text() for s in ('session', 'sound', 'e2', 'frames')}
+    return {s: (out / f'{s}.txt').read_text() for s in ('session', 'sound', 'e2', 'frames', 'm6b')}
 
 
 def goldens(binary, rec, wads, work, out, k, extra=()):
@@ -97,7 +103,7 @@ def goldens(binary, rec, wads, work, out, k, extra=()):
     d = out / 'm7a_session'; d.mkdir(parents=True, exist_ok=True); (out / 'demos').mkdir(exist_ok=True)
     shutil.copy(lmp, out / 'demos' / lmp.name)
     files = {'session': r['session'], 'sound': G6.golden_sound(r['sound']), 'e2': r['e2'],
-             'sb10.frames': G6.golden_frames(r['frames']),
+             'sb10.frames': G6.golden_frames(r['frames']), 'sb10.pause': r['m6b'],
              'dsim48': '#columns,C,level,capture,session_tic,state_sha256\n' + ''.join(
                  f'C,{i},{j},{c[2]},{c[1]}\n' for i, v in enumerate(g['levels']) for j, c in enumerate(v[4]))}
     for ext, text in files.items(): (d / f'{name}.{ext}').write_text(text)
@@ -109,6 +115,18 @@ def goldens(binary, rec, wads, work, out, k, extra=()):
     with open(out / 'm7a_play_check.wads', 'a') as f: f.write(f'{name},{wad}\n')
     return name, (f'{rec.name} as {name}: {mode}, E2M{map_number} skill {skill}, {tics} tics, levels '
                   f'{[v[2] for v in g["levels"]]}, {caps} genuine captures, {pauses} pause commands')
+
+
+def work_folder(path, marker):
+    """`path` resolved: outside the repository and /mnt, and empty (the marker file `marker` is then written) or
+    holding `marker`, so every folder the tool replaces under it is the tool's own; exits otherwise."""
+    work = path.resolve()
+    if work == ROOT or ROOT in work.parents or work.parts[1:2] == ('mnt',):
+        sys.exit('--work must lie outside the repository and /mnt')
+    if work.is_dir() and any(work.iterdir()) and not (work / marker).is_file():
+        sys.exit(f'--work {work}: not empty and without {marker}; give an empty folder or one this tool made')
+    work.mkdir(parents=True, exist_ok=True); (work / marker).touch()
+    return work
 
 
 def fresh(out):
@@ -154,10 +172,7 @@ def main():
     ap.add_argument('--selftest', action='store_true')
     ap.add_argument('--cc', default='cc')
     a = ap.parse_args()
-    work = a.work.resolve()
-    if work == ROOT or ROOT in work.parents or str(work).startswith('/mnt/'): sys.exit('--work must lie outside the '
-                                                                                         'repository and /mnt')
-    work.mkdir(parents=True, exist_ok=True)
+    work = work_folder(a.work, MARKER)
     if a.synthetic:
         inputs = work / 'inputs'; shutil.rmtree(inputs, ignore_errors=True); inputs.mkdir()
         for n, b in {**WAD.files(), **M7.files()}.items(): (inputs / n).write_bytes(b)
@@ -178,9 +193,12 @@ def main():
         print(f'{n}: {f[0]} tics, session rows {f[1]}, captures {f[2]}, frames {f[3]} (masked {f[4]}, not compared by '
               f'digest {f[5]}), sound rows {f[6]}, E2 rows {f[7]}, paused frames {f[8]}; first difference: {f[9]}')
     ok = code == 0 and sorted(rows) == names and all(f[9] == 'equal' for f in rows.values())
+    zero = [n for n, f in rows.items() if f[0] == '0']
+    for n in zero: print(f'{n}: a zero-tic recording: only its load is compared')
     if a.selftest:
         tics = (recs[0].stat().st_size - 14) // 4
         k = min(20, tics // 2)
+        if k < 1: sys.exit('selftest: the first recording has fewer than 2 tics')
         bad = work / 'self_cmd'; shutil.rmtree(bad, ignore_errors=True); shutil.copytree(out, bad)
         demo = bytearray((bad / 'demos' / 'PC00.lmp').read_bytes())
         demo[13 + 4 * k] = (demo[13 + 4 * k] + 7) % 256
@@ -193,8 +211,9 @@ def main():
         got = first_tic(rust(draw)[0]['PC00'])
         print(f'selftest {"pass" if got == k else "FAIL"}: an extra P_Random draw before tic {k}: first difference at {got}')
         ok &= got == k
-    print('PASS' if ok else 'FAIL')
-    return 0 if ok else 1
+    verdict = 'FAIL' if not ok else 'ZERO TICS' if zero else 'PASS'
+    print(verdict)
+    return 0 if verdict == 'PASS' else 1
 
 
 if __name__ == '__main__':

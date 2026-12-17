@@ -14,11 +14,13 @@ map; --matrix prints the run matrix with counts and runs nothing.
 
 Per run, the comparison core of tools/local/m7a_play_check.py (imported, never edited): its goldens (the genuine
 Episode 2 runner with the slot observer, every level projected by the independent DSIM48 encoder, and the runner
-rendered at screen size 10 for the session, sound, E2 and frame streams), here also the runner rendered at screen size
-11 (its session, sound and E2 streams must equal size 10's), written as one play-check directory; then two ignored
+rendered at screen size 10 for the session, sound, E2, frame and pause streams), here also the runner rendered at screen
+size 11 (its session, sound and E2 streams must equal size 10's; its frame and pause streams are size 11's), written as one play-check directory; then two ignored
 tests of crates/doom-game/tests/m7a_session.rs (release, one thread), play_check_recordings_equal_the_genuine_engine and
 play_check_recordings_at_screen_size_11_equal_the_genuine_engine, drive the episode session over it and print the counts
-compared equal and the first difference by tic. A Rust refusal before any difference is a typed stop, counted by its
+compared equal and the first difference by tic. A frame with columns of undefined reads (the runner's U rows) is
+compared by its digest with those columns zeroed; one the runner excludes whole or refuses, or whose switch parity the
+port does not know, in every field but its digest; both are counted. A Rust refusal before any difference is a typed stop, counted by its
 witness, map, skill and mode; any other difference is a failure. Expected values come from the genuine engine and the
 independent encoder, never from Rust output.
 
@@ -26,7 +28,8 @@ Kept genuine outputs (scratch only): the projected digests as wire29_genuine.py 
 under a key made by its cache_key (--work/session/g/digests and g/rendered), so a genuine run is made once and a pass
 cut short resumes on them; a run that differs on kept outputs is run again in full and that result is reported.
 --no-cache neither reads nor keeps them (for the record's figures). The work folder rules, the lock, the free-space
-floor on /mnt/c and the job cap are episode_real.py's. Per-run records go to --work/logs/session_<kind>_<mode>_e2.jsonl
+floor on /mnt/c and the job cap are episode_real.py's; --work must also be empty or hold the marker file
+.episode_session_real (written into an empty one), and only the tool's own folders under it are deleted. Per-run records go to --work/logs/session_<kind>_<mode>_e2.jsonl
 (IWAD-derived digests stay there); the printed lines and --summary hold counts only. --selftest, on the first run of
 the selection in `own`: a changed command, an extra genuine P_Random draw, a changed frame (its pixel digest) at each
 screen size and a changed sound row, each at tic K, must each be the first difference, at K.
@@ -48,6 +51,7 @@ import m7a_play_check as PC        # noqa: E402  (read-only: goldens, rendered, 
 ER, EGEN = PC.ER, PC.EGEN          # episode_real.py, episode_genuine.py (read-only)
 
 KINDS = (*ER.KINDS, 'pause')       # fixed order: a run's item number depends on it
+MARKER = '.episode_session_real'
 TESTS = ('play_check_recordings_equal_the_genuine_engine',
          'play_check_recordings_at_screen_size_11_equal_the_genuine_engine')
 CTX = {}                           # read by the forked workers
@@ -108,6 +112,7 @@ def goldens(kind, mode, ri, data, extra=(), tag=''):
             rows((m / f'{name}.{s}').read_text()) for s in ('session', 'sound', 'e2')]:
         sys.exit('the screen size 11 session, sound or E2 rows differ from size 10\'s')
     (m / f'{name}.sb11.frames').write_text(PC.G6.golden_frames(r['frames']))
+    (m / f'{name}.sb11.pause').write_text(r['m6b'])
     return out, name
 
 
@@ -296,7 +301,7 @@ def main():
     ap.add_argument('--summary', action='store_true'); ap.add_argument('--min-free-gb', type=float, default=20)
     a = ap.parse_args()
     a.synthetic = False
-    work = ER.work_folder(a)
+    work = PC.work_folder(ER.work_folder(a), MARKER)
     if a.summary: return summary(work)
     if a.iwad_dir is None or not ER.iwad_of(a, 'retail').is_file():
         print(f'skip: no IWAD copies under {a.iwad_dir} (local-only check)'); return 0
