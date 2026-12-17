@@ -2392,6 +2392,50 @@ fn play_check_recordings_equal_the_genuine_engine() {
     assert_eq!(failed, 0, "recordings differing from the genuine engine");
 }
 
+/// The play check's recordings at screen size 11, those whose genuine frames at that size the
+/// directory holds (`ITEM.sb11.frames`, written by `tools/local/episode_session_real.py`): every
+/// stream compared as at size 10, the frames at size 11. One line per recording,
+/// `PLAYCHECK11,item,tics,frames,first difference` (by tic, or `equal`), which the tool reads.
+#[test]
+#[ignore = "local only: M7A_PLAY_CHECK (tools/local/episode_session_real.py); nothing without it"]
+fn play_check_recordings_at_screen_size_11_equal_the_genuine_engine() {
+    // CI runs every ignored test of this file with M7A_SESSION_INPUTS only
+    if play_check().is_none() {
+        eprintln!("M7A_PLAY_CHECK is not set: no recordings to check");
+        return;
+    }
+    let mut failed = 0;
+    for i in Rows::parse(&read("m7a_session.txt")).of("I") {
+        let name = i["item"].as_str();
+        if !exists(&format!("m7a_session/{name}.sb11.frames")) {
+            continue;
+        }
+        let d = drive(
+            name,
+            &Opts {
+                sb: 11,
+                ..Opts::default()
+            },
+        );
+        let frames = read_frames(name, 11).map_or(0, |f| f.len());
+        let mut diff: Vec<(i64, String)> = (d.first.iter())
+            .map(|(k, (t, w))| (*t, format!("{k} at {t}: {w}")))
+            .collect();
+        match &d.refusal {
+            Some((t, w)) => diff.push((*t as i64, format!("refused at {t}: {w:?}"))),
+            None if d.frames != frames => {
+                diff.push((i64::MAX, format!("frames {} genuine {frames}", d.frames)));
+            }
+            None => {}
+        }
+        diff.sort();
+        let first = diff.first().map_or("equal".into(), |d| d.1.clone());
+        println!("PLAYCHECK11,{name},{},{},{first}", d.tics, d.frames);
+        failed += usize::from(!diff.is_empty());
+    }
+    assert_eq!(failed, 0, "recordings differing at screen size 11");
+}
+
 /// A scripted Episode 2 session recorded through the app as doom-play records it, for
 /// `tools/local/m7a_play_check.py` (local only; nothing without `M7A_RECORD`, which is
 /// `DIR,MODE,MAP,SKILL,TICS,WAD[,WAD..]`): the up arrow held with turns, a shot, a use and a pause
