@@ -429,10 +429,20 @@ impl ChainSound {
     /// `D_VICTOR` in the finale (f_finale.c:114).
     pub fn music_playing(&self) -> Music {
         match self.state {
-            ChainState::Level => Music::level_in(self.episode, self.gamemap())
+            ChainState::Level => Music::level_in(self.music_episode(), self.gamemap())
                 .unwrap_or(Music::Level(self.gamemap() as u8)),
             ChainState::Intermission => Music::Inter,
             ChainState::Finale => Music::Victor,
+        }
+    }
+
+    /// The episode of the level music, `gameepisode` (s_sound.c:235-236): 1 under the planted
+    /// fault `EpisodeOneMusic`.
+    fn music_episode(&self) -> u8 {
+        if self.fault == Some(ChainFault::EpisodeOneMusic) {
+            1
+        } else {
+            self.episode
         }
     }
 
@@ -534,8 +544,8 @@ impl ChainSound {
                 music: None,
             });
         };
-        let level =
-            Music::level_in(self.episode, load.map).ok_or(ChainRefusal::Map { map: load.map })?;
+        let level = Music::level_in(self.music_episode(), load.map)
+            .ok_or(ChainRefusal::Map { map: load.map })?;
         if self.state == ChainState::Level && load.map != self.gamemap() {
             return Err(ChainRefusal::ReloadMap {
                 current: self.gamemap(),
