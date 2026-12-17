@@ -507,25 +507,46 @@ fn l_row(s: &Session, g: &Rows, tic: i64) -> Result<usize, String> {
     check(g.at("L", tic), "L", &got).map(|()| 1)
 }
 
-/// A frame of a frames golden: the F line (or the G row's columns) and the P and Q rows.
+/// A frame of a frames golden: the F row (or the G row's columns), the M, P, Q and U rows.
 #[derive(Clone, Debug, Default)]
 struct GoldenFrame {
     gamestate: i64,
-    f_line: String,
     sha256: String,
+    /// F's masked digest, then its columns `fuzzpos` to `vissprite_drop` and `whole`.
+    masked: String,
+    f: Vec<i64>,
+    whole: bool,
+    /// The columns of undefined reads the genuine runner flags (U rows, m5a_driver.c:896-927).
+    flagged: Vec<u16>,
     mapped: Vec<u16>,
     status: Vec<i64>,
     noface: String,
     q: [i64; 6],
 }
 
-/// The frames golden of an item at screen size `sb` (its own file, else its twin's), by tic.
+/// How a frame equal to its golden was compared.
+#[derive(PartialEq)]
+enum Compared {
+    Digest,
+    /// By the digest with the flagged columns zeroed (the frame holds undefined reads).
+    Masked,
+    /// Not by digest: the genuine frame is excluded whole or refused (its digest undefined),
+    /// or the port does not know its switch parity.
+    Undefined,
+}
+
+/// The frames golden of an item at screen size `sb` (its own file, else its twin's), by tic. The
+/// origin names (N rows) are not read.
 fn read_frames(name: &str, sb: u8) -> Option<BTreeMap<i64, GoldenFrame>> {
     let own = format!("m7a_session/{name}.sb{sb}.frames");
     let twin = format!("m7a_session/{}.sb{sb}.frames", index_row(name)["rows_as"]);
     let path = [own, twin].into_iter().find(|p| exists(p))?;
     let mut out: BTreeMap<i64, GoldenFrame> = BTreeMap::new();
-    for l in read(&path).lines().filter(|l| !l.starts_with('#')) {
+    let text = read(&path);
+    for l in text
+        .lines()
+        .filter(|l| !l.starts_with('#') && !l.starts_with("N,"))
+    {
         let c: Vec<&str> = l.split(',').collect();
         let n = |i: usize| {
             c[i].parse::<i64>()
@@ -536,11 +557,18 @@ fn read_frames(name: &str, sb: u8) -> Option<BTreeMap<i64, GoldenFrame>> {
             "F" => drop(out.insert(
                 at,
                 GoldenFrame {
-                    f_line: l.to_owned(),
                     sha256: c[2].into(),
+                    masked: c[3].into(),
+                    f: (4..14).map(n).collect(),
+                    whole: n(14) != 0,
                     ..GoldenFrame::default()
                 },
             )),
+            "U" => out
+                .get_mut(&at)
+                .unwrap()
+                .flagged
+                .push(c[2].parse().unwrap()),
             "M" => {
                 out.get_mut(&at).unwrap().mapped =
                     c[2].split(' ').map(|v| v.parse().unwrap()).collect()
@@ -562,6 +590,10 @@ fn read_frames(name: &str, sb: u8) -> Option<BTreeMap<i64, GoldenFrame>> {
             )),
             _ => panic!("{path}: unexpected row {l}"),
         }
+    }
+    for (tic, g) in &out {
+        let flagged = g.f.get(2).copied().unwrap_or(0);
+        assert_eq!(g.flagged.len() as i64, flagged, "{path}: U rows at {tic}");
     }
     Some(out)
 }
@@ -634,7 +666,11 @@ struct Drive {
     tics: usize,
     session_rows: usize,
     captures: usize,
+    /// Frames compared equal (`frames_masked` of them by the masked digest), and frames equal in
+    /// every field but not compared by digest.
     frames: usize,
+    frames_masked: usize,
+    frames_undefined: usize,
     sound_rows: usize,
     e2_rows: usize,
     paused_frames: usize,
@@ -717,14 +753,19 @@ fn tag(rows: Vec<String>, n: usize) -> Vec<String> {
         .collect()
 }
 
-/// The frame of tic `tic` against its golden: the number of frames compared equal (0 or 1).
+/// The frame of tic `tic` against its golden. A level frame's pixels are compared by its digest
+/// and the face-zeroed one; with flagged columns of undefined reads on either side by the digest
+/// with those columns zeroed, the columns themselves equal (as `m6a_session.rs` compares Episode
+/// 1's real maps); not at all when the genuine runner excludes the frame whole (F's `whole`,
+/// m5a_driver.c:277, 386, 419) or refuses it (`refused2d`, m5c_reference.normalise) or the port
+/// does not know the switch parity.
+/// Every other field is compared in every frame.
 fn frame_rows(
     s: &Session,
     r: &doom_game::session::finale_melt::FinaleMeltTicReport,
     gf: Option<&GoldenFrame>,
-    tic: i64,
     draws: &[i64; 4],
-) -> Result<usize, String> {
+) -> Result<Compared, String> {
     let gf = gf.ok_or("no genuine frame")?;
     let px = s.frame().pixels();
     let index = i64::from(s.display().random_index());
@@ -739,31 +780,51 @@ fn frame_rows(
             && (gf.gamestate, gf.sha256.as_str(), &gf.status)
                 == (state, sha256(px).as_str(), &status)
         {
-            Ok(1)
+            Ok(Compared::Digest)
         } else {
             Err(format!("game state {state} frame differs"))
         };
     };
-    let c = f.view.counters;
-    let line = format!(
-        "F,{tic},{},-,{},{},0,{},{},{},{},{},{},{},0",
-        sha256(px),
-        f.view.fuzzpos,
-        c.mapped,
-        c.visplanes,
-        c.drawsegs,
-        c.vissprites,
-        c.openings,
-        c.solidsegs_peak,
-        c.drawseg_drops,
-        u8::from(c.vissprite_drop)
-    );
+    let (c, flagged) = (f.view.counters, &f.view.flagged_columns);
+    let fields = [
+        i64::from(f.view.fuzzpos),
+        i64::from(c.mapped),
+        flagged.len() as i64,
+        i64::from(c.visplanes),
+        i64::from(c.drawsegs),
+        i64::from(c.vissprites),
+        i64::from(c.openings),
+        i64::from(c.solidsegs_peak),
+        i64::from(c.drawseg_drops),
+        i64::from(c.vissprite_drop),
+    ];
     let q = gf.q;
-    let mut nf = px.to_vec();
-    for y in q[3] as usize..(q[5] as usize).min(SCREENHEIGHT) {
-        nf[y * SCREENWIDTH + q[2] as usize..y * SCREENWIDTH + (q[4] as usize).min(SCREENWIDTH)]
-            .fill(0);
-    }
+    let zeroed = |x0: usize, x1: usize, y0: usize, y1: usize| {
+        let mut m = px.to_vec();
+        for y in y0..y1.min(SCREENHEIGHT) {
+            m[y * SCREENWIDTH + x0..y * SCREENWIDTH + x1.min(SCREENWIDTH)].fill(0);
+        }
+        sha256(&m)
+    };
+    let compared = if gf.whole || f.view.switch_parity_unknown || gf.sha256 == "refused2d" {
+        Compared::Undefined
+    } else if gf.flagged.is_empty() && flagged.is_empty() {
+        let noface = zeroed(q[2] as usize, q[4] as usize, q[3] as usize, q[5] as usize);
+        let equal = (gf.sha256 == sha256(px)) && gf.masked == "-" && gf.noface == noface;
+        if !equal {
+            return Err("level frame differs".into());
+        }
+        Compared::Digest
+    } else {
+        let mut m = px.to_vec();
+        for &x in flagged {
+            (0..SCREENHEIGHT).for_each(|y| m[y * SCREENWIDTH + usize::from(x)] = 0);
+        }
+        if gf.sha256 != "undefined" || gf.masked != sha256(&m) {
+            return Err("masked level frame differs".into());
+        }
+        Compared::Masked
+    };
     let status = [
         i64::from(f.palette),
         f.palette_set.map_or(-1, i64::from),
@@ -772,17 +833,17 @@ fn frame_rows(
         index,
     ];
     if gf.gamestate == 0
-        && line == gf.f_line
-        && sha256(&nf) == gf.noface
+        && fields[..] == gf.f[..]
+        && *flagged == gf.flagged
         && [q[0], q[1]] == [draws[0], draws[2]]
         && f.view.newly_mapped == gf.mapped
-        && !f.view.switch_parity_unknown
-        && f.view.flagged_columns.is_empty()
         && status[..] == gf.status[..]
     {
-        Ok(1)
+        Ok(compared)
     } else {
-        Err(format!("level frame differs: {line}"))
+        Err(format!(
+            "level frame differs: F {fields:?} flagged {flagged:?}"
+        ))
     }
 }
 
@@ -879,28 +940,33 @@ fn sound_rows(
     equal
 }
 
-/// The E2 stream's rows of the port at tic `tic`: an E row (the sky) when `e_row`, an MU row when
-/// the music playing is not `music`'s.
-fn e2_rows(s: &Session, tic: i64, e_row: bool, music: &mut String) -> Vec<String> {
+/// The E2 stream's rows of the port at tic `tic`, as the genuine runner writes them: an MU row when
+/// the music playing is not `music`'s (`S_ChangeMusic` registers a song only on a change,
+/// s_sound.c:665-680), then, after a tic (`last` given), an E row when the game state, episode,
+/// map, sky texture or sky flat differs from `last` (tools/reference/e2_session.c:45-60), so a
+/// reborn reload of the same map writes neither row.
+fn e2_rows(s: &Session, tic: i64, last: Option<&mut [i64; 5]>, music: &mut String) -> Vec<String> {
     let mut out = Vec::new();
     let playing = s.sound().music_playing().lump_name().to_uppercase();
     if playing != *music {
         out.push(format!("MU,{tic},{playing}"));
         *music = playing;
     }
-    if e_row {
-        let res = s.data().resources();
+    let res = s.data().resources();
+    let sky = res.skyflatnum.map_or(-1, |n| n as i64);
+    let now = [
+        state_of(s),
+        i64::from(s.data().episode()),
+        i64::from(s.map()),
+    ];
+    let now = [now[0], now[1], now[2], res.skytexture as i64, sky];
+    if let Some(last) = last.filter(|l| **l != now) {
+        *last = now;
         let name = res.textures[res.skytexture].name;
         let name = String::from_utf8_lossy(&name);
-        out.push(format!(
-            "E,{tic},{},{},{},{},{},{}",
-            state_of(s),
-            s.data().episode(),
-            s.map(),
-            res.skytexture,
-            name.trim_end_matches('\0'),
-            res.skyflatnum.map_or(-1, |n| n as i64)
-        ));
+        let name = name.trim_end_matches('\0');
+        let [g, e, m, t, f] = now;
+        out.push(format!("E,{tic},{g},{e},{m},{t},{name},{f}"));
     }
     out
 }
@@ -938,8 +1004,8 @@ fn drive(name: &str, o: &Opts) -> Drive {
     };
     compare(&mut d, -1, digest(&s.level().snapshot()));
     d.l_rows += d.judge("session", -1, l_row(&s, &g.session, -1));
-    let (mut music, mut e2) = (String::new(), Vec::new());
-    e2.extend(e2_rows(&s, -1, false, &mut music));
+    let (mut music, mut e2, mut last_e) = (String::new(), Vec::new(), [-1i64; 5]);
+    e2.extend(e2_rows(&s, -1, None, &mut music));
     let mut run = SoundRun::default();
     let mut listener = s.level().sound_listener().map(|l| l.actor);
     let mut unseen = Frame::new();
@@ -948,7 +1014,6 @@ fn drive(name: &str, o: &Opts) -> Drive {
             s = round_trip(&s, &data);
             d.restores += 1;
         }
-        let state = s.gamestate();
         let r = match s.tic_finale_and_melt(cmd) {
             Ok(r) => r,
             Err(e) => {
@@ -977,18 +1042,19 @@ fn drive(name: &str, o: &Opts) -> Drive {
             compare(&mut d, tic, digest(&s.level().snapshot()));
         }
         if let Some(frames) = &g.frames {
-            let n = frame_rows(&s, &r, frames.get(&tic), tic, &draws);
-            d.frames += d.judge("frames", tic, n);
+            match frame_rows(&s, &r, frames.get(&tic), &draws) {
+                Ok(Compared::Undefined) => d.frames_undefined += 1,
+                Ok(k) => {
+                    d.frames += 1;
+                    d.frames_masked += usize::from(k == Compared::Masked);
+                }
+                Err(e) => d.differ("frames", tic, e),
+            }
         }
         let genuine = g.sound.get(&tic).map_or(&[][..], Vec::as_slice);
         d.sound_rows += sound_rows(&s, &r, &mut run, listener, genuine, tic, &draws, &mut d);
         listener = s.level().sound_listener().map(|l| l.actor);
-        e2.extend(e2_rows(
-            &s,
-            tic,
-            t == 0 || load || s.gamestate() != state,
-            &mut music,
-        ));
+        e2.extend(e2_rows(&s, tic, Some(&mut last_e), &mut music));
         if let Some((pause, mp)) = &g.pause {
             let b = pause.at("B", tic);
             let px = sha256(s.frame().pixels());
@@ -1120,6 +1186,11 @@ fn seen_captures(name: &str) -> usize {
         .filter(|r| r["item"] == name && int(r, "level") > 0)
         .count();
     count - later
+}
+
+/// The genuine paused frames (B rows) of a run, 0 without its pause stream.
+fn paused(g: &Golden) -> usize {
+    g.pause.as_ref().map_or(0, |(p, _)| p.of("B").len())
 }
 
 /// Every item through the episode session, at screen size 10 (and CHAIN2S at 11), equals every
@@ -2348,8 +2419,10 @@ fn the_episode_session_refuses_a_launch_its_data_cannot_start() {
 /// directory `tools/local/m7a_play_check.py` wrote (its `m7a_session.txt` with an `I` and `L`
 /// rows per recording, the genuine streams and DSIM48 digests under `m7a_session/`, the WADs in
 /// `m7a_play_check.wads` and the demos under `demos/`). Each recording is driven as an item; one
-/// line per recording, `PLAYCHECK,item,tics,session rows,captures,frames,sound rows,E2 rows,
-/// first difference` (by tic, or `equal`), which the tool reads.
+/// line per recording, `PLAYCHECK,item,tics,session rows,captures,frames,frames masked,frames
+/// undefined,sound rows,E2 rows,paused frames,first difference` (by tic, or `equal`; the frames
+/// as `frame_rows` compares them, the paused frames where the directory holds the pause stream),
+/// which the tool reads.
 #[test]
 #[ignore = "local only: M7A_PLAY_CHECK (tools/local/m7a_play_check.py); nothing without it"]
 fn play_check_recordings_equal_the_genuine_engine() {
@@ -2371,8 +2444,9 @@ fn play_check_recordings_equal_the_genuine_engine() {
             ("tics", d.tics, tics),
             ("captures", d.captures, seen_captures(name)),
             ("sound rows", d.sound_rows, g.sound_rows),
-            ("frames", d.frames, frames),
+            ("frames", d.frames + d.frames_undefined, frames),
             ("E2 rows", d.e2_rows, g.e2.len()),
+            ("paused frames", d.paused_frames, paused(&g)),
         ] {
             if got != want {
                 diff.push((i64::MAX, format!("{what} {got} genuine {want}")));
@@ -2384,8 +2458,16 @@ fn play_check_recordings_equal_the_genuine_engine() {
         diff.sort();
         let first = diff.first().map_or("equal".into(), |d| d.1.clone());
         println!(
-            "PLAYCHECK,{name},{},{},{},{},{},{},{first}",
-            d.tics, d.session_rows, d.captures, d.frames, d.sound_rows, d.e2_rows
+            "PLAYCHECK,{name},{},{},{},{},{},{},{},{},{},{first}",
+            d.tics,
+            d.session_rows,
+            d.captures,
+            d.frames,
+            d.frames_masked,
+            d.frames_undefined,
+            d.sound_rows,
+            d.e2_rows,
+            d.paused_frames
         );
         failed += usize::from(!diff.is_empty());
     }
@@ -2395,7 +2477,8 @@ fn play_check_recordings_equal_the_genuine_engine() {
 /// The play check's recordings at screen size 11, those whose genuine frames at that size the
 /// directory holds (`ITEM.sb11.frames`, written by `tools/local/episode_session_real.py`): every
 /// stream compared as at size 10, the frames at size 11. One line per recording,
-/// `PLAYCHECK11,item,tics,frames,first difference` (by tic, or `equal`), which the tool reads.
+/// `PLAYCHECK11,item,tics,frames,frames masked,frames undefined,first difference` (by tic, or
+/// `equal`), which the tool reads.
 #[test]
 #[ignore = "local only: M7A_PLAY_CHECK (tools/local/episode_session_real.py); nothing without it"]
 fn play_check_recordings_at_screen_size_11_equal_the_genuine_engine() {
@@ -2423,14 +2506,15 @@ fn play_check_recordings_at_screen_size_11_equal_the_genuine_engine() {
             .collect();
         match &d.refusal {
             Some((t, w)) => diff.push((*t as i64, format!("refused at {t}: {w:?}"))),
-            None if d.frames != frames => {
+            None if d.frames + d.frames_undefined != frames => {
                 diff.push((i64::MAX, format!("frames {} genuine {frames}", d.frames)));
             }
             None => {}
         }
         diff.sort();
         let first = diff.first().map_or("equal".into(), |d| d.1.clone());
-        println!("PLAYCHECK11,{name},{},{},{first}", d.tics, d.frames);
+        let (m, u) = (d.frames_masked, d.frames_undefined);
+        println!("PLAYCHECK11,{name},{},{},{m},{u},{first}", d.tics, d.frames);
         failed += usize::from(!diff.is_empty());
     }
     assert_eq!(failed, 0, "recordings differing at screen size 11");
