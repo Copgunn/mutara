@@ -2767,6 +2767,27 @@ only `DSND` 4; the older `save_v*` functions refuse a pause session. New refusal
 `ChainStateError::Pause`, `SessionStateRefusal::PauseSavesVersion5`. The restore needs the live level, as every earlier one; a
 restored session continues as the unbroken one ([record §10](validation/WIRE29.md#10-restore-and-continue)).
 
+## Session formats of the episode session (`DSES` 5, `DDSP` 6)
+
+Written and read by the episode session only (`Configuration::EpisodeSession`, Episode 2). **Earlier versions keep their bytes and
+rules:** `DSES` 4's reader refuses version 5 (`Version(5)`), `DDSP` 5's refuses 6, and the new readers refuse the old versions; each
+configuration saves only its own version. `DSND` 4 is embedded unchanged: the sound state stores no music, which the session derives
+from the episode and `gamemap` (s_sound.c:235-236). Byte tables: `crates/doom-game/src/session/state_v5.rs` and
+`crates/doom-render/src/d_display/episode.rs`.
+
+| Format | Layout against its predecessor (offsets from the start, little endian) |
+| --- | --- |
+| `DSES` 5 | `DSES` 4's layout with: version u16 at 4 = 5; **one new byte** at 14, the episode (2), every later field 1 byte later; the level blob is a `DSIM` 48; the display kind byte is 6 (= `DDSP` 6) |
+| `DDSP` 6 | `DDSP` 5's bytes with the version u32 at 4 = 6 and **one byte inserted at offset 17**, after version 5's two fields: the episode (2). The HUD's stored message is read from a 39-entry table: version 5's 31 and the eight Episode 2 pickups (p_inter.c:447, 455, 463, 491, 498, 568, 574, 633) |
+
+**Rules added by the new versions.** `DSES` 5: `DSES` 4's rules; the episode equals the level capture's `level.episode` and the display's; in
+the intermission `wminfo.epsd` is the episode less one and `next` and `partime` are the episode's (g_game.c:1065, 1084-1119), and the
+animations are those of `epsd1animinfo` after the intermission's tics (wi_stuff.c:240-251, 506-575), the tenth slot as a fresh process
+has it; a state in the finale is refused (`DsesError::NotYetFinale`) until the Episode 2 finale is built. A restore needs session data
+of the same episode (`SessionData::load_episode`); the older restores refuse Episode 2 data. `DDSP` 6: `DDSP` 5's rules, the episode 2;
+an episode display restores its intermission graphics from `wbs->epsd` = episode - 1 (wi_stuff.c:1548-1620). New refusal values:
+`SessionStateRefusal::EpisodeSavesVersion6` and `NotEpisodeDisplay`.
+
 ## Sound session state (`DSND` version 1, M5c)
 
 Not a DSIM version and not a change to `DRST` or `DDSP`. `DSND` is the saved state of one sound session

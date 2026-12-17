@@ -1463,6 +1463,20 @@ Taken at the plan, before any code, as the only readings the frozen formats and 
 
 **Z3. Old entry points stay.** Existing tests assert that the Episode 1 intermission loader and drawer, the finale start, `Level::load`, the version 4 demo reader and the recording-name parsers refuse Episode 2; each keeps its behaviour and the episode session gets new functions beside it.
 
+Taken at step 3 (the session's episode):
+
+**Z4. No new `DSND` version.** *C:* the level music is `mus_e1m1 + (gameepisode-1)*9 + gamemap-1` (s_sound.c:235-236). *Port:* the sound state stores no music; the episode is a constructor input of the chain (`Music::EpisodeLevel`, `ChainSound::new_pause_episode`), checked once, in `DSES` 5. Recommend (the cautious option of the plan's two).
+
+**Z5. Ten animation slots under `epsd` 1.** *C:* `NUMANIMS[1]` is 9 (wi_stuff.c:240-251, 263-268). *Port:* `DSES` 5 keeps version 4's ten slots and requires the tenth to stay as a fresh process has it. Recommend (one layout, one rule).
+
+**Z10. The episode session plays Episode 2 only.** *C:* any episode the mode has (g_game.c:1389-1403). *Port:* `Session::new_episode` and `SessionData::load_episode` refuse another episode (`StartError::Domain`, `DataError::Episode`); the older configurations refuse Episode 2 data, at the start and at a restore. Recommend.
+
+**Z11. The episode lives in the session data.** *C:* `gameepisode` is set once by `G_InitNew` (g_game.c:1448). *Port:* `SessionData::episode`, read by the session, the display and the chain at construction; not a `Configuration` field. Recommend.
+
+**Z13. Step 3 takes the intermission's logic, the music names and the sky selection.** *C:* the chain's fault places are intermission tics (wi_stuff.c:506-575), the load looks the music up first (p_setup.c:607; s_sound.c:235-236), and `G_InitNew` picks the sky (g_game.c:458-464, 1464-1478). *Port:* `epsd1animinfo`'s counters, `WI_loadData`'s Episode 2 names and `lnodes[1]` (with the MONDO hack), `D_E2M<n>` and `Resources::select_episode2_sky` are in step 3, since a stub would be a silent difference; steps 4, 5 and 7 keep their comparisons (frames, the sky's pictures, the music stream). Recommend.
+
+**Z14. The Episode 2 finale is a typed refusal until step 6.** *C:* `F_StartFinale` (f_finale.c:96-191). *Port:* the victory tic after E2M8 is refused before anything changes (`FinaleRefusal::Episode(2)`), and `DSES` 5 refuses a finale state (`DsesError::NotYetFinale`). Temporary; step 6 removes both.
+
 ## 10. Step plan and size
 
 Phase 2, each step pushed when done and compared with the genuine engine before the next; the pull requests are K2's.
