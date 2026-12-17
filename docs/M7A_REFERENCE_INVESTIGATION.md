@@ -1475,7 +1475,17 @@ Taken at step 3 (the session's episode):
 
 **Z13. Step 3 takes the intermission's logic, the music names and the sky selection.** *C:* the chain's fault places are intermission tics (wi_stuff.c:506-575), the load looks the music up first (p_setup.c:607; s_sound.c:235-236), and `G_InitNew` picks the sky (g_game.c:458-464, 1464-1478). *Port:* `epsd1animinfo`'s counters, `WI_loadData`'s Episode 2 names and `lnodes[1]` (with the MONDO hack), `D_E2M<n>` and `Resources::select_episode2_sky` are in step 3, since a stub would be a silent difference; steps 4, 5 and 7 keep their comparisons (frames, the sky's pictures, the music stream). Recommend.
 
-**Z14. The Episode 2 finale is a typed refusal until step 6.** *C:* `F_StartFinale` (f_finale.c:96-191). *Port:* the victory tic after E2M8 is refused before anything changes (`FinaleRefusal::Episode(2)`), and `DSES` 5 refuses a finale state (`DsesError::NotYetFinale`). Temporary; step 6 removes both.
+**Z14. The Episode 2 finale is a typed refusal until step 6.** *C:* `F_StartFinale` (f_finale.c:96-191). *Port:* the victory tic after E2M8 is refused before anything changes (`FinaleRefusal::Episode(2)`), and `DSES` 5 refuses a finale state (`DsesError::NotYetFinale`). Temporary; step 6 removes both. *Removed at step 6:* the finale is `finale::start_episode` and `F_Ticker`'s threshold follows the text shown (`finale::tick_text`); `DSES` 5 holds the finale with Episode 2's threshold, 1648.
+
+Taken at steps 4 to 7 (the intermission's evidence, the sky, the finale, the music):
+
+**Z12. No Episode 2 mixer goldens.** *C:* the mixer reads no episode (`I_UpdateSound`, i_sound.c:539, mixes the started channels whatever the map). *Port:* the Episode 2 items' sound rows are compared row for row; mixer goldens would need a new run of the genuine mixer driver over the new streams, a new tool, for code wire 29's mixer goldens already pin. Recommend leaving them out.
+
+**Z15. A retail IWAD without `SKY3` is refused when the session data loads.** *C:* `G_DoLoadLevel`'s `R_TextureNumForName("SKY3")` stops the genuine engine at the first load, before its first frame (g_game.c:458-464; r_data.c:718-729). *Port:* `SessionData::load_episode` refuses with `DataError::Resources(TextureNotFound("SKY3"))`, at launch: no sky is shown and no tic runs; every later load reads the same data, so no later stop is reachable. Recommend (the same stop, made before anything is drawn).
+
+**Z16. The planted faults `animdraw` and `hack7` are made around `WI_Ticker`.** *C:* the altered engines change `WI_initAnimatedBack` and `WI_updateAnimatedBack` (wi_stuff.c:524-527, 566-568). *Port:* evidence-only faults (`PlantedFault::LevelAnimationDraws`, `AnimationSevenNotHeld`, never set by the app) apply the change after the session's `Intermission::start` and `ticker` calls, as the older `SkippedAnimationDraw` and `TallyOffByOne` do, so the saved `Intermission` keeps its fields; each reproduces the altered engine up to its first difference, which is what the comparison pins. Recommend.
+
+**Z17. The `pars` variant is not planted.** *C:* `pars[2]` (g_game.c:982). *Port:* the table is a constant (`PARS_E2`) compared at every I row of `CHAIN2` and `SECRET2`; `parsrow` already plants a wrong row. A swap of two entries would add a production hook for a difference those rows pin. Recommend leaving it.
 
 ## 10. Step plan and size
 

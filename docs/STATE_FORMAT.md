@@ -2783,7 +2783,8 @@ from the episode and `gamemap` (s_sound.c:235-236). Byte tables: `crates/doom-ga
 **Rules added by the new versions.** `DSES` 5: `DSES` 4's rules; the episode equals the level capture's `level.episode` and the display's; in
 the intermission `wminfo.epsd` is the episode less one and `next` and `partime` are the episode's (g_game.c:1065, 1084-1119), and the
 animations are those of `epsd1animinfo` after the intermission's tics (wi_stuff.c:240-251, 506-575), the tenth slot as a fresh process
-has it; a state in the finale is refused (`DsesError::NotYetFinale`) until the Episode 2 finale is built. A restore needs session data
+has it; in the finale `finalecount` and the tic of stage 1 follow Episode 2's text, 466 * 3 + 250 = 1648 (f_finale.c:122-124, 241;
+Episode 1's 1570 in the older versions). A restore needs session data
 of the same episode (`SessionData::load_episode`); the older restores refuse Episode 2 data. `DDSP` 6: `DDSP` 5's rules, the episode 2;
 an episode display restores its intermission graphics from `wbs->epsd` = episode - 1 (wi_stuff.c:1548-1620). New refusal values:
 `SessionStateRefusal::EpisodeSavesVersion6` and `NotEpisodeDisplay`.

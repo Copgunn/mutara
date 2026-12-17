@@ -3801,7 +3801,7 @@ python3 tools/local/episode_limits.py --iwad-dir IWADDIR --work DIR --jobs 2    
 ### The Episode 2 session against the genuine engine
 
 The genuine side of the Episode 2 session (the session pull request's step 2; its step plan is in
-[the M7a note](M7A_REFERENCE_INVESTIGATION.md#10-step-plan-and-size)). No Rust reads these goldens yet.
+[the M7a note](M7A_REFERENCE_INVESTIGATION.md#10-step-plan-and-size)), and the episode session compared with it.
 
 ```sh
 # the session items' demos and IWADs, generated in memory and compared with tests/reference/m7a_session_inputs.txt
@@ -3812,6 +3812,12 @@ python3 tools/reference/m7a_session_goldens.py --work DIR --check --selftest
 ```
 
 - CI: both lines are a step of the "M6a genuine session" job, after the e2 step.
+- The Rust side, `crates/doom-game/tests/m7a_session.rs`, reads generated inputs (never committed) and compares every item's
+  session, DSIM48, frame, sound, E2 and pause rows at every tic, restores at every tic, the planted faults at the variants' places
+  and the typed refusals of missing lumps: `python3 tools/reference/e2_wad.py --out DIR`,
+  `python3 tools/reference/m7a_session_wad.py --out DIR`, then
+  `M7A_SESSION_INPUTS=DIR cargo test -p doom-game --release --test m7a_session -- --ignored` (CI: release on stable, debug on
+  1.85.0).
 - The goldens are `tests/reference/m7a_session.txt` and the row files under `tests/reference/m7a_session/`. The seven e2 items must
   reproduce their `e2_genuine.txt` rows and their variants' places, or the tool fails.
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite the goldens after a
