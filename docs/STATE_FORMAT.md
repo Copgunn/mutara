@@ -2782,12 +2782,15 @@ from the episode and `gamemap` (s_sound.c:235-236). Byte tables: `crates/doom-ga
 
 **Rules added by the new versions.** `DSES` 5: `DSES` 4's rules; the episode equals the level capture's `level.episode` and the display's; in
 the intermission `wminfo.epsd` is the episode less one and `next` and `partime` are the episode's (g_game.c:1065, 1084-1119), and the
-animations are those of `epsd1animinfo` after the intermission's tics (wi_stuff.c:240-251, 506-575), the tenth slot as a fresh process
-has it; in the finale `finalecount` and the tic of stage 1 follow Episode 2's text, 466 * 3 + 250 = 1648 (f_finale.c:122-124, 241;
+nine animations are exactly those of `epsd1animinfo` after the last `WI_initAnimatedBack` (wi_stuff.c:240-251, 506-575), whose `bcnt`
+is 0 in the tally, at least 2 in "you are here" and, in the last ten tics, at least 2 and 1 to 140 tics before their first
+(wi_stuff.c:730-769, 1335-1345, 1413-1422); the tenth animation slot is as a fresh process has it in every state, a level's and the
+finale's too (`NUMANIMS[1]` is 9, wi_stuff.c:263-268); in the finale `finalecount` and the tic of stage 1 follow Episode 2's text, 466 * 3 + 250 = 1648 (f_finale.c:122-124, 241;
 Episode 1's 1570 in the older versions). A restore needs session data
 of the same episode (`SessionData::load_episode`); the older restores refuse Episode 2 data. `DDSP` 6: `DDSP` 5's rules, the episode 2;
 an episode display restores its intermission graphics from `wbs->epsd` = episode - 1 (wi_stuff.c:1548-1620). New refusal values:
-`SessionStateRefusal::EpisodeSavesVersion6` and `NotEpisodeDisplay`.
+`SessionStateRefusal::EpisodeSavesVersion6` (also for an episode display's `DDSP` 3 and 4 saves) and `NotEpisodeDisplay`;
+`ChainStateError::Episode` for a sound restore of an episode other than 1 or 2.
 
 ## Sound session state (`DSND` version 1, M5c)
 

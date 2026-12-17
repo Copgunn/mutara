@@ -3813,11 +3813,19 @@ python3 tools/reference/m7a_session_goldens.py --work DIR --check --selftest
 
 - CI: both lines are a step of the "M6a genuine session" job, after the e2 step.
 - The Rust side, `crates/doom-game/tests/m7a_session.rs`, reads generated inputs (never committed) and compares every item's
-  session, DSIM48, frame, sound, E2 and pause rows at every tic, restores at every tic, the planted faults at the variants' places
-  and the typed refusals of missing lumps: `python3 tools/reference/e2_wad.py --out DIR`,
-  `python3 tools/reference/m7a_session_wad.py --out DIR`, then
-  `M7A_SESSION_INPUTS=DIR cargo test -p doom-game --release --test m7a_session -- --ignored` (CI: release on stable, debug on
-  1.85.0).
+  session (with the L rows), DSIM48, frame, sound (with the Z totals the session counts), E2 and pause rows at every tic, restores
+  at every tic, the planted faults at the variants' places and the typed refusals of missing lumps. One test of the file needs no
+  inputs and runs with `cargo test`: `DSES` 5's animation rule against every genuine J row and its bounds. CI runs, in the
+  "Stable" jobs (release) and the "Minimum Rust / 1.85.0" job (debug, without the `--check` line):
+
+```sh
+python3 tools/reference/m7a_session_wad.py --check
+python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+python3 tools/reference/m7a_session_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +stable test -p doom-game --release --locked --test m7a_session -- --ignored
+M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +1.85.0 test -p doom-game --locked --test m7a_session -- --ignored
+```
+
 - The goldens are `tests/reference/m7a_session.txt` and the row files under `tests/reference/m7a_session/`. The seven e2 items must
   reproduce their `e2_genuine.txt` rows and their variants' places, or the tool fails.
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite the goldens after a
