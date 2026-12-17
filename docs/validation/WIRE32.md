@@ -1,6 +1,6 @@
 # Wire 32 evidence record (the Episode 2 monsters)
 
-Observed results of wire 32 (`PlayerMonstersEpisode2V3`, captures `DSIM` 48, context `PLAYER-MONSTERS-EPISODE2-3-v1`), drafted 2026-12-15
+Observed results of wire 32 (`PlayerMonstersEpisode2V3`, captures `DSIM` 48, context `PLAYER-MONSTERS-EPISODE2-3-v1`), drafted 2026-12-15 and completed 2026-12-16
 (America/Los_Angeles) on branch `feat/m7a-wire32` and its working branch `wip/m7a-wire32`, [draft PR #103](https://github.com/Copgunn/mutara/pull/103).
 The rule and what is admitted are in [COMPATIBILITY](../COMPATIBILITY.md#wire-32-the-episode-2-monsters), the format in
 [STATE_FORMAT](../STATE_FORMAT.md#dsim-v48--wire-32-the-episode-2-monsters), the C facts, the owner's rulings, the decisions Y1 to Y37 and the `gamemode` census
@@ -10,10 +10,10 @@ belong to GitHub. Only counts, pass/fail facts and digest prefixes appear here; 
 and art, generated at check time and pinned by digest (`tests/reference/wire32_inputs.txt`); the real-map recordings of §6 are played from local IWAD copies and only
 counts are kept.
 
-**Status of this record: a draft.** The text and the figures that come from committed files (§3, §5) were written on 2026-12-15 from the repository at its head; the fuzz figures (§8) and the mutation figures of passes 1 and 3 and of the new tests (§9) were
-written on 2026-12-16 from commit `57f1f46c`. **Every figure of the final code that needs a fresh work folder is a marked placeholder** (`**[PENDING ...]**` or `**[PLACEHOLDER ...]**`): the cold real-map counts and the load table (§6), the
-limits (§7), the full-library mutation pass and CI's judging set (§9), the instruction counts (§10) and the fresh-folder run (§13). They are filled from the figures the
-evidence agent produces at the final head; none is copied here from a run with kept digests as if it were this record's. Lines labelled "earlier observation" quote
+**Status of this record: complete for the final code, `6571bdce`, awaiting the owner's review on the draft pull request.** The text and the figures that come from committed files (§3, §5) were written on 2026-12-15 from the repository at its head; the fuzz figures (§8) and the mutation figures (§9) are of
+commit `57f1f46c` (2026-12-16), whose only successor in code, `6571bdce`, changes test modules and an example's documentation alone. The figures that need a fresh work folder (the load table and the real-map counts of §6,
+the limits of §7 and the generator and comparison checks of §13) are of a cold run at `6571bdce` on 2026-12-16 with no kept digests; the instruction counts (§10) and the gates (§12) are of `6571bdce` too.
+CI's judging set for mutation (§9) and the exact-head CI (§12) belong to GitHub and are not recorded here. Lines labelled "earlier observation" quote
 a recorded run of an earlier head and say so. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **Decisions Y1 to Y37 are in §2: Y22 and Y26 were taken by the
 owner (2026-12-16); every other one awaits the owner's sign-off, and nothing here records one as signed.**
 
@@ -186,29 +186,89 @@ The harness is `tools/local/episode_real.py` with `crates/doom-sim/examples/epis
 capture. A Rust refusal on a real map is a typed stop, counted by its error, map, skill and mode; playing past one is not built (D50, Y32). The synthetic form, CHAIN2 and SECRET2 through the same tool with no IWAD,
 runs in CI (Y31).
 
-**[PENDING c-evidence: the load table, from the cold run at the final head: the 90 (map, skill, mode) triples (45 per mode), how many load and the first refusal of each that does not (a `Dimensions` refusal of the
-Cyberdemon's height of 110, Y19, and any other), with the control that the same load on Episode 1 is unchanged.]**
+**The cold run.** The figures below are of the final code, `6571bdce`, run on 2026-12-16 (America/Los_Angeles) by the evidence agent from a detached worktree at that commit, in a work folder made new for the run: no
+genuine digest was kept from any earlier run, and every genuine run of this pass was run (the harness reports the genuine side of each run as "run and kept", never "kept"). The stages ran one after another in one script,
+nothing else heavy on the machine; the harness used its committed job cap of 5.
 
-**[PENDING c-evidence: the comparison counts from the cold run (no kept digests, a fresh work folder): runs and captures compared, all equal; per kind and mode; the levels the genuine engine and the port reach
-(new, reborn, exits, victories, respawns); the typed stops by kind (`FreedReadOf(...)`), map, skill and mode, and the count of runs complete; the failures (expected 0); the self-test results (a changed Rust command and an extra
-genuine `P_Random` draw are caught).]**
+**The load table** (`--load-table`, the load probe on each mode's IWAD copy at every map and skill of Episode 2):
 
-**[PENDING c-evidence: the Episode 1 control (the 61 recordings of `m4b_real_results.json`, own, retail) under policy 32.]**
+| Mode | (map, skill) pairs | Load | Refused |
+| --- | ---: | ---: | ---: |
+| registered | 45 | 45 | 0 |
+| retail | 45 | 45 | 0 |
 
-**[PENDING c-evidence: the job-cap trial (A-B-A order, alone on the machine; wall time, peak summed Pss, largest VmHWM, lowest MemAvailable, swap), from the cold folder if the trial is repeated.]**
+All 90 load; no `Dimensions` refusal (Y19) or any other refusal occurs on the nine maps, and the two copies give the same lines. The control on Episode 1, run as an extra step while the limits stage ran (the probe binary
+called directly with `--episode 1` on each copy, outside the harness's commands): 45 of 45 pairs load in each mode, 90 of 90, and the two copies give the same lines.
 
-*Earlier observation, not this record's figures (kept-digest runs of the pre-fix tool version at `ae85a4b5`, logged in the session's scratch notes on 2026-12-15, quoted so the placeholders above have an
-expectation to be checked against):* 509 runs (448 on Episode 2 in 16 batches of 28, 61 on Episode 1), all complete, 0 typed stops, 0 failures; the genuine level lists equal the port's in 509 of 509; on Episode 2,
+**The comparison** (`--episode 2 --mode both --kind own,skill0,skill1,skill2,skill4,respawn,fast,both --jobs 5 --selftest`): exit 0, wall time 13,185 s (measured by the stage script).
+
+| Kind | Skill | Registered: runs, captures equal | Retail: runs, captures equal |
+| --- | ---: | ---: | ---: |
+| `own` | 3 | 28, 59,047 | 28, 59,047 |
+| `skill0` | 0 | 28, 59,047 | 28, 59,047 |
+| `skill1` | 1 | 28, 59,047 | 28, 59,047 |
+| `skill2` | 2 | 28, 59,047 | 28, 59,047 |
+| `skill4` | 4 | 28, 59,047 | 28, 59,047 |
+| `respawn` | 3 | 28, 59,047 | 28, 59,047 |
+| `fast` | 3 | 28, 59,047 | 28, 59,047 |
+| `both` | 3 | 28, 59,047 | 28, 59,047 |
+
+448 runs (16 batches of the 28 recordings: the 27 Tier 1 recordings and the IWAD's second demo) and 944,752 captures compared, **every one equal**; 448 runs complete (each ends at its recording's end), **0 typed stops**
+and **0 failures**. The genuine engine's level list equals the port's in 448 of 448 runs: 448 new levels and 490 reborn reloads, **0 exits** and **0 victories**; 10 genuine respawns (`skill4` 2 and 2, `respawn` 1 and 1,
+`both` 2 and 2, registered and retail).
+
+| Freed read (kind) | Map | Skill | Mode | Runs |
+| --- | --- | ---: | --- | ---: |
+| none | | | | 0 |
+
+**Freed-read stops: 0**, of any kind, map, skill or mode; **other typed stops: 0** (decision D50 stays open: there is nothing to play past on these recordings). The harness's self-test passed both checks: a changed Rust command at
+session tic 100 first differs at (level 0, leveltime 101), and an extra genuine `P_Random` draw at session tic 200 first differs at (level 0, leveltime 201), each on `own` E2M1_E21IDLE.
+
+**The Episode 1 control** (Y28; `--episode 1 --mode retail --kind own --jobs 5`, the 61 recordings of `m4b_real_results.json` played under policy 32): exit 0, wall time 2,843 s; 61 runs, 196,833 captures compared, all
+equal; 61 complete, 0 typed stops, 0 failures; the level lists equal in 61 of 61 (61 new, 42 reborn, 0 victories, 0 respawns).
+
+The harness's `--summary` over the folder: 509 runs, 0 freed-read stops, 0 other typed stops, 0 failures.
+
+**The synthetic self-tests** (`--synthetic --selftest --no-cache --jobs 2`, the CI form; no IWAD): exit 0. CHAIN2, 97 of 97 captures equal, 2 genuine levels; SECRET2, 310 of 310 captures equal, 4 genuine levels; both complete.
+The five planted checks each behave as required: a changed Rust command at session tic 20 first differs at (0, 21); an extra genuine `P_Random` draw at session tic 30 first differs at (0, 31); a Rust refusal of the first
+carried load **fails** the item (72 of 97 captures equal, then `Load(SelfTest)` at session tic 129), not a typed stop; and CHAIN2's and SECRET2's dump sets from the merged WAD equal `e2_genuine.txt`'s. The harness can fail.
+
+**The job-cap trial** (A-B-A) **was not repeated** for this record.
+
+*Earlier observation, not this record's figures (kept-digest runs of the pre-fix tool version at `ae85a4b5`, logged in the session's scratch notes on 2026-12-15; the cold run above agrees with it in every count it
+gives):* 509 runs (448 on Episode 2 in 16 batches of 28, 61 on Episode 1), all complete, 0 typed stops, 0 failures; the genuine level lists equal the port's in 509 of 509; on Episode 2,
 448 new levels, 490 reborn, 0 exits and 0 victories, and 10 respawns. The 27 recordings regenerated from their scripts matched their digests. The warm job-cap trial ran the same 448 runs three times, jobs 5 then
 8 then 5, with identical per-run results and 0 failures (wall 2,733 s, 2,198 s and 2,712 s; this measures the port's side and the digest comparison, not the genuine engine, as every genuine run was kept).
-**This record does not claim that any recording reached an exit on a real map; §14 says what covers the paths a Tier 2 walk would reach.**
+**No recording reached an exit on a real map (0 exits in the cold run above); §14 says what covers the paths a Tier 2 walk would reach.**
 
 ## 7. Limits
 
 The static limits of the [note's §7](../M7A_REFERENCE_INVESTIGATION.md#7-static-limits) counted again on the recordings by `tools/local/episode_limits.py` (Y29), a counters variant of the strict Episode 2 runner, in both modes at
 screen size 10.
 
-**[PENDING c-evidence: the limits table from the cold run: per limit and mode, the highest value reached, the map, and the C's limit.]**
+From the cold run of §6 (`episode_limits.py --jobs 5`, a work folder made new for it, at `6571bdce`, 2026-12-16): exit 0, wall time 772 s; 432 runs (the 27 Tier 1 recordings in the eight kinds, both modes; the IWAD's
+second demo is not among the limit runs), 0 not clean. The two modes give the same figures in every row, so one column serves both:
+
+| Limit | Highest, registered and retail | Map | Limit in the C |
+| --- | ---: | --- | ---: |
+| intercepts | 30 | E2M6 | 128 |
+| spechit | 2 | E2M5 | 8 |
+| plats, ceilings, buttons, `P_FindNextHighestFloor`'s list | no value: the counter never fired on any recording | - | 30, 30, 16, 20 |
+| thinkers | 336 | E2M5 | - |
+| mobjs | 318 | E2M5 | - |
+| zone, `PU_LEVEL` and `PU_LEVSPEC` bytes | 563,268 | E2M7 | 6,291,456 |
+| zone, non-purgeable bytes | 1,837,888 | E2M7 | 6,291,456 |
+| zone at load, level bytes | 563,056 | E2M7 | 6,291,456 |
+| zone at load, non-purgeable bytes | 1,837,676 | E2M7 | 6,291,456 |
+| savegame on the 32-bit layout, bytes | 80,982 | E2M2 | 180,224 |
+| visplanes | 30 | E2M4 | 128 |
+| drawsegs | 44 | E2M5 | 256 |
+| vissprites | 39 | E2M3 | 128 |
+| openings | 1,330 | E2M3 | 20,480 |
+| solid segments (peak) | 11 | E2M5 | 32 |
+
+Events, in each mode: 0 intercept overflows, 0 spechit overflows, 0 ceilings dropped for want of a slot, 0 stops of `P_FindNextHighestFloor`'s list, 0 frames that drop a drawseg, 0 frames that drop a vissprite. No limit
+is reached on these recordings; this is a count over generated recordings, not a bound for a player's own play of the maps.
 
 ## 8. Fuzzing and sanitizers
 
@@ -272,7 +332,7 @@ the patch reversed); **a kill counts only when a test fails by assertion** (a pa
 | simulation (pass 3's 123) | 123 | 59 | 25 | 22 | 17 | 0 |
 
 Accounting after passes 1 and 3 and the new tests: 981 mutants = 349 + 317 + 152 caught (818) + 92 unviable + 71 not killed (32 equivalent, 22 hooks, 17 unreachable, 0 surviving). Checked against the tables: 349 + 317 = 666 caught
-before the new tests; 223 - 152 = 71; 7 + 25 = 32 and 32 + 22 + 17 = 71; 818 + 92 + 71 = 981; every figure reconciles. The 152 are the 93 reader mutants, the 51 simulation mutants killed before `57f1f46c` and its 8. This is not the final accounting (see the placeholder above).
+before the new tests; 223 - 152 = 71; 7 + 25 = 32 and 32 + 22 + 17 = 71; 818 + 92 + 71 = 981; every figure reconciles. The 152 are the 93 reader mutants, the 51 simulation mutants killed before `57f1f46c` and its 8. The full-library pass above caught none of the 71, so this is the final accounting of the local passes; CI's judging set is on GitHub.
 
 ### 9.2 The reader survivors (100)
 
@@ -332,38 +392,72 @@ non-test files of `crates/doom-sim/src` (`actions.rs`, `barrels.rs`, `boss.rs`, 
 golden, fixture or reader of wire 31 or earlier is modified**: the wire 32 tests, goldens and encoder are new files. Wires 1 to 31 and `DSIM` 42 to 47 bytes, encoders and fixtures are unchanged; the edits to the 30 files are gated on the
 new policy where behaviour differs (for example `P_ChangeSector`'s snapshot walk and the unit `SimError::FreedRead` stay for policies up to 31, Y15 and Y9), and the existing tests and goldens, which are not modified, are what pins the older policies.
 
-**[PENDING c-evidence: the instruction counts of the nine gate rows at the final head (the gate of [Advance benchmarks](../TESTING.md#advance-benchmarks-m4p), one codegen unit, Rust 1.85.0, a target directory of its
-own, run alone; threshold 3.0 percent), and the result of the older wires' frozen-reader checks.]** *Earlier observation:* the orchestrator's gate entry for head `321fb585` logs the instruction-count gate as run alone with
-return code 0 and a largest change of +2.21; this is quoted as logged and is not this record's figure.
+**The instruction-count gate at `6571bdce`** (the gate of [Advance benchmarks](../TESTING.md#advance-benchmarks-m4p): `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`, Rust 1.85.0, a target directory of its own on
+ext4 under `~/scratch`, run alone on the machine by the orchestrator on 2026-12-16; threshold 3.0 percent against the gate's recorded baseline, which is not re-recorded per wire): return code 0, "threshold 3.0%: ok". The counts are of
+the gate's build, **not the shipped binary, and not a speed figure.** The allocation counts are unchanged from the baseline in every row.
+
+| Workload | Advance Ir excl. libc, baseline | At `6571bdce` | Change | malloc | realloc | memcpy |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| SYNCHAOS_wire22 | 1,249,169,202 | 1,261,815,702 | +1.01% | 41,851 | 9,351 | 1,728,233 |
+| SCALE2_episode1v2 | 284,238,781 | 288,012,774 | +1.33% | 27,318 | 9,517 | 376,134 |
+| MTELE1_wire24 | 4,285,645 | 4,370,334 | +1.98% | 3,403 | 503 | 8,325 |
+| TFRAG1_wire24 | 7,615,523 | 7,783,866 | +2.21% (largest) | 4,714 | 713 | 13,822 |
+| BVB1_wire24 | 15,416,302 | 15,732,366 | +2.05% | 7,511 | 590 | 33,079 |
+| M4a_dense64_lift | 1,423,993,848 | 1,432,857,701 | +0.62% | 351,226 | 323,313 | 1,322,866 |
+| M4a_dense64_fight | 938,996,184 | 949,160,324 | +1.08% | 415,934 | 154,671 | 1,389,175 |
+| M4a_gallery_patrol | 147,906,721 | 149,316,619 | +0.95% | 231,303 | 81,328 | 254,100 |
+| M4a_corpse_continuation | 3,460,725 | 3,483,727 | +0.66% | 3,736 | 242 | 8,343 |
+
+**The older wires' readers and goldens** are pinned by the existing tests, which the range does not modify. At `6571bdce` the workspace tests passed on Rust stable and on 1.85.0 (2,516 passed, 0 failed,
+67 ignored on each) and the wire 30 and wire 31 genuine-engine CI steps exited 0, run locally in their CI form (§12).
 
 ## 11. The independent reads
 
 Fresh reviewers that wrote none of the code read each step's diff against the C and the goldens (reads 1 to 12 over steps 1 to 8); their findings were fixed in commits named in the git history, and the second
-rulings of 2026-12-03 answered the first reads' (the owner's rulings 1 to 8, in the note's [Rulings](../M7A_REFERENCE_INVESTIGATION.md#rulings)). **[PENDING orchestrator: the read of the step 9 diff and the count of its findings;
-the findings of reads 1 to 12 and how each was answered are in the session's scratch notes and are summarized here only when the orchestrator supplies them.]**
+rulings of 2026-12-03 answered the first reads' (the owner's rulings 1 to 8, in the note's [Rulings](../M7A_REFERENCE_INVESTIGATION.md#rulings)). The findings of reads 1 to 12 and how each was answered are in the
+session's scratch notes and the git history; they are not repeated here.
+
+**Read 13, the step 9 diff** (`321fb585..57f1f46c`; a fresh reviewer, read-only, 2026-12-16): **no must-fix**, and no behaviour change outside `cfg(test)`. Five should-fix: the health range test could not fail on
+the range rule, and two of its C citations were wrong; COMPATIBILITY's refusal list lacked `StoreError::VisitLimit` (now decision Y37); §8 of this record was stale; the status wording of Q-p_mobj-273; and §5's
+sentence on the game mode. Notes: tests that asserted less than their names said, three citations off by one line, citation ranges, and lists that missed the two new test modules. All were answered, the tests in
+`6571bdce` and the documents in `d6db659a`. **The fixes were not read again by a fresh reviewer.**
 
 ## 12. Commits that fail a gate alone, and CI
 
-**[PENDING orchestrator: the per-commit gate result for the wire 32 range, and the exact-head CI on Linux, Windows, native macOS (`macos-26-intel`) and Minimum Rust 1.85.0, linked to the Actions runs, which belong to GitHub.]**
+**Per commit, step 9** (the 14 commits `321fb585..6571bdce`, the orchestrator's gate run of 2026-12-16): `cargo fmt --all -- --check`, the fuzz workspace's format check and
+`cargo clippy --workspace --all-targets --locked -- -D warnings` each exited 0 on every commit alone. **At `6571bdce`:** the workspace tests on Rust stable, 2,516 passed, 0 failed, 67 ignored, and the same on 1.85.0;
+the release tests of `doom-sim` and `doom-types`, 1,666 passed, 0 failed, 51 ignored; `RUSTDOCFLAGS="-D warnings" cargo doc`, exit 0. The genuine-engine CI steps of Episode 2 phase 1 and wires 30 to 32 were run
+locally in their CI form and exited 0, with one difference: `episode_real.py --synthetic` needed `--example` pointing at a scratch target directory, because the build was not in the repository's own
+`target/`; that step was therefore not run verbatim to success.
+
+**Exact-head CI** on Linux, Windows, native macOS (`macos-26-intel`) and Minimum Rust 1.85.0 belongs to GitHub: see the [checks of PR #103](https://github.com/Copgunn/mutara/pull/103/checks) for the head
+that carries this record. This record does not claim a CI result for any head.
 CI's wire 32 steps are in the "M6a genuine session" job (the goldens, the wake goldens, the `DSIM` 48 reader check and the real-map harness on CHAIN2 and SECRET2) and the stable and Minimum Rust jobs (the genuine comparisons).
 
 ## 13. The fresh-folder run at the final code, and what was not run
 
-The commits of the range are `git log 321fb585..6571bdce` (GitHub holds the history; the Rust-only test commits are named in §9.1, the fuzz target and seed tool are `d4d992d4`, the pictures `1420a040`). `6571bdce` is the last commit this record's figures
-were written against; the real-map and fresh-folder figures below are not of it yet.
+The commits of the range are `git log 321fb585..6571bdce` (GitHub holds the history; the Rust-only test commits are named in §9.1, the fuzz target and seed tool are `d4d992d4`, the pictures `1420a040`). `6571bdce` is the final
+code: the commits after it change only documents. The figures below are of a run at `6571bdce` on 2026-12-16 by the evidence agent, in a detached worktree at that commit (clean) and a work folder made new for the run,
+with no kept digests and nothing copied in from earlier runs (the stable target directory already held builds; Rust 1.85.0 built in a new one). The generator and comparison commands are CI's wire 32 commands
+(the Rust filter lists were checked equal to the workflow's, character for character).
 
-**[PENDING c-evidence: from a fresh work folder at the final head, no kept digests: the three table generators' `--check` results (`e2_wad.py`, `e2_build.py`, `wire32_wad.py`); `wire32_goldens.py --check --selftest`
-(items, captures, variant rows, `T` rows, self-test checks, return code); `wire32_wake_goldens.py --check --selftest`; `episode_real.py --check-scripts`; the Rust comparisons on stable and 1.85.0 (tests run, passed, failed);
-the workspace, release and rustdoc gates.]**
-
-*Earlier observation (c-evidence, head `321fb585`, a fresh detached worktree; logged 2026-12-15 19:33 in the session's scratch notes, quoted for the same purpose):* `e2_wad.py --check`,
-`e2_build.py --check` and `wire32_wad.py --check` each exit 0 (the last: 51 files, 36 items); `wire32_goldens.py --check --selftest` exit 0, "53 items, 17629 captures, 73 variant rows", 36 items in three builds, 17 strict
-items equal to `e2_genuine.txt`'s dump sets, all 73 variant lines "first differs", 5 self-test checks pass; `wire32_wake_goldens.py --check --selftest` exit 0 (3 items, 1,578 captures, 5 self-test checks);
-`episode_real.py --check-scripts` exit 0 (27 of 27 recordings); the 19 CI filters on Rust stable in release: 21 passed, 0 failed, and the `DSIM` 48 reader check 1 passed; the same list on 1.85.0 in debug: 21 passed, 0 failed.
+- `e2_wad.py --check`: exit 0, "68 generated files match their digests (55 items, 12 IWADs)". `e2_build.py --check`: exit 0, the runner contract matches. `wire32_wad.py --check`: exit 0, "51 generated files match their digests (36 items)".
+- `wire32_goldens.py --check --selftest --emit`: exit 0, "wire32_state.txt matches (53 items, 17629 captures, 73 variant rows)": the 17 Phase 1 items' dump sets equal to `e2_genuine.txt`, the 36 others in three builds, all 73
+  variant lines "first differs" at the captures of §3, the five `T` rows at 678 (`stale_blast`), 1153 (`float_freed`), 1025 (`attacker_freed`), 168 (`chase_freed`) and 170 (`face_freed`), and 5 of 5 self-test checks pass
+  (a changed episode field is caught, a projection with a `T` row withheld is refused, a header rebuild with no change equals the genuine run, and two corrupted signal runs are refused). 17,629 capture files written for the reader check.
+- `wire32_wake_goldens.py --check --selftest`: exit 0, "wire32_wake_state.txt matches (3 items, 1578 captures)"; `platkeep` first differs at 35 (WAKEHIT) and 94 (WAKEROCK) over `DSIM` 46 and 47; 5 of 5 self-test checks pass.
+- `episode_real.py --check-scripts`: exit 0, "27 Episode 2 recordings: 27 match their scripts and digests; 0 scripts unlisted; 0 recordings unlisted".
+- The Rust comparisons with CI's 19 filters: Rust stable in release, 21 passed, 0 failed; Rust 1.85.0 in debug, 21 passed, 0 failed. The `DSIM` 48 reader on the 17,629 genuine captures (`the_dsim48_reader_reads`):
+  1 passed on stable in release (CI's form) and 1 passed on 1.85.0 in debug (not a CI step).
+- The workspace, release and rustdoc gates at `6571bdce` are in §12 (the orchestrator's run, not this fresh folder).
 
 **Run by this document's author (2026-12-15, step 9):** `cargo fmt --all -- --check` and the fuzz workspace's, exit 0; `cargo clippy --workspace --all-targets --locked -- -D warnings`, exit 0 before each Rust commit
 (a comment-only change and the `wire32_frames` example); `python3 tools/check_docs.py`; the picture example built in release and `tools/media/wire32_readme_visual.py` with and without `--check` (identical on regeneration).
 **Not run by this document's author:** the workspace tests, the release tests, rustdoc, MSRV, the sanitizer and fuzz campaigns, mutation, the instruction-count gate and the real-map passes (§6 to §10 are the evidence agent's).
+
+**Not run for the final code** (2026-12-16): the job-cap trial of §6; the harness's `--diagnose` (nothing differed); a fresh reviewer's read of the step 9 fixes (§11); the release-build expansion for the hooks other than the
+visit budget's (§9.3); CI's judging set for mutation and the exact-head CI, which are GitHub's (§9, §12). The cold run's wall times (§6, §7) were measured with nothing else heavy on the machine, but they are
+the times of a run, not benchmarks.
 
 ## 14. What was not run, and the Tier 2 walks
 

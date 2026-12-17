@@ -3754,8 +3754,8 @@ WIRE32_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked --lib
 
 ### The nine maps of Episode 2
 
-Policy 32 against the genuine engine on recordings of the real Episode 2 maps, at the simulation level (wire 32, step 8; the figures go in
-the wire 32 record). The real-map passes read the IWAD from scratch copies and never run in CI; the synthetic form and the script check do.
+Policy 32 against the genuine engine on recordings of the real Episode 2 maps, at the simulation level (wire 32, step 8; the figures are in
+the [wire 32 record](validation/WIRE32.md#6-the-nine-maps-the-load-table-and-the-real-recordings)). The real-map passes read the IWAD from scratch copies and never run in CI; the synthetic form and the script check do.
 
 ```sh
 # CI (the "M6a genuine session" job): the recordings regenerated from their scripts, then the harness on the generated two-level items
