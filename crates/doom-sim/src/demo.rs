@@ -427,6 +427,103 @@ pub fn write_demo_episode1_v4(
     write_with_buttons(header, commands, true, v4_writes_buttons)
 }
 
+/// The offset of the episode byte in the header (g_game.c:1557, 1597).
+pub const DEMO_EPISODE_INDEX: usize = 2;
+/// The episodes [`write_demo_episode`] writes: those `G_InitNew` can leave in `gameepisode`
+/// (g_game.c:1386-1403), which `G_BeginRecording` writes (g_game.c:1557).
+pub const DEMO_EPISODES: RangeInclusive<u8> = 1..=4;
+
+/// The varying part of a version-110 demo header of any episode, as `G_DoPlayDemo` reads it
+/// (g_game.c:1590-1601): the raw skill, episode and map bytes and the two parameter bytes; every
+/// other byte equals [`DEMO_HEADER`]'s. [`Self::start`] applies `G_InitNew`'s clamps.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DemoHeaderEpisode {
+    /// The skill byte (g_game.c:1590).
+    pub skill: u8,
+    /// The episode byte (g_game.c:1591).
+    pub episode: u8,
+    /// The map byte (g_game.c:1592).
+    pub map: u8,
+    /// `respawnparm` and `fastparm`, each set by any nonzero byte ([`DemoHeaderV4::parameters`]).
+    pub parameters: GameParameters,
+}
+
+/// The game `G_InitNew` starts for a demo header: skill, episode and map after its clamps.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct DemoStart {
+    /// The skill played, 0 to 4.
+    pub skill: u8,
+    /// `gameepisode`.
+    pub episode: u8,
+    /// `gamemap`.
+    pub map: u8,
+}
+
+impl DemoHeaderEpisode {
+    /// `G_InitNew`'s clamps in game mode `mode` (g_game.c:1379-1411): a skill above
+    /// `sk_nightmare` is 4; an episode below 1 is 1, above 4 in retail 4, above 1 in shareware 1
+    /// and above 3 in every other mode 3; a map below 1 is 1 and above 9 is 9 outside commercial.
+    pub fn start(&self, mode: crate::GameMode) -> DemoStart {
+        use crate::GameMode::{Commercial, Retail, Shareware};
+        let most = match mode {
+            Retail => 4,
+            Shareware => 1,
+            _ => 3,
+        };
+        let map = self.map.max(1);
+        DemoStart {
+            skill: self.skill.min(4),
+            episode: self.episode.clamp(1, most),
+            map: if mode == Commercial { map } else { map.min(9) },
+        }
+    }
+}
+
+/// Read a version-110 demo of any episode: the header must equal [`DEMO_HEADER`] except the
+/// skill, episode, map and parameter bytes, which are returned raw ([`DemoHeaderEpisode`]; the
+/// game mode decides the start, [`DemoHeaderEpisode::start`]); then player 1's ticcmds as
+/// [`parse_demo_episode1_v4`] reads them, every button byte kept. The older readers are unchanged.
+pub fn parse_demo_episode(bytes: &[u8]) -> Result<(DemoHeaderEpisode, Demo), DemoError> {
+    let header = bytes.get(..DEMO_HEADER.len()).ok_or(DemoError::Truncated)?;
+    if let Some((index, &value)) = header.iter().enumerate().find(|(i, b)| match *i {
+        DEMO_SKILL_INDEX | DEMO_EPISODE_INDEX | DEMO_MAP_INDEX | 5 | 6 => false,
+        _ => **b != DEMO_HEADER[*i],
+    }) {
+        return Err(DemoError::Header { index, value });
+    }
+    let [respawn, fast] = DEMO_PARAMETER_INDICES.map(|i| header[i] != 0);
+    let demo = parse_commands(&bytes[DEMO_HEADER.len()..])?;
+    let h = DemoHeaderEpisode {
+        skill: header[DEMO_SKILL_INDEX],
+        episode: header[DEMO_EPISODE_INDEX],
+        map: header[DEMO_MAP_INDEX],
+        parameters: GameParameters { respawn, fast },
+    };
+    Ok((h, demo))
+}
+
+/// Write `commands` as a version-110 demo of `E<episode>M<map>`, as `G_BeginRecording` writes a
+/// game `G_InitNew` started (g_game.c:1555-1566): [`write_demo_episode1_v4`]'s header, commands
+/// and buttons with the episode byte `episode` (in [`DEMO_EPISODES`], else [`DemoError::Header`]
+/// at [`DEMO_EPISODE_INDEX`]). For episode 1 the bytes equal [`write_demo_episode1_v4`]'s.
+pub fn write_demo_episode(
+    episode: u8,
+    map: u8,
+    skill: u8,
+    parameters: GameParameters,
+    commands: &[TicCommand],
+) -> Result<Vec<u8>, DemoError> {
+    if !DEMO_EPISODES.contains(&episode) {
+        return Err(DemoError::Header {
+            index: DEMO_EPISODE_INDEX,
+            value: episode,
+        });
+    }
+    let mut out = write_demo_episode1_v4(map, skill, parameters, commands)?;
+    out[DEMO_EPISODE_INDEX] = episode;
+    Ok(out)
+}
+
 fn write_with(
     header: [u8; 13],
     commands: &[TicCommand],
