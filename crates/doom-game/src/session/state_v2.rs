@@ -31,7 +31,7 @@
 //! Nothing follows. [`SessionStateV2::check`] lists what a decoded state must keep (version 1's
 //! rules where they apply, and those of the finale and the melt), and [`Session::restore_v2`]
 //! what it must share with the level.
-use super::finale::STAGE_THRESHOLD;
+use super::finale::{STAGE_THRESHOLD, stage_threshold};
 use super::finale_melt::Configuration;
 use super::intermission::{
     Anim, Intermission, Latches, NUM_ANIMS, WbPlayer, WbStart, next_map_in, pars,
@@ -597,11 +597,13 @@ impl SessionStateV2 {
                 level.field("level.episode") == Some(&[episode][..]),
                 "the level capture's episode",
             )?;
-            // Only Episode 1's finale is built (f_finale.c:104-131).
-            if self.gamestate == GameState::Finale {
-                return Err(DsesError::NotYetFinale);
-            }
         }
+        // `strlen(finaletext) * TEXTSPEED + TEXTWAIT` (f_finale.c:241) of the layout's episode:
+        // STAGE_THRESHOLD for Episode 1, 1648 for Episode 2's text (f_finale.c:122-124).
+        let threshold = match layout.episode() {
+            2 => stage_threshold(doom_render::f_finale::E2TEXT),
+            _ => STAGE_THRESHOLD,
+        };
         // Versions 3 and 4: every level is set up on the one `gameskill` (g_game.c:484, 1450).
         let level_skill = level
             .field("actors.options")
@@ -717,13 +719,14 @@ impl SessionStateV2 {
             }
         }
         // The display entered its state in the tic the sound's level tics say (finale stage 1:
-        // the forced wipe of finale tic 1,571, STAGE_THRESHOLD session tics after the victory).
+        // the forced wipe of finale tic `threshold` + 1, `threshold` session tics after the
+        // victory).
         let entered = match (self.gamestate, &self.finale) {
             (GameState::Level, _) => Some(sound.level_start),
             (GameState::Intermission, _) => Some(sound.level_end),
             (GameState::Finale, Some(f)) if f.stage == 1 => sound
                 .level_end
-                .checked_add(u64::from(STAGE_THRESHOLD.unsigned_abs())),
+                .checked_add(u64::from(threshold.unsigned_abs())),
             (GameState::Finale, _) => Some(sound.level_end),
         };
         rule(
@@ -756,7 +759,7 @@ impl SessionStateV2 {
                 // 241-248): the victory tic leaves count 1.
                 let since = self.gametic.checked_sub(sound.level_end);
                 let count = u64::from(f.count.unsigned_abs());
-                let threshold = u64::from(STAGE_THRESHOLD.unsigned_abs());
+                let threshold = u64::from(threshold.unsigned_abs());
                 let ok = match (f.stage, since) {
                     (0, Some(n)) => (1..=threshold).contains(&count) && n == count,
                     (1, Some(n)) => count.checked_add(threshold + 1) == Some(n),

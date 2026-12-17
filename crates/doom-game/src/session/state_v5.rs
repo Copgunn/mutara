@@ -18,9 +18,9 @@
 //! and the display's; in the intermission `wminfo.epsd` is the episode less one, `next` and
 //! `partime` are the episode's (g_game.c:1065, 1084-1119), and the animations are those of the
 //! episode's `ANIM_LEVEL` table after the intermission's tics (wi_stuff.c:240-251, 506-575;
-//! `Intermission::reachable`); the finale is refused ([`DsesError::NotYetFinale`]: only Episode
-//! 1's is built). A restore also needs session data of the episode
-//! ([`super::SessionData::load_episode`]).
+//! `Intermission::reachable`); in the finale `finalecount` and the tic of stage 1 follow the
+//! episode's text (466 * 3 + 250 = 1648 for Episode 2, f_finale.c:122-124, 241). A restore also
+//! needs session data of the episode ([`super::SessionData::load_episode`]).
 use super::Session;
 use super::SessionData;
 use super::state::DsesError;

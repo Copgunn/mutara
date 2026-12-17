@@ -282,7 +282,7 @@ impl SessionData {
         lumps: &[(&str, &[u8])],
         setting: ModeSetting,
     ) -> Result<Self, DataError> {
-        Self::load_in(wads, lumps, setting, 1)
+        Self::load_in(wads, lumps, setting, 1, None)
     }
 
     /// [`Self::load_with`] for episode `episode` (2 only, else [`DataError::Episode`]): the maps
@@ -298,7 +298,24 @@ impl SessionData {
         if episode != 2 {
             return Err(DataError::Episode(episode));
         }
-        Self::load_in(wads, lumps, setting, episode)
+        Self::load_in(wads, lumps, setting, episode, None)
+    }
+
+    /// [`Self::load_episode`] with the sky selected by `sky`'s rule instead of the declared
+    /// mode's: the evidence self-tests' planted faults `sky2` (registered given `SKY1`,
+    /// g_game.c:1471) and `plut` (retail keeping `SKY2`, g_game.c:458). Never used by the app.
+    #[doc(hidden)]
+    pub fn load_episode_with_sky_of(
+        wads: &[&[u8]],
+        lumps: &[(&str, &[u8])],
+        setting: ModeSetting,
+        episode: u8,
+        sky: SessionMode,
+    ) -> Result<Self, DataError> {
+        if episode != 2 {
+            return Err(DataError::Episode(episode));
+        }
+        Self::load_in(wads, lumps, setting, episode, Some(sky))
     }
 
     fn load_in(
@@ -306,6 +323,7 @@ impl SessionData {
         lumps: &[(&str, &[u8])],
         setting: ModeSetting,
         episode: u8,
+        sky: Option<SessionMode>,
     ) -> Result<Self, DataError> {
         let iwad = wads.first().ok_or(DataError::NoWad)?;
         let mode = match setting {
@@ -342,7 +360,7 @@ impl SessionData {
             Arc::new(SoundSet::load(&dir, SoundCaps::default()).map_err(DataError::SoundData)?);
         let mut res = Resources::load(dir, mode.mode.game_mode()).map_err(DataError::Resources)?;
         if episode == 2 {
-            res.select_episode2_sky(mode.mode.game_mode())
+            res.select_episode2_sky(sky.unwrap_or(mode.mode).game_mode())
                 .map_err(DataError::Resources)?;
         }
         let heights = res.textures.iter().map(|t| (t.name, t.height)).collect();
@@ -665,6 +683,18 @@ pub enum PlantedFault {
     VictoryAsIntermission,
     /// `epsd`: `wminfo.epsd` 0 whatever the episode (g_game.c:1065).
     EpisodeZero,
+    /// `animdraw`: `WI_initAnimatedBack` draws `M_Random() % period` for an `ANIM_LEVEL`
+    /// animation too, as for `ANIM_ALWAYS` (wi_stuff.c:524-527), at the intermission's start.
+    LevelAnimationDraws,
+    /// `hack7`: animation 7 not held off during the tally (wi_stuff.c:566-568).
+    AnimationSevenNotHeld,
+    /// `mondo` and `lnodes`: the episode display's intermission graphics loaded with this fault.
+    Intermission(doom_render::WiFault),
+    /// `e1text`, `e2flat`, `victory2` and `victoryr`: the finale shows these, its stage-1
+    /// threshold following the text (f_finale.c:117-125, 241, 712-725).
+    Finale(doom_render::f_finale::FinaleScreens),
+    /// `music`: the level music of episode 1 in any episode (s_sound.c:236).
+    EpisodeOneMusic,
 }
 
 /// Which domain judges a command, by the part of `G_Ticker` that reads it (module
@@ -958,6 +988,15 @@ impl Session {
         }
         if fault == PlantedFault::WorldDoneViewzOne {
             self.display.plant_viewz_fault();
+        }
+        match fault {
+            PlantedFault::Intermission(f) => self
+                .display
+                .plant_episode_fault(doom_render::EpisodeFault::Intermission(f)),
+            PlantedFault::Finale(f) => self
+                .display
+                .plant_episode_fault(doom_render::EpisodeFault::Finale(f)),
+            _ => {}
         }
         self.fault = Some(fault);
     }
@@ -1324,8 +1363,17 @@ impl Session {
             rng = DoomRng::from_indices(0, rng.indices()[1].wrapping_sub(1));
             pre -= 1;
         }
+        if self.fault == Some(PlantedFault::LevelAnimationDraws) && wminfo.epsd == 1 {
+            // The nine `ANIM_LEVEL` animations' `nexttic += M_Random() % period` (TICRATE / 3).
+            for a in &mut wi.anims[..9] {
+                a.nexttic += i32::from(rng.m_random()) % 11;
+                pre += 1;
+            }
+        }
         let mut latches = carried.latches;
+        let before = wi;
         let out = wi.ticker(&wminfo, cmd.buttons, &mut latches, &mut rng);
+        self.release_animation_seven(&before, &mut wi, &wminfo);
         let mut sound = self.sound.clone();
         let ts = sound::intermission_tic(&mut sound, &out.starts, out.sound_index, &self.level)
             .map_err(SessionWitness::Sound)?;
@@ -1370,7 +1418,9 @@ impl Session {
         let mut wi = self.wi;
         let mut rng = DoomRng::from_indices(0, self.display.random_index());
         let mut latches = carried.latches;
+        let before = wi;
         let out = wi.ticker(&self.wminfo, cmd.buttons, &mut latches, &mut rng);
+        self.release_animation_seven(&before, &mut wi, &self.wminfo);
         if self.fault == Some(PlantedFault::TallyOffByOne) && wi.sp_state == 2 {
             wi.cnt_kills += 1;
         }
@@ -1394,6 +1444,22 @@ impl Session {
         self.carried = Some(CarriedPlayer { latches, ..carried });
         self.apply_world_done(out.world_done);
         Ok(r)
+    }
+
+    /// The planted fault `AnimationSevenNotHeld` after a `WI_Ticker` that stayed in `StatCount`:
+    /// animation 7 advances as the others do when due and `wbs->next` is its level, 8
+    /// (wi_stuff.c:566-575 without the hold).
+    fn release_animation_seven(&self, before: &Intermission, wi: &mut Intermission, wbs: &WbStart) {
+        let a = &mut wi.anims[7];
+        if self.fault == Some(PlantedFault::AnimationSevenNotHeld)
+            && wbs.epsd == 1
+            && (before.state, wi.state) == (0, 0)
+            && wi.bcnt == before.anims[7].nexttic
+            && wbs.next == 8
+        {
+            a.ctr = (a.ctr + 1).min(2);
+            a.nexttic = wi.bcnt + 11;
+        }
     }
 
     /// The genuine engine's stop at a missing music lump in this tic (U10 (i)).

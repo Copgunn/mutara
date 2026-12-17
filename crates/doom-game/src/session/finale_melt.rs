@@ -100,8 +100,8 @@ pub enum Configuration {
     /// session, skills, parameters, pause, display and sound on Episode 2's maps
     /// ([`SessionData::load_episode`]), over doom-sim's `PlayerMonstersEpisode2V3` (captures
     /// DSIM48) in the declared mode. The episode names the maps, the level music, `wminfo.epsd`,
-    /// its `next` after map 9 and the par times (g_game.c:1065, 1084-1119; s_sound.c:235-236). The
-    /// Episode 2 finale is refused before anything changes (`finale::start`).
+    /// its `next` after map 9, the par times (g_game.c:1065, 1084-1119; s_sound.c:235-236) and the
+    /// finale's flat, text and art screen (`finale::start_episode`; f_finale.c:122-124, 722-725).
     EpisodeSession,
 }
 
@@ -709,12 +709,17 @@ impl Session {
         let mut display = self.display.clone();
         display.begin_finale().map_err(SessionWitness::Display)?;
         let entered = display.clone();
-        // `gameepisode` (f_finale.c:104-131); only Episode 1's finale is built.
-        let mut view =
-            finale::start(i32::from(self.data.episode)).map_err(SessionWitness::Finale)?;
+        // `gameepisode` (f_finale.c:104-131): Episode 1's finale in the Episode 1
+        // configurations, the episode's in an episode session.
+        let episode = i32::from(self.data.episode);
+        let mut view = match self.config {
+            Configuration::EpisodeSession => finale::start_episode(episode),
+            _ => finale::start(episode),
+        }
+        .map_err(SessionWitness::Finale)?;
         if self.fault != Some(PlantedFault::FinaleLate) {
             // On the victory tic stage 1 cannot begin (finalecount becomes 1).
-            finale::tick(&mut view).map_err(SessionWitness::Finale)?;
+            finale::tick_text(&mut view, finale_text(&display)).map_err(SessionWitness::Finale)?;
         }
         let mut sound = self.sound.clone();
         let ts = session_sound::finale_tic(&mut sound, display.random_index(), &self.level)
@@ -740,7 +745,8 @@ impl Session {
             .ok_or(SessionWitness::Display(SessionError::WrongGameState(
                 GameState::Finale,
             )))?;
-        let mut tick = finale::tick(&mut view).map_err(SessionWitness::Finale)?;
+        let mut tick = finale::tick_text(&mut view, finale_text(&self.display))
+            .map_err(SessionWitness::Finale)?;
         if self.fault == Some(PlantedFault::NoArtWipe) {
             tick.wipe = false;
         }
@@ -835,10 +841,23 @@ impl Session {
         })
     }
 
-    /// The fault the session forwards to its sound (`PlantedFault::MixInMelt`).
+    /// The fault the session forwards to its sound (`PlantedFault::MixInMelt`,
+    /// `PlantedFault::EpisodeOneMusic`).
     pub(super) fn plant_sound_fault(&mut self, fault: PlantedFault) {
         if fault == PlantedFault::MixInMelt {
             self.sound.plant_fault(Some(ChainFault::MixInMelt));
         }
+        if fault == PlantedFault::EpisodeOneMusic {
+            self.sound.plant_fault(Some(ChainFault::EpisodeOneMusic));
+        }
     }
+}
+
+/// `finaletext`, whose length times `TEXTSPEED` plus `TEXTWAIT` is the stage-1 threshold
+/// (f_finale.c:241): the text the display's finale shows (Episode 1's on a display of an Episode 1
+/// configuration).
+fn finale_text(display: &Display) -> &'static [u8] {
+    display
+        .finale_screens()
+        .map_or(doom_render::f_finale::E1TEXT, |s| s.text)
 }
