@@ -13,7 +13,7 @@ counts are kept.
 **Status of this record: complete for the final code, `6571bdce`, awaiting the owner's review on the draft pull request.** The text and the figures that come from committed files (§3, §5) were written on 2026-12-15 from the repository at its head; the fuzz figures (§8) and the mutation figures (§9) are of
 commit `57f1f46c` (2026-12-16), whose only successor in code, `6571bdce`, changes test modules and an example's documentation alone. The figures that need a fresh work folder (the load table and the real-map counts of §6,
 the limits of §7 and the generator and comparison checks of §13) are of a cold run at `6571bdce` on 2026-12-16 with no kept digests; the instruction counts (§10) and the gates (§12) are of `6571bdce` too.
-CI's judging set for mutation (§9) and the exact-head CI (§12) belong to GitHub and are not recorded here. Lines labelled "earlier observation" quote
+CI's judging set for mutation is the Mutants run on `be9f71a7` (§9.4); the exact-head CI (§12) belongs to GitHub and is not recorded here. Lines labelled "earlier observation" quote
 a recorded run of an earlier head and say so. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **Decisions Y1 to Y37 are in §2: Y22 and Y26 were taken by the
 owner (2026-12-16); every other one awaits the owner's sign-off, and nothing here records one as signed.**
 
@@ -318,8 +318,8 @@ No test anywhere in the library fails under any of the 71, so the table of §9.3
 (16 of them compiled only outside the test build, which no library test contains, so this pass cannot judge them either way). The later test-only commit `6571bdce`
 changed no code outside tests. Final accounting of the 981: 818 caught (666 by passes 1 and 3, 152 by the new tests), 92 unviable, 71 not killed, 0 surviving without an argument.
 
-**CI's judging set.** By the owner's ruling (option A) the set with `doom-game`'s tests is judged on GitHub, by the `run-mutants` label on PR #103 after the final push;
-its result is in that pull request's Mutants run, not repeated here. No local hand run of that set was made.
+**CI's judging set.** By the owner's ruling (option A) the set with `doom-game`'s tests is judged on GitHub, by the `run-mutants` label on PR #103. Its result and the reconciliation
+with the accounting above are in §9.4. No local hand run of that set was made.
 
 ### 9.1 The new tests and the accounting so far
 
@@ -335,7 +335,7 @@ the patch reversed); **a kill counts only when a test fails by assertion** (a pa
 | simulation (pass 3's 123) | 123 | 59 | 25 | 22 | 17 | 0 |
 
 Accounting after passes 1 and 3 and the new tests: 981 mutants = 349 + 317 + 152 caught (818) + 92 unviable + 71 not killed (32 equivalent, 22 hooks, 17 unreachable, 0 surviving). Checked against the tables: 349 + 317 = 666 caught
-before the new tests; 223 - 152 = 71; 7 + 25 = 32 and 32 + 22 + 17 = 71; 818 + 92 + 71 = 981; every figure reconciles. The 152 are the 93 reader mutants, the 51 simulation mutants killed before `57f1f46c` and its 8. The full-library pass above caught none of the 71, so this is the final accounting of the local passes; CI's judging set is on GitHub.
+before the new tests; 223 - 152 = 71; 7 + 25 = 32 and 32 + 22 + 17 = 71; 818 + 92 + 71 = 981; every figure reconciles. The 152 are the 93 reader mutants, the 51 simulation mutants killed before `57f1f46c` and its 8. The full-library pass above caught none of the 71, so this is the final accounting of the local passes; CI's judging set is §9.4.
 
 ### 9.2 The reader survivors (100)
 
@@ -370,7 +370,7 @@ of the attacks (5), the monster policy's state entry (2), the active-roster prof
 
 **Unreachable by a library unit test (17), survive here.** 16 are lines compiled only under `cfg(not(test))`: `floating.rs:94` (8), `skull.rs:241:23` (3), `movement.rs:1094:34` (3), `barrels.rs:507:36` and `multisector.rs:315:29`. Each has a
 `cfg(test)` twin holding the same expression (`floating.rs:91`, `skull.rs:246`, `movement.rs:1091-1092`, `barrels.rs:504-505`, `multisector.rs:309-313`) whose mutants were caught. No library unit test, the ignored genuine comparisons included, links these
-lines; only other crates' tests and `crates/doom-sim/tests` do, which is what CI's judging set with `doom-game`'s tests is for (not run here). The 17th, `movement.rs:664:9` (`MotionAccess::slam` to `Ok(true)`): the trait's default
+lines; only other crates' tests and `crates/doom-sim/tests` do, which is what CI's judging set with `doom-game`'s tests is for (§9.4: it caught 5 of the 16 and missed 11). The 17th, `movement.rs:664:9` (`MotionAccess::slam` to `Ok(true)`): the trait's default
 `slam` is called only for a charging mover (movement.rs:771-774); only the Episode 2 monster policy builds one, and its world teleports, so every `P_XYMovement` with momentum goes through `teleport::Motion`, which overrides `slam`
 (thinkers.rs:249-295); zero momentum returns before any attempt (movement.rs:1043-1045) and missiles never charge.
 
@@ -385,6 +385,68 @@ its new cell's whole list (head insertion, p_maputl.c:436-441), so several charg
 `a_walk_that_spends_its_whole_visit_budget_runs` (cut `B - V`: the tic runs) and `a_walk_past_its_visit_budget_refuses_the_tic_with_the_state_kept` (cut `B - V + 1`: `VisitLimit`, the snapshot and the random index equal to before).
 Each mutant was applied alone: `planes.rs` 380:44, 381:13, 381:36, 395:28 (`+=` and `/=`) are killed by the refusal test and 384:61, 396:31 (`<=` and `==`) by the test that runs; the hook's own six obvious mutants (`+=` and `/=` on the cut line, `take_visit_budget_cut` to 0, 1 and -1, the cut made a no-op) are killed too.
 These are Rust-only tests: they show the refusal and the kept state, not that a genuine walk reaches it.
+
+### 9.4 CI's judging set: the Mutants run on GitHub, and its reconciliation
+
+[Run 50003714982](https://github.com/Copgunn/mutara/actions/runs/50003714982) of the `Mutants` workflow on `be9f71a7` (the `run-mutants` label, 2026-12-16 23:46 to 2026-12-17 03:28 Pacific): 120 shards, every job green,
+the summary "Complete: all 983 mutants of the diff were judged". Each mutant was judged by `doom-sim`'s non-ignored tests and `doom-game`'s (`--test-package doom-sim --test-package doom-game`); the ignored genuine-engine comparisons are not run there.
+A shard took 17.4 to 47.7 minutes (median 32.4). Line numbers in this section are those of `be9f71a7`.
+
+| Planned | Judged | Caught | Missed | Timeout | Unviable | Not judged |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 983 | 983 | 689 | 202 | 0 | 92 | 0 |
+
+**The two runs before it gave no result** and are not evidence: run 49949395992 (`b5446328`) stopped every shard in seconds, because the parent of cargo-mutants' output folder did not exist; run 49952168861 (`c5e8f1c0`) lost 19 of 24 shards
+to the 120-minute job limit and the other 5 to the step's shell, which GitHub starts with `-e` and which therefore stopped at cargo-mutants' status 2 ("mutants missed") before the script read it. Nothing was uploaded by either.
+The workflow was fixed in this pull request ([TESTING](../TESTING.md#ci-mutation-workflow-m4b)): the shard count went from 24 to 120, sized from the second run's logs, and a run in which any mutant is not judged now fails.
+
+**983 against 981.** CI's diff is the whole of `crates/` at the head; the local passes used the tree at `b6986581`. The 983 are the 981, mutant for mutant (56 `planes.rs` names five lines lower at the head), and two more:
+`planes.rs:388:20`, `-=` to `+=` and to `/=`, on the `cfg(test)` line that subtracts the visit budget's cut, which `57f1f46c` added. §9.3 records them among the hook's own mutants killed by hand; CI caught both.
+
+**Reconciliation,** each of CI's 983 verdicts set beside the local accounting of the same mutant:
+
+| Local accounting | Count | CI caught | CI missed | CI unviable |
+| --- | ---: | ---: | ---: | ---: |
+| caught by pass 1 | 349 | 349 | 0 | 0 |
+| caught by pass 3, the ignored genuine comparisons | 317 | 181 | 136 | 0 |
+| killed by the new Rust-only tests | 152 | 152 | 0 | 0 |
+| unviable | 92 | 0 | 0 | 92 |
+| not killed: equivalent | 32 | 0 | 32 | 0 |
+| not killed: planted-fault hooks | 22 | 0 | 22 | 0 |
+| not killed: unreachable | 17 | 5 | 12 | 0 |
+| the two hook mutants outside the 981 | 2 | 2 | 0 | 0 |
+| **Total** | **983** | **689** | **202** | **92** |
+
+**Every mutant CI missed is accounted for: 136 are caught locally by the genuine comparisons, which CI's set does not run, and 66 are among the 71 argued in §9.3. None is neither, so the run adds no finding.** No mutant caught or
+killed locally by a non-ignored test was missed, and the unviable sets are the same 92. The 136 are in `player_monsters.rs` (31), `skull.rs` (20), `floating.rs` (16), `thinkers.rs` (11), `boss.rs` (8), `combat.rs` (8),
+`lifecycle.rs` (6), `pursuit.rs` (5), `planes.rs` (5), `world_pickups.rs` (4), `teleport.rs` (4), `projectiles.rs` (3), `demon_expanded_map.rs` (3), `monsters.rs` (3), `nightmare.rs` (2), `multisector.rs` (2),
+`line_triggers.rs` (2), `barrels.rs` (2) and `movement.rs` (1); the lists are in the run's artifacts (`mutants-summary` and `mutants-shard-k`, kept 30 days).
+
+**The 16 mutants compiled only outside the test build** (§9.3), which no library test contains and which this run was the first to judge:
+
+| Mutant | CI |
+| --- | --- |
+| `barrels.rs:507:36`, `==` to `!=` in `pit_radius_attack` | caught |
+| `movement.rs:1094:34`, `>` to `<` in `move_xy_profile` | caught |
+| `movement.rs:1094:34`, `>` to `==` | caught |
+| `movement.rs:1094:34`, `>` to `>=` | caught |
+| `multisector.rs:315:29`, `<<` to `>>` in `sector_block_boxes` | caught |
+| `floating.rs:94:25`, `<` to `<=` in `move_z` | missed |
+| `floating.rs:94:25`, `<` to `==` | missed |
+| `floating.rs:94:25`, `<` to `>` | missed |
+| `floating.rs:94:27`, delete `-` | missed |
+| `floating.rs:94:35`, `+` to `*` | missed |
+| `floating.rs:94:35`, `+` to `-` | missed |
+| `floating.rs:94:43`, `+` to `*` | missed |
+| `floating.rs:94:43`, `+` to `-` | missed |
+| `skull.rs:241:23`, `>` to `<` in `move_z` | missed |
+| `skull.rs:241:23`, `>` to `==` | missed |
+| `skull.rs:241:23`, `>` to `>=` | missed |
+
+5 caught, 11 missed, 0 unviable. The 17th unreachable mutant, `movement.rs:664:9`, was missed, as §9.3 argues. **What the 11 mean:** `floating.rs:94` (how far below its target a floating monster must be to rise or sink) and `skull.rs:241`
+(the upward momentum cleared at the ceiling) as they are compiled for a shipped build are run by no non-ignored test of `doom-sim` or `doom-game`. The same expressions in their `cfg(test)` twins (`floating.rs:91`, `skull.rs:246`) are
+tested, and the mutants of the twins were caught, so the rule is pinned; a slip that touched only the shipped line would not be seen by these tests. They stay among the 71 as unreachable, under the brief's rule; a test in
+`doom-game` or `crates/doom-sim/tests` that floats a Cacodemon and a Lost Soul through those lines would close it, and is not written.
 
 ## 10. Frozen wires and compile-only edits
 
@@ -423,7 +485,15 @@ session's scratch notes and the git history; they are not repeated here.
 **Read 13, the step 9 diff** (`321fb585..57f1f46c`; a fresh reviewer, read-only, 2026-12-16): **no must-fix**, and no behaviour change outside `cfg(test)`. Five should-fix: the health range test could not fail on
 the range rule, and two of its C citations were wrong; COMPATIBILITY's refusal list lacked `StoreError::VisitLimit` (now decision Y37); §8 of this record was stale; the status wording of Q-p_mobj-273; and §5's
 sentence on the game mode. Notes: tests that asserted less than their names said, three citations off by one line, citation ranges, and lists that missed the two new test modules. All were answered, the tests in
-`6571bdce` and the documents in `d6db659a`. **The fixes were not read again by a fresh reviewer.**
+`6571bdce` and the documents in `d6db659a`.
+
+**Read 14, the review fixes and the Mutants workflow** (`6571bdce`, `d6db659a`, `c5e8f1c0`, `3bc54e09`, `f3cf5c41`; a fresh reviewer, read-only, 2026-12-16): no finding in `6571bdce` (no production code touched, every C citation
+checked against the source, each tightened assertion able to fail on its rule; the tests were not run by the reviewer) or in `c5e8f1c0`. **One must-fix:** a code fence in TESTING.md that `3bc54e09` broke. Four should-fix: this record's
+line numbers named one tree and used two (§9); the shard script's exit trap could not save the lists of a job cancelled from outside; `timeout --kill-after` kills at once under the uutils coreutils of Ubuntu 26.04, so cargo-mutants was
+never asked to stop; and the job-cap paragraph of §6 lacked its "earlier observation" label and the path. All were answered in `5d39ff7d` and `7d0c58e5`. One note is **not answered**: the group counts in §9.2's first sentence add up to 82, not 93
+(the total of 93 killed is from the per-mutant runs and stands; the breakdown by rule is what does not add up).
+**Read 15, the answer to read 14's workflow findings** (`5d39ff7d`; another fresh reviewer, 2026-12-16): no must-fix and no should-fix; six notes, three answered in `be9f71a7` (a run that ends by itself as the budget runs out is not a cut; two comments).
+Not answered: the self-test's stand-in is not named `cargo-mutants`, so the self-test exercises the fallback signal path and not the one GitHub uses (the reviewer and the author each tested that path by hand), and its check for a stray process would accept a zombie.
 
 ## 12. Commits that fail a gate alone, and CI
 
@@ -458,8 +528,8 @@ with no kept digests and nothing copied in from earlier runs (the stable target 
 (a comment-only change and the `wire32_frames` example); `python3 tools/check_docs.py`; the picture example built in release and `tools/media/wire32_readme_visual.py` with and without `--check` (identical on regeneration).
 **Not run by this document's author:** the workspace tests, the release tests, rustdoc, MSRV, the sanitizer and fuzz campaigns, mutation, the instruction-count gate and the real-map passes (§6 to §10 are the evidence agent's).
 
-**Not run for the final code** (2026-12-16): the job-cap trial of §6; the harness's `--diagnose` (nothing differed); a fresh reviewer's read of the step 9 fixes (§11); the release-build expansion for the hooks other than the
-visit budget's (§9.3); CI's judging set for mutation and the exact-head CI, which are GitHub's (§9, §12). The cold run's wall times (§6, §7) were measured with nothing else heavy on the machine, but they are
+**Not run for the final code** (2026-12-16): the job-cap trial of §6; the harness's `--diagnose` (nothing differed); the release-build expansion for the hooks other than the
+visit budget's (§9.3); the exact-head CI, which is GitHub's (§12). A local hand run of CI's judging set for mutation was not made (§9.4 is GitHub's run). The cold run's wall times (§6, §7) were measured with nothing else heavy on the machine, but they are
 the times of a run, not benchmarks.
 
 ## 14. What was not run, and the Tier 2 walks
