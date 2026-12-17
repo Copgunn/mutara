@@ -4,7 +4,8 @@
 # timeouts (3) are results, that a real error still fails, that a shard cut off by the time
 # budget keeps what it finished and leaves no process behind, and that the summary fails on a
 # partial set and says how many mutants were not judged. Takes a little over two minutes (it
-# waits out two budgets of 61 seconds).
+# waits out two budgets of 61 seconds). The stand-in is named cargo-mutants and reached through
+# `cargo`, so the script signals it as it does the real one.
 set -uo pipefail
 here=$(cd "$(dirname "$0")" && pwd)
 tmp=$(mktemp -d)
@@ -17,6 +18,25 @@ check() {   # check NAME COMMAND...: the command must succeed
 }
 is() { [ "$1" = "$2" ] || { echo "      got '$1', want '$2'"; return 1; }; }
 
+# A process of the run that is left: a live one, and a defunct one too (state Z answers
+# `kill -0`, and an unreaped process means the sweep did not finish). Reaping of an orphan by
+# init is asynchronous to the kill, so a process is given TRIES half-seconds to be gone.
+proc_state() {   # proc_state PID: gone, zombie or live
+  local s
+  s=$(ps -o stat= -p "$1" 2> /dev/null | tr -d ' ')
+  case "$s" in "") echo gone ;; Z*) echo zombie ;; *) echo live ;; esac
+}
+no_stray() {   # no_stray PID [TRIES]: succeeds only when PID is gone
+  local i st
+  for ((i = 0; i < ${2:-6}; i++)); do
+    st=$(proc_state "$1")
+    [ "$st" = gone ] && return 0
+    sleep 0.5
+  done
+  echo "      process $1 is left ($st)"
+  return 1
+}
+
 # The stand-in. Its mutants are the lines of $FAKE/<package>.list, dealt round-robin like
 # --sharding round-robin; a mutant's outcome is the last word of its line. Statuses are
 # cargo-mutants': 2 when any is missed, else 3 when any timed out, else 0; $FAKE/<package>.rc
@@ -24,11 +44,20 @@ is() { [ "$1" = "$2" ] || { echo "      got '$1', want '$2'"; return 1; }; }
 # $FAKE/<package>.hang makes the run write half its outcomes and then wait, deaf to the
 # request to stop, beside a child in a process group of its own (the worst case); with
 # $FAKE/<package>.obeys too it stops when asked, with status 1, as cargo-mutants does.
-mkdir -p "$tmp/bin" "$tmp/fake"
-cat > "$tmp/bin/cargo" <<'STUB'
+# `cargo mutants ...` is, as with the real one, a `cargo` that replaces itself with the
+# `cargo-mutants` (arguments "mutants ..."): the process the shard script signals is named
+# cargo-mutants and leads its own session. A script's process is named after its
+# interpreter, so the stand-in runs under a copy of bash that is itself named cargo-mutants.
+mkdir -p "$tmp/bin" "$tmp/fake" "$tmp/elf"
+cp "$(command -v bash)" "$tmp/elf/cargo-mutants"
+cat > "$tmp/bin/cargo" <<STUB
+#!/usr/bin/env bash
+exec "$tmp/elf/cargo-mutants" "$tmp/bin/stand-in" "\$@"
+STUB
+cat > "$tmp/bin/stand-in" <<'STUB'
 #!/usr/bin/env bash
 set -u
-[ "$1" = mutants ] || { echo "stand-in cargo: only 'mutants'" >&2; exit 99; }
+[ "$1" = mutants ] || { echo "stand-in cargo-mutants: only 'mutants'" >&2; exit 99; }
 shift
 pkg="" list=0 out="" k=0 n=1
 while [ $# -gt 0 ]; do
@@ -53,6 +82,8 @@ echo '{}' > "$out/mutants.out/outcomes.json"
 total=$(mine | wc -l) done_=0
 while read -r line; do
   if [ -f "$FAKE/$pkg.hang" ] && [ "$done_" -ge $((total / 2)) ]; then
+    echo "$$" > "$FAKE/$pkg.pid"
+    cat "/proc/$$/comm" > "$FAKE/$pkg.comm"
     if [ -f "$FAKE/$pkg.obeys" ]; then trap 'exit 1' TERM; sleep 600 & wait; exit 70; fi
     trap '' TERM INT
     set -m
@@ -69,7 +100,7 @@ done < <(mine)
 [ -s "$out/mutants.out/timeout.txt" ] && exit 3
 exit 0
 STUB
-chmod +x "$tmp/bin/cargo"
+chmod +x "$tmp/bin/cargo" "$tmp/bin/stand-in"
 export FAKE="$tmp/fake" PATH="$tmp/bin:$PATH"
 echo "a patch" > "$tmp/patch"
 reset_fake() {
@@ -160,8 +191,12 @@ check "cut-off shard: exit 1" is "$rc" 1
 check "cut-off shard: group states" is "$(groups_of cut 0)" "doom-sim cut-off,doom-render 0,doom-sound 0,doom-game not-started,"
 check "cut-off shard: the 4 finished mutants are kept" is "$(count cut caught)" 4
 child=$(cat "$FAKE/doom-sim.child")
-check "cut-off shard: the run's stray child is gone" is "$(kill -0 "$child" 2>/dev/null; echo $?)" 1
-check "cut-off shard: the stand-in itself is gone" is "$(pgrep -f "^bash $tmp/bin/cargo " > /dev/null; echo $?)" 1
+check "cut-off shard: the stand-in was named cargo-mutants" is "$(cat "$FAKE/doom-sim.comm")" cargo-mutants
+check "cut-off shard: and led the session the script signals" is "$(cat "$FAKE/doom-sim.pid")" "$(cat "$tmp/cut/work-0/doom-sim.sid")"
+check "cut-off shard: the run's stray child is gone" no_stray "$child"
+check "cut-off shard: no process is left in the run's session" is "$(ps -s "$(cat "$tmp/cut/work-0/doom-sim.sid")" -o pid= 2> /dev/null | wc -l)" 0
+check "cut-off shard: the stand-in itself is gone" no_stray "$(cat "$FAKE/doom-sim.pid")"
+check "cut-off shard: no stand-in in the process table" is "$(pgrep -f "^$tmp/elf/cargo-mutants " > /dev/null; echo $?)" 1
 summary cut 1; rc=$?
 check "summary of the cut-off run: exit 1" is "$rc" 1
 check "summary: 6 of 10 not judged" grep -q "INCOMPLETE RUN: 6 of 10 mutants were not judged" "$tmp/cut.md"
@@ -174,9 +209,26 @@ t0=$SECONDS
 MUTANTS_BUDGET_SECONDS=61 run_shard obey 0 1; rc=$?
 took=$((SECONDS - t0))
 check "obedient cut-off: exit 1" is "$rc" 1
+check "obedient cut-off: the stand-in was named cargo-mutants" is "$(cat "$FAKE/doom-sim.comm")" cargo-mutants
 check "obedient cut-off: it went when asked, well inside the 30 s of grace" [ "$took" -lt 75 ]
 check "obedient cut-off: recorded as a cut" is "$(groups_of obey 0)" "doom-sim cut-off,doom-render 0,doom-sound 0,doom-game not-started,"
 check "obedient cut-off: the 4 finished mutants are kept" is "$(count obey caught)" 4
+
+# 8b. Planted breaks of the stray-process check: a live process and a defunct one must each
+# fail it, and a process that is gone must pass (as M1 to M3 of the notes: the check can fail).
+sleep 60 & live=$!
+check "planted live stray: the check fails" is "$(no_stray "$live" 1 > /dev/null; echo $?)" 1
+kill "$live" 2> /dev/null; wait "$live" 2> /dev/null
+check "a process that is gone: the check passes" no_stray "$live" 1
+# A parent that never waits leaves its finished child defunct.
+bash -c 'sleep 0 & echo "$!"; exec sleep 60' > "$tmp/zombie.pid" &
+parent=$!
+for _ in 1 2 3 4 5 6 7 8 9 10; do [ -s "$tmp/zombie.pid" ] && break; sleep 0.2; done
+zombie=$(cat "$tmp/zombie.pid")
+sleep 0.5
+check "the planted zombie is in state Z" is "$(proc_state "$zombie")" zombie
+check "planted zombie: the check fails" is "$(no_stray "$zombie" 1 > /dev/null; echo $?)" 1
+kill "$parent" 2> /dev/null; wait "$parent" 2> /dev/null
 
 # 9. collect alone (the workflow's step for a job stopped from outside) copies the lists.
 mkdir -p "$tmp/coll/work/out/doom-sim/mutants.out"
