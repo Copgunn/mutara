@@ -62,7 +62,7 @@ const WADSET: [&str; 4] = [
     "tests/reference/m6a_wads/m6a_music.wad",
 ];
 /// The items and their IWAD groups (`e2_wad.ITEMS`, `m7a_session_wad.ITEMS`).
-const ITEMS: [(&str, &str); 11] = [
+const ITEMS: [(&str, &str); 13] = [
     ("E2START", "start"),
     ("E2STARTR", "start"),
     ("SWBLUE", "epi"),
@@ -74,6 +74,8 @@ const ITEMS: [(&str, &str); 11] = [
     ("PAUSE2", "m7pse"),
     ("BOSSE2M8", "boss"),
     ("BOSSE8R", "boss"),
+    ("REBORN2", "m7rbn"),
+    ("FINALE2", "m7fin"),
 ];
 
 fn inputs() -> PathBuf {
@@ -1195,7 +1197,8 @@ fn paused(g: &Golden) -> usize {
 
 /// Every item through the episode session, at screen size 10 (and CHAIN2S at 11), equals every
 /// genuine stream at every tic to the end of its demo (the two E2M8 items through the finale's
-/// text and art screen); every golden row and capture the session sees is compared.
+/// text and art screen, FINALE2 into the text after E2M7's intermission, REBORN2 through its
+/// reborn reload of E2M2 after E2M1's); every golden row and capture the session sees is compared.
 #[test]
 #[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
 fn the_episode_session_equals_every_genuine_stream() {
@@ -1258,7 +1261,7 @@ fn the_episode_session_equals_every_genuine_stream() {
     eprintln!("episode session totals: {total:?}");
 }
 
-/// CHAIN2, SECRET2, PAUSE2 and the two E2M8 items (through the finale) saved as `DSES` 5,
+/// CHAIN2, SECRET2, PAUSE2, the two E2M8 items (through the finale), REBORN2 and FINALE2 saved as `DSES` 5,
 /// decoded and restored before every tic and melt step: the restored sessions follow every
 /// genuine stream as the uninterrupted one. The session, its display (`DDSP` 6) and its sound
 /// (`DSND` 4) are rebuilt from the bytes; the level is a clone of the live simulation, accepted
@@ -1267,7 +1270,10 @@ fn the_episode_session_equals_every_genuine_stream() {
 #[test]
 #[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
 fn a_session_restored_before_every_tic_follows_the_genuine_session() {
-    for name in ["CHAIN2", "SECRET2", "PAUSE2", "BOSSE2M8", "BOSSE8R"] {
+    let items = [
+        "CHAIN2", "SECRET2", "PAUSE2", "BOSSE2M8", "BOSSE8R", "REBORN2", "FINALE2",
+    ];
+    for name in items {
         let o = Opts {
             restore: true,
             ..Opts::default()
