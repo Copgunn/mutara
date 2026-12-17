@@ -11,6 +11,12 @@ name: Mutants
 # mutant that only those comparisons catch showed as missed. A mutant of doom-game is judged by
 # doom-game's tests, as before. The self-test job runs one named doom-sim mutant both ways.
 #
+# What fails. A missed or timed-out mutant is a finding and fails nothing. A shard fails on a
+# real error (a usage error, a failing unmutated baseline) or when its time budget cuts it off;
+# either way it uploads what it finished. The summary fails when any mutant of the diff was not
+# judged, and says how many. The logic is tools/ci/mutants_shard.sh and
+# tools/ci/mutants_summary.py; tools/ci/mutants_selftest.sh tests both in the plan job.
+#
 # Triggers:
 #  * workflow_dispatch: only offered by GitHub once this file is on the default
 #    branch, so it cannot be used before the milestone merges.
@@ -45,16 +51,29 @@ env:
 
 jobs:
   plan:
-    # The ONE place that sets the number of shards (M5b: sized so that no shard runs past
-    # about 40 minutes; raise it as the diff grows). It feeds the matrix, the --shard
-    # argument and the summary. M5c: 24, with mutants dealt out round-robin (--sharding
-    # round-robin below) instead of in consecutive slices: the slow doom-sim mutants come
-    # first in the list, and in slices five of sixteen shards ran 48 to over 120 minutes
-    # (two were cut off by the job limit) while the other eleven finished in 4 to 23.
+    # The ONE place that sets the number of shards. It feeds the matrix, the --shard argument
+    # and the summary. Mutants are dealt out round-robin (--sharding round-robin in
+    # tools/ci/mutants_shard.sh), not in consecutive slices: the slow doom-sim mutants come
+    # first in the list.
+    #
+    # Sizing: no shard should run much past 40 minutes. The figures are those of run
+    # 49952168861 (wire 32: 983 mutants, all of doom-sim, judged by doom-sim's and doom-game's
+    # tests, 24 shards of 41). The five shards that finished took 102 to 115 minutes for their
+    # 41 mutants, of which the unmutated baseline was 2.5 to 3.2 minutes: 2.4 to 2.75 minutes a
+    # mutant with two jobs. The other nineteen did not finish 41 in the 120 minutes of the job
+    # limit (over 2.8 minutes a mutant); their baselines ran up to 249 s against 149 to 193 s.
+    # The 159 missed mutants in the logs averaged 204 s of build and 354 s of test, the slowest
+    # 829 s in all. With 120 shards a shard holds 8 or 9 of the 983: about 9 x 2.75 + 4 = 29
+    # minutes at the measured rate, 42 minutes on a runner half as fast again, and 42 minutes
+    # if all nine were missed (9 x 558 s over two jobs). Raise the count as the diff grows;
+    # GitHub allows at most 256 jobs in a matrix.
+    #
+    # The job also lists every mutant of the diff (the summary counts what was not judged
+    # against this list) and runs the scripts' self-test.
     name: Mutants plan
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-mutants' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     outputs:
       count: ${{ steps.plan.outputs.count }}
       shards: ${{ steps.plan.outputs.shards }}
@@ -64,16 +83,47 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          count=24
+          count=120
           echo "count=$count" >> "$GITHUB_OUTPUT"
           echo "shards=$(python3 -c 'import json,sys; print(json.dumps(list(range(int(sys.argv[1])))))' "$count")" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          # Test the PR head itself, not the synthetic merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Self-test of the shard and summary scripts
+        run: bash tools/ci/mutants_selftest.sh
+      - name: Install stable Rust
+        run: rustup toolchain install stable --profile minimal
+      - name: Install cargo-mutants
+        uses: taiki-e/install-action@cfdb7ed4ccc7c7dce37759eae89dc5674b469b39 # v2.90.3
+        with:
+          tool: cargo-mutants@27.1.0
+      - name: List every mutant of the diff against master
+        shell: bash
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin master
+          git diff --no-ext-diff origin/master...HEAD -- crates/ > "$RUNNER_TEMP/mutants.patch"
+          echo "Diff against origin/master: $(wc -l < "$RUNNER_TEMP/mutants.patch") lines"
+          bash tools/ci/mutants_shard.sh list "$RUNNER_TEMP/mutants.patch" "$RUNNER_TEMP/mutants-plan"
+      - name: Upload the list
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutants-plan
+          path: ${{ runner.temp }}/mutants-plan/
+          if-no-files-found: error
+          retention-days: 30
+
   mutants:
     name: Mutants shard ${{ matrix.shard }}/${{ needs.plan.outputs.count }}
     needs: plan
     if: ${{ github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-mutants' }}
     runs-on: ubuntu-latest
-    # Each shard is sized for about 40 minutes (see the plan job); the limit leaves
-    # room for a slow shard and for setup and upload.
+    # Each shard is sized for about 40 minutes (see the plan job). The script stops itself
+    # after MUTANTS_BUDGET_SECONDS and keeps what it finished; this limit sits above that
+    # budget with room for setup and the upload, which runs whatever ended the step.
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -93,7 +143,6 @@ jobs:
         with:
           tool: cargo-mutants@27.1.0,cargo-nextest@0.9.151
       - name: Compute the diff against master
-        id: diff
         shell: bash
         run: |
           set -euo pipefail
@@ -102,74 +151,23 @@ jobs:
           lines=$(wc -l < "$RUNNER_TEMP/mutants.patch")
           echo "Diff against origin/master: $lines lines"
           if [ "$lines" -eq 0 ]; then
-            echo "empty=true" >> "$GITHUB_OUTPUT"
             echo "::notice::No change under crates/ against master: nothing to mutate."
           fi
       - name: Run this shard
-        if: steps.diff.outputs.empty != 'true'
         shell: bash
         env:
           SHARD: ${{ matrix.shard }}
           SHARDS: ${{ needs.plan.outputs.count }}
+          MUTANTS_BUDGET_SECONDS: "5400"
+        # One cargo-mutants run per crate, each judged by the tests the script names. The
+        # script reads cargo-mutants' status itself: missed mutants and timeouts are findings
+        # for the summary and do not fail the shard; a usage error, a failing baseline or a
+        # shard cut off by its time budget does (tools/ci/mutants_shard.sh).
         run: |
-          set -uo pipefail
-          # Exit codes of cargo-mutants: 0 all caught, 1 usage error, 2 mutants
-          # missed, 3 timeouts, 4 the unmutated baseline failed. This job is
-          # informational: 2 and 3 are findings, reported by the summary job, so
-          # they do not fail the shard; any other nonzero status does.
-          # One cargo-mutants run per group, so each group can name the tests that judge it;
-          # doom-play (window and device code) is left out; --in-diff still limits mutation to the
-          # changed lines, and --shard deals out each group's own list.
-          # Cap each test process (per process, not per job). The memory cap is what
-          # protects the runner: a mutant that makes a loop endless and allocating must
-          # abort instead of starving the runner of memory before any timeout fires. The
-          # time limit is only a backstop for a test that outlives cargo-mutants: it sits
-          # 30 s above cargo-mutants' own --timeout so that cargo-mutants reports an
-          # endless loop as a timeout itself (a lower limit here reported it as caught),
-          # and a stray looping test still dies 30 s later. The cap reaches test
-          # executables only (cargo runner), not rustc. Bound: --jobs 2 x 2 test threads
-          # x 1.5 GB = 6 GB on the 16 GB runner.
-          # --timeout is 300 s for doom-game's own tests (as before) and 1500 s where
-          # doom-game's tests are added to another crate's: a missed mutant there runs both
-          # suites to the end, which a 300 s limit would report as a timeout.
-          export CARGO_TARGET_X86_64_UNKNOWN_LINUX_GNU_RUNNER="$RUNNER_TEMP/capped-runner.sh"
-          results="$RUNNER_TEMP/mutants-results"
-          mkdir -p "$results"
-          # cargo-mutants creates the --output directory itself but not its parent.
-          mkdir -p "$RUNNER_TEMP/mutants-out"
-          judge() {
-            local group=$1 limit=$2 rc
-            shift 2
-            printf '#!/bin/bash\nulimit -v 1500000\nexec timeout %s "$@"\n' "$((limit + 30))" > "$RUNNER_TEMP/capped-runner.sh"
-            chmod +x "$RUNNER_TEMP/capped-runner.sh"
-            echo "::group::$group: cargo mutants $*"
-            cargo mutants "$@" --test-tool nextest --jobs 2 \
-              --cargo-test-arg=--test-threads=2 \
-              --timeout "$limit" --build-timeout 900 \
-              --in-diff "$RUNNER_TEMP/mutants.patch" \
-              --shard "$SHARD/$SHARDS" --sharding round-robin \
-              --output "$RUNNER_TEMP/mutants-out/$group"
-            rc=$?
-            echo "::endgroup::"
-            echo "$group: cargo-mutants exit status: $rc"
-            for kind in caught missed timeout unviable; do
-              cp "$RUNNER_TEMP/mutants-out/$group/mutants.out/$kind.txt" "$results/$group.$kind.txt" 2>/dev/null || true
-            done
-            cp "$RUNNER_TEMP/mutants-out/$group/mutants.out/outcomes.json" "$results/$group.outcomes.json" 2>/dev/null || true
-            echo "$group $rc" >> "$results/groups.txt"
-            case "$rc" in
-              0) ;;
-              2) echo "::warning::shard $SHARD/$SHARDS, $group: missed mutants (see the summary job)" ;;
-              3) echo "::warning::shard $SHARD/$SHARDS, $group: mutant timeouts (see the summary job)" ;;
-              *) exit "$rc" ;;
-            esac
-          }
-          judge doom-sim 1500 -p doom-sim --test-package doom-sim --test-package doom-game
-          judge doom-render 1500 -p doom-render --test-package doom-render --test-package doom-game
-          judge doom-sound 1500 -p doom-sound --test-package doom-sound --test-package doom-game
-          judge doom-game 300 -p doom-game
+          bash tools/ci/mutants_shard.sh run "$RUNNER_TEMP/mutants.patch" "$SHARD" "$SHARDS" \
+            "$RUNNER_TEMP/mutants-results" "$RUNNER_TEMP/mutants-work"
       - name: Upload this shard's results
-        if: ${{ always() && steps.diff.outputs.empty != 'true' }}
+        if: ${{ always() }}
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: mutants-shard-${{ matrix.shard }}
@@ -179,54 +177,53 @@ jobs:
           retention-days: 30
 
   summary:
+    # Fails when any mutant of the plan's list was not judged (a shard cut off, failed or
+    # absent), so a partial run cannot pass for a whole one; missed mutants do not fail it.
     name: Mutants summary
     needs: [plan, mutants]
     if: ${{ always() && (github.event_name == 'workflow_dispatch' || github.event.label.name == 'run-mutants') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - name: Download the plan's list
+        continue-on-error: true
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: mutants-plan
+          path: ${{ runner.temp }}/plan
       - name: Download every shard's results
+        continue-on-error: true
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: mutants-shard-*
-          path: shards
+          path: ${{ runner.temp }}/shards
       - name: Combine and report
         shell: bash
         env:
           SHARDS_RESULT: ${{ needs.mutants.result }}
           SHARD_COUNT: ${{ needs.plan.outputs.count }}
         run: |
-          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
-          import os, pathlib
-          kinds = ["caught", "missed", "timeout", "unviable"]
-          root = pathlib.Path("shards")
-          shards = sorted(root.glob("mutants-shard-*"), key=lambda p: int(p.name.rsplit("-", 1)[1]))
-          lines = {k: [] for k in kinds}
-          rows = []
-          for d in shards:
-            counts = []
-            for k in kinds:
-              items = [l.rstrip() for f in sorted(d.glob(f"*.{k}.txt")) for l in f.read_text().splitlines() if l.strip()]
-              lines[k] += items
-              counts.append(len(items))
-            rows.append((d.name.rsplit("-", 1)[1], counts))
-          print("## Mutation testing (informational)\n")
-          print("Judged by: doom-sim, doom-render and doom-sound mutants by their own crate's tests and doom-game's; doom-game mutants by doom-game's tests.\n")
-          print(f"Shard jobs result: `{os.environ['SHARDS_RESULT']}`; shards with results: {len(shards)} of {os.environ['SHARD_COUNT']}.\n")
-          if len(shards) < int(os.environ["SHARD_COUNT"]):
-            print("Some shards uploaded nothing (empty diff, failed or cancelled shard): the totals below are incomplete.\n")
-          print("| Shard | Caught | Missed | Timeout | Unviable |\n| ---: | ---: | ---: | ---: | ---: |")
-          for s, c in rows:
-            print(f"| {s}/{os.environ['SHARD_COUNT']} | " + " | ".join(map(str, c)) + " |")
-          print("| **Total** | " + " | ".join(f"**{len(lines[k])}**" for k in kinds) + " |\n")
-          for k in ("missed", "timeout"):
-            print(f"### {k.capitalize()} ({len(lines[k])})\n")
-            if lines[k]:
-              print("```text"); print("\n".join(sorted(lines[k]))); print("```\n")
-            else:
-              print("None.\n")
-          print("A missed or timed-out mutant is a finding to resolve, not a failure of this job; see docs/TESTING.md, Mutation testing.")
-          PY
+          set -uo pipefail
+          rc=0
+          python3 tools/ci/mutants_summary.py "$RUNNER_TEMP/plan" "$RUNNER_TEMP/shards" "${SHARD_COUNT:-0}" "$SHARDS_RESULT" \
+            > "$RUNNER_TEMP/summary.md" || rc=$?
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+          # The step summary holds at most 1 MiB; the head of the report is also in the log.
+          sed -n '1,12p' "$RUNNER_TEMP/summary.md"
+          if [ "$rc" -ne 0 ]; then echo "::error::the run is incomplete (see the summary)"; fi
+          exit "$rc"
+      - name: Upload the report
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: mutants-summary
+          path: ${{ runner.temp }}/summary.md
+          if-no-files-found: warn
+          retention-days: 30
 
   selftest:
     # Shows that the cross-crate judgment does what the header says, on one named mutant that

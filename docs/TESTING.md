@@ -3891,7 +3891,7 @@ The [`Mutants` workflow](../.github/workflows/mutants.yml) runs cargo-mutants
 diff of `crates/` against `master`, `-p doom-sim -p doom-render -p doom-sound -p doom-game --test-tool nextest --in-diff`
 (`-p doom-game` since M5b, `-p doom-sound` since M5c),
 in matrix shards (`--shard k/N`; N is 8 for the M4b and M5a runs and, since M5b, one value set in the
-`Mutants plan` job, 24 since M5c, with `--sharding round-robin`). It is informational and not a required
+`Mutants plan` job, 24 since M5c and 120 since wire 32, with `--sharding round-robin`; the workflow's comment gives the figures the count was sized from). It is informational and not a required
 check. Start it by adding the `run-mutants` label to the pull request (the
 trigger that works before merge; a push does not re-run it, so remove and
 re-add the label for a new head), or with `workflow_dispatch` from the Actions
@@ -3899,9 +3899,26 @@ tab once the file is on `master`. Each shard uploads `outcomes.json` and the
 `missed`, `caught`, `timeout` and `unviable` lists as artifacts
 `mutants-shard-k`; the `Mutants summary` job prints combined counts and the
 missed and timed-out lists in the run's step summary. A shard fails only for a
-usage error or a failing baseline; missed mutants and timeouts are findings,
+usage error, a failing baseline or (since wire 32) its time budget running out;
+missed mutants and timeouts are findings,
 triaged as above (the local procedure and the M4a rules for timeouts and
-equivalent mutants apply unchanged). Since M5a the run covers the `doom-render` lines of the diff too
+equivalent mutants apply unchanged).
+
+Since wire 32 the shard and summary logic is in two scripts, so that it can be run without GitHub:
+[`tools/ci/mutants_shard.sh`](../tools/ci/mutants_shard.sh) and [`tools/ci/mutants_summary.py`](../tools/ci/mutants_summary.py).
+The shard script reads cargo-mutants' exit status itself (GitHub starts a `bash` step with `-e`, under which the
+earlier inline script stopped at status 2, "mutants missed", before reading it, and uploaded nothing). It stops a
+run that passes its time budget (`MUTANTS_BUDGET_SECONDS`, 90 minutes in the workflow, under the job's limit of 120)
+and keeps the lists of the mutants already judged. The `Mutants plan` job lists every mutant of the diff
+(artifact `mutants-plan`); the summary counts each one no shard judged as "not judged", lists them, and **fails**
+when there is any, when the plan's list is absent or when the shards' lists disagree with it, so a partial run cannot
+read as a whole one. Missed mutants and timeouts still do not fail it. The report is also uploaded as the
+artifact `mutants-summary`. The scripts have a self-test with a stand-in for `cargo` (no build; it waits out
+one 61-second budget), which the plan job runs first:
+
+```sh
+bash tools/ci/mutants_selftest.sh
+``` Since M5a the run covers the `doom-render` lines of the diff too
 (`-p doom-render`), the crate whose diff M5a adds.
 
 Since M5b each shard caps its test processes: the step writes a runner script and exports it as
