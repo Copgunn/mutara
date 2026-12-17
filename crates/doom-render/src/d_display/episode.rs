@@ -15,7 +15,9 @@ use super::SessionRestoreError;
 use super::finale_melt::{SessionDisplayStateV4, SessionStateRefusal};
 use super::pause::{PauseFields, SessionDisplayStateV5, VERSION_PAUSE};
 use crate::d_display::{Display, DisplayConfig, DisplayRestoreError, MAGIC};
-use crate::{GameMode, Level, ResourceError, Resources, StateDecodeError};
+use crate::f_finale::{FinaleScreens, episode_screens};
+use crate::wi_stuff::WiFault;
+use crate::{GameMode, Level, ResourceError, Resources, SessionConfig, StateDecodeError};
 use doom_sim::Simulation;
 use std::sync::Arc;
 
@@ -25,6 +27,19 @@ pub const VERSION_EPISODES: u32 = 6;
 pub const DISPLAY_EPISODE: u8 = 2;
 /// Where the episode byte is.
 const AT: usize = 17;
+
+/// A fault planted by the evidence self-tests in an episode display (the altered genuine engines
+/// of `tools/reference/m7a_session_goldens.py`). Never set by the app; a display holding one
+/// cannot be saved.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EpisodeFault {
+    /// The finale shows these instead of its episode's (`e1text`, `e2flat`, `victory2`,
+    /// `victoryr`).
+    Finale(FinaleScreens),
+    /// The intermission graphics are loaded with this fault (`mondo`, `lnodes`).
+    Intermission(WiFault),
+}
 
 /// The saved state of an episode display, `DDSP` version 6 (module documentation).
 #[derive(Clone, Debug, Eq, PartialEq)]
@@ -62,6 +77,37 @@ impl Display {
         self.session.as_deref().map(|s| s.episode)
     }
 
+    /// What the finale of a finale-and-melt session display shows (`F_StartFinale`'s
+    /// `finaleflat` and `finaletext` and `F_Drawer`'s art screen, f_finale.c:117-125, 712-725):
+    /// its episode's in its game mode ([`episode_screens`]), or a planted fault's. None for another
+    /// display.
+    pub fn finale_screens(&self) -> Option<FinaleScreens> {
+        let s = self.session.as_deref()?;
+        let SessionConfig::FinaleAndMelt { mode } = s.config else {
+            return None;
+        };
+        match s.episode_fault {
+            Some(EpisodeFault::Finale(f)) => Some(f),
+            _ => episode_screens(mode, s.episode),
+        }
+    }
+
+    /// The planted intermission fault, if any.
+    pub(crate) fn wi_fault(&self) -> Option<WiFault> {
+        match self.session.as_deref()?.episode_fault {
+            Some(EpisodeFault::Intermission(f)) => Some(f),
+            _ => None,
+        }
+    }
+
+    /// Plants a fault ([`EpisodeFault`]); ignored by a display that is not an episode display.
+    #[doc(hidden)]
+    pub fn plant_episode_fault(&mut self, fault: EpisodeFault) {
+        if let Some(s) = self.session.as_deref_mut().filter(|s| s.episode != 1) {
+            s.episode_fault = Some(fault);
+        }
+    }
+
     /// The saveable state of an episode display (`DDSP` version 6), with the reason for a
     /// refusal named.
     pub fn session_state_v6_checked(&self) -> Result<SessionDisplayStateV6, SessionStateRefusal> {
@@ -70,6 +116,13 @@ impl Display {
             .ok_or(SessionStateRefusal::NotSession)?;
         if episode == 1 {
             return Err(SessionStateRefusal::NotEpisodeDisplay);
+        }
+        if self
+            .session
+            .as_deref()
+            .is_some_and(|s| s.episode_fault.is_some())
+        {
+            return Err(SessionStateRefusal::PlantedFault);
         }
         let v5 = self.pause_state()?;
         Ok(SessionDisplayStateV6 {

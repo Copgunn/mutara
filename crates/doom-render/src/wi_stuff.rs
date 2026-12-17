@@ -166,6 +166,8 @@ const NANIMS: [&[usize]; 2] = [&[3; 10], &[1, 1, 1, 1, 1, 1, 1, 3, 1]];
 pub struct IntermissionGraphics {
     /// `wbs->epsd` the names were built from (0 or 1).
     epsd: usize,
+    /// `lnodes[epsd]` (wi_stuff.c:177-203), or a planted fault's.
+    lnodes: [[i32; 2]; 9],
     lnames: [Patch; 9],
     yah: [Patch; 2],
     splat: Patch,
@@ -203,6 +205,22 @@ impl std::fmt::Display for IntermissionLoadError {
 }
 impl std::error::Error for IntermissionLoadError {}
 
+/// A fault planted by the evidence self-tests in an Episode 2 intermission (the altered genuine
+/// engines `mondo` and `lnodes` of `tools/reference/m7a_session_goldens.py`). Never set by the app.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WiFault {
+    /// No MONDO HACK: animation 8's frame `WIA10800` looked up as every other's (wi_stuff.c:1610).
+    NoMondoHack,
+    /// `lnodes[epsd][node]` moved to `xy` (wi_stuff.c:192-203).
+    Node {
+        /// The node, 0 to 8.
+        node: usize,
+        /// Its position.
+        xy: [i32; 2],
+    },
+}
+
 impl IntermissionGraphics {
     /// `WI_loadData` for episode `epsd` (0-based; only 0 is admitted) of a Doom 1 game mode:
     /// `WIMAP0` (wi_stuff.c:1548; the retail `INTERPIC` switch is for episode 4 only,
@@ -219,6 +237,16 @@ impl IntermissionGraphics {
     /// last animation loading none (the "MONDO HACK", wi_stuff.c:1609-1617), then the names both
     /// share. Any other episode is refused.
     pub fn load_episode(res: &Resources, epsd: i32) -> Result<Self, IntermissionLoadError> {
+        Self::load_planted(res, epsd, None)
+    }
+
+    /// [`Self::load_episode`] with a planted fault (evidence self-tests only).
+    #[doc(hidden)]
+    pub fn load_planted(
+        res: &Resources,
+        epsd: i32,
+        fault: Option<WiFault>,
+    ) -> Result<Self, IntermissionLoadError> {
         let e = usize::try_from(epsd)
             .ok()
             .filter(|e| *e < NANIMS.len())
@@ -252,7 +280,7 @@ impl IntermissionGraphics {
         let splat = p("WISPLAT")?;
         for (j, &frames) in NANIMS[e].iter().enumerate() {
             for i in 0..frames {
-                if e != 1 || j != 8 {
+                if e != 1 || j != 8 || fault == Some(WiFault::NoMondoHack) {
                     exists(&format!("WIA{e}{j:02}{i:02}"))?;
                 }
             }
@@ -281,8 +309,15 @@ impl IntermissionGraphics {
             exists(&format!("STPB{i}"))?;
             exists(&format!("WIBP{}", i + 1))?;
         }
+        let mut lnodes = LNODES[e];
+        if let Some(WiFault::Node { node, xy }) = fault {
+            if let Some(n) = lnodes.get_mut(node) {
+                *n = xy;
+            }
+        }
         Ok(Self {
             epsd: e,
+            lnodes,
             lnames: lnames.try_into().expect("nine"),
             yah,
             splat,
@@ -352,7 +387,7 @@ impl Wi<'_> {
     /// length the caller's array has; a one-element `c` that does not fit is refused (the C
     /// would test the word after it).
     fn draw_on_lnode(&mut self, n: usize, c: &[Patch]) -> Result<(), IntermissionRefusal> {
-        let [x, y] = LNODES[self.g.epsd][n];
+        let [x, y] = self.g.lnodes[n];
         let mut i = 0;
         loop {
             let Some(p) = c.get(i) else {

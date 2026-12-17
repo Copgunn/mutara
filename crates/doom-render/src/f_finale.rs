@@ -1,6 +1,8 @@
-//! The Doom 1 Episode 1 finale drawer of f_finale.c (M6a note §1.8): `F_Drawer`
+//! The Doom 1 finale drawer of f_finale.c (M6a note §1.8) for Episodes 1 and 2: `F_Drawer`
 //! (f_finale.c:700-736) for stage 0, the text crawl (`F_TextWrite`, f_finale.c:261-327), and
-//! stage 1, the art screen (f_finale.c:712-721).
+//! stage 1, the art screen (f_finale.c:712-725). [`draw`] is Episode 1's; [`draw_screens`] draws
+//! what [`episode_screens`] names for an episode (Episode 2: `SFLR6_1`, [`E2TEXT`] and `VICTORY2`
+//! in every mode, f_finale.c:122-124, 722-725).
 //!
 //! **Reached only by the finale-and-melt session display** (`SessionConfig::FinaleAndMelt`,
 //! `Display::draw_finale`); the frozen session display still refuses the finale
@@ -55,6 +57,29 @@ sequel, Inferno!\n";
 /// `finaleflat` for Episode 1 (f_finale.c:119).
 pub const E1FLAT: &str = "FLOOR4_8";
 
+/// `E2TEXT` (d_englsh.h:377-395), which `F_StartFinale` makes `finaletext` for Episode 2
+/// (f_finale.c:60, 122-124): 466 characters, 16 of them newlines; it ends without one.
+pub const E2TEXT: &[u8] = b"You've done it! The hideous cyber-\n\
+demon lord that ruled the lost Deimos\n\
+moon base has been slain and you\n\
+are triumphant! But ... where are\n\
+you? You clamber to the edge of the\n\
+moon and look down to see the awful\n\
+truth.\n\
+\n\
+Deimos floats above Hell itself!\n\
+You've never heard of anyone escaping\n\
+from Hell, but you'll make the bastards\n\
+sorry they ever heard of you! Quickly,\n\
+you rappel down to  the surface of\n\
+Hell.\n\
+\n\
+Now, it's on to the final chapter of\n\
+DOOM! -- Inferno.";
+
+/// `finaleflat` for Episode 2 (f_finale.c:123).
+pub const E2FLAT: &str = "SFLR6_1";
+
 /// `TEXTSPEED` (f_finale.c:56): tics per character of the crawl.
 pub const TEXTSPEED: i32 = 3;
 
@@ -67,6 +92,38 @@ pub fn art_lump(mode: GameMode) -> &'static str {
     match mode {
         GameMode::Retail => "CREDIT",
         GameMode::Registered | GameMode::Shareware => "HELP2",
+    }
+}
+
+/// What a Doom 1 finale shows: `finaleflat` and `finaletext`, which `F_StartFinale` sets by
+/// episode (f_finale.c:117-125), and the patch `F_Drawer` draws in stage 1 (f_finale.c:712-725).
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct FinaleScreens {
+    /// `finaleflat`, tiled under the text.
+    pub flat: &'static str,
+    /// `finaletext`.
+    pub text: &'static [u8],
+    /// The art screen's lump.
+    pub art: &'static str,
+}
+
+/// The finale of episode `episode` in game mode `mode`: Episode 1's (`FLOOR4_8`, [`E1TEXT`] and
+/// [`art_lump`]) or Episode 2's (`SFLR6_1`, [`E2TEXT`] and `VICTORY2` in every mode,
+/// f_finale.c:122-124, 722-725). None for Episodes 3 and 4, whose finales are not built
+/// (f_finale.c:126-133, 726-732).
+pub fn episode_screens(mode: GameMode, episode: u8) -> Option<FinaleScreens> {
+    match episode {
+        1 => Some(FinaleScreens {
+            flat: E1FLAT,
+            text: E1TEXT,
+            art: art_lump(mode),
+        }),
+        2 => Some(FinaleScreens {
+            flat: E2FLAT,
+            text: E2TEXT,
+            art: "VICTORY2",
+        }),
+        _ => None,
     }
 }
 
@@ -94,6 +151,8 @@ pub enum DrawRefusal {
     Character(u8),
     /// The screen or taint is not 320x200.
     Screen(usize),
+    /// An episode whose finale is not built ([`episode_screens`]).
+    Episode(u8),
 }
 
 impl From<DrawError> for DrawRefusal {
@@ -126,6 +185,25 @@ pub fn draw(
     screen: &mut [u8],
     taint: &mut [u32],
 ) -> Result<(), DrawRefusal> {
+    let screens = FinaleScreens {
+        flat: E1FLAT,
+        text: E1TEXT,
+        art: art_lump(mode),
+    };
+    draw_screens(res, font, &screens, v, screen, taint)
+}
+
+/// [`draw`] for the finale `screens` names (as [`episode_screens`] gives them): stage 0 the
+/// crawl of `screens.text` over `screens.flat`, stage 1 the patch `screens.art`
+/// (`W_CacheLumpName` at every frame, f_finale.c:712-725).
+pub fn draw_screens(
+    res: &Resources,
+    font: &[Patch],
+    screens: &FinaleScreens,
+    v: &FinaleView,
+    screen: &mut [u8],
+    taint: &mut [u32],
+) -> Result<(), DrawRefusal> {
     const PIXELS: usize = SCREENWIDTH * SCREENHEIGHT;
     if screen.len() != PIXELS || taint.len() != PIXELS {
         return Err(DrawRefusal::Screen(screen.len().min(taint.len())));
@@ -133,13 +211,20 @@ pub fn draw(
     // Drawn into copies and kept only on success, so that a refusal changes nothing.
     let (mut fg, mut t) = (screen.to_vec(), taint.to_vec());
     match v.stage {
-        0 => text_write(res, font, E1TEXT, v.count, &mut fg, &mut t)?,
+        0 => text_write_on(
+            res,
+            font,
+            screens.flat,
+            screens.text,
+            v.count,
+            &mut fg,
+            &mut t,
+        )?,
         1 => {
-            // f_finale.c:714-720: W_CacheLumpName at every frame, then V_DrawPatch(0, 0, 0, ..).
-            let name = art_lump(mode);
+            // f_finale.c:714-725: W_CacheLumpName at every frame, then V_DrawPatch(0, 0, 0, ..).
             let lump = res
                 .directory()
-                .get_num_for_name(name.as_bytes())
+                .get_num_for_name(screens.art.as_bytes())
                 .map_err(DrawRefusal::Lump)?;
             let p = Patch::load(res, lump)
                 .ok_or(DrawRefusal::Lump(ResourceError::PatchBounds { lump }))?;
@@ -162,10 +247,26 @@ fn canvas<'a>(res: &'a Resources, fg: &'a mut [u8], taint: &'a mut [u32]) -> Can
     }
 }
 
-/// `F_TextWrite` (f_finale.c:261-327) with `finaletext` = `text` and `finalecount` = `count`.
+/// `F_TextWrite` (f_finale.c:261-327) with Episode 1's `finaleflat`, `finaletext` = `text` and
+/// `finalecount` = `count`.
+#[cfg(test)]
 fn text_write(
     res: &Resources,
     font: &[Patch],
+    text: &[u8],
+    count: i32,
+    screen: &mut [u8],
+    taint: &mut [u32],
+) -> Result<(), DrawRefusal> {
+    text_write_on(res, font, E1FLAT, text, count, screen, taint)
+}
+
+/// `F_TextWrite` (f_finale.c:261-327) with `finaleflat` = `flat`, `finaletext` = `text` and
+/// `finalecount` = `count`.
+fn text_write_on(
+    res: &Resources,
+    font: &[Patch],
+    flat: &str,
     text: &[u8],
     count: i32,
     screen: &mut [u8],
@@ -178,13 +279,13 @@ fn text_write(
     // (SCREENWIDTH & 63 is 0, so the remainder copy at 284-288 never runs).
     let lump = res
         .directory()
-        .get_num_for_name(E1FLAT.as_bytes())
+        .get_num_for_name(flat.as_bytes())
         .map_err(DrawRefusal::Lump)?;
     let src = res.lump(lump);
     let flat = src
         .get(..64 * 64)
         .ok_or(DrawRefusal::Lump(ResourceError::LumpTooShort {
-            name: E1FLAT.into(),
+            name: flat.into(),
             needed: 64 * 64,
             length: src.len(),
         }))?;

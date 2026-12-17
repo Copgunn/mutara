@@ -263,6 +263,8 @@ pub(crate) struct Session {
     /// `gameepisode`: 1, or an episode display's ([`episode`]); its intermission graphics are
     /// `wbs->epsd` = episode - 1's on a restore.
     pub(crate) episode: u8,
+    /// A planted fault of an episode display (evidence self-tests only, [`episode::EpisodeFault`]).
+    pub(crate) episode_fault: Option<episode::EpisodeFault>,
 }
 
 impl Session {
@@ -281,6 +283,7 @@ impl Session {
             fault: None,
             pause: None,
             episode: 1,
+            episode_fault: None,
         }
     }
 }
@@ -530,7 +533,8 @@ impl Display {
     /// from it (wi_stuff.c:1548-1620; [`IntermissionGraphics::load_episode`]).
     pub fn begin_intermission_of(&mut self, epsd: i32) -> Result<(), SessionError> {
         let carried = self.leave_level()?;
-        let g = IntermissionGraphics::load_episode(&self.res, epsd).map_err(SessionError::Load)?;
+        let g = IntermissionGraphics::load_planted(&self.res, epsd, self.wi_fault())
+            .map_err(SessionError::Load)?;
         self.enter(GameState::Intermission, carried, Some(Arc::new(g)));
         Ok(())
     }
@@ -673,7 +677,7 @@ impl Display {
         }
         match s.config {
             SessionConfig::RefusesFinaleAndMelt => Err(SessionError::NotYet(NotYet::FinaleDrawer)),
-            SessionConfig::FinaleAndMelt { mode } => self.draw_finale_frame(mode, view, out),
+            SessionConfig::FinaleAndMelt { .. } => self.draw_finale_frame(view, out),
         }
     }
 
@@ -776,6 +780,7 @@ impl Display {
             fault: None,
             pause,
             episode: own.episode,
+            episode_fault: None,
         };
         match (&state.scene, level) {
             (Scene::Level(render), Some((lvl, sim))) => {
