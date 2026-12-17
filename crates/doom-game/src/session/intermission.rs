@@ -37,6 +37,24 @@ const ANIM_FRAMES: i32 = 3;
 
 /// The par times of episode 1 in seconds (`pars[1][1..=9]`, g_game.c:978-984).
 pub const PARS_E1: [i32; 9] = [30, 75, 120, 90, 165, 180, 180, 30, 165];
+/// The par times of episode 2 in seconds (`pars[2][1..=9]`, g_game.c:982).
+pub const PARS_E2: [i32; 9] = [90, 90, 90, 120, 90, 360, 240, 30, 170];
+/// `nanims` and `data1` of the nine `ANIM_LEVEL` animations of episode 2's map
+/// (`epsd1animinfo`, wi_stuff.c:240-251): each advances only while `wminfo.next` is its `data1`.
+const LEVEL_ANIMS: [(i32, i32); 9] = [
+    (1, 1),
+    (1, 2),
+    (1, 3),
+    (1, 4),
+    (1, 5),
+    (1, 6),
+    (1, 7),
+    (3, 8),
+    (1, 8),
+];
+/// The animation `WI_updateAnimatedBack`'s "gawd-awful hack" holds in `StatCount`
+/// (wi_stuff.c:563-564).
+const HELD_ANIM: usize = 7;
 /// The largest kill, item or secret count a saved `wminfo` may hold: the tally multiplies it by
 /// 100 in an `int` (wi_stuff.c:1338-1340) and steps a counter 2 past it at most.
 pub const MAX_TALLY: i32 = i32::MAX / 100;
@@ -154,6 +172,7 @@ impl Intermission {
     /// global `wminfo` (`wbs = &wminfo`), so a zero maximum becomes 1 in `wminfo` itself;
     /// `WI_loadData` is the display's (`Display::begin_intermission`); `WI_initStats`
     /// (1318-1328) with its `WI_initAnimatedBack` (ten draws at `bcnt` 0).
+    /// Episode 2 (`wbs.epsd` 1) has `ANIM_LEVEL` animations only, which draw nothing here.
     pub fn start(&mut self, wbs: &mut WbStart, rng: &mut DoomRng) -> u16 {
         // WI_initVariables
         self.acceleratestage = 0;
@@ -180,7 +199,7 @@ impl Intermission {
         self.cnt_time = -1;
         self.cnt_par = -1;
         self.cnt_pause = TICRATE;
-        self.init_animated_back(rng)
+        self.init_animated_back_of(wbs, rng)
     }
 
     /// `WI_initAnimatedBack` (wi_stuff.c:500-528) for episode 1: every animation is
@@ -198,8 +217,40 @@ impl Intermission {
         NUM_ANIMS as u16
     }
 
+    /// `WI_initAnimatedBack` for `wbs.epsd`: [`Self::init_animated_back`] for episode 1; for
+    /// episode 2 every animation is `ANIM_LEVEL`: `ctr = -1`, `nexttic = bcnt + 1`, no draw
+    /// (wi_stuff.c:524-525).
+    fn init_animated_back_of(&mut self, wbs: &WbStart, rng: &mut DoomRng) -> u16 {
+        if wbs.epsd != 1 {
+            return self.init_animated_back(rng);
+        }
+        for a in &mut self.anims[..LEVEL_ANIMS.len()] {
+            a.ctr = -1;
+            a.nexttic = self.bcnt.wrapping_add(1);
+        }
+        0
+    }
+
     /// `WI_updateAnimatedBack` (wi_stuff.c:530-582) for episode 1 (`ANIM_ALWAYS` only, no draw).
-    fn update_animated_back(&mut self) {
+    /// For episode 2, an `ANIM_LEVEL` animation due at `bcnt` advances, stopping at its last
+    /// frame, only while `wbs.next` is its `data1`, and never animation 7 in `StatCount`; one
+    /// that does not advance is not rescheduled (wi_stuff.c:561-570).
+    fn update_animated_back(&mut self, wbs: &WbStart) {
+        if wbs.epsd == 1 {
+            for (i, (a, (nanims, data1))) in self.anims.iter_mut().zip(LEVEL_ANIMS).enumerate() {
+                if self.bcnt == a.nexttic
+                    && !(self.state == 0 && i == HELD_ANIM)
+                    && wbs.next == data1
+                {
+                    a.ctr += 1;
+                    if a.ctr == nanims {
+                        a.ctr -= 1;
+                    }
+                    a.nexttic = self.bcnt.wrapping_add(ANIM_PERIOD);
+                }
+            }
+            return;
+        }
         for a in &mut self.anims {
             if self.bcnt == a.nexttic {
                 a.ctr += 1;
@@ -230,8 +281,8 @@ impl Intermission {
         self.check_for_accelerate(buttons, latches);
         match self.state {
             0 => self.update_stats(wbs, rng, &mut out),
-            1 => self.update_show_next_loc(rng, &mut out),
-            _ => self.update_no_state(&mut out),
+            1 => self.update_show_next_loc(wbs),
+            _ => self.update_no_state(wbs, &mut out),
         }
         out
     }
@@ -269,7 +320,7 @@ impl Intermission {
 
     /// `WI_updateStats` (wi_stuff.c:1330-1434).
     fn update_stats(&mut self, wbs: &WbStart, rng: &mut DoomRng, out: &mut WiTic) {
-        self.update_animated_back();
+        self.update_animated_back(wbs);
         let p = wbs.plyr;
         let kills = p.skills.wrapping_mul(100) / wbs.maxkills;
         let items = p.sitems.wrapping_mul(100) / wbs.maxitems;
@@ -325,7 +376,7 @@ impl Intermission {
                 if self.acceleratestage != 0 {
                     Self::start_sound(IntermissionSound::Sgcock, rng, out);
                     // `gamemode != commercial` (1419-1422).
-                    self.init_show_next_loc(rng, out);
+                    self.init_show_next_loc(wbs, rng, out);
                 }
             }
             s if s & 1 != 0 => {
@@ -340,16 +391,16 @@ impl Intermission {
     }
 
     /// `WI_initShowNextLoc` (wi_stuff.c:752-760).
-    fn init_show_next_loc(&mut self, rng: &mut DoomRng, out: &mut WiTic) {
+    fn init_show_next_loc(&mut self, wbs: &WbStart, rng: &mut DoomRng, out: &mut WiTic) {
         self.state = 1;
         self.acceleratestage = 0;
         self.cnt = SHOWNEXTLOCDELAY * TICRATE;
-        out.draws += self.init_animated_back(rng);
+        out.draws += self.init_animated_back_of(wbs, rng);
     }
 
     /// `WI_updateShowNextLoc` (wi_stuff.c:762-770).
-    fn update_show_next_loc(&mut self, _rng: &mut DoomRng, _out: &mut WiTic) {
-        self.update_animated_back();
+    fn update_show_next_loc(&mut self, wbs: &WbStart) {
+        self.update_animated_back(wbs);
         self.cnt -= 1;
         if self.cnt == 0 || self.acceleratestage != 0 {
             self.init_no_state();
@@ -367,8 +418,8 @@ impl Intermission {
 
     /// `WI_updateNoState` (wi_stuff.c:737-747): `WI_End` (unloading only) and `G_WorldDone`
     /// when the count reaches 0.
-    fn update_no_state(&mut self, out: &mut WiTic) {
-        self.update_animated_back();
+    fn update_no_state(&mut self, wbs: &WbStart, out: &mut WiTic) {
+        self.update_animated_back(wbs);
         self.cnt -= 1;
         if self.cnt == 0 {
             out.world_done = true;
@@ -442,10 +493,14 @@ impl Intermission {
             "firstrefresh or bcnt",
         )?;
         rule(
-            self.anims.iter().all(|a| {
-                let ahead = i64::from(a.nexttic) - i64::from(self.bcnt);
-                (1..=i64::from(ANIM_PERIOD)).contains(&ahead)
-            }),
+            if wbs.epsd == 1 {
+                self.level_anims_reachable(wbs)
+            } else {
+                self.anims.iter().all(|a| {
+                    let ahead = i64::from(a.nexttic) - i64::from(self.bcnt);
+                    (1..=i64::from(ANIM_PERIOD)).contains(&ahead)
+                })
+            },
             "anim nexttic",
         )?;
         let counters = [
@@ -509,6 +564,52 @@ impl Intermission {
         )
     }
 
+    /// Episode 2's animations after a tic at `bcnt` (wi_stuff.c:506-575): each was set to
+    /// `ctr` -1 and `nexttic` = I + 1 by the last `WI_initAnimatedBack`, at `bcnt` I (0 for the
+    /// tally, `bcnt - (140 - cnt)` for "you are here" and, through it, the last ten tics); one that
+    /// does not advance (another `data1`, or animation 7 in the tally) keeps those values; one that
+    /// advances has fired k times, every 11 tics from I + 1, its `ctr` k - 1 held at its last
+    /// frame. The tenth slot, which episode 2 has not, stays as a fresh process has it.
+    fn level_anims_reachable(&self, wbs: &WbStart) -> bool {
+        let bcnt = i64::from(self.bcnt);
+        let init = match self.state {
+            0 => Some(0),
+            1 => Some(bcnt - i64::from(SHOWNEXTLOCDELAY * TICRATE - self.cnt)),
+            _ => self
+                .anims
+                .iter()
+                .zip(LEVEL_ANIMS)
+                .find(|(_, (_, data1))| *data1 != wbs.next)
+                .map(|(a, _)| i64::from(a.nexttic) - 1),
+        };
+        let Some(init) = init.filter(|i| (0..=bcnt).contains(i)) else {
+            return false;
+        };
+        let period = i64::from(ANIM_PERIOD);
+        self.anims[LEVEL_ANIMS.len()..]
+            .iter()
+            .all(|a| *a == Anim::default())
+            && self
+                .anims
+                .iter()
+                .zip(LEVEL_ANIMS)
+                .enumerate()
+                .all(|(i, (a, (nanims, data1)))| {
+                    let held = self.state == 0 && i == HELD_ANIM;
+                    let fired = if held || data1 != wbs.next || bcnt <= init {
+                        0
+                    } else {
+                        (bcnt - init - 1) / period + 1
+                    };
+                    let ctr = if fired == 0 {
+                        -1
+                    } else {
+                        (fired - 1).min(i64::from(nanims) - 1)
+                    };
+                    i64::from(a.ctr) == ctr && i64::from(a.nexttic) == init + 1 + period * fired
+                })
+    }
+
     /// The bounds a saved intermission must keep (`DSES` v1): `state` -1..=1, `acceleratestage`
     /// 0 or 1, `sp_state` 0..=10, `cnt` 0..=140, `cnt_pause` 1..=35 (0 in a fresh process), every
     /// animation `ctr` -1..=2. Counts are not bounded here beyond `i32` (they are the C's ints);
@@ -531,6 +632,25 @@ impl Intermission {
         ];
         ok.iter().find(|(o, _)| !o).map_or(Ok(()), |(_, n)| Err(*n))
     }
+}
+
+/// `wminfo.next` for a completed map of episode `episode` that is not map 8 (g_game.c:1084-1109):
+/// the secret exit goes to map 9 (8); a normal exit from map 9 returns to E1M4, E2M6, E3M7 or
+/// E4M3 (3, 5, 6 or 2, g_game.c:1088-1104); otherwise the next map. Episode 1's is [`next_map`].
+pub fn next_map_in(episode: u8, gamemap: u8, secretexit: bool) -> i32 {
+    match (secretexit, gamemap, episode) {
+        (true, _, _) => 8,
+        (false, 9, 2) => 5,
+        (false, 9, 3) => 6,
+        (false, 9, 4) => 2,
+        _ => next_map(gamemap, secretexit),
+    }
+}
+
+/// The par times of episode `episode` (`pars[episode][1..=9]`, g_game.c:978-984): episodes 1 and
+/// 2 (any other is episode 1's, never asked for by a session).
+pub fn pars(episode: u8) -> &'static [i32; 9] {
+    if episode == 2 { &PARS_E2 } else { &PARS_E1 }
 }
 
 /// `wminfo.next` for a completed episode 1 map that is not map 8 (g_game.c:1084-1109): the secret

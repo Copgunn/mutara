@@ -1053,6 +1053,10 @@ fn new_session(
         Configuration::FinaleAndMeltWire29 => {
             Session::new_finale_and_melt_wire29(data, settings, parameters)
         }
+        Configuration::EpisodeSession => {
+            let episode = data.episode();
+            Session::new_episode(data, settings, parameters, episode)
+        }
     }
 }
 

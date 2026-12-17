@@ -34,7 +34,7 @@
 use super::finale::STAGE_THRESHOLD;
 use super::finale_melt::Configuration;
 use super::intermission::{
-    Anim, Intermission, Latches, NUM_ANIMS, PARS_E1, WbPlayer, WbStart, next_map,
+    Anim, Intermission, Latches, NUM_ANIMS, WbPlayer, WbStart, next_map_in, pars,
 };
 use super::state::{
     DsesError, MAGIC, MAX_BYTES, Reader, VIEWHEIGHT, Writer, game_state_byte, read_start,
@@ -45,6 +45,7 @@ use super::{
 };
 use doom_render::{
     DisplayConfig, FinaleView, Frame, GameState, SessionDisplayStateV4, SessionDisplayStateV5,
+    SessionDisplayStateV6,
 };
 use doom_sim::{CarriedStart, Diagnostic, DiagnosticLimits, LevelExit, Simulation};
 use doom_sound::chain::{ChainConfig, ChainSound};
@@ -75,6 +76,11 @@ pub(super) enum Layout {
     V3,
     /// `DSES` version 4.
     V4,
+    /// `DSES` version 5 of an episode session ([`super::state_v5`]), with its episode.
+    V5 {
+        /// `gameepisode`.
+        episode: u8,
+    },
 }
 
 /// The fields `DSES` version 4 adds to the layout ([`super::state_v4`]): its own three bytes, and
@@ -98,6 +104,20 @@ impl Layout {
             Self::V2 => VERSION,
             Self::V3 => super::state_v3::VERSION,
             Self::V4 => super::state_v4::VERSION,
+            Self::V5 { .. } => super::state_v5::VERSION,
+        }
+    }
+
+    /// Whether the layout holds [`V4Fields`] (versions 4 and 5).
+    fn pauses(self) -> bool {
+        matches!(self, Self::V4 | Self::V5 { .. })
+    }
+
+    /// `gameepisode` of the layout's sessions.
+    pub(super) fn episode(self) -> u8 {
+        match self {
+            Self::V5 { episode } => episode,
+            _ => 1,
         }
     }
 
@@ -106,6 +126,7 @@ impl Layout {
             Self::V2 => Configuration::FinaleAndMelt,
             Self::V3 => Configuration::FinaleAndMeltWire28,
             Self::V4 => Configuration::FinaleAndMeltWire29,
+            Self::V5 { .. } => Configuration::EpisodeSession,
         }
     }
 
@@ -117,6 +138,7 @@ impl Layout {
             Self::V2 => Diagnostic::decode_episode1_v5(bytes, limits),
             Self::V3 => Diagnostic::decode_episode1_v6(bytes, limits),
             Self::V4 => Diagnostic::decode_episode1_v7(bytes, limits),
+            Self::V5 { .. } => Diagnostic::decode_episode2_v3(bytes, limits),
         }
         .map_err(|e| DsesError::Level(format!("{e:?}")))
     }
@@ -258,6 +280,9 @@ impl SessionStateV2 {
             w.b(v.parameters.fast);
             w.b(v.paused);
         }
+        if let Layout::V5 { episode } = layout {
+            w.u8(episode);
+        }
         w.u64(self.gametic);
         w.u8(game_state_byte(self.gamestate));
         w.u8(self.map);
@@ -304,6 +329,21 @@ impl SessionStateV2 {
                 w.u8(SOUND_DSND3);
                 w.blob(&self.sound.encode());
             }
+            Some(v) if matches!(layout, Layout::V5 { .. }) => {
+                w.u8(super::state_v5::DISPLAY_DDSP6);
+                let d = SessionDisplayStateV6 {
+                    display: self.display.clone(),
+                    pause: v.display,
+                    episode: layout.episode(),
+                };
+                w.blob(&d.encode());
+                w.u8(super::state_v4::SOUND_DSND4);
+                let sound = ChainSoundStateV4 {
+                    state: self.sound.state.clone(),
+                    pause: v.sound,
+                };
+                w.blob(&sound.encode());
+            }
             Some(v) => {
                 w.u8(super::state_v4::DISPLAY_DDSP5);
                 w.blob(&SessionDisplayStateV5::encode_parts(
@@ -340,6 +380,14 @@ impl SessionStateV2 {
         bytes: &[u8],
         layout: Layout,
     ) -> Result<(Self, Option<V4Fields>), DsesError> {
+        Self::decode_layout(bytes, layout).map(|(s, v4, _)| (s, v4))
+    }
+
+    /// [`Self::decode_with`], with the layout as read: version 5's with the episode it holds.
+    pub(super) fn decode_layout(
+        bytes: &[u8],
+        mut layout: Layout,
+    ) -> Result<(Self, Option<V4Fields>, Layout), DsesError> {
         if bytes.len() > MAX_BYTES {
             return Err(DsesError::TooLarge);
         }
@@ -368,7 +416,7 @@ impl SessionStateV2 {
             skill: r.u8()?,
             screenblocks: r.u8()?,
         };
-        let mut v4 = if layout == Layout::V4 {
+        let mut v4 = if layout.pauses() {
             Some(V4Fields {
                 parameters: doom_sim::GameParameters {
                     respawn: r.b("respawnparm")?,
@@ -380,6 +428,13 @@ impl SessionStateV2 {
         } else {
             None
         };
+        if let Layout::V5 { .. } = layout {
+            let episode = r.u8()?;
+            if episode != 2 {
+                return Err(DsesError::Value("episode"));
+            }
+            layout = Layout::V5 { episode };
+        }
         let gametic = r.u64()?;
         let gamestate = match r.u8()? {
             0 => GameState::Level,
@@ -416,10 +471,23 @@ impl SessionStateV2 {
             }
             Some(v) => {
                 let kind = r.u8()?;
-                if kind != super::state_v4::DISPLAY_DDSP5 {
-                    return Err(DsesError::DisplayKind(kind));
-                }
-                let d = SessionDisplayStateV5::decode(r.blob()?).map_err(DsesError::Display)?;
+                let d = match layout {
+                    Layout::V5 { episode } if kind == super::state_v5::DISPLAY_DDSP6 => {
+                        let d =
+                            SessionDisplayStateV6::decode(r.blob()?).map_err(DsesError::Display)?;
+                        if d.episode != episode {
+                            return Err(DsesError::Inconsistent("the display's episode"));
+                        }
+                        SessionDisplayStateV5 {
+                            display: d.display,
+                            pause: d.pause,
+                        }
+                    }
+                    Layout::V4 if kind == super::state_v4::DISPLAY_DDSP5 => {
+                        SessionDisplayStateV5::decode(r.blob()?).map_err(DsesError::Display)?
+                    }
+                    _ => return Err(DsesError::DisplayKind(kind)),
+                };
                 let kind = r.u8()?;
                 if kind != super::state_v4::SOUND_DSND4 {
                     return Err(DsesError::SoundKind(kind));
@@ -450,7 +518,7 @@ impl SessionStateV2 {
             sound,
         };
         state.check_with(layout, v4)?;
-        Ok((state, v4))
+        Ok((state, v4, layout))
     }
 
     /// The rules a state keeps without its session data (each error names its rule):
@@ -520,8 +588,19 @@ impl SessionStateV2 {
         let in_level = self.gamestate == GameState::Level;
         let sound = &self.sound.state;
         let level = layout.level(&self.level)?;
-        if (layout == Layout::V4) != v4.is_some() {
+        if layout.pauses() != v4.is_some() {
             return Err(DsesError::Inconsistent("version 4 fields"));
+        }
+        if let Layout::V5 { episode } = layout {
+            value(episode == 2, "episode")?;
+            rule(
+                level.field("level.episode") == Some(&[episode][..]),
+                "the level capture's episode",
+            )?;
+            // Only Episode 1's finale is built (f_finale.c:104-131).
+            if self.gamestate == GameState::Finale {
+                return Err(DsesError::NotYetFinale);
+            }
         }
         // Versions 3 and 4: every level is set up on the one `gameskill` (g_game.c:484, 1450).
         let level_skill = level
@@ -665,7 +744,7 @@ impl SessionStateV2 {
             )?;
         }
         match self.gamestate {
-            GameState::Intermission => self.check_intermission(),
+            GameState::Intermission => self.check_intermission(layout.episode()),
             GameState::Finale => {
                 rule(self.map == 8, "the finale follows map 8")?;
                 rule(self.gameaction == 0, "gameaction in the finale")?;
@@ -708,8 +787,10 @@ impl SessionStateV2 {
         }
     }
 
-    /// Version 1's intermission rules (`SessionState::check`).
-    fn check_intermission(&self) -> Result<(), DsesError> {
+    /// Version 1's intermission rules (`SessionState::check`), for a session of episode
+    /// `episode`: `wminfo.epsd`, `next` and `partime` are the episode's (g_game.c:1065,
+    /// 1084-1119).
+    fn check_intermission(&self, episode: u8) -> Result<(), DsesError> {
         let rule = |ok: bool, name| {
             if ok {
                 Ok(())
@@ -723,11 +804,17 @@ impl SessionStateV2 {
             .checked_add(1)
             .and_then(|v| u8::try_from(v).ok())
             .unwrap_or(0);
-        rule(m.epsd == 0 && last == self.map, "wminfo map")?;
-        rule((1..=9).contains(&last) && last != 8, "wminfo last")?;
-        rule(m.next == next_map(last, self.secretexit), "wminfo next")?;
         rule(
-            m.partime == 35 * PARS_E1[usize::from(last) - 1],
+            m.epsd == i32::from(episode) - 1 && last == self.map,
+            "wminfo map",
+        )?;
+        rule((1..=9).contains(&last) && last != 8, "wminfo last")?;
+        rule(
+            m.next == next_map_in(episode, last, self.secretexit),
+            "wminfo next",
+        )?;
+        rule(
+            m.partime == 35 * pars(episode)[usize::from(last) - 1],
             "wminfo partime",
         )?;
         rule(
@@ -780,11 +867,19 @@ impl Session {
         if self.ended.is_some() || self.fault.is_some() {
             return Err(DsesError::NotSaveable);
         }
-        let (display, sound, pause) = if layout == Layout::V4 {
-            let d = self
-                .display
-                .session_state_v5_checked()
-                .map_err(|_| DsesError::NotSaveable)?;
+        let (display, sound, pause) = if layout.pauses() {
+            let d = match layout {
+                Layout::V5 { .. } => {
+                    self.display
+                        .session_state_v6_checked()
+                        .map(|d| SessionDisplayStateV5 {
+                            display: d.display,
+                            pause: d.pause,
+                        })
+                }
+                _ => self.display.session_state_v5_checked(),
+            }
+            .map_err(|_| DsesError::NotSaveable)?;
             let s = self
                 .sound
                 .save_v4_checked()
@@ -866,6 +961,9 @@ impl Session {
         if data.mode != state.mode {
             return Err(DsesError::Mode);
         }
+        if data.episode != layout.episode() {
+            return Err(DsesError::Inconsistent("the session data's episode"));
+        }
         if level.snapshot().canonical_bytes() != state.level {
             return Err(DsesError::LevelMismatch);
         }
@@ -938,18 +1036,30 @@ impl Session {
                 ChainSound::restore_v3(set, music, &state.sound, &level, expected)
             }
             Some(v) => {
-                let d = SessionDisplayStateV5 {
-                    display: state.display.clone(),
-                    pause: v.display,
-                };
-                display
-                    .restore_session_v5(d, scene_level)
-                    .map_err(DsesError::DisplayRestore)?;
                 let s = ChainSoundStateV4 {
                     state: state.sound.state.clone(),
                     pause: v.sound,
                 };
-                ChainSound::restore_v4(set, music, &s, &level, expected)
+                if let Layout::V5 { episode } = layout {
+                    let d = SessionDisplayStateV6 {
+                        display: state.display.clone(),
+                        pause: v.display,
+                        episode,
+                    };
+                    display
+                        .restore_session_v6(d, scene_level)
+                        .map_err(DsesError::DisplayRestore)?;
+                    ChainSound::restore_v4_episode(set, music, &s, &level, expected, episode)
+                } else {
+                    let d = SessionDisplayStateV5 {
+                        display: state.display.clone(),
+                        pause: v.display,
+                    };
+                    display
+                        .restore_session_v5(d, scene_level)
+                        .map_err(DsesError::DisplayRestore)?;
+                    ChainSound::restore_v4(set, music, &s, &level, expected)
+                }
             }
         }
         .map_err(DsesError::SoundRestore)?;

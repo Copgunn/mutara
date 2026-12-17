@@ -780,6 +780,9 @@ impl Session {
         if data.mode != state.mode {
             return Err(DsesError::Mode);
         }
+        if data.episode != 1 {
+            return Err(DsesError::Inconsistent("the session data's episode"));
+        }
         if level.snapshot().canonical_bytes() != state.level {
             return Err(DsesError::LevelMismatch);
         }
