@@ -52,17 +52,16 @@ Who writes the code, who decides and how each change is reviewed: [how it's buil
 
 **Works now**
 
-- **Episode 1, playable as one session** from any start map: all nine maps including the secret level, intermissions, the screen melt and the finale ([details](docs/COMPATIBILITY.md#episode-1-as-one-session-m6a)).
-- **Episode 2 as one session** in registered and retail mode: E2M1 to E2M9 with the secret route, the intermission, the sky by mode and the finale ([details](docs/COMPATIBILITY.md#the-episode-2-session-m7a)).
-- **All five skills**, Nightmare included, with `-fast`, `-respawn` and the original's pause ([details](docs/COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause)).
-- **Picture.** Renderer, status bar, messages and palette flashes; frames equal the original's wherever compared ([details](docs/COMPATIBILITY.md#playable-build-m5b)).
-- **Sound effects**, equal to the original's own sound code on the runs checked ([details](docs/COMPATIBILITY.md#sound-effects-m5c)). No music yet.
+- **Episodes 1 and 2**, each playable as one session: all 18 maps, both secret levels, the intermissions, the screen melt and the endings.
+- **All five skills**, Nightmare included, with the original's `-fast`, `-respawn` and pause.
+- **Picture**: the renderer, status bar, messages and palette flashes.
+- **Sound effects.** No music yet.
 
-Where the original does something this engine has not proven, such as throwing a monster through a wall, the session stops at that tic instead of guessing ([what is admitted](docs/COMPATIBILITY.md#policies)).
+When the original does something this engine has not proven, the session stops at that tic and says so instead of guessing ([what is supported, in detail](docs/COMPATIBILITY.md)).
 
 **Not yet**
 
-Episodes 3 and 4, menus, the automap, music and general playback of recorded demos ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)). Only four of Episode 2's exits have been compared with the original on the real maps, each in one hand-played session ([which ones](docs/validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)).
+Episodes 3 and 4, menus, saving, the automap, music and playback of recorded demos ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)).
 
 ## Play it
 
