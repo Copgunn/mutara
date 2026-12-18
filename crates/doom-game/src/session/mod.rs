@@ -116,6 +116,7 @@ pub mod state_v2;
 pub mod state_v3;
 pub mod state_v4;
 pub mod state_v5;
+pub mod state_v6;
 
 use doom_map::Map;
 use doom_render::{

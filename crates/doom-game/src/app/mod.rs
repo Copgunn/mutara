@@ -45,8 +45,10 @@
 //! configuration (M6b rulings N1, N4 and N7): skills 0 to 4 with the `-respawn` and `-fast`
 //! parameters, and the Pause key sends the original's pause command ([`App::key`]).
 //! [`GameData::load_episode_session`] runs the same app in the episode session (Episode 2: its
-//! maps, intermission, sky, finale and music, the demo's episode byte and its file name);
-//! doom-play plays those two.
+//! maps, intermission, sky, finale and music, the demo's episode byte and its file name), and
+//! [`GameData::load_episode_session_bite_on_shadowed_body`] the same over the policy that also
+//! plays a bite on a shadowed player body; doom-play plays Episode 1 in the wire 29
+//! configuration and Episode 2 in the latter.
 
 mod audio;
 mod finale_melt;
@@ -537,6 +539,23 @@ impl GameData {
         Self::with_data(data, map, skill, config, parameters)
     }
 
+    /// [`Self::load_episode_session`] in the episode session that plays a bite on a shadowed
+    /// player body ([`crate::session::Session::new_episode_bite_on_shadowed_body`]): the same
+    /// app, recorder and file names, the levels over `PlayerMonstersEpisode2V4`. What doom-play
+    /// plays on Episode 2.
+    pub fn load_episode_session_bite_on_shadowed_body(
+        wads: &[&[u8]],
+        setting: ModeSetting,
+        episode: u8,
+        map: u8,
+        skill: u8,
+        parameters: GameParameters,
+    ) -> Result<Self, LoadError> {
+        let data = SessionData::load_episode(wads, &[], setting, episode);
+        let config = Configuration::EpisodeSessionBiteOnShadowedBody;
+        Self::with_data(data, map, skill, config, parameters)
+    }
+
     fn load_session_in(
         wads: &[&[u8]],
         setting: ModeSetting,
@@ -613,7 +632,7 @@ impl GameData {
     /// demo writer in the wire 28 configuration ([`Recorder::new_v3`]), by the earlier one
     /// otherwise.
     fn recorder(&self, cap: usize) -> Recorder {
-        if self.session.is_some() && self.config == Configuration::EpisodeSession {
+        if self.session.is_some() && self.config.episode() == 2 {
             let e = self.episode();
             Recorder::new_episode(e, self.map, self.skill, self.parameters, cap)
         } else if self.original_pause() {
@@ -1119,6 +1138,10 @@ fn new_session(
         Configuration::EpisodeSession => {
             let episode = data.episode();
             Session::new_episode(data, settings, parameters, episode)
+        }
+        Configuration::EpisodeSessionBiteOnShadowedBody => {
+            let episode = data.episode();
+            Session::new_episode_bite_on_shadowed_body(data, settings, parameters, episode)
         }
     }
 }
