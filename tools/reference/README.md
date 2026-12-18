@@ -907,3 +907,14 @@ becomes supported. The facts, the labels (run, read, inferred) and the decisions
   overflow and address builds) and writes their session, sound, E2 and frame rows and the `DSIM` 48 digests of every level:
   [m7a_session.txt](../../tests/reference/m7a_session.txt) and [m7a_session](../../tests/reference/m7a_session). The commands
   are in [TESTING](../../docs/TESTING.md#the-episode-2-session-against-the-genuine-engine).
+
+## A Demon's bite on a shadowed player against the genuine engine
+
+- [shadow_bite_wad.py](shadow_bite_wad.py) generates the IWAD and demos of SHADBITE and SHADSPEC: the player takes the
+  partial-invisibility sphere and a Demon or a Spectre bites his shadowed body. They are not committed; their digests are
+  [shadow_bite_inputs.txt](../../tests/reference/shadow_bite_inputs.txt).
+- [shadow_bite_goldens.py](shadow_bite_goldens.py) runs both items in the Episode 2 runner (strict, overflow and address
+  builds; address with `detect_leaks=0`, leak detection disabled) and the two planted-fault variants, and writes the `DSIM` 48
+  digests, the melee-state facts and the variants' first differing captures to
+  [shadow_bite_state.txt](../../tests/reference/shadow_bite_state.txt). The commands are in
+  [TESTING](../../docs/TESTING.md#a-demons-bite-on-a-shadowed-player-against-the-genuine-engine).

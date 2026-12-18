@@ -3752,6 +3752,27 @@ WIRE32_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked --lib
 - Mutation and instruction-count commands for wire 32 are recorded with their figures in the [wire 32 record](validation/WIRE32.md); the records of earlier wires hold the form ([wire 31](#wire-31-the-episode-2-things-against-the-genuine-engine)).
 - The real-map form of the same policy is [the next section](#the-nine-maps-of-episode-2).
 
+### A Demon's bite on a shadowed player against the genuine engine
+
+Two synthetic items, SHADBITE (a Demon) and SHADSPEC (a Spectre), in which the player takes the partial-invisibility sphere
+(`MF_SHADOW` on his body, `p_inter.c:300-305`) and is bitten while it runs: every `A_FaceTarget` draws twice (`p_enemy.c:794-795`)
+and `A_SargAttack` bites (`p_enemy.c:935-948`). The goldens are `DSIM` 48 digests from the genuine engine and the frozen independent
+encoder, for a later policy that admits the bite; no Rust test reads them yet. The genuine builds need a C compiler with the
+address and undefined-behaviour sanitizers.
+
+```sh
+# the synthetic IWAD and demos, generated in memory and compared with their digest file
+python3 tools/reference/shadow_bite_wad.py --check
+# the genuine engine on both items in the strict, overflow and address builds, the two planted-fault variants, the DSIM48 projection and the self-test (--work is outside the repository)
+python3 tools/reference/shadow_bite_goldens.py --work DIR/shadow_bite --check --selftest
+```
+
+- The state file is `tests/reference/shadow_bite_state.txt` (its I, C, S, M and V rows are described in the tool's header); the
+  inputs' digests are `tests/reference/shadow_bite_inputs.txt`.
+- CI: both commands are steps of the "M6a genuine session" job, after `wire32_wake_goldens.py`.
+- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a
+  deliberate change run the tool without `--check`.
+
 ### The nine maps of Episode 2
 
 Policy 32 against the genuine engine on recordings of the real Episode 2 maps, at the simulation level (wire 32, step 8; the figures are in
