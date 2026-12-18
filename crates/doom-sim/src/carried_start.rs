@@ -49,6 +49,9 @@ pub const PLAYER_EPISODE2_V2_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-
 /// Explicit context of the Episode 2 monster policy (DSIM48): the Episode 2
 /// things' world with the episode number and the Episode 2 monsters.
 pub const PLAYER_EPISODE2_V3_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-3-v1";
+/// Explicit context of `PlayerMonstersEpisode2V4` (DSIM49): the Episode 2
+/// monsters' world with a bite on a body that carries `MF_SHADOW`.
+pub const PLAYER_EPISODE2_V4_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-4-v1";
 
 /// The largest tic count a flash psprite can hold with a null state at a carried
 /// start: `P_SetupPsprites` nulls the state and keeps the count (p_pspr.c:836-837),
@@ -638,6 +641,42 @@ impl Simulation {
         }
         let mut sim = Self::episode2_level_with(
             OriginalExecutionProfile::PlayerMonstersEpisode2V3,
+            (map, map_number, skill, parameters),
+            (textures, game_mode),
+            context,
+            start,
+            gametic,
+        )?;
+        sim.world.episode = Some(episode);
+        Ok(sim)
+    }
+    /// [`Self::original_player_episode2_v3_level_at`] under
+    /// `PlayerMonstersEpisode2V4`, which also plays a Demon's or Spectre's bite
+    /// on a player body that carries `MF_SHADOW` (p_enemy.c:935-948,
+    /// p_inter.c:300-305). Captures are DSIM49, read by
+    /// [`crate::Diagnostic::decode_episode2_v4`]: the DSIM48 layout under policy
+    /// 33 and [`PLAYER_EPISODE2_V4_CONTEXT_SCHEMA`].
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the Episode 2 monster policy's arguments"
+    )]
+    pub fn original_player_episode2_v4_level_at(
+        map: Map,
+        episode: u8,
+        map_number: u8,
+        skill: Skill,
+        parameters: GameParameters,
+        textures: crate::TextureHeights,
+        game_mode: crate::GameMode,
+        context: MapContextOptions,
+        start: LevelStart,
+        gametic: u64,
+    ) -> Result<Self, LevelStartError> {
+        if !crate::episode2_monsters::EPISODES.contains(&episode) {
+            return Err(LevelStartError::Episode(episode));
+        }
+        let mut sim = Self::episode2_level_with(
+            OriginalExecutionProfile::PlayerMonstersEpisode2V4,
             (map, map_number, skill, parameters),
             (textures, game_mode),
             context,

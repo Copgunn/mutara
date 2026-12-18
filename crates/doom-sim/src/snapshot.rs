@@ -1374,7 +1374,13 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
         }
     }
     Snapshot {
-        version: schema,
+        // DSIM49 is the DSIM48 layout field for field under policy 33, whose
+        // `profile` and `context.schema` are written above.
+        version: if sim.player_policy().has_bite_on_shadowed_body() {
+            49
+        } else {
+            schema
+        },
         tic: sim.tic,
         state: fields,
         map: Arc::clone(&sim.map_fields),

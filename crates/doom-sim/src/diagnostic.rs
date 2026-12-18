@@ -97,6 +97,9 @@ pub struct Diagnostic<'a> {
     /// DSIM48: the DSIM47 layout under policy 32 (`things` is set too) plus
     /// `level.episode`, with the Episode 2 monsters' types.
     monsters: bool,
+    /// DSIM49: the DSIM48 layout field for field under policy 33 (`monsters` is
+    /// set too).
+    shadow: bool,
     fields: Vec<Field<'a>>,
     sorted: Vec<usize>,
 }
@@ -498,6 +501,18 @@ impl<'a> Diagnostic<'a> {
     ) -> Result<Self, DiagnosticError> {
         Self::decode_selected(bytes, limits, Some(48))
     }
+    /// Explicit DSIM49 reader of `PlayerMonstersEpisode2V4`; every earlier
+    /// reader, `decode_episode2_v3` included, rejects 49 and this reader rejects
+    /// every earlier version. DSIM49 is DSIM48 field for field, with every DSIM48
+    /// rule, under policy 33 and the `PLAYER-MONSTERS-EPISODE2-4-v1` context: the
+    /// version, `profile` and `context.schema` values are the only bytes that
+    /// name the wire.
+    pub fn decode_episode2_v4(
+        bytes: &'a [u8],
+        limits: DiagnosticLimits,
+    ) -> Result<Self, DiagnosticError> {
+        Self::decode_selected(bytes, limits, Some(49))
+    }
     /// Explicit DSIM30 real-map-scale reader; every earlier reader rejects 30 and
     /// this reader rejects every earlier version.
     pub fn decode_map_scale(
@@ -576,14 +591,15 @@ impl<'a> Diagnostic<'a> {
         {
             return Err(DiagnosticError::Structure);
         }
-        let sounds = matches!(version, 41..=48);
-        let start = matches!(version, 42..=48);
-        let wrap = matches!(version, 43..=48);
-        let easy = matches!(version, 44..=48);
-        let nightmare = matches!(version, 45..=48);
-        let lines = matches!(version, 46..=48);
-        let things = matches!(version, 47 | 48);
-        let monsters = version == 48;
+        let sounds = matches!(version, 41..=49);
+        let start = matches!(version, 42..=49);
+        let wrap = matches!(version, 43..=49);
+        let easy = matches!(version, 44..=49);
+        let nightmare = matches!(version, 45..=49);
+        let lines = matches!(version, 46..=49);
+        let things = matches!(version, 47..=49);
+        let monsters = matches!(version, 48 | 49);
+        let shadow = version == 49;
         let result = Self {
             bytes,
             version: if sounds { 40 } else { version },
@@ -595,6 +611,7 @@ impl<'a> Diagnostic<'a> {
             lines,
             things,
             monsters,
+            shadow,
             fields,
             sorted,
         };
@@ -611,7 +628,9 @@ impl<'a> Diagnostic<'a> {
     }
     /// Explicit format version, separate from the execution profile field.
     pub const fn version(&self) -> u32 {
-        if self.monsters {
+        if self.shadow {
+            49
+        } else if self.monsters {
             48
         } else if self.things {
             47
@@ -820,6 +839,9 @@ impl<'a> Diagnostic<'a> {
                 || crate::barrels::is_barrel(self.policy(), actor))
     }
     fn policy(&self) -> OriginalExecutionProfile {
+        if self.shadow {
+            return OriginalExecutionProfile::PlayerMonstersEpisode2V4;
+        }
         if self.monsters {
             return OriginalExecutionProfile::PlayerMonstersEpisode2V3;
         }
