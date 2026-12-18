@@ -164,6 +164,15 @@ jobs:
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire32_inputs"
           python3 tools/reference/wire32_wad.py --out "$RUNNER_TEMP/wire32_inputs"
           WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv wire32_genuine_tests::the_bite wire32_genuine_tests::the_float_branch wire32_genuine_tests::the_head_attack wire32_genuine_tests::the_press wire32_genuine_tests::the_killfloat wire32_genuine_tests::the_floatlow wire32_genuine_tests::the_null_target wire32_genuine_tests::the_lost_soul wire32_genuine_tests::the_target_sweep wire32_genuine_tests::the_soul_item_faults wire32_genuine_tests::the_wake_clear wire32_genuine_tests::the_cyberdemon_faults wire32_genuine_tests::the_boss wire32_genuine_tests::the_berserk wire32_wake_genuine_tests::
+      - name: Rust wire-33 run of the shadow-bite items against their DSIM48 and DSIM49 goldens with the planted shadow faults caught, policies 23 to 32 refusing them at the first bite, and wire 32's items under wire 33 (inputs generated and checked by digest)
+        if: env.DOCS_ONLY != 'true'
+        shell: bash
+        run: |
+          python3 tools/reference/shadow_bite_wad.py --check
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire33_inputs"
+          python3 tools/reference/shadow_bite_wad.py --out "$RUNNER_TEMP/wire33_inputs"
+          SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire33_genuine_tests::wire_33_equals wire33_genuine_tests::the_shadow_faults wire33_genuine_tests::policies_23_to_32
+          WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire33_on_wire32_items_tests::
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams, and the planted presentation faults caught (inputs generated and checked by digest)
         if: env.DOCS_ONLY != 'true'
         shell: bash
@@ -503,6 +512,13 @@ jobs:
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire32_inputs"
           python3 tools/reference/wire32_wad.py --out "$RUNNER_TEMP/wire32_inputs"
           WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +1.85.0 test -p doom-sim --locked --lib -- --ignored wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv wire32_genuine_tests::the_bite wire32_genuine_tests::the_float_branch wire32_genuine_tests::the_head_attack wire32_genuine_tests::the_press wire32_genuine_tests::the_killfloat wire32_genuine_tests::the_floatlow wire32_genuine_tests::the_null_target wire32_genuine_tests::the_lost_soul wire32_genuine_tests::the_target_sweep wire32_genuine_tests::the_soul_item_faults wire32_genuine_tests::the_wake_clear wire32_genuine_tests::the_cyberdemon_faults wire32_genuine_tests::the_boss wire32_genuine_tests::the_berserk wire32_wake_genuine_tests::
+      - name: Rust wire-33 run of the shadow-bite items and of wire 32's items under wire 33 (minimum supported Rust)
+        if: env.DOCS_ONLY != 'true'
+        run: |
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire33_inputs"
+          python3 tools/reference/shadow_bite_wad.py --out "$RUNNER_TEMP/wire33_inputs"
+          SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +1.85.0 test -p doom-sim --locked --lib -- --ignored wire33_genuine_tests::wire_33_equals wire33_genuine_tests::the_shadow_faults wire33_genuine_tests::policies_23_to_32
+          WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +1.85.0 test -p doom-sim --locked --lib -- --ignored wire33_on_wire32_items_tests::
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams (minimum supported Rust)
         if: env.DOCS_ONLY != 'true'
         run: WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +1.85.0 test -p doom-render --locked --lib wire31_frames -- --ignored
@@ -822,6 +838,12 @@ jobs:
       - name: Wire 32 DSIM48 reader on every genuine-encoded capture of the Episode 2 monster items (the encoder's bytes from the step above)
         if: env.DOCS_ONLY != 'true'
         run: WIRE32_CAPTURES="$RUNNER_TEMP/wire32_captures" cargo +stable test -p doom-sim --release --locked --lib wire32_genuine_tests::the_dsim48_reader_reads -- --ignored
+      - name: Wire 33 against the genuine engine (the shadow-bite items in the strict Episode 2 runner with the slot observer, dump sets and DSIM48 digests equal to shadow_bite_state.txt, DSIM49 goldens equal to DSIM48 but for the version, profile and context at every capture, the faceshadow and shadowmiss variants), and self-test
+        if: env.DOCS_ONLY != 'true'
+        run: python3 tools/reference/wire33_goldens.py --work "$RUNNER_TEMP/wire33" --check --selftest --emit "$RUNNER_TEMP/wire33_captures"
+      - name: Wire 33 DSIM49 reader on every genuine-encoded capture of the shadow-bite items (the encoder's bytes from the step above)
+        if: env.DOCS_ONLY != 'true'
+        run: WIRE33_CAPTURES="$RUNNER_TEMP/wire33_captures" cargo +stable test -p doom-sim --release --locked --lib wire33_genuine_tests::the_dsim49_reader_reads -- --ignored
       - name: The real-map harness of the Episode 2 monster policy on the synthetic two-level items CHAIN2 and SECRET2 (tools/local/episode_real.py --synthetic, no IWAD; both levels' DSIM48 captures against the genuine engine, the merged WAD's dump sets equal to e2_genuine.txt, three planted faults caught), and the Episode 2 recordings regenerated from their scripts
         if: env.DOCS_ONLY != 'true'
         run: |

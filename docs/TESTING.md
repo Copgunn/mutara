@@ -3757,8 +3757,8 @@ WIRE32_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked --lib
 Two synthetic items, SHADBITE (a Demon) and SHADSPEC (a Spectre), in which the player takes the partial-invisibility sphere
 (`MF_SHADOW` on his body, `p_inter.c:300-305`) and is bitten while it runs: every `A_FaceTarget` draws twice (`p_enemy.c:794-795`)
 and `A_SargAttack` bites (`p_enemy.c:935-948`). The goldens are `DSIM` 48 digests from the genuine engine and the frozen independent
-encoder, for a later policy that admits the bite; no Rust test reads them yet. The genuine builds need a C compiler with the
-address and undefined-behaviour sanitizers.
+encoder; wire 33's tests read them ([the next section](#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine)).
+The genuine builds need a C compiler with the address and undefined-behaviour sanitizers.
 
 ```sh
 # the synthetic IWAD and demos, generated in memory and compared with their digest file
@@ -3772,6 +3772,34 @@ python3 tools/reference/shadow_bite_goldens.py --work DIR/shadow_bite --check --
 - CI: both commands are steps of the "M6a genuine session" job, after `wire32_wake_goldens.py`.
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a
   deliberate change run the tool without `--check`.
+
+### Wire 33: a bite on a shadowed player against the genuine engine
+
+Policy 33 (`PlayerMonstersEpisode2V4`, `DSIM` 49) on SHADBITE and SHADSPEC against two goldens from the genuine engine and an
+independent encoder: `shadow_bite_state.txt` over `DSIM` 48, which a wire 33 capture equals with the version word, `profile` and
+`context.schema` put back, and `wire33_state.txt` over `DSIM` 49; and wire 32's 53 items under wire 33.
+
+```sh
+# the genuine engine on both items (strict build), the DSIM48 and DSIM49 projections, the two variants, the self-test; --emit writes the DSIM49 captures
+python3 tools/reference/wire33_goldens.py --work DIR/wire33 --check --selftest --emit DIR/wire33_captures
+# the DSIM49 reader on every genuine-encoded capture
+WIRE33_CAPTURES=DIR/wire33_captures cargo test -p doom-sim --release --locked --lib wire33_genuine_tests::the_dsim49_reader_reads -- --ignored
+# the inputs (not committed), then the Rust comparisons
+python3 tools/reference/e2_wad.py --out DIR/wire33_inputs
+python3 tools/reference/shadow_bite_wad.py --out DIR/wire33_inputs
+SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-sim --release --locked --lib -- --ignored wire33_genuine_tests::wire_33_equals wire33_genuine_tests::the_shadow_faults wire33_genuine_tests::policies_23_to_32
+# wire 32's items under wire 33, with WIRE32_INPUTS from the wire 32 section
+WIRE32_INPUTS=DIR/wire32_inputs cargo test -p doom-sim --release --locked --lib -- --ignored wire33_on_wire32_items_tests::
+```
+
+- `crates/doom-sim/src/wire33_genuine_tests.rs`: both items equal at every capture over both goldens, `faceshadow` and
+  `shadowmiss` planted in the port and caught at captures 20 and 36, and policies 23 to 32 refusing both items at the first bite.
+- `crates/doom-sim/src/wire33_on_wire32_items_tests.rs` includes `crates/doom-sim/build.rs`'s second copy of
+  `wire32_genuine_tests.rs` with wire 33's constructor, the `DSIM` 49 reader and the put-back digest (each replacement must occur
+  exactly once, or the build stops); the harness file itself is unchanged.
+- The Rust-only tests, `wire33_tests.rs`, run with plain `cargo test -p doom-sim`.
+- CI: the goldens tool and the reader check are steps of the "M6a genuine session" job; the Rust comparisons run in the three
+  Stable jobs (Linux, Windows, macOS) and the Minimum Rust job (the latter with `cargo +1.85.0` and no `--release`).
 
 ### The nine maps of Episode 2
 
