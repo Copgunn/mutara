@@ -4,7 +4,7 @@ An investigation of one refused tic the owner hit while hand-playing Episode 2 o
 
 The behavioural authority is the original id Software Linux DOOM 1.10 at `a77dfb96cb91780ca334d0d4cfd86957558007e0`; every `file:line` without a directory is in `linuxdoom-1.10/`. Dates are America/Los_Angeles. Milestone status lives in [ROADMAP](ROADMAP.md) and support in [COMPATIBILITY](COMPATIBILITY.md); this note changes neither. The recording is the owner's and is not committed, as with every earlier hand test: only counts, tics and pass/fail facts from it appear here, and no map coordinates or geometry.
 
-**Status (2026-12-18).** Investigated and written. The owner took decisions AA1 to AA6 as recommended on 2026-12-18 at 09:31 ([§8.1](#81-the-owners-rulings-2026-12-18)); the fix is wire 33. AA is this note's prefix (every single letter already numbers decisions somewhere in `docs`).
+**Status (2026-12-18).** Investigated and written. The owner took decisions AA1 to AA6 as recommended on 2026-12-18 at 09:31 ([§8.1](#81-the-owners-rulings-2026-12-18)); the fix is wire 33, planned in [§10](#10-wire-33-the-step-plan). AA is this note's prefix (every single letter already numbers decisions somewhere in `docs`).
 
 ## Summary
 
@@ -189,3 +189,61 @@ With the rulings the owner set two limits on the Episode 1 step: if its re-run w
 - The frames of the recording at screen size 11, any sanitizer build on the real recording, fuzzing and mutation testing were not run. Nothing in Rust was changed or added, so no Rust test reads the new goldens.
 - The count of maps with a sphere and a biting monster is from the owner's retail IWAD; the list of flags a player body can carry is read from the C, not run.
 - The audio underruns were not investigated.
+
+## 10. Wire 33: the step plan
+
+Written 2026-12-18 before any code. Choices the rulings leave open are numbered AB1 onward (AB is this plan's prefix; no document uses it). Each has a recommendation, and the work goes on by it; the owner signs or changes them at the review. Observed results go in the evidence record `docs/validation/WIRE33.md`, not here.
+
+### 10.1 What moving Episode 1 costs
+
+Sized from the records; nothing was run for this.
+
+**What would have to be built.** The Episode 1 session and `doom-play`'s Episode 1 run on wire 29 with `DSES` 4 and `DDSP` 5 ([WIRE29](validation/WIRE29.md)). Wire 33 extends wire 32, whose level policy already takes episode 1 ([WIRE32 §6](validation/WIRE32.md#6-the-nine-maps-the-load-table-and-the-real-recordings), the control Y28), but the episode session refuses it: `DSES` 5 requires episode 2, and its intermission, finale and display rules are Episode 2's. Moving Episode 1 therefore needs a session configuration for Episode 1 over wire 33 with a saved-state version of its own, and genuine goldens for the Episode 1 session items over `DSIM` 49. Estimated at 600 to 900 lines counted as N11 counts, on top of the fix; an estimate from wire 29's and the M7a session's diffs, not a measurement.
+
+**What its records claim, and what a re-run takes.** Wall times are from the records, which say the machine was not idle; they size the work and are not speed figures.
+
+| Evidence the Episode 1 records claim | Where | Recorded wall time |
+| --- | --- | --- |
+| 305 real-map replays at the simulation level (61 recordings in five kinds), 61 pause replays through the session, six hand recordings | [WIRE29 §8](validation/WIRE29.md#8-real-maps-and-the-session) | 4 h 21 min with up to five jobs at once (the second complete run); the first took 8 h 42 min |
+| The same 61 recordings in kind `own` alone under policy 32, simulation level | [WIRE32 §6](validation/WIRE32.md#6-the-nine-maps-the-load-table-and-the-real-recordings) | 2,843 s with five jobs |
+| The 80 earlier hand-played Episode 1 sessions, 281,990 session tics | [M6A §14.2](validation/M6A.md#142-the-readmes-evidence-figures-summed-from-the-records) | not recorded as one figure |
+| The synthetic session items and frames that CI runs (24 items, 14 frame runs) | [WIRE29 §5](validation/WIRE29.md#5-the-session-frames-sound-and-mixer) | minutes, on GitHub |
+
+The control alone is 61 runs in 2,843 s at five jobs. The brief for this work allows two heavy jobs at a time, so one kind of five would already take about two hours, before the session-level replays and the hand recordings.
+
+**Conclusion.** The re-run is several times the owner's two-hour limit. Episode 1 does not land in this pull request; this pull request's ceiling is 1,500 lines. By the owner's rule the work stops after step 2 is pushed, with numbered options for Episode 1. Until Episode 1 moves, its session keeps the stop, and the documents say so.
+
+### 10.2 How the fix is built
+
+| Part | What | Format |
+| --- | --- | --- |
+| The policy | a new execution profile, `PlayerMonstersEpisode2V4`, wire 33: wire 32 in every respect, and the bite's entry check also accepts `MF_SHADOW` on the bitten body (a new predicate true for wire 33 only) | `DSIM` 49: `DSIM` 48's layout with three values different, the version word, the profile and the context string `PLAYER-MONSTERS-EPISODE2-4-v1` (the same length), as wire 27 did for `DSIM` 43. Its reader is new; the `DSIM` 48 reader refuses it and it refuses `DSIM` 48 |
+| The session | a second episode-session configuration beside the frozen one, over wire 33 | `DSES` 6: `DSES` 5 with the version word 6 and the level read as `DSIM` 49. `DDSP` 6, `DSND` and the version 110 demo are unchanged: none holds a level capture or names a policy |
+| `doom-play` | Episode 2 runs the new configuration. Its options, file names and recordings do not change; a recording made by the wire 32 build replays under wire 33, since wire 33 differs only where wire 32 refuses. Episode 1 stays on wire 29 | none |
+| The independent encoder | `tools/reference/level_snapshot_wire33.py`: wire 32's projection, imported read-only, with the three values | `DSIM` 49 |
+
+The frozen configuration (`EpisodeSession`, wire 32, `DSES` 5) stays constructible and keeps its tests, goldens and refusals. No file of tests or fixtures on master is edited.
+
+### 10.3 Steps
+
+1. **The policy and `DSIM` 49** (`doom-sim`): the profile, the predicate, the constructor, the reader, and the unit tests: the predicate by policy, the three differing values pinned by byte range, each reader refusing the other's version.
+2. **The genuine comparisons at the simulation level:** the Rust simulation under wire 33 equal to SHADBITE and SHADSPEC at all 131 captures each, against the existing `DSIM` 48 golden (with the three values put back) and against a new `DSIM` 49 golden from the new encoder; the two planted faults caught at captures 20 and 36; policies 23 to 32 run on both items, each refusing at the capture it refuses at on master; wire 32's 53 CI items equal under wire 33.
+3. **The session and `doom-play`:** the configuration, `DSES` 6, the app and the launch; the M7a session's CI evidence (every stream, the restore before every tic, the planted faults) equal under the new configuration; SHADBITE and SHADSPEC through the session.
+4. **The owner's recording**, local only: scratch copies with commands appended, as [§2](#2-the-replay) made them, replayed through the new session against the genuine engine on every stream through and past session tic 38224, with the tool's self-test.
+5. Gates, push, draft pull request. **Stop for the owner's choice on Episode 1** ([§10.1](#101-what-moving-episode-1-costs)).
+6. After his word: mutation testing through GitHub and the local pass on what it reports missed, fuzzing of the two new readers, a fresh independent read of the production diff and of its fixes.
+7. The documents of ruling AA6 and the brief's list, the picture if one shows the bite well, the Windows build and the hand-test commands.
+
+### 10.4 Decisions
+
+**AB1. The names.** The profile is `PlayerMonstersEpisode2V4` with context `PLAYER-MONSTERS-EPISODE2-4-v1`, continuing the frozen profile names; the predicate and the session configuration are named for what they do (a bite on a shadowed body), with no wire number. **Recommendation: as stated.**
+
+**AB2. Which golden the Rust side must equal.** The existing golden of SHADBITE and SHADSPEC is over `DSIM` 48, and the Rust side under wire 33 writes `DSIM` 49. Options: (a) compare a wire 33 capture with the three values put back against the existing `DSIM` 48 golden, with a test pinning that those three values are the only difference; (b) a new `DSIM` 49 golden from the genuine engine and a new independent encoder; (c) both. **Recommendation: (c) for the two shadow items, (a) for wire 32's and the session's existing items.** Every expectation still comes from the genuine engine and an independent encoder; (a) also proves "field for field" on every capture it compares, and it adds no second copy of 59 items' goldens.
+
+**AB3. How the existing comparisons run under wire 33 without editing a test.** The harnesses that compare with the genuine engine (`wire32_genuine_tests.rs`, `tests/m7a_session.rs`) build wire 32 by name, their helpers are private, and no test on master may be edited. Options: (a) a build script writes each harness a second time with the constructor, the reader and the saved-state calls replaced, each replacement required to occur an exact number of times, and only the named comparisons kept as tests; the files on master stay byte for byte (the Python tools already reuse frozen modules this way, by the owner's ruling for wire 27); (b) edit the harness helpers to take the policy, leaving every test body alone, and name the touched tests; (c) write second harnesses by hand, about 1,500 lines, which alone passes the ceiling. **Recommendation: (a).** If it proves unworkable, the work stops for a ruling between (b) and (c).
+
+**AB4. The Episode 2 real-map matrix under wire 33.** The 488 runs of [the M7a session record](validation/M7A_SESSION.md) were made on wire 32; their replay alone took 8,805.7 s at two jobs with the genuine side kept, and that scratch has since been deleted. Wire 33's code differs from wire 32's in one predicate, which only turns a refusal into a played tic, and no run of the matrix refused. Options: (a) not re-run; the record says the matrix is wire 32's, and what was run under wire 33 is the CI items, the two shadow items and the owner's recording; (b) re-run all 488, fresh genuine side included, about ten hours of the machine by the record. **Recommendation: (a)**, with (b) offered again at the stop.
+
+**AB5. The local replay tool.** `tools/local/m7a_play_check.py` drives the frozen session's test. A new local tool reuses it read-only and points it at the wire 33 comparison; the genuine side and its `DSIM` 48 encoder are the same. **Recommendation: as stated.**
+
+**AB6. Episode 1 in the meantime.** `doom-play` on Episode 1 keeps the typed stop on wire 29 until the follow-up. `doom-play --help` and COMPATIBILITY say so: fixed on Episode 2, still a stop on Episode 1. **Recommendation: as stated**; it follows from [§10.1](#101-what-moving-episode-1-costs).
