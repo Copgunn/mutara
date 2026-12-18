@@ -4,7 +4,7 @@ An investigation of one refused tic the owner hit while hand-playing Episode 2 o
 
 The behavioural authority is the original id Software Linux DOOM 1.10 at `a77dfb96cb91780ca334d0d4cfd86957558007e0`; every `file:line` without a directory is in `linuxdoom-1.10/`. Dates are America/Los_Angeles. Milestone status lives in [ROADMAP](ROADMAP.md) and support in [COMPATIBILITY](COMPATIBILITY.md); this note changes neither. The recording is the owner's and is not committed, as with every earlier hand test: only counts, tics and pass/fail facts from it appear here, and no map coordinates or geometry.
 
-**Status (2026-12-18).** Investigated and written; decisions AA1 to AA6 in [§8](#8-decisions-for-the-owner) await the owner. AA is this note's prefix (every single letter already numbers decisions somewhere in `docs`).
+**Status (2026-12-18).** Investigated and written. The owner took decisions AA1 to AA6 as recommended on 2026-12-18 at 09:31 ([§8.1](#81-the-owners-rulings-2026-12-18)); the fix is wire 33. AA is this note's prefix (every single letter already numbers decisions somewhere in `docs`).
 
 ## Summary
 
@@ -166,6 +166,21 @@ Compared equal before the refusal: 38,224 tics, 76,956 session rows, 37,971 capt
 **AA5. The line ceiling.** Counted as N11 counts. Facts: wire 27 had a 3,000 ceiling for a new arithmetic function with five callers; this is one flag in one mask, and most of the lines will be the policy's plumbing, the tests and the record. This investigation's pull request adds 534 lines counted that way, against its limit of 2,500. **Recommendation: 1,500 for scope AA3 (a), 2,500 if AA4 (b) lands in the same pull request.** These are estimates inferred from wire 27, not measurements.
 
 **AA6. What else found on the way belongs in it.** Three things: the three incomplete statements of [§6](#6-reach-and-claims-already-merged); the real-map exit counts of [§7](#7-what-the-recording-adds-on-real-maps) for the README and the M7a session record; the two audio underruns. Options: (a) wire 33's documents step corrects the statements and adds the counts, and the underruns get a look of their own; (b) a separate documents pull request now. **Recommendation: (a).** The statements become true again only when the fix lands, and the underruns are a `doom-play` audio matter with no evidence yet that they are a fault.
+
+### 8.1 The owner's rulings (2026-12-18)
+
+The owner ruled on 2026-12-18 at 09:31 (America/Los_Angeles): AA1 to AA6 are taken as recommended.
+
+| Decision | Ruling |
+| --- | --- |
+| AA1 | A gap |
+| AA2 | Fixed by a new policy, wire 33, in one pull request |
+| AA3 | That one term only: the bite's entry check accepts `MF_SHADOW`, and nothing else changes behaviour. `DSIM` 49 equals `DSIM` 48 field for field. Wires 23 to 32 are proven unchanged and still refuse SHADBITE and SHADSPEC at the first bite |
+| AA4 | The Episode 1 session moves to the fix too: as the second step of the same pull request if its evidence re-runs equal and the ceiling holds, otherwise as a follow-up pull request. The plan first establishes what the move costs, in lines and in machine time, measured or sized from the records |
+| AA5 | 1,500 lines, counted as N11 counts, for the fix alone; 2,500 if Episode 1 lands in the same pull request |
+| AA6 | Wire 33's documents step corrects the three statements of [§6](#6-reach-and-claims-already-merged) and adds the real-map exit counts of [§7](#7-what-the-recording-adds-on-real-maps). The two audio underruns are not part of it |
+
+With the rulings the owner set two limits on the Episode 1 step: if its re-run would take more than two hours of his machine or pass the ceiling, the work stops after the fix's evidence is pushed and he is given numbered options.
 
 ## 9. Not run, and limits
 
