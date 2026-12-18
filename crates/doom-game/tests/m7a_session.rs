@@ -527,7 +527,7 @@ struct GoldenFrame {
 }
 
 /// How a frame equal to its golden was compared.
-#[derive(PartialEq)]
+#[derive(Debug, PartialEq)]
 enum Compared {
     Digest,
     /// By the digest with the flagged columns zeroed (the frame holds undefined reads).
@@ -755,6 +755,45 @@ fn tag(rows: Vec<String>, n: usize) -> Vec<String> {
         .collect()
 }
 
+/// How a level frame's pixels are compared with its golden: by the digest and the face-zeroed
+/// one, or, with flagged columns of undefined reads on either side, by the digest with those
+/// columns zeroed (F's `sha256` then `undefined`); not at all for a `whole`, `refused2d` or
+/// parity-unknown frame. Split out of `frame_rows` so a unit test can show it fails.
+fn compare_pixels(
+    gf: &GoldenFrame,
+    px: &[u8],
+    flagged: &[u16],
+    parity_unknown: bool,
+) -> Result<Compared, String> {
+    let q = gf.q;
+    let zeroed = |x0: usize, x1: usize, y0: usize, y1: usize| {
+        let mut m = px.to_vec();
+        for y in y0..y1.min(SCREENHEIGHT) {
+            m[y * SCREENWIDTH + x0..y * SCREENWIDTH + x1.min(SCREENWIDTH)].fill(0);
+        }
+        sha256(&m)
+    };
+    if gf.whole || parity_unknown || gf.sha256 == "refused2d" {
+        Ok(Compared::Undefined)
+    } else if gf.flagged.is_empty() && flagged.is_empty() {
+        let noface = zeroed(q[2] as usize, q[4] as usize, q[3] as usize, q[5] as usize);
+        let equal = (gf.sha256 == sha256(px)) && gf.masked == "-" && gf.noface == noface;
+        if !equal {
+            return Err("level frame differs".into());
+        }
+        Ok(Compared::Digest)
+    } else {
+        let mut m = px.to_vec();
+        for &x in flagged {
+            (0..SCREENHEIGHT).for_each(|y| m[y * SCREENWIDTH + usize::from(x)] = 0);
+        }
+        if gf.sha256 != "undefined" || gf.masked != sha256(&m) {
+            return Err("masked level frame differs".into());
+        }
+        Ok(Compared::Masked)
+    }
+}
+
 /// The frame of tic `tic` against its golden. A level frame's pixels are compared by its digest
 /// and the face-zeroed one; with flagged columns of undefined reads on either side by the digest
 /// with those columns zeroed, the columns themselves equal (as `m6a_session.rs` compares Episode
@@ -800,33 +839,7 @@ fn frame_rows(
         i64::from(c.drawseg_drops),
         i64::from(c.vissprite_drop),
     ];
-    let q = gf.q;
-    let zeroed = |x0: usize, x1: usize, y0: usize, y1: usize| {
-        let mut m = px.to_vec();
-        for y in y0..y1.min(SCREENHEIGHT) {
-            m[y * SCREENWIDTH + x0..y * SCREENWIDTH + x1.min(SCREENWIDTH)].fill(0);
-        }
-        sha256(&m)
-    };
-    let compared = if gf.whole || f.view.switch_parity_unknown || gf.sha256 == "refused2d" {
-        Compared::Undefined
-    } else if gf.flagged.is_empty() && flagged.is_empty() {
-        let noface = zeroed(q[2] as usize, q[4] as usize, q[3] as usize, q[5] as usize);
-        let equal = (gf.sha256 == sha256(px)) && gf.masked == "-" && gf.noface == noface;
-        if !equal {
-            return Err("level frame differs".into());
-        }
-        Compared::Digest
-    } else {
-        let mut m = px.to_vec();
-        for &x in flagged {
-            (0..SCREENHEIGHT).for_each(|y| m[y * SCREENWIDTH + usize::from(x)] = 0);
-        }
-        if gf.sha256 != "undefined" || gf.masked != sha256(&m) {
-            return Err("masked level frame differs".into());
-        }
-        Compared::Masked
-    };
+    let compared = compare_pixels(gf, px, flagged, f.view.switch_parity_unknown)?;
     let status = [
         i64::from(f.palette),
         f.palette_set.map_or(-1, i64::from),
@@ -837,7 +850,7 @@ fn frame_rows(
     if gf.gamestate == 0
         && fields[..] == gf.f[..]
         && *flagged == gf.flagged
-        && [q[0], q[1]] == [draws[0], draws[2]]
+        && [gf.q[0], gf.q[1]] == [draws[0], draws[2]]
         && f.view.newly_mapped == gf.mapped
         && status[..] == gf.status[..]
     {
@@ -847,6 +860,40 @@ fn frame_rows(
             "level frame differs: F {fields:?} flagged {flagged:?}"
         ))
     }
+}
+
+/// Pins `compare_pixels`' masked-digest comparison (the branch for frames with flagged columns of
+/// undefined reads, which no synthetic golden reaches): the right masked digest is `Masked`, a
+/// wrong one, a digest other than `undefined` beside it, or flagged columns on one side only are
+/// differences. The public API cannot reach it: it runs only on the real-map goldens.
+#[test]
+fn the_masked_digest_comparison_can_fail() {
+    let mut px = vec![7u8; SCREENWIDTH * SCREENHEIGHT];
+    px[5] = 9;
+    let mut zeroed = px.clone();
+    (0..SCREENHEIGHT).for_each(|y| zeroed[y * SCREENWIDTH + 5] = 0);
+    let gf = GoldenFrame {
+        sha256: "undefined".into(),
+        masked: sha256(&zeroed),
+        flagged: vec![5],
+        ..GoldenFrame::default()
+    };
+    assert_eq!(compare_pixels(&gf, &px, &[5], false), Ok(Compared::Masked));
+    let wrong = GoldenFrame {
+        masked: sha256(&px),
+        ..gf.clone()
+    };
+    assert!(compare_pixels(&wrong, &px, &[5], false).is_err());
+    let full = GoldenFrame {
+        sha256: sha256(&px),
+        ..gf.clone()
+    };
+    assert!(compare_pixels(&full, &px, &[5], false).is_err());
+    assert!(compare_pixels(&gf, &px, &[], false).is_err());
+    assert_eq!(
+        compare_pixels(&gf, &px, &[5], true),
+        Ok(Compared::Undefined)
+    );
 }
 
 /// The sound rows of tic `tic` (as `wire29_frames.rs` rebuilds them): the number equal.
@@ -1224,6 +1271,11 @@ fn the_episode_session_equals_every_genuine_stream() {
         assert_eq!(d.sound_rows, g.sound_rows, "{name}: sound rows");
         let frames = g.frames.as_ref().map_or(0, BTreeMap::len);
         assert_eq!(d.frames, frames, "{name}: frames");
+        assert_eq!(
+            (d.frames_masked, d.frames_undefined),
+            (0, 0),
+            "{name}: a synthetic frame is compared by its digest, never masked or undefined"
+        );
         assert!(
             sb == 11 || frames == tics,
             "{name}: a frames golden at size 10"
@@ -2507,7 +2559,13 @@ fn play_check_recordings_at_screen_size_11_equal_the_genuine_engine() {
         match &d.refusal {
             Some((t, w)) => diff.push((*t as i64, format!("refused at {t}: {w:?}"))),
             None if d.frames + d.frames_undefined != frames => {
-                diff.push((i64::MAX, format!("frames {} genuine {frames}", d.frames)));
+                diff.push((
+                    i64::MAX,
+                    format!(
+                        "frames {} (and {} undefined) genuine {frames}",
+                        d.frames, d.frames_undefined
+                    ),
+                ));
             }
             None => {}
         }

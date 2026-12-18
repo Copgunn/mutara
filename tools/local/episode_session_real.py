@@ -30,9 +30,10 @@ cut short resumes on them; a run that differs on kept outputs is run again in fu
 --no-cache neither reads nor keeps them (for the record's figures). The work folder rules, the lock, the free-space
 floor on /mnt/c and the job cap are episode_real.py's; --work must also be empty or hold the marker file
 .episode_session_real (written into an empty one), and only the tool's own folders under it are deleted. Per-run records go to --work/logs/session_<kind>_<mode>_e2.jsonl
-(IWAD-derived digests stay there); the printed lines and --summary hold counts only. --selftest, on the first run of
+(IWAD-derived digests stay there); the printed lines and --summary hold counts only (a FAIL line names the stream and tic of the first difference, no row values). --selftest, on the first run of
 the selection in `own`: a changed command, an extra genuine P_Random draw, a changed frame (its pixel digest) at each
-screen size and a changed sound row, each at tic K, must each be the first difference, at K.
+screen size, a changed masked digest on the first masked frame of the run (when it has one, at that frame's tic) and
+a changed sound row, each at tic K, must each be the first difference, at K, and not a typed refusal.
 
     episode_session_real.py --iwad-dir DIR --work DIR [--episode 2] [--mode both] [--kind own,pause] [--only NAME,..]
                             [--maps 1,2] [--jobs N] [--cc CC] [--no-cache] [--selftest] [--keep] [--matrix]
@@ -157,7 +158,7 @@ def once(kind, mode, ri, extra=()):
     for f in (p10[9], p11[4]):
         m = re.fullmatch(r'refused at (\d+): (.*)', f)
         if m: rec.update(witness=m[2], stop_tic=int(m[1]))
-        elif f != 'equal': rec['fail'] = f'differs: {f}'
+        elif f != 'equal': rec['fail'] = f"differs: {f.split(':')[0]}"
     return rec
 
 
@@ -231,7 +232,9 @@ def summary(work):
                     if 'witness' in r and 'fail' not in r)
     print('\n| Typed stop | Map | Skill | Mode | Runs |\n| --- | --- | ---: | --- | ---: |')
     for key, n in sorted(stops.items()): print(f'| {" | ".join(map(str, key))} | {n} |')
-    print(f'\n{len(recs)} runs, {sum(stops.values())} typed stops, {sum("fail" in r for r in recs)} failures, wall '
+    und = [r.get('undefined10', 0) + r.get('undefined11', 0) for r in recs]
+    print(f'\n{len(recs)} runs, {sum(stops.values())} typed stops, {sum("fail" in r for r in recs)} failures, frames not '
+          f'compared by digest {sum(und)} in {sum(bool(u) for u in und)} runs, wall '
           f'{sum(r.get("wall", 0) for r in recs):.0f} s summed over runs')
     return 0
 
@@ -252,11 +255,18 @@ def selftest(mode, ri):
     k = min(200, (len(data) - 14) // 8)
     m = f'm7a_session/{name}'
 
-    def frame(path):
+    def masked_tic(path):
+        """The tic of the first masked frame (F's digest `undefined`, a masked digest beside it) of the golden."""
+        for l in (out / path).read_text().splitlines():
+            f = l.split(',')
+            if f[0] == 'F' and f[2] == 'undefined' and f[3] != '-': return int(f[1])
+        return None
+
+    def frame(path, tic=k, col=None):
         def edit(d):
             p = d / path; rows = p.read_text().splitlines()
-            i = next(i for i, l in enumerate(rows) if re.match(rf'[FG],{k},', l))
-            f = rows[i].split(','); at = 2 if f[0] == 'F' else 3
+            i = next(i for i, l in enumerate(rows) if re.match(rf'[FG],{tic},', l))
+            f = rows[i].split(','); at = col or (2 if f[0] == 'F' else 3)
             f[at] = ('0' if f[at][0] != '0' else '1') + f[at][1:]; rows[i] = ','.join(f)
             p.write_text('\n'.join(rows) + '\n')
         return edit
@@ -271,19 +281,23 @@ def selftest(mode, ri):
         f = rows[i].split(','); f[2] = str(int(f[2]) + 1); rows[i] = ','.join(f)
         p.write_text('\n'.join(rows) + '\n')
 
-    ok = True
-    for what, edit, kind in (('a changed command', command, 'PLAYCHECK'), ('a changed sound row', sound, 'PLAYCHECK'),
-                             ('a changed frame at screen size 10', frame(f'{m}.sb10.frames'), 'PLAYCHECK'),
-                             ('a changed frame at screen size 11', frame(f'{m}.sb11.frames'), 'PLAYCHECK11'),
-                             ('an extra genuine P_Random draw', None, 'PLAYCHECK')):
+    ok, kk = True, masked_tic(f'{m}.sb10.frames')
+    faults = [('a changed command', command, 'PLAYCHECK', k), ('a changed sound row', sound, 'PLAYCHECK', k),
+              ('a changed frame at screen size 10', frame(f'{m}.sb10.frames'), 'PLAYCHECK', k),
+              ('a changed frame at screen size 11', frame(f'{m}.sb11.frames'), 'PLAYCHECK11', k),
+              ('an extra genuine P_Random draw', None, 'PLAYCHECK', k)]
+    if kk is None: print('selftest note: no masked frame in this run, so no masked digest to change')
+    else: faults.append(('a changed masked digest of the first masked frame at screen size 10',
+                         frame(f'{m}.sb10.frames', kk, 3), 'PLAYCHECK', kk))
+    for what, edit, kind, kt in faults:
         if edit is None: bad, name2 = goldens('own', mode, ri, data, ('--selftest-extra-draw', str(k)), 'd')
         else:
             bad, name2 = CTX['work'] / 'check' / 'selftest', name
             shutil.rmtree(bad, ignore_errors=True); shutil.copytree(out, bad); edit(bad)
         f = rust(bad)[0].get(kind, {}).get(name2, ['?'])[-1]
         got = re.search(r' at (-?\d+)', f)
-        good = got is not None and int(got[1]) == k
-        print(f"selftest {'pass' if good else 'FAIL'}: {what} at tic {k}: first difference {f.split(':')[0]}")
+        good = got is not None and int(got[1]) == kt and not f.startswith('refused')
+        print(f"selftest {'pass' if good else 'FAIL'}: {what} at tic {kt}: first difference {f.split(':')[0]}")
         ok &= good
         shutil.rmtree(bad, ignore_errors=True)
     return ok
@@ -335,6 +349,8 @@ def main():
         stops = Counter(ER.stop_name(r['witness']) for r in recs if 'witness' in r and 'fail' not in r)
         print(f"{kind} {mode}: {len(recs)} runs, {sum('fail' in r for r in recs)} fail, {sum(stops.values())} end at a "
               f"typed stop {dict(stops)}; " + ', '.join(f'{c} {sum(r.get(c, 0) for r in recs)}' for c in COUNTS)
+              + f"; frames not compared by digest {sum(r.get('undefined10', 0) + r.get('undefined11', 0) for r in recs)} "
+              f"in {sum(bool(r.get('undefined10', 0) + r.get('undefined11', 0)) for r in recs)} runs"
               + f'; wall {time.monotonic() - t1:.1f} s at {jobs} jobs', flush=True)
         fails += [line(r) for r in recs if 'fail' in r]
     print(f'all batches: wall {time.monotonic() - t0:.1f} s at {jobs} jobs')

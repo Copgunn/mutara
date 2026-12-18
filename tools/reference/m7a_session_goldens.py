@@ -142,7 +142,10 @@ def levels(r, name, inputs, perturb=None):
         if k == 0: start = ('new', dict(S6.fresh(0)))
         else:
             c = next(x for x in S6.rows(r['session'], 'C') if x['tic'] == l['tic'] - 1)
-            if c['playerstate'] != 0: start = ('reborn', S6.fresh(l['prndindex_before']))   # G_PlayerReborn
+            if c['playerstate'] != 0:
+                start = ('reborn', S6.fresh(l['prndindex_before']))   # G_PlayerReborn
+                if any(ST.p_row(dumps[0])[col] != start[1][f] for f, col in ST.UNRECORDED.items()):
+                    sys.exit(f'{name}: level {k}\'s load dump does not hold the reborn bob and psprites')
             else:
                 p = S6.carried_from(c, l['prndindex_before'])
                 p.update({f: ST.p_row(last)[col] for f, col in ST.UNRECORDED.items()})
