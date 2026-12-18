@@ -167,7 +167,16 @@ Z9 (the Tier 2 walks are left to the owner's recordings), Z15 (retail without `S
     longer than ten minutes, a measure of how many mutated inputs the readers accept.
 - `PENDING(orchestrator)`: the Mutants run on GitHub (run id, the judged set, the missed mutants, and the local runs of the missed ones with the genuine comparisons).
 - `PENDING(orchestrator)`: exact-head CI run ids (Linux, Windows, native macOS, MSRV) and the post-merge run.
-- `PENDING(orchestrator)`: the pictures (the Episode 2 start, the intermission, E2M8's exit into the finale, the sky by mode), with their generating scripts.
+- **The pictures** (synthetic items, registered on the left and retail on the right; `python3 tools/media/m7a_session_visual.py --work DIR`, [command](../TESTING.md#the-episode-2-session-against-the-genuine-engine)). The Rust session's frames: each tic frame shown equals the genuine engine's digest in `tests/reference/m7a_session/` (the script stops otherwise); the melt steps are in no golden and are not compared.
+
+  | Picture | Caption | Size, frames, length |
+  | --- | --- | --- |
+  | ![start](../media/m7a-session-start.gif) `docs/media/m7a-session-start.gif` | The first level of an Episode 2 session (E2START and E2STARTR): the level-start melt, then E2M1 tic by tic. The modes differ in the sky strip of the far wall. | 164,105 bytes, 56 frames, 5.91 s |
+  | ![intermission](../media/m7a-session-intermission.gif) `docs/media/m7a-session-intermission.gif` | E2M1's exit and the intermission (CHAIN2, CHAIN2R): the melt, "finished" with its counters, "entering" with its animation squares, the melt, E2M2. The intermission screens are identical in the two modes. | 693,303 bytes, 113 frames, 10.28 s |
+  | ![E2M8 exit](../media/m7a-session-e2m8-exit.gif) `docs/media/m7a-session-e2m8-exit.gif` | E2M8's exit into the finale (BOSSE2M8, BOSSE8R): the melt, the text screen sampled every 30th tic, the melt to the `VICTORY2` picture. All 113 shown pictures are equal in the two modes. The text shows only its first two lines: the synthetic font's wide glyphs end the line at the screen edge. | 671,869 bytes, 113 frames, 12.48 s |
+  | ![sky](../media/m7a-session-sky.gif) `docs/media/m7a-session-sky.gif` | The sky by mode (CHAIN2S, CHAIN2R): E2M2 after the load, the far wall zoomed 4x; registered draws `SKY2` (green) and retail `SKY1` (blue). | 32,668 bytes, 24 frames, 2.94 s |
+
+  The example `crates/doom-game/examples/m7a_session_frames.rs` plays each demo through `Session::new_episode`; every picture was looked at (frames extracted and viewed) and shows what its caption says. `--check` regenerates the four files under `--work` and compares.
 - `PENDING(orchestrator)`: the final line count (6,784 added lines counted as N11 counts, at head `1eb230ed`, before these documents; the ceiling is 11,400).
 - `PENDING(orchestrator)`: the owner's hand test of the Windows build in both modes, and the artifact's name.
 

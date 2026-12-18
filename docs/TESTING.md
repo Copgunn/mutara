@@ -3916,6 +3916,9 @@ python3 tools/local/episode_session_real.py --work ~/scratch/m7a/real --summary
 - `--selftest` changes one command, adds a genuine `P_Random` draw, changes a frame at each screen size and changes a sound
   row, each at one tic. The first difference must be at that tic.
 
+- **The animations** (`docs/media/m7a-session-{start,intermission,e2m8-exit,sky}.gif`, items E2START, CHAIN2, BOSSE2M8 and CHAIN2S with their retail twins, the Rust session's frames over synthetic maps; each tic frame shown is checked against the genuine digest): `python3 tools/media/m7a_session_visual.py --work DIR [--cargo-target DIR]`
+  writes them and `--check` regenerates all four under `--work` (outside the repository) and compares; it builds the `m7a_session_frames` example of `doom-game` with cargo.
+
 ## Mutation testing
 
 M4a used cargo-mutants 27.1.0 with cargo-nextest 0.9.151. These are separate
