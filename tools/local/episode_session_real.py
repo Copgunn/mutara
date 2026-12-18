@@ -256,10 +256,11 @@ def selftest(mode, ri):
     m = f'm7a_session/{name}'
 
     def masked_tic(path):
-        """The tic of the first masked frame (F's digest `undefined`, a masked digest beside it) of the golden."""
+        """The tic of the first masked frame (F's digest `undefined`, a masked digest beside it, and not excluded
+        whole: column `whole`, f[14]) of the golden."""
         for l in (out / path).read_text().splitlines():
             f = l.split(',')
-            if f[0] == 'F' and f[2] == 'undefined' and f[3] != '-': return int(f[1])
+            if f[0] == 'F' and f[2] == 'undefined' and f[3] != '-' and f[14] == '0': return int(f[1])
         return None
 
     def frame(path, tic=k, col=None):

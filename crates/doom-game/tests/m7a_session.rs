@@ -864,8 +864,9 @@ fn frame_rows(
 
 /// Pins `compare_pixels`' masked-digest comparison (the branch for frames with flagged columns of
 /// undefined reads, which no synthetic golden reaches): the right masked digest is `Masked`, a
-/// wrong one, a digest other than `undefined` beside it, or flagged columns on one side only are
-/// differences. The public API cannot reach it: it runs only on the real-map goldens.
+/// wrong one, a digest other than `undefined` beside it, or a masked digest taken without the
+/// golden's columns zeroed are differences. The public API cannot reach it: it runs only on the
+/// real-map goldens.
 #[test]
 fn the_masked_digest_comparison_can_fail() {
     let mut px = vec![7u8; SCREENWIDTH * SCREENHEIGHT];
@@ -2720,8 +2721,8 @@ fn first_intermission(name: &str, fault: PlantedFault) -> (u8, Intermission, Ses
 }
 
 /// What the planted faults of the intermission's start leave, from the C (Rust-only, pinned to the
-/// altered engines' lines): `SecretReturnToFour` changes only E2M9's normal exit (g_game.c:1088-1103,
-/// a normal exit from E2M1 has `next` = `gamemap`), and `LevelAnimationDraws` makes each of the nine
+/// altered engines' lines): `SecretReturnToFour` changes only E2M9's normal exit (g_game.c:1065,
+/// 1087-1109, a normal exit from E2M1 has `next` = `gamemap`), and `LevelAnimationDraws` makes each of the nine
 /// `ANIM_LEVEL` animations `nexttic = bcnt + 1 + (M_Random() % period)` with `period` TICRATE / 3
 /// = 11 (wi_stuff.c:527, 240-251), the draws taken in animation order from the display's index.
 #[test]
@@ -2752,7 +2753,7 @@ fn the_planted_animation_seven_fault_advances_it_in_the_tally() {
     let mut advanced = 0;
     for &c in &cmds {
         // The first intermission tic starts from WI_Start's values: `bcnt` 0, `StatCount`, and each
-        // animation `ctr` -1 and `nexttic` 1 (wi_stuff.c:518-526, 1327).
+        // animation `ctr` -1 and `nexttic` 1 (wi_stuff.c:519-527, 1327, 1819).
         let mut before = *s.intermission();
         if s.gamestate() != GameState::Intermission {
             before = Intermission {

@@ -7,10 +7,11 @@ Synthetic items only (tools/reference/e2_wad.py and m7a_session_wad.py, our own 
 (E2START), the intermission (CHAIN2), E2M8's exit into the finale (BOSSE2M8) and the sky (CHAIN2S), each in registered
 mode (left) and retail mode (right, the twin item with the same demo). The Rust episode session plays each demo
 (doom-game's m7a_session_frames example, release build, screen size 10) and every tic frame drawn here must equal the
-digest of the genuine engine's frame in tests/reference/m7a_session/ (the F and G rows), else the script exits and
-writes nothing. The melt steps are not in those goldens and are not compared. Each caption counts the shown pictures that
+digest of the genuine engine's frame in tests/reference/m7a_session/ (the F and G rows), else the script exits. Every
+animation is built and checked in memory first and the files are written only after all four passed. The melt steps are not in those goldens and are not compared. Each caption counts the shown pictures that
 differ between the two modes. The files have no timestamp or path, so a rerun writes the same bytes; --check compares
-with the committed files (a local check: it runs cargo). --work must lie outside the repository.
+with the committed files (a local check: it runs cargo). --work must lie outside the repository and /mnt, and be empty or
+hold the marker file .m7a_session_visual (written into an empty one); only its inputs, dump_* and target folders are replaced.
 """
 import argparse, hashlib, os, shutil, subprocess, sys
 from pathlib import Path
@@ -36,13 +37,28 @@ JOBS = [
     ('sky', ('CHAIN2S', 'CHAIN2R'), True, [SEG(130, 153, 1, 6)],
      'E2M2 AFTER THE LOAD, FAR WALL ZOOMED 4X: THE SKY STRIP BY MODE (REGISTERED SKY2, RETAIL SKY1). HALF SPEED'),
 ]
+MARKER = '.m7a_session_visual'
 sha = lambda b: hashlib.sha256(b).hexdigest()
+
+
+def rows_as(item):
+    """The item whose frames golden `item` reads (the `rows_as` column of its I row in m7a_session.txt)."""
+    cols, found = None, None
+    for l in (ROOT / 'tests/reference/m7a_session.txt').read_text().splitlines():
+        f = l.split(',')
+        if f[0] == '#columns' and f[1] == 'I':
+            cols = f[2:]
+        elif f[0] == 'I' and f[1] == item:
+            found = dict(zip(cols, f[1:]))['rows_as']
+    if found is None:
+        sys.exit(f'{item}: no I row in m7a_session.txt')
+    return item if found == '-' else found
 
 
 def golden(item):
     path = GENUINE / f'{item}.sb10.frames'
     if not path.exists():                                   # a twin item reads its twin's frames (rows_as)
-        path = GENUINE / 'BOSSE2M8.sb10.frames'
+        path = GENUINE / f'{rows_as(item)}.sb10.frames'
     g = {}
     for l in path.read_text().splitlines():
         f = l.split(',')
@@ -85,8 +101,12 @@ def main():
     ap.add_argument('--check', action='store_true')
     a = ap.parse_args()
     work = a.work.resolve()
-    if work == ROOT or ROOT in work.parents:
-        sys.exit('--work must lie outside the repository')
+    if work == ROOT or ROOT in work.parents or work.parts[1:2] == ('mnt',):
+        sys.exit('--work must lie outside the repository and /mnt')
+    if work.is_dir() and any(work.iterdir()) and not (work / MARKER).is_file():
+        sys.exit(f'--work {work}: not empty and without {MARKER}; give an empty folder or one this tool made')
+    work.mkdir(parents=True, exist_ok=True)
+    (work / MARKER).touch()
     inputs = work / 'inputs'
     shutil.rmtree(inputs, ignore_errors=True)
     inputs.mkdir(parents=True)
@@ -112,7 +132,7 @@ def main():
         if p.returncode or p.stderr:
             sys.exit(f'{it}: the Rust frames failed:\n{p.stdout[-1500:]}{p.stderr[-1500:]}')
         dumps[it] = dump
-    failed = False
+    failed, built = False, []
     for name, (left, right), zoomed, segs, caption in JOBS:
         rs, rr = rows(dumps[left]), rows(dumps[right])
         if [r[:4] for r in rs] != [r[:4] for r in rr]:
@@ -166,7 +186,8 @@ def main():
         if len(gif) >= 2_000_000 or secs >= 15:
             sys.exit(f'{out_name} exceeds 2 MB or 15 s ({len(gif)} bytes, {secs} s)')
         print(f'{out_name}: {len(shown)} frames, {secs:.2f} s, {len(gif)} bytes, {differ} pictures differ between modes, sha256 {sha(gif)}')
-        dest = ROOT / 'docs/media' / out_name
+        built.append((ROOT / 'docs/media' / out_name, gif))
+    for dest, gif in built:                                 # every animation passed its checks: now compare or write
         if a.check:
             same = dest.exists() and dest.read_bytes() == gif
             print(f'{dest.relative_to(ROOT)}: {"identical to" if same else "differs from"} the regenerated animation')

@@ -1,4 +1,4 @@
-//! `IntermissionGraphics::load_episode`'s guards (Rust-only, from the C): which episodes it admits
+//! `IntermissionGraphics::load_episode`'s guards (Rust-only): which episodes it admits
 //! and that every animation frame lump it names is looked up. The public API reaches them, on the
 //! committed synthetic WADs.
 mod common;
@@ -34,10 +34,12 @@ fn resources_without(from: &str, to: &str) -> Resources {
     Resources::load(dir, doom_render::GameMode::Registered).expect("resources")
 }
 
-/// `wbs->epsd` is 0 or 1 for the tables of Episodes 1 and 2 (`epsd0animinfo`, `epsd1animinfo`,
-/// wi_stuff.c:240-262): 2 and -1 are refused as `Episode`, not looked up; and `WI_loadData` caches
-/// the animation frame `WIA<epsd><j><i>` of every entry of Episode 1 (wi_stuff.c:1602-1620), so a
-/// missing `WIA00800` is `LumpNotFound`.
+/// The port admits `epsd` 0 and 1 only (`load_episode`), the two tables `epsd0animinfo` and
+/// `epsd1animinfo` (wi_stuff.c:226-251). The original also loads Episode 3's table for `epsd` 2
+/// (wi_stuff.c:253-261, 1602) and no frame for `epsd` 3, so 2, 3 and -1 are the port's refusals
+/// as `Episode`, not the C's. `WI_loadData` caches the animation frame `WIA<epsd><j><i>` of every
+/// entry of Episode 1 (wi_stuff.c:1602-1620), and the MONDO hack skips only `epsd` 1, entry 8
+/// (wi_stuff.c:1610), so a missing `WIA00800` is `LumpNotFound`.
 #[test]
 fn the_loader_admits_two_episodes_and_looks_up_every_animation_frame() {
     let res = resources_without("WIA00800", "WIAX0800");
