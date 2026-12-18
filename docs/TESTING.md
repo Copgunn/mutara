@@ -3841,6 +3841,22 @@ M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +1.85.0 test -p doom-
   through the app in both modes, with pauses and a restart. It also covers the `VICTORY2` refusal text and the launch
   refusals. doom-play's `--episode` tests are in `crates/doom-play/src/m7a_session_tests.rs`, and the demo reader's are in
   `crates/doom-sim/tests/m7a_session_demo.rs`. Both run with `cargo test`.
+- **Fuzz** (`m7a_session_demo`: `parse_demo_episode`, `DemoHeaderEpisode::start` and `EpisodeDemo::parse`; `m7a_session_dses5`:
+  the `DSES` 5 reader; `m7a_session_ddsp6`: the `DDSP` 6 reader). The workspace forbids `unsafe`, so the sanitizer covers only
+  the readers. The seeds are written outside the repository by the ignored test `write_fuzz_seeds` (each item's demo, and states
+  saved in levels, intermissions, melts, pauses and the finale); a campaign runs on a copy of them. Leak detection is on unless
+  `ASAN_OPTIONS` says otherwise. The figures are in [the record](validation/M7A_SESSION.md#8-fuzzing-mutation-ci-the-pictures-and-the-hand-test).
+
+```sh
+M7A_SESSION_INPUTS=DIR M7A_SESSION_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --test m7a_session -- --ignored --exact write_fuzz_seeds
+cargo +nightly fuzz build --sanitizer address
+cargo +nightly fuzz run TARGET SEEDS/TARGET --sanitizer address -- -runs=0 -max_len=MAX   # seed replay
+cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
+cargo +nightly fuzz run TARGET CORPUS --sanitizer none -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
+```
+
+- `MAX` is 4096 for `m7a_session_demo`, 300000 for `m7a_session_dses5` and 200000 for `m7a_session_ddsp6` (a state saved in a
+  melt holds three 64,000-byte screens). `CORPUS` is a fresh copy of `SEEDS/TARGET`.
 
 #### Checking an Episode 2 recording against the genuine engine (local only)
 

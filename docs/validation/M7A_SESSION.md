@@ -138,7 +138,33 @@ Z9 (the Tier 2 walks are left to the owner's recordings), Z15 (retail without `S
 
 ## 8. Fuzzing, mutation, CI, the pictures and the hand test
 
-- `PENDING(orchestrator)`: fuzz figures for the demo reader and the new state readers (coverage-guided and sanitizer campaigns, the planted leak that must fail, and whether leak detection ran).
+- **Fuzz** (run 2026-12-17, 16:37 to 17:43 America/Los_Angeles, at commit `683b0fba`, `cargo-fuzz 0.13.2`, rustc `1.101.0-nightly` (`1c3a65069`, 2026-11-02), corpora,
+  artifacts and logs outside the repository; commands in [TESTING](../TESTING.md#the-episode-2-session-against-the-genuine-engine)). Three new targets, as no earlier one
+  reaches these readers (the `DSES` 2 to 4 and `DDSP` 4 and 5 targets call their own versions' readers, which refuse versions 5 and 6): `m7a_session_demo`
+  (`parse_demo_episode`, `DemoHeaderEpisode::start` against a transcription of g_game.c:1379-1412 in all five game modes, the writer's round trip, the Episode 1
+  reader's agreement and `EpisodeDemo::parse` in both modes), `m7a_session_dses5` (the `DSES` 5 reader with the v5 rules of `state_v2.rs`, its embedded `DSIM` 48 and
+  `DDSP` 6) and `m7a_session_ddsp6` (the `DDSP` 6 reader and `check`). Each asserts no panic, an accepted input re-encoded decodes equal and encodes to itself, and the
+  older readers refuse it. Restore is not driven (it needs the level's simulation, and no simulation decoder exists); the restore-and-save byte identity is the
+  `round_trip` assertion of `a_session_restored_before_every_tic_follows_the_genuine_session`. Seeds, written by the ignored test `write_fuzz_seeds` from the generated
+  synthetic inputs: 16 demos, and 90 `DSES` 5 states (levels, intermissions, melts, pauses and the finale of CHAIN2, CHAIN2R, SECRET2, PAUSE2, BOSSE2M8 and REBORN2)
+  with their 90 `DDSP` 6 states (largest 205,913 and 192,667 bytes). `-max_len` 4096, 300000 and 200000.
+  - **Target compiled.** `cargo +nightly fuzz build --sanitizer address`: all 82 targets, exit 0; the three with `--sanitizer none`, exit 0.
+  - **Seed replay** (`-runs=0`, address sanitizer, leak detection on): exit 0 each; "Done 17 runs", "Done 91 runs", "Done 91 runs" (demo, `DSES` 5, `DDSP` 6).
+  - **Sanitizer campaign** (address sanitizer, `ASAN_OPTIONS` and `LSAN_OPTIONS` unset, so **leak detection on**; `-max_total_time=601 -seed=1 -timeout=20
+    -rss_limit_mb=2048`, a fresh copy of the seeds): exit 0 each, no crash, leak, timeout or out-of-memory, no artifact. Demo: 14,833,747 runs in 602 s, coverage 233
+    to 346, features 369 to 839, corpus 10 to 92. `DSES` 5: 698,591 runs in 602 s, coverage 4894 to 6076, features 5866 to 12181, corpus 32 to 787. `DDSP` 6:
+    507,208 runs in 602 s, coverage 994 to 1373, features 1064 to 2020, corpus 11 to 180.
+  - **Coverage-guided campaign** (`--sanitizer none`, the same options, a fresh copy of the seeds; no leak detection in this build): exit 0 each, no crash, timeout or
+    out-of-memory, no artifact. Demo: 56,208,452 runs in 602 s, coverage 90 to 151, features 128 to 288, corpus 9 to 72. `DSES` 5: 2,546,904 runs in 602 s,
+    coverage 2137 to 3029, features 2696 to 6168, corpus 32 to 899. `DDSP` 6: 1,273,996 runs in 602 s, coverage 366 to 577, features 401 to 803,
+    corpus 10 to 177.
+  - **The planted leak.** A temporary line in each target, after its assertions (`std::mem::forget` of the re-decoded state, or of the demo), never committed, built
+    with the address sanitizer: the seed replay with leak detection on fails for all three, LeakSanitizer reporting "detected memory leaks" (329,280 bytes in 7
+    allocations, 320,000 bytes in 2 and 384 bytes in 1), libFuzzer exit status 77, `cargo fuzz` exit 1, one `leak-` artifact each. The same replays with
+    `ASAN_OPTIONS=detect_leaks=0` pass (exit 0): **disabled leak detection is not LeakSanitizer coverage**. The lines were reverted (`git diff` of the targets empty), the
+    targets rebuilt and the replays passed again (exit 0).
+  - **Limits.** The campaigns ran beside a mutation pass on the same machine, so run counts are not speed figures. Not run: fuzzing on Windows or macOS, campaigns
+    longer than ten minutes, a measure of how many mutated inputs the readers accept.
 - `PENDING(orchestrator)`: the Mutants run on GitHub (run id, the judged set, the missed mutants, and the local runs of the missed ones with the genuine comparisons).
 - `PENDING(orchestrator)`: exact-head CI run ids (Linux, Windows, native macOS, MSRV) and the post-merge run.
 - `PENDING(orchestrator)`: the pictures (the Episode 2 start, the intermission, E2M8's exit into the finale, the sky by mode), with their generating scripts.
@@ -147,7 +173,7 @@ Z9 (the Tier 2 walks are left to the owner's recordings), Z15 (retail without `S
 
 ## 9. Not run, and limits
 
-**Not run (as of this writing):** the full real-map matrix, a coverage-guided or sanitizer campaign on the new readers, mutation testing of the diff, the instruction-count gate, a LeakSanitizer run, the Windows and macOS CI at the final head, a retail synthetic play check at the final head `7cf25c13` (both modes ran at the gate head `1eb230ed`, and the IWAD copies earlier, section 4), a run on a shareware IWAD (there is no shareware mode), the music (nothing is played), and the Episode 2 mixer (Z12).
+**Not run (as of this writing):** the full real-map matrix, mutation testing of the diff, the instruction-count gate, a LeakSanitizer run of the genuine engine (its address runs use `detect_leaks=0`; the fuzz campaigns of section 8 are the only LeakSanitizer coverage, of the Rust readers), the Windows and macOS CI at the final head, a retail synthetic play check at the final head `7cf25c13` (both modes ran at the gate head `1eb230ed`, and the IWAD copies earlier, section 4), a run on a shareware IWAD (there is no shareware mode), the music (nothing is played), and the Episode 2 mixer (Z12).
 
 **Limits, plainly.**
 
