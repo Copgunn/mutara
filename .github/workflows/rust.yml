@@ -185,6 +185,16 @@ jobs:
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
           python3 tools/reference/m7a_session_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
           M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +stable test -p doom-game --release --locked --test m7a_session -- --ignored
+      - name: Rust wire-33 episode session against the genuine Episode 2 session goldens (DSIM48 with the three values put back), restored before every tic as DSES 6, the planted chain faults caught, and the shadow-bite items through the session with the frozen session refusing them (inputs generated and checked by digest)
+        if: env.DOCS_ONLY != 'true'
+        shell: bash
+        run: |
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+          python3 tools/reference/m7a_session_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire33_inputs"
+          python3 tools/reference/shadow_bite_wad.py --out "$RUNNER_TEMP/wire33_inputs"
+          M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +stable test -p doom-game --release --locked --test wire33_session -- --ignored
+          SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +stable test -p doom-game --release --locked --test wire33_shadow_session -- --ignored
       - name: Reproduce isolated reference vectors and snapshot goldens
         if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
         run: |
@@ -528,6 +538,15 @@ jobs:
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
           python3 tools/reference/m7a_session_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
           M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +1.85.0 test -p doom-game --locked --test m7a_session -- --ignored
+      - name: Rust wire-33 episode session against the genuine Episode 2 session goldens and the shadow-bite items through the session (minimum supported Rust)
+        if: env.DOCS_ONLY != 'true'
+        run: |
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+          python3 tools/reference/m7a_session_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire33_inputs"
+          python3 tools/reference/shadow_bite_wad.py --out "$RUNNER_TEMP/wire33_inputs"
+          M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +1.85.0 test -p doom-game --locked --test wire33_session -- --ignored
+          SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +1.85.0 test -p doom-game --locked --test wire33_shadow_session -- --ignored
       - name: Documentation-only fast path
         if: env.DOCS_ONLY == 'true'
         run: echo "documentation-only change, so the build, test, evidence and example steps were skipped and the documentation check ran"
