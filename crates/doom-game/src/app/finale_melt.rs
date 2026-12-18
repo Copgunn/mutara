@@ -452,3 +452,6 @@ impl App {
         format!("; the finale began at session tic {began}, {then}")
     }
 }
+
+#[cfg(test)]
+mod m7a_session_tests;

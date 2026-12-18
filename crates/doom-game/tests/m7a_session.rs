@@ -2697,3 +2697,324 @@ fn write_fuzz_seeds() {
         }
     }
 }
+
+use doom_render::SessionRestoreError;
+
+/// `item`'s session with `fault` planted, run until the tic that enters the intermission: the
+/// display's `M_Random` index before that tic, the intermission before it and the session after it.
+fn first_intermission(name: &str, fault: PlantedFault) -> (u8, Intermission, Session) {
+    let (data, cmds, settings, parameters) = item(name, 10, &Inputs::default()).expect("data");
+    let mut s = Session::new_episode(data, settings, parameters, 2).expect("starts");
+    s.plant_fault(fault);
+    for &c in &cmds {
+        let (index, wi, was) = (s.display().random_index(), *s.intermission(), s.gamestate());
+        s.tic_finale_and_melt(c).expect("a tic");
+        while s.melt_in_progress() {
+            s.melt_step(&mut Frame::new()).expect("a melt step");
+        }
+        if was != GameState::Intermission && s.gamestate() == GameState::Intermission {
+            return (index, wi, s);
+        }
+    }
+    panic!("{name} never reaches an intermission");
+}
+
+/// What the planted faults of the intermission's start leave, from the C (Rust-only, pinned to the
+/// altered engines' lines): `SecretReturnToFour` changes only E2M9's normal exit (g_game.c:1088-1103,
+/// a normal exit from E2M1 has `next` = `gamemap`), and `LevelAnimationDraws` makes each of the nine
+/// `ANIM_LEVEL` animations `nexttic = bcnt + 1 + (M_Random() % period)` with `period` TICRATE / 3
+/// = 11 (wi_stuff.c:527, 240-251), the draws taken in animation order from the display's index.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn the_planted_intermission_start_faults_leave_the_altered_engines_values() {
+    let (_, _, s) = first_intermission("CHAIN2", PlantedFault::SecretReturnToFour);
+    assert_eq!((s.map(), s.wminfo().epsd, s.wminfo().next), (1, 1, 1));
+    let (index, _, s) = first_intermission("CHAIN2", PlantedFault::LevelAnimationDraws);
+    let mut rng = DoomRng::from_indices(0, index);
+    for (i, a) in s.intermission().anims[..9].iter().enumerate() {
+        // WI_Ticker has run once (bcnt 1): an animation drawn 0 is due at once and may have fired.
+        let draw = i32::from(rng.m_random()) % 11;
+        if draw != 0 {
+            assert_eq!((a.ctr, a.nexttic), (-1, 1 + draw), "animation {i}");
+        }
+    }
+}
+
+/// `AnimationSevenNotHeld` (wi_stuff.c:566-575 with the hold of 568 removed): in the tally, on the
+/// `bcnt` animation 7 is due while `wbs->next` is 8, it advances as the others do: `ctr` one more,
+/// held at its last frame (`nanims` 3, so 2), and `nexttic = bcnt + period` (11).
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn the_planted_animation_seven_fault_advances_it_in_the_tally() {
+    let (data, cmds, settings, parameters) = item("SECRET2", 10, &Inputs::default()).expect("data");
+    let mut s = Session::new_episode(data, settings, parameters, 2).expect("starts");
+    s.plant_fault(PlantedFault::AnimationSevenNotHeld);
+    let mut advanced = 0;
+    for &c in &cmds {
+        // The first intermission tic starts from WI_Start's values: `bcnt` 0, `StatCount`, and each
+        // animation `ctr` -1 and `nexttic` 1 (wi_stuff.c:518-526, 1327).
+        let mut before = *s.intermission();
+        if s.gamestate() != GameState::Intermission {
+            before = Intermission {
+                anims: [Anim {
+                    ctr: -1,
+                    nexttic: 1,
+                }; 10],
+                ..Intermission::default()
+            };
+        }
+        s.tic_finale_and_melt(c).expect("a tic");
+        while s.melt_in_progress() {
+            s.melt_step(&mut Frame::new()).expect("a melt step");
+        }
+        let wi = s.intermission();
+        let due = s.gamestate() == GameState::Intermission
+            && s.wminfo().next == 8
+            && (before.state, wi.state) == (0, 0)
+            && wi.bcnt == before.anims[7].nexttic;
+        if due {
+            let ctr = (before.anims[7].ctr + 1).min(2);
+            assert_eq!(
+                (wi.anims[7].ctr, wi.anims[7].nexttic),
+                (ctr, wi.bcnt + 11),
+                "tic {}",
+                s.gametic()
+            );
+            advanced += 1;
+        }
+    }
+    assert!(advanced > 0, "animation 7 was never due in a tally to E2M9");
+}
+
+/// `Intermission::reachable` in "you are here" takes the animations' reset from `cnt` and `bcnt`
+/// (`cnt` is set to 140 by `WI_initShowNextLoc` and counts down with `bcnt` counting up,
+/// wi_stuff.c:756, 765): CHAIN2's genuine J row at tic 77 is taken, and the same state with `cnt`
+/// one lower, which no tic leaves with these animations (their reset was one tic later), is not.
+#[test]
+fn a_you_are_here_state_whose_count_disagrees_with_its_animations_is_refused() {
+    let rows = Rows::parse(&read("m7a_session/CHAIN2.session"));
+    let j = rows.at("J", 77).expect("a J row");
+    let (wi, w) = genuine_wi(j, rows.at("I", 77).expect("an I row"));
+    assert_eq!((wi.state, wi.cnt), (1, 140));
+    assert_eq!(wi.reachable(&w), Ok(()));
+    let mut off = wi;
+    off.cnt -= 1;
+    assert!(off.reachable(&w).is_err());
+}
+
+/// `files`' WADs with the first THINGS lump after the `map` marker given thing type `kind` (the
+/// 10-byte records' type at offset 6).
+fn with_thing_type(files: &mut [Vec<u8>], map: &str, kind: u16) {
+    for f in files.iter_mut() {
+        let le = |b: &[u8], at: usize| u32::from_le_bytes(b[at..at + 4].try_into().unwrap());
+        let (n, dir) = (le(f, 4) as usize, le(f, 8) as usize);
+        let name = |i: usize| f[dir + 16 * i + 8..dir + 16 * i + 16].to_vec();
+        let mut want = map.as_bytes().to_vec();
+        want.resize(8, 0);
+        if let Some(i) = (0..n).find(|&i| name(i) == want) {
+            let (at, size) = (
+                le(f, dir + 16 * (i + 1)) as usize,
+                le(f, dir + 16 * (i + 1) + 4),
+            );
+            assert!(size >= 10 && name(i + 1).starts_with(b"THINGS"));
+            f[at + 6..at + 8].copy_from_slice(&kind.to_le_bytes());
+        }
+    }
+}
+
+/// The app's exit line for an Episode 2 session that stops at a level it cannot enter, and for
+/// one in the intermission, names Episode 2 (Rust-only): CHAIN2's E2M1 is walked to its exit with
+/// the up arrow, the intermission passed with the fire key, and E2M2 is then missing (its lump
+/// renamed: the load stops, `P_SetupLevel`'s `W_GetNumForName`, p_setup.c:644) or holds a thing
+/// of an unknown type (`P_SpawnMapThing`'s `I_Error`, p_mobj.c:759). The line says E2M2, never
+/// the Episode 1 sentence's E1M2.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn the_exit_line_of_an_episode_2_session_names_episode_2() {
+    use doom_game::app::{Ending, GameData, Mode};
+    use doom_game::input::keys::{KEY_RCTRL, KEY_UPARROW};
+    let rename = Inputs {
+        rename: &[("E2M2", "E2MX")],
+        ..Inputs::default()
+    };
+    for (what, edit, bad_thing, want) in [
+        ("plain", Inputs::default(), false, ""),
+        ("map", rename, false, "E2M2 could not be loaded"),
+        (
+            "thing",
+            Inputs::default(),
+            true,
+            "E2M2 is not admitted at this skill yet",
+        ),
+    ] {
+        let mut files = files("CHAIN2", &edit).0;
+        if bad_thing {
+            with_thing_type(&mut files, "E2M2", 9999);
+        }
+        let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
+        let (mode, none) = (SessionMode::Registered, GameParameters::default());
+        let data = GameData::load_episode_session(&refs, ModeSetting::Force(mode), 2, 1, 3, none)
+            .expect("the episode session");
+        let mut host = Files::default();
+        let mut app =
+            doom_game::app::App::new(data, doom_game::app::SessionConfig::default(), &mut host);
+        app.key(KEY_UPARROW, true, &mut host);
+        while app.session().expect("a session").gamestate() != GameState::Intermission {
+            one_tic(&mut app, &mut host);
+            assert!(app.tic() < 400, "{what}: no exit");
+        }
+        let line = app.session_summary().expect("a session");
+        assert!(
+            line.contains("in the intermission after E2M1"),
+            "{what}: {line}"
+        );
+        if want.is_empty() {
+            continue;
+        }
+        app.key(KEY_UPARROW, false, &mut host);
+        while app.mode() == &Mode::Playing {
+            let fire = app.tic() % 4 < 2;
+            app.key(KEY_RCTRL, fire, &mut host);
+            one_tic(&mut app, &mut host);
+            assert!(app.tic() < 800, "{what}: no stop");
+        }
+        assert!(
+            matches!(app.mode(), Mode::Ended(Ending::Refused { .. })),
+            "{what}"
+        );
+        let line = app.session_summary().expect("a session");
+        assert!(
+            line.contains(want) && !line.contains("E1M2"),
+            "{what}: {line}"
+        );
+    }
+}
+
+/// The committed synthetic WADs of an Episode 1 session.
+fn episode_1_wads() -> Vec<Vec<u8>> {
+    ["tests/reference/m6a_wads/episode.wad"]
+        .into_iter()
+        .chain(WADSET)
+        .map(|w| std::fs::read(m6a::root(w)).expect("WAD"))
+        .collect()
+}
+
+/// An Episode 1 session in the pause configuration (`DSES` 4, `DDSP` 5) after one tic, from the
+/// committed synthetic WADs.
+fn episode_1_pause_session() -> Session {
+    let files = episode_1_wads();
+    let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
+    let data =
+        Arc::new(SessionData::load(&refs, ModeSetting::Force(SessionMode::Registered)).unwrap());
+    let settings = SessionSettings {
+        map: 1,
+        skill: 2,
+        screenblocks: 10,
+    };
+    let mut s = Session::new_finale_and_melt_wire29(data, settings, GameParameters::default())
+        .expect("starts");
+    s.tic_finale_and_melt(TicCommand::default()).expect("a tic");
+    s
+}
+
+/// A `DSES` 4 state names its display with kind byte 5 (`DDSP` 5) and no other: 6 (the episode
+/// display's kind, which only `DSES` 5 holds), 4 and 7 are `DisplayKind` whatever the blob after
+/// them holds (the documented layout, `docs/STATE_FORMAT.md`).
+#[test]
+fn a_version_4_state_refuses_every_display_kind_but_5() {
+    let s = episode_1_pause_session();
+    let bytes = s.save_v4().expect("saveable").encode();
+    // The display kind byte is the one before the display blob's length, which precedes its magic.
+    let magic = (bytes.windows(4).position(|w| w == b"DDSP")).expect("the display blob");
+    let kind = magic - 5;
+    assert_eq!(bytes[kind], 5);
+    assert!(SessionStateV4::decode(&bytes).is_ok());
+    for k in [4u8, 6, 7] {
+        let mut b = bytes.clone();
+        b[kind] = k;
+        assert!(matches!(SessionStateV4::decode(&b), Err(DsesError::DisplayKind(x)) if x == k));
+    }
+}
+
+/// The `DDSP` 6 display state's rules (docs/STATE_FORMAT.md: version 5's layout and one byte, the
+/// episode, which must be 2): `check` refuses another episode byte, and an Episode 1 pause display
+/// refuses a version 6 state as `WrongConfig` and keeps its state, whatever the state holds.
+#[test]
+fn a_ddsp_6_state_is_checked_and_an_episode_1_display_refuses_it() {
+    use doom_render::d_display::DisplayRestoreError;
+    let mut d = episode_1_pause_session().display().clone();
+    let v5 = d.session_state_v5().expect("a pause display's state");
+    let v6 = |episode| SessionDisplayStateV6 {
+        display: v5.display.clone(),
+        pause: v5.pause,
+        episode,
+    };
+    assert_eq!(v6(2).check(), Ok(()));
+    let value = DisplayRestoreError::Value("episode");
+    assert_eq!(v6(1).check(), Err(SessionRestoreError::Display(value)));
+    assert_eq!(
+        d.restore_session_v6(v6(2), None),
+        Err(SessionRestoreError::WrongConfig)
+    );
+    assert_eq!(d.session_state_v5(), Some(v5));
+}
+
+/// An Episode 2 pause display refuses a `DDSP` 5 state as `WrongConfig` (it saves version 6 only,
+/// docs/STATE_FORMAT.md), and keeps its state.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn an_episode_2_display_refuses_a_ddsp_5_state() {
+    let v5 = episode_1_pause_session()
+        .display()
+        .session_state_v5()
+        .expect("a pause display's state");
+    let (_, s) = session_at("E2START", 0, &Inputs::default());
+    let mut d = s.display().clone();
+    let before = d.session_state_v6_checked().expect("saveable");
+    assert_eq!(
+        d.restore_session_v5(v5, None),
+        Err(SessionRestoreError::WrongConfig)
+    );
+    assert_eq!(d.session_state_v6_checked(), Ok(before));
+}
+
+/// The pause chain sound's episode (`gameepisode`, s_sound.c:235-236) is the one it was made or
+/// restored for, and a restore for Episode 1 names a missing level music lump as Episode 1's
+/// (`d_e1m1`), not as an episode level's: Episode 1 and 2 sessions over the committed WADs, the
+/// first level's music lump renamed away for the restore.
+#[test]
+fn the_pause_chain_sound_keeps_its_episode_and_names_its_missing_music() {
+    use doom_sound::chain::ChainSound;
+    use doom_sound::chain_pause::ChainSoundStateV4;
+    let s = episode_1_pause_session();
+    let state = s.save_v4().expect("saveable");
+    let mut dir = doom_render::LumpDirectory::new();
+    for f in episode_1_wads() {
+        let wad = doom_wad::Wad::parse(&f, doom_wad::Limits::default()).expect("a WAD");
+        dir.add_wad(&wad).expect("lumps");
+    }
+    let caps = doom_sound::lumps::SoundCaps::default();
+    let set = Arc::new(doom_sound::lumps::SoundSet::load(&dir, caps).expect("sounds"));
+    let music = s.data().music();
+    let config = s.sound().config();
+    let sound = ChainSoundStateV4 {
+        state: state.base.sound.state.clone(),
+        pause: state.v4.sound,
+    };
+    for e in [1u8, 2] {
+        let made = ChainSound::new_pause_episode(set.clone(), music, config, 1, e).expect("made");
+        assert_eq!(made.episode(), e);
+        let back = ChainSound::restore_v4_episode(set.clone(), music, &sound, s.level(), config, e);
+        assert_eq!(back.expect("restored").episode(), e);
+    }
+    let mut files = episode_1_wads();
+    files.iter_mut().for_each(|f| rename(f, "D_E1M1", "D_E1MX"));
+    let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
+    let mode = ModeSetting::Force(SessionMode::Registered);
+    let bare = SessionData::load(&refs, mode).expect("data").music();
+    let back = ChainSound::restore_v4_episode(set, bare, &sound, s.level(), config, 1);
+    assert_eq!(
+        back.err(),
+        Some(ChainStateError::MusicMissing(Music::Level(1)))
+    );
+}
