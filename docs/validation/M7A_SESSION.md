@@ -9,8 +9,8 @@ commits and CI belong to GitHub. Only counts, pass/fail facts and digest prefixe
 maps and art, generated at check time and pinned by digest), except the real-map runs of section 5, which are played from local IWAD copies and keep counts only.
 
 **Status of this record (2026-12-18, America/Los_Angeles): the synthetic evidence, the real-map matrix, the fuzz and mutation figures, the five independent reads and the CI run of head `03826525` are recorded; the owner's hand test of the Windows build (2026-12-18) and the replay of his three recordings against the genuine engine, every stream equal, are in [§8.1](#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18).** No pass is
-stated that the log does not record. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **Choices Z1 to Z23, Y1 to Y37 (except Y22 and Y26, which the owner took) and D50 await the owner's sign-off;
-nothing here records one as signed.**
+stated that the log does not record. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **The owner signed choices Z1 to Z23 and Y1 to Y37 as written on 2026-12-18 (03:31 America/Los_Angeles; Y22 and Y26 he took on 2026-12-16);
+D50 stays open and unsigned.**
 
 **Tic convention (as in [WIRE32](WIRE32.md)).** A session tic is the 0-based index of a `G_Ticker`; capture j is the state after j session tics; a later level's capture 0
 is inside its load tic.
@@ -201,7 +201,7 @@ Reads 4 and 5 ran no builds and no tools (read 5 ran only a count probe and a GI
 
 ## 7. Decisions
 
-Z1 to Z23 are written in the [note](../M7A_REFERENCE_INVESTIGATION.md#session-pull-request-choices-taken-without-a-ruling-z1-onward), each with its C citation and a recommendation; **all await the owner's sign-off**. No choice changed a frozen format, wire or ruling.
+Z1 to Z23 are written in the [note](../M7A_REFERENCE_INVESTIGATION.md#session-pull-request-choices-taken-without-a-ruling-z1-onward), each with its C citation and a recommendation; **the owner signed all 23 as written on 2026-12-18 (03:31 America/Los_Angeles)**. No choice changed a frozen format, wire or ruling.
 The ones that change what a user sees: Z6 and Z23 (`--map` names its episode; a disagreeing or repeated flag is refused), Z8 (an episode above the mode's count is refused, not clamped), Z7 (the demo header is clamped as `G_InitNew` clamps it, then an episode other than 2 is refused),
 Z9 (the Tier 2 walks are left to the owner's recordings; his three recordings of 2026-12-18 now give the exits of E2M1, E2M5 (secret), E2M9 and E2M8, and the other five maps' exits still have no real-map run, [§8.1](#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)), Z15 (retail without `SKY3` refused at data load) and Z20 (Episode 1's stale temporary files are not removed).
 
@@ -300,7 +300,68 @@ What each recording reaches, read from the genuine engine's rows:
 
 **Limits of this replay.** Frames at screen size 11 were not compared (the play check renders size 10; the size 11 comparison belongs to the matrix tool). The recordings are skill 2 without `-fast` or `-respawn`. The two runs took 3 min 50 s (the self-test run) and 13 min 9 s (the three recordings) of wall time; these are not speed figures.
 
-**The README's hand-played sessions:** 86 + 3 = 89 sessions and 293,471 + 30,401 = 323,872 session tics (the 86 and the 293,471 are [WIRE29 §8](WIRE29.md#8-real-maps-and-the-session)'s). The README says "89 hand-played sessions" and "over 320,000 tics". Its other tic figures are not re-summed here and stay as they were.
+**The README's hand-played sessions:** 86 + 3 = 89 sessions and 293,471 + 30,401 = 323,872 session tics (the 86 and the 293,471 are [WIRE29 §8](WIRE29.md#8-real-maps-and-the-session)'s). The README says "89 hand-played sessions" and "over 320,000 tics". Its other tic figures are not re-summed here and stay as they were. (They were summed again later the same day, in [§8.2](#82-the-readmes-tic-figures-summed-again-with-episode-2-2026-12-18).)
+
+### 8.2 The README's tic figures, summed again with Episode 2 (2026-12-18)
+
+An index written on 2026-12-18, after the session pull request merged. It holds no new observation: every figure is from the section linked, and nothing was run again for it.
+The counting rule is the one of [M6A §14.2](M6A.md#142-the-readmes-evidence-figures-summed-from-the-records) and [WIRE29 §8](WIRE29.md#8-real-maps-and-the-session), extended to
+Episode 2 and not changed: figure 1 counts distinct recordings, each tic once; figure 2 counts the same recordings replayed on another skill or with the fast or respawn setting or both;
+the unchanged control replays and the pause replays count in neither. Four points decide how Episode 2 enters it.
+
+1. **Each recording is counted once per kind, by its widest comparison.** The session matrix of [§5](#5-the-real-maps-local-only-counts-only) replays the same 27 generated recordings and `DEMO2`
+   that wire 32 ran at the simulation level ([WIRE32 §6](WIRE32.md#6-the-nine-maps-the-load-table-and-the-real-recordings)). The session compares more (session rows, captures, sound and
+   frames at two screen sizes), so its runs are the ones counted, and wire 32's runs of the same recording and kind add nothing. On Episode 2 the one thing wire 32 ran that the session
+   matrix did not is `DEMO2` in the seven changed kinds (the matrix plays `DEMO2` as `own` only); those are counted from wire 32, in figure 2.
+2. **A recording run in both game modes, registered and retail, is counted once.** Every Episode 2 run of §5 and of WIRE32 §6 was made in both modes. M6A §14.2 rules it outright: "A
+   recording counts once however often it was compared: at screenblocks 10 and 11, in retail and in registered mode", and "A retail or registered replay does not count, because it is the
+   same demo and the same game in the other mode". It counts a skill replay in figure 2 because on another skill different things spawn and the game plays out differently. Between the two
+   modes the same things spawn and the same commands are played. The modes are not identical on Episode 2: the sky differs, an Episode 2 switch texture's picture, sound and button
+   differ, under a floor 30 the mode can change the floor's destination ([WIRE30 §6](WIRE30.md#6-the-game-mode-registered-and-retail)), and the `game_mode` field of every capture
+   differs ([WIRE31 §5](WIRE31.md#5-registered-and-retail)). Both modes were compared with the genuine engine and both are equal. The rule is kept as written all the same, which is also the
+   smaller figure: one mode is counted. Every row of §5's tables has the same tic count in the two modes, so it does not matter which.
+3. **`own` goes to figure 1, the seven changed kinds to figure 2, `pause` to neither.** The changed kinds are `skill0`, `skill1`, `skill2`, `skill4`, `respawn`, `fast` and `both`.
+   The pause replays stay out by the owner's ruling of 2026-11-28 (WIRE29 §8).
+4. **The three hand recordings count as their 30,401 session tics.** M6A §14.2 counts a session's intermission and finale tics, which are compared by rows, frames and sound; these
+   recordings hold no pause command, so every one of their session tics was compared ([§8.1](#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)). WIRE29 §8 took the smaller
+   figure for its six hand recordings, captures and not session tics; there the difference was paused tics, which these recordings do not have, so M6A's rule is the one that applies.
+   Counted as their 27,560 level captures instead, the totals below would be 641,550 and 2,261,901; the README's rounded figures are the same either way.
+
+**Figure 1: distinct recordings.**
+
+| Addend | From | Recordings | Tics |
+| --- | --- | ---: | ---: |
+| Figure 1 as it stood (Episode 1) | [WIRE29 §8](WIRE29.md#8-real-maps-and-the-session), "Distinct recordings (figure 1)" | 161 | 554,943 |
+| The 27 generated Episode 2 recordings and `DEMO2`, kind `own`, through the session, one mode | [§5](#5-the-real-maps-local-only-counts-only), the by-kind table, row "own registered" (the retail row is equal) | 28 | 59,047 |
+| The owner's three hand recordings of 2026-12-18 | [§8.1](#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18), the table's sum | 3 | 30,401 |
+| **Figure 1** | | **192** | **644,391** |
+
+554,943 + 59,047 + 30,401 = 644,391; 161 + 28 + 3 = 192.
+
+**Figure 2: the same recordings replayed another way.**
+
+| Addend | From | Runs | Tics |
+| --- | --- | ---: | ---: |
+| Figure 2 as it stood (Episode 1) | [WIRE29 §8](WIRE29.md#8-real-maps-and-the-session), "Figure 2" | | 1,207,022 |
+| The 27 generated recordings in the seven changed kinds, through the session, one mode | [§5](#5-the-real-maps-local-only-counts-only), the by-kind table: seven registered rows of 27 runs and 56,700 tics | 189 | 396,900 |
+| `DEMO2` in the seven changed kinds, at the simulation level, one mode | [WIRE32 §6](WIRE32.md#6-the-nine-maps-the-load-table-and-the-real-recordings): each kind is 28 runs and 59,047 captures, of which the 27 generated recordings of 2,100 tics are 56,700, leaving 2,347 for `DEMO2`, a figure worked out here and not printed in that record (it is `DEMO2`'s length in [§5](#5-the-real-maps-local-only-counts-only)) | 7 | 16,429 |
+| **Figure 2** | | | **1,620,351** |
+
+7 x 56,700 = 396,900; 59,047 - 27 x 2,100 = 2,347 and 7 x 2,347 = 16,429; 1,207,022 + 396,900 + 16,429 = 1,620,351.
+
+**In all:** 644,391 + 1,620,351 = **2,264,742** tics, every one equal. The same sum from the other side: 1,761,965 (WIRE29 §8) + 59,047 + 30,401 + 396,900 + 16,429 = 2,264,742.
+A check on §5: one mode of the matrix is 519,253 tics, and 519,253 - 63,306 (`pause`) = 455,947 = 59,047 + 396,900.
+
+- **The README's figures:** "more than 640,000" real-map tics from distinct recordings is figure 1's 644,391, and "more than 2,200,000" tics in all is the 2,264,742. Its
+  "89 hand-played sessions" and "over 320,000 tics" are §8.1's and do not change.
+- **How thin figure 1 is.** It clears 640,000 by 4,391 tics (by 1,550 with the hand recordings counted as captures). Episode 2 adds 89,448 tics to it.
+- **Left out as a repeat:** the second game mode of every Episode 2 run (point 2); wire 32's simulation-level runs of the recordings and kinds the session also played (point 1); wire 32's
+  Episode 1 control (61 runs, 196,833 captures: the 61 recordings of figure 1 again, under policy 32); the pilot's 10 runs of §5, earlier runs of recordings and kinds that are among the 488; and the first runs of the matrix
+  on 2026-12-17, which are the same 488 runs as the replay the tables report.
+- **Not counted at all:** the `pause` kind (27 runs and 63,306 tics in each mode); the Tier 2 search of §5, which is not a comparison with the genuine engine; and every tic on a synthetic map,
+  as in M6A §14.2.
+- **What counting both game modes would give.** The second mode's runs of the rows above are 59,047 + 396,900 + 16,429 = 472,376 tics. Counted in figure 2, as a skill replay is, they would
+  make the total 2,737,118. They are not counted: the rule is point 2.
 
 ## 9. Not run, and limits
 

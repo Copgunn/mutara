@@ -10,12 +10,12 @@ belong to GitHub. Only counts, pass/fail facts and digest prefixes appear here; 
 and art, generated at check time and pinned by digest (`tests/reference/wire32_inputs.txt`); the real-map recordings of §6 are played from local IWAD copies and only
 counts are kept.
 
-**Status of this record: complete for the final code, `6571bdce`, awaiting the owner's review on the draft pull request.** The text and the figures that come from committed files (§3, §5) were written on 2026-12-15 from the repository at its head; the fuzz figures (§8) and the mutation figures (§9) are of
+**Status of this record: complete for the final code, `6571bdce`; the pull request (#103) was merged on 2026-12-17.** The text and the figures that come from committed files (§3, §5) were written on 2026-12-15 from the repository at its head; the fuzz figures (§8) and the mutation figures (§9) are of
 commit `57f1f46c` (2026-12-16), whose only successor in code, `6571bdce`, changes test modules and an example's documentation alone. The figures that need a fresh work folder (the load table and the real-map counts of §6,
 the limits of §7 and the generator and comparison checks of §13) are of a cold run at `6571bdce` on 2026-12-16 with no kept digests; the instruction counts (§10) and the gates (§12) are of `6571bdce` too.
 CI's judging set for mutation is the Mutants run on `be9f71a7` (§9.4); the exact-head CI (§12) belongs to GitHub and is not recorded here. Lines labelled "earlier observation" quote
 a recorded run of an earlier head and say so. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **Decisions Y1 to Y37 are in §2: Y22 and Y26 were taken by the
-owner (2026-12-16); every other one awaits the owner's sign-off, and nothing here records one as signed.**
+owner (2026-12-16); he signed every other one as written on 2026-12-18.**
 
 **Tic convention (as in [WIRE31](WIRE31.md)).** A session tic is the 0-based index of a `G_Ticker`; capture j is the state after j session tics.
 
@@ -42,7 +42,7 @@ with every other change a widened domain.
 ## 2. Decisions and rulings
 
 Decisions Y1 to Y37 are in the [note](../M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward), each with its C citation, what the original does, the port, why and the
-evidence. **Sign-off: the owner took Y22 and Y26 on 2026-12-16 (Y22 as a widening of a value domain inside wire 32's own unfrozen format, not a format change; Y26 as written); pending for every other one.** The right-hand column says what kind of evidence each rests on, as the note states it.
+evidence. **Sign-off: the owner took Y22 and Y26 on 2026-12-16 (Y22 as a widening of a value domain inside wire 32's own unfrozen format, not a format change; Y26 as written) and signed every other one as written on 2026-12-18 (03:31 America/Los_Angeles).** The right-hand column says what kind of evidence each rests on, as the note states it.
 
 | Decision | Subject | Evidence the note gives |
 | --- | --- | --- |

@@ -1,6 +1,6 @@
 # Gallery
 
-The project's nine animations and figures, each with a link to how it is made; the README shows three of them small. All nine use synthetic maps,
+Fifteen of the project's animations and figures, each with a link to how it is made; the README shows three of them small. All fifteen use synthetic maps,
 because the game's own maps are id's and cannot be redistributed. Back to the [README](../README.md#parity-evidence).
 
 **What to watch for:**
@@ -21,6 +21,14 @@ because the game's own maps are id's and cannot be redistributed. Back to the [R
 
 *One recording on skill 0 and skill 1 (Rust frames, each equal to the original engine's; [how](TESTING.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)).*
 
+![A synthetic hall drawn by the Rust engine, beside a readout of the tic and the Cyberdemon's state and a panel of the pixels changed since the last tic: the Cyberdemon fires its three rockets, the later two at the dead player's body.](media/wire32-cyberdemon-volley.gif)
+
+*A Cyberdemon fires its volley of three rockets. These are Rust frames and are not compared with the original's pictures; the same item's game state is compared with the original, tic by tic, by a separate test ([how](TESTING.md#wire-32-the-episode-2-monsters-against-the-genuine-engine)).*
+
+![A synthetic arena drawn by the Rust engine, beside a readout of the tic, the player's health and the Cyberdemon's state and a panel of the pixels changed since the last tic: the Cyberdemon goes through its death states and the level ends.](media/wire32-e2m8-exit.gif)
+
+*The boss death that ends E2M8. The player has teleported into the Cyberdemon, which kills it, and stands inside it, so the view is the arena wall; the readout shows the death states and the exit. Rust frames, not compared with the original's pictures; the game state is ([how](TESTING.md#wire-32-the-episode-2-monsters-against-the-genuine-engine)).*
+
 ## Picture
 
 ![The genuine engine, the Rust session and their per-pixel difference playing a Nightmare intermission on a synthetic map as the kill counter runs from 0 to 200 percent; the difference stays black.](media/wire29-resp4-intermission.gif)
@@ -34,6 +42,10 @@ because the game's own maps are id's and cannot be redistributed. Back to the [R
 ![The original C renderer and the Rust renderer draw the same synthetic rooms side by side, with a third panel showing their pixel difference, which stays black.](media/m5a-renderer-side-by-side.gif)
 
 *Renderer: three synthetic rooms; the difference stays black ([how](TESTING.md#readme-animations)).*
+
+![The far wall of a synthetic E2M2, zoomed four times, in registered mode on the left and retail mode on the right: the sky strip is green on the left and blue on the right.](media/m7a-session-sky.gif)
+
+*Episode 2's sky by game mode: registered (left) draws Episode 2's sky, retail (right) the Episode 1 sky, as the original does. Rust frames: each tic's frame equals the original engine's ([how](TESTING.md#the-episode-2-animations)).*
 
 ## Sound
 
@@ -54,3 +66,15 @@ because the game's own maps are id's and cannot be redistributed. Back to the [R
 ![A synthetic room before and after the original's pause command: the level stops, a black picture marks the pause, and the third panel shows no changed pixels.](media/wire29-pause.gif)
 
 *The original's pause (Rust frames, each equal to the original engine's); the PAUSE picture is our own placeholder, a black box ([how](TESTING.md#m6b-phase-2-wire-29-against-the-genuine-engine)).*
+
+![The start of an Episode 2 session on a synthetic map, registered mode on the left and retail on the right: the screen melts into E2M1, which then plays tic by tic.](media/m7a-session-start.gif)
+
+*An Episode 2 session starts: the melt, then E2M1, in registered (left) and retail (right) mode; they differ in the sky strip on the far wall. Rust frames: each tic's frame equals the original engine's, and the melt steps are not compared ([how](TESTING.md#the-episode-2-animations)).*
+
+![A synthetic E2M1 ends, registered mode on the left and retail on the right: the screen melts to the intermission, which counts up the level's totals and then shows the next level, and melts again into E2M2.](media/m7a-session-intermission.gif)
+
+*E2M1's exit, the intermission and the start of E2M2 in both modes. Rust frames: each tic's frame equals the original engine's, and the melt steps are not compared ([how](TESTING.md#the-episode-2-animations)).*
+
+![A synthetic E2M8 ends, registered mode on the left and retail on the right: the screen melts to the finale text, then melts to the closing picture.](media/m7a-session-e2m8-exit.gif)
+
+*E2M8's exit into the finale in both modes: the text screen (every 30th tic shown; our synthetic font is wide, and the original's drawing stops the text where a letter would cross the screen edge, so two lines show) and the melt to the closing picture. Rust frames: each tic's frame equals the original engine's, and the melt steps are not compared ([how](TESTING.md#the-episode-2-animations)).*
