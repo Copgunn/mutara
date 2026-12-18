@@ -83,6 +83,11 @@ const REPLACEMENTS: [(&str, &str, usize); 7] = [
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=src/wire32_genuine_tests.rs");
+    // Only test builds use the copy (the feature `generated-harnesses`, turned on by the crate's
+    // own dev-dependency), so a build of the library alone cannot be stopped here.
+    if env::var_os("CARGO_FEATURE_GENERATED_HARNESSES").is_none() {
+        return;
+    }
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let text = fs::read_to_string(root.join("src/wire32_genuine_tests.rs"))
         .expect("src/wire32_genuine_tests.rs")

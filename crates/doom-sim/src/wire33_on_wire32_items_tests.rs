@@ -7,6 +7,10 @@
 //! genuine engine kept as tests: every item equal to its end and every planted
 //! fault caught where wire 32 catches it. Run with `WIRE32_INPUTS` as that
 //! harness is.
+#[cfg(not(feature = "generated-harnesses"))]
+compile_error!(
+    "the tests need the feature `generated-harnesses` (the crate's own dev-dependency turns it on): without it build.rs writes no second harness and these comparisons would not run"
+);
 include!(concat!(
     env!("OUT_DIR"),
     "/wire32_genuine_tests_under_wire33.rs"

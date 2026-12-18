@@ -12,7 +12,14 @@ publish.workspace = true
 doom-types.workspace = true
 doom-map = { path = "../doom-map" }
 
+[features]
+# Makes build.rs write the second copy of a genuine-comparison harness that the tests
+# include. The crate's own dev-dependency turns it on whenever tests are built; a build
+# of the library alone never runs that step.
+generated-harnesses = []
+
 [dev-dependencies]
+doom-sim = { path = ".", features = ["generated-harnesses"] }
 doom-test-evidence = { path = "../doom-test-evidence" }
 doom-wad = { path = "../doom-wad" }
 

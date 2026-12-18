@@ -33,6 +33,10 @@ fn put_back(path: &str, value: &[u8]) -> Vec<u8> {
     }
 }
 
+#[cfg(not(feature = "generated-harnesses"))]
+compile_error!(
+    "the tests need the feature `generated-harnesses` (the crate's own dev-dependency turns it on): without it build.rs writes no second harness and these comparisons would not run"
+);
 include!(concat!(
     env!("OUT_DIR"),
     "/m7a_session_bite_on_shadowed_body.rs"
