@@ -4191,7 +4191,7 @@ in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are u
 
 ## The Episode 2 session (M7a)
 
-**Status: built on the draft [PR #104](https://github.com/Copgunn/mutara/pull/104) (2026-12-17), not merged; the owner's hand test of the Windows build has not been done, the replay of his recordings (the only real-map evidence of an exit) is open, and he has not signed the choices Z1 to Z23 (or Y1 to Y37, except Y22 and Y26, which he took, or D50).**
+**Status: built on the draft [PR #104](https://github.com/Copgunn/mutara/pull/104) (2026-12-17), not merged; the owner's hand test of the Windows build was done on 2026-12-18 and his three recordings, the only real-map evidence of an exit, replay equal to the genuine engine ([record §8.1](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)); he has not signed the choices Z1 to Z23 (or Y1 to Y37, except Y22 and Y26, which he took, or D50).**
 `doom-play --episode 2` plays Episode 2 as one session, in registered and in retail mode: a new session configuration
 (`Configuration::EpisodeSession`) on wire 32's levels (`DSIM` 48) with new session formats `DSES` 5 and `DDSP` 6 and the demo reader and writer
 with the episode byte; `DSND` 4 is unchanged. It is not a new wire, so there is no new row in the [policy table](#policies) (wire 32's row
@@ -4226,7 +4226,7 @@ In retail the launch line says what the original shows there: the Episode 1 sky,
 | Episode 1's stale temporary files at start-up | n/a (port-only) | not removed: `is_session_name` lacks the mode token that recordings carry (existing, unchanged) | Z20 |
 
 Not built here: music playback and Episode 2 mixer goldens (Z12; the sound rows are compared row by row), Episodes 3 and 4, shareware, commercial,
-saving, and the owner's hand-played routes, which are replayed against the genuine engine in a later session (Z9). Rust-only, with no genuine item:
+and saving. On real maps the exits are shown by the owner's three hand-played recordings only (E2M1's exit, E2M5's secret exit, E2M9's exit, E2M8's victory and finale; Z9); the exits of E2M2, E2M3, E2M4, E2M6 and E2M7 and E2M5's normal exit have no real-map run. Rust-only, with no genuine item:
 the planted sky's refusal and a few `DSES` 5 rules that a restore checks (Z21 lists them). The [record](validation/M7A_SESSION.md) states what each comparison covers and what it does not.
 
 ## Known gap: THING loading stops at the first Doom II type outside commercial mode
