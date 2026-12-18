@@ -3634,7 +3634,7 @@ python3 -I tools/local/episode2_census.py --iwad IWAD --admission target/release
 
 ### Wire 30: Episode 2's line specials against the genuine engine
 
-The genuine-engine tools and Rust tests of wire 30 ([draft PR #98](https://github.com/Copgunn/mutara/pull/98); the figures are in the [wire 30 record](validation/WIRE30.md)). Each tool writes its goldens without
+The genuine-engine tools and Rust tests of wire 30 ([PR #98](https://github.com/Copgunn/mutara/pull/98), merged; the figures are in the [wire 30 record](validation/WIRE30.md)). Each tool writes its goldens without
 `--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers.
 
 ```sh
@@ -3677,7 +3677,7 @@ WIRE30_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-sim --locked wire30_genuine 
 
 ### Wire 31: the Episode 2 things against the genuine engine
 
-The genuine-engine tools and Rust tests of wire 31 ([draft PR #101](https://github.com/Copgunn/mutara/pull/101); the figures are in the [wire 31 record](validation/WIRE31.md)). Each tool writes its goldens without
+The genuine-engine tools and Rust tests of wire 31 ([PR #101](https://github.com/Copgunn/mutara/pull/101), merged; the figures are in the [wire 31 record](validation/WIRE31.md)). Each tool writes its goldens without
 `--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers. These are the commands the CI jobs run
 (`.github/workflows/rust.yml`).
 
@@ -3721,7 +3721,7 @@ WIRE31_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-render --locked --lib wire31
 
 ### Wire 32: the Episode 2 monsters against the genuine engine
 
-The genuine-engine tools and Rust tests of wire 32 ([draft PR #103](https://github.com/Copgunn/mutara/pull/103); the figures are in the [wire 32 record](validation/WIRE32.md)). Each tool writes its goldens without
+The genuine-engine tools and Rust tests of wire 32 ([PR #103](https://github.com/Copgunn/mutara/pull/103), merged; the figures are in the [wire 32 record](validation/WIRE32.md)). Each tool writes its goldens without
 `--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers. These are the commands the CI jobs run
 (`.github/workflows/rust.yml`).
 
@@ -3914,10 +3914,22 @@ python3 tools/local/episode_session_real.py --work ~/scratch/m7a/real --summary
   digest with those columns zeroed, the columns equal; a frame the genuine runner excludes whole or refuses, or whose
   switch parity the port does not know, in every field but its digest. Each run's line and the tables count both.
 - `--selftest` changes one command, adds a genuine `P_Random` draw, changes a frame at each screen size and changes a sound
-  row, each at one tic. The first difference must be at that tic.
+  row, each at one tic. When the run has a frame with flagged columns of undefined reads at screen size 10, it also
+  changes that frame's masked digest at its tic. The first difference must be at that tic, and a typed refusal never
+  counts as the planted difference.
 
-- **The animations** (`docs/media/m7a-session-{start,intermission,e2m8-exit,sky}.gif`, items E2START, CHAIN2, BOSSE2M8 and CHAIN2S with their retail twins, the Rust session's frames over synthetic maps; each tic frame shown is checked against the genuine digest): `python3 tools/media/m7a_session_visual.py --work DIR [--cargo-target DIR]`
-  writes them and `--check` regenerates all four under `--work` (outside the repository) and compares; it builds the `m7a_session_frames` example of `doom-game` with cargo.
+#### The Episode 2 animations
+
+The four animations `docs/media/m7a-session-{start,intermission,e2m8-exit,sky}.gif` show the Rust session's frames over
+the synthetic items E2START, CHAIN2, BOSSE2M8 and CHAIN2S (with their retail twins); each tic frame shown is checked
+against the genuine digest. No IWAD is read.
+
+```sh
+python3 tools/media/m7a_session_visual.py --work DIR [--cargo-target DIR]
+```
+
+This writes them; `--check` rebuilds all four (the generated inputs and the cargo build of the `m7a_session_frames`
+example of `doom-game` go under `--work`, which lies outside the repository) and compares them byte for byte.
 
 ## Mutation testing
 

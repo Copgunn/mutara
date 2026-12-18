@@ -4082,7 +4082,7 @@ skipped the cap (p_inter.c:836-842) in `strike_player`, where the genuine engine
 
 ## Wire 30: Episode 2's line specials and movers
 
-**Status: implemented on [PR #98](https://github.com/Copgunn/mutara/pull/98) (draft, 2026-12-01, not merged).**
+**Status: implemented on [PR #98](https://github.com/Copgunn/mutara/pull/98) (opened as a draft 2026-12-01; merged).**
 `PlayerMonstersEpisode2V1` (30, `DSIM` 46, constructor `original_player_episode2_v1_level_at`, reader `Diagnostic::decode_episode2_v1`) is wire 29
 in every respect except the rules below. Wires 1 to 29 and `DSIM` 42 to 45 are unchanged; the existing files that gained a match arm for the new
 `SectorThinker::Ceiling` (no assertion changed) and the old-wire edits are listed in the [wire 30 record](validation/WIRE30.md#10-the-frozen-wires-the-compile-only-edits-and-the-instruction-counts). It carries the owner's rulings K1 to K12, D1 to D3, R1 to R6, D7 and the closing rulings of 2026-12-01
@@ -4113,7 +4113,7 @@ in every respect except the rules below. Wires 1 to 29 and `DSIM` 42 to 45 are u
 
 ## Wire 31: the Episode 2 things
 
-**Status: implemented on [PR #101](https://github.com/Copgunn/mutara/pull/101) (draft, 2026-12-02, not merged).**
+**Status: implemented on [PR #101](https://github.com/Copgunn/mutara/pull/101) (opened as a draft 2026-12-02; merged).**
 `PlayerMonstersEpisode2V2` (31, `DSIM` 47, constructor `original_player_episode2_v2_level_at`, reader `Diagnostic::decode_episode2_v2`) is wire 30
 in every respect except the rules below. Wires 1 to 30 and `DSIM` 42 to 46 are unchanged; the edits to files that exist on master are listed in the
 [wire 31 record](validation/WIRE31.md#10-frozen-wires-and-compile-only-edits). It carries the owner's rulings K1 to K12, D1 to D3, R1 to R6, D7, J14 and the rulings of 2026-12-02 (Q1 to Q6, [note](M7A_REFERENCE_INVESTIGATION.md#rulings)).
