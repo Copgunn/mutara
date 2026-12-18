@@ -41,3 +41,63 @@ include!(concat!(
     env!("OUT_DIR"),
     "/m7a_session_bite_on_shadowed_body.rs"
 ));
+
+/// The frozen episode session and this one in lock step over the seven items of the restore
+/// comparison, before every tic and every melt step: the `DSES` 6 bytes are the `DSES` 5 bytes
+/// with the version word 6 and, where a level capture is embedded, the DSIM49 capture in place of
+/// the DSIM48 one. States are counted as level, intermission, finale and melt in progress, and
+/// each kind must be reached.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and m7a_session_wad.py --out)"]
+fn dses_6_is_dses_5_in_the_intermission_the_finale_and_the_melt() {
+    let mut seen = [0usize; 4];
+    let mut same = |f: &Session, s: &Session, name: &str| {
+        let a = f.save_v5().expect("v5").encode();
+        let mut b = s.save_v6().expect("v6").encode();
+        assert_eq!(b[4..6], 6u16.to_le_bytes(), "the version word");
+        b[4..6].copy_from_slice(&5u16.to_le_bytes());
+        if let Some(at) = b.windows(4).position(|w| w == b"DSIM") {
+            let c5 = f.level().snapshot().canonical_bytes();
+            let c6 = s.level().snapshot().canonical_bytes();
+            assert_eq!(b[at..at + c6.len()], c6[..], "{name}: the level embedded");
+            assert_eq!(c5.len(), c6.len());
+            b[at..at + c5.len()].copy_from_slice(&c5);
+        }
+        assert_eq!((f.gamestate(), f.gametic()), (s.gamestate(), s.gametic()));
+        assert!(
+            a == b,
+            "{name} tic {}: DSES 6 differs elsewhere",
+            s.gametic()
+        );
+        let kind = if s.melt_in_progress() {
+            3
+        } else {
+            state_of(s) as usize
+        };
+        seen[kind] += 1;
+    };
+    for name in [
+        "CHAIN2", "SECRET2", "PAUSE2", "BOSSE2M8", "BOSSE8R", "REBORN2", "FINALE2",
+    ] {
+        let (data, cmds, settings, parameters) =
+            item(name, 10, &Inputs::default()).expect("session data");
+        let mut f = Session::new_episode(data.clone(), settings, parameters, 2).expect("starts");
+        let mut s = Session::new_episode_bite_on_shadowed_body(data, settings, parameters, 2)
+            .expect("starts");
+        let mut unseen = Frame::new();
+        for cmd in cmds {
+            same(&f, &s, name);
+            let both = f.tic_finale_and_melt(cmd).is_ok() && s.tic_finale_and_melt(cmd).is_ok();
+            assert!(both, "{name} tic {}", s.gametic());
+            while s.melt_in_progress() {
+                assert!(f.melt_in_progress(), "{name}");
+                same(&f, &s, name);
+                f.melt_step(&mut unseen).expect("a melt step");
+                s.melt_step(&mut unseen).expect("a melt step");
+            }
+        }
+        same(&f, &s, name);
+    }
+    eprintln!("DSES 6 against DSES 5 in lock step, [level, intermission, finale, melt]: {seen:?}");
+    assert!(seen.iter().all(|&n| n > 0), "{seen:?}");
+}

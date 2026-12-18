@@ -265,3 +265,22 @@ The frozen configuration (`EpisodeSession`, wire 32, `DSES` 5) stays constructib
 **AB14. Where `DSES` 6 is compared with `DSES` 5 byte for byte.** In lock step on the shadow items' 72 level states before the frozen session's refusal. The intermission, finale and melt states of `DSES` 6 are saved, read and restored before every tic and melt step of seven M7a items (`wire33_session`), but not compared with `DSES` 5 there. **Recommendation: keep**; a lock-step comparison over the M7a items would be about 30 more lines.
 
 **AB15. The play check's work folder.** `wire33_play_check.py` uses `m7a_play_check.py`'s work folder rules and marker file `.m7a_play_check` unchanged, so a folder made by either tool can be given to the other; each run replaces the folders it writes. **Recommendation: keep.**
+
+**AB16. How the build scripts are kept out of a plain build.** Made after the owner's ruling on AB13 ([§10.5](#105-the-owners-rulings-on-wire-33-2026-12-18)). Each of `doom-sim` and `doom-game` has a cargo feature, `generated-harnesses`, and its build script writes nothing without it. Each crate lists itself as a dev-dependency with the feature on, so cargo turns it on whenever the crate's tests are built and never for a build of the library or of `doom-play` alone; no command in TESTING or CI changes. `Cargo.lock` gains the two self-references. Options: (a) this; (b) a feature that every test command and CI step must name. **Recommendation: (a)**: with (b), a test command that forgets the feature would skip the comparisons or fail for a reason unrelated to the code.
+
+### 10.5 The owner's rulings on wire 33 (2026-12-18)
+
+The owner ruled on 2026-12-18 (America/Los_Angeles), after the stop of step 5:
+
+| Matter | Ruling |
+| --- | --- |
+| The line ceiling | 3,500 lines for this pull request, counted as N11 counts |
+| Episode 1 | A follow-up pull request after this one merges, with its full evidence re-run. Nothing of it is built here; Episode 1 keeps the stop, stated as a limit |
+| The 488-run Episode 2 matrix (AB4) | Not re-run. The record says it is wire 32's and says what was run under wire 33 |
+| AB1 to AB12, AB15 | As recommended |
+| AB13 | Changed: the build scripts must not be able to stop a plain build of the shipped binary. If it costs under about 60 lines they write the second harnesses only when tests are built, with a check that fails loudly if a generated harness is missing or a replacement stops matching; otherwise AB13 stays and is recorded as debt |
+| AB14 | Changed: the lock-step comparison of `DSES` 6 with `DSES` 5 on the intermission, finale and melt states over the M7a items is added |
+
+**What was done on AB13.** Built as AB16 describes, in 32 added lines. Proved by planting a change at one replacement site of each harness in the working tree (reverted, never committed): `cargo build -p doom-play` and its `--release` build finished, and the test builds of both crates stopped in their build scripts naming the replacement. With the feature off a test build stops at a `compile_error!` in the including file.
+
+**What was done on AB14.** `wire33_session` has a test of its own, `dses_6_is_dses_5_in_the_intermission_the_finale_and_the_melt`: the frozen session and the new one in lock step over the seven items of the restore comparison, the saved bytes compared before every tic and melt step. CI runs it with the target's other comparisons. The counts are in the evidence record.

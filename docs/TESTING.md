@@ -3796,7 +3796,11 @@ WIRE32_INPUTS=DIR/wire32_inputs cargo test -p doom-sim --release --locked --lib 
   `shadowmiss` planted in the port and caught at captures 20 and 36, and policies 23 to 32 refusing both items at the first bite.
 - `crates/doom-sim/src/wire33_on_wire32_items_tests.rs` includes `crates/doom-sim/build.rs`'s second copy of
   `wire32_genuine_tests.rs` with wire 33's constructor, the `DSIM` 49 reader and the put-back digest (each replacement must occur
-  exactly once, or the build stops); the harness file itself is unchanged.
+  exactly once, or the test build stops); the harness file itself is unchanged.
+- Both build scripts write their copy only under the cargo feature `generated-harnesses`, which each crate's own
+  dev-dependency turns on whenever its tests are built. A build without tests (`cargo build -p doom-play --release`, the Windows
+  build) never runs that step, so a change to a harness cannot stop it. A test build with the feature off does not compile
+  (`compile_error!` in the two including files), and one whose replacement no longer matches stops in the build script.
 - The Rust-only tests, `wire33_tests.rs`, run with plain `cargo test -p doom-sim`.
 - CI: the goldens tool and the reader check are steps of the "M6a genuine session" job; the Rust comparisons run in the three
   Stable jobs (Linux, Windows, macOS) and the Minimum Rust job (the latter with `cargo +1.85.0` and no `--release`).
@@ -3812,9 +3816,11 @@ SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-game --release --locked 
 
 - `crates/doom-game/tests/wire33_session.rs` includes `crates/doom-game/build.rs`'s second copy of `tests/m7a_session.rs` with
   the new session's constructor, `DSES` 6 in the restore round trip, the app's new loader in the scripted recorder and the
-  put-back digest (each replacement must occur exactly once, or the build stops). It keeps six of the harness's tests: every
-  stream equal, the restore before every tic, the planted faults, the two local play checks and the recorder. The harness file
-  itself is unchanged.
+  put-back digest (each replacement must occur exactly once, or the test build stops). It keeps six of the harness's tests:
+  every stream equal, the restore before every tic, the planted faults, the two local play checks and the recorder. The harness
+  file itself is unchanged. Its own test `dses_6_is_dses_5_in_the_intermission_the_finale_and_the_melt` runs the frozen
+  session and the new one in lock step over the seven items of the restore comparison and compares `DSES` 6 with `DSES` 5
+  before every tic and melt step.
 - `crates/doom-game/tests/wire33_shadow_session.rs`: both items through the new session equal at every capture over both goldens,
   the frozen episode session refusing both at session tic 35, and `DSES` 6 equal to `DSES` 5 but for its version word and the
   level's three values, in lock step; its readers' version checks also run with plain `cargo test -p doom-game`.
