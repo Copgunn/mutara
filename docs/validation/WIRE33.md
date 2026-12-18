@@ -17,7 +17,7 @@ the owner's recording is his and is not committed.
 - **Policy 33** (`PlayerMonstersEpisode2V4`): wire 32 in every respect; the entry check of a Demon's or Spectre's bite also accepts `MF_SHADOW` on the bitten body. `DSIM` 49 is `DSIM` 48 with three values different (the version word, the profile and the context string).
 - **The session:** a second episode-session configuration beside the frozen one (`DSES` 5), saved as `DSES` 6: `DSES` 5 with the version word and the level read as `DSIM` 49. `DDSP` 6, `DSND` 4 and the version 110 demo are unchanged.
 - **`doom-play`:** Episode 2 runs the new configuration. **Episode 1 stays on wire 29 and keeps the stop** until its follow-up pull request (section 9).
-- The independent `DSIM` 49 encoder (`tools/reference/level_snapshot_wire33.py`), the new golden `tests/reference/wire33_state.txt`, and a local replay tool (`tools/local/wire33_play_check.py`).
+- The `DSIM` 49 encoder (`tools/reference/level_snapshot_wire33.py`: wire 32's independent encoder with three constants changed, so independent of Rust but not a second independent encoding), the new golden `tests/reference/wire33_state.txt`, and a local replay tool (`tools/local/wire33_play_check.py`).
 - The two existing harnesses are reused, not edited: each crate's build script writes a second copy of the harness with replacements that must each occur exactly the stated number of times (AB3), and only when tests are built (section 6). No test or fixture file on master is edited.
 
 ## 2. The two shadow-bite items against the genuine engine
@@ -28,7 +28,7 @@ SHADBITE (a Demon) and SHADSPEC (a Spectre, the hand-played case) are synthetic 
 | Comparison | Result |
 | --- | --- |
 | The simulation under wire 33 against `shadow_bite_state.txt` (`DSIM` 48, with the three values put back) | equal at all 131 captures of each item |
-| The same against `wire33_state.txt` (`DSIM` 49, new encoder) | equal at all 131 captures of each item (262 captures in the file) |
+| The same against `wire33_state.txt` (`DSIM` 49, wire 32's encoder with three constants changed) | equal at all 131 captures of each item (262 captures in the file) |
 | Planted fault `faceshadow` (`A_FaceTarget` without the shadow draws, p_enemy.c:794-795) | first differing capture 20, both items |
 | Planted fault `shadowmiss` (`A_SargAttack` never in range of a shadowed target, p_enemy.c:943) | first differing capture 36, both items |
 | The tool's self-tests (the flag cleared in capture 36; the last byte of capture 36 changed) | all detected, both items |
@@ -49,6 +49,9 @@ Both items on the policies of master's code and again after the change: **polici
 | Wire 32's 53 CI items, each run under wire 33 against the genuine engine's goldens | equal to each item's end: 17,264 captures; 19 harness tests pass (the planted faults of wire 32 are caught at their captures) |
 | The M7a session's CI evidence under the new configuration (every stream, the restore from `DSES` 6 before every tic, the planted faults) | 14 runs, 6,282 tics, every stream equal; 22 planted-fault cases caught at their places |
 | `wire33_session` (7 tests: those three comparisons, the two local play checks, the scripted recorder and the lock-step test of section 6) | 7 passed |
+| `wire33_session` re-run 2026-12-18 after the independent read (section 9): 10 tests, the seven above, the demo header's clamps, the app's Episode 2 recording and the fuzz seed writer | 10 passed. **In CI six compare anything** (every stream, restore, planted faults, clamps, app recording, lock step); the two play checks, the recorder and the seed writer do nothing without `M7A_PLAY_CHECK`, `M7A_RECORD` or `WIRE33_FUZZ_SEEDS` |
+| The clamps: `CLAMPM0` (E2M1) and `CLAMPM10` (E2M9) under the new configuration | 35 tics, 70 session rows, 36 captures and 35 sound rows equal, each |
+| The app recording as doom-play does (registered skill 4 with `-respawn` and `-fast`; retail skill 3) | the header `[110, skill, 2, 1, 0, r, f]`, 170 tics each replayed to an equal `DSES` 6 state; with the app's loader planted to the frozen configuration in the working tree (reverted, never committed) it failed on its configuration check |
 
 **Not re-run under wire 33: the 488-run Episode 2 real-map matrix.** It is wire 32's evidence ([the M7a session record §5](M7A_SESSION.md#5-the-real-maps-local-only-counts-only)); by the owner's ruling of 2026-12-18
 ([investigation §10.5](../E2M4_REFUSAL_INVESTIGATION.md#105-the-owners-rulings-on-wire-33-2026-12-18), AB4) it stays wire 32's, and what was run under wire 33 is the CI items above, the two shadow items and the owner's recording (section 5).
@@ -72,7 +75,7 @@ What the recording itself shows on real maps, and the README's figures from it, 
 ## 6. Build scripts and the lock-step comparison (rulings AB13 and AB14)
 
 - **AB13, the build scripts cannot stop a plain build.** Each of `doom-sim` and `doom-game` has a cargo feature `generated-harnesses`, turned on by the crate's own dev-dependency (test builds only); the build script writes nothing without it (32 added lines). With the feature off a test build stops at a `compile_error!`. Proved by planting a change at one replacement site of each harness in the working tree (reverted, never committed): `cargo build -p doom-play` and its `--release` build finished, and the test builds of both crates stopped in their build scripts naming the replacement.
-- **AB14, `DSES` 6 against `DSES` 5 in lock step.** The test `dses_6_is_dses_5_in_the_intermission_the_finale_and_the_melt` runs both sessions over the seven items of the restore comparison and compares the saved bytes before every tic and melt step; the states compared equal at **1,312 in a level, 468 in the intermission, 3,851 in the finale and 1,079 in the melt** (CHAIN2, SECRET2, PAUSE2, BOSSE2M8, BOSSE8R, REBORN2, FINALE2).
+- **AB14, `DSES` 6 against `DSES` 5 in lock step.** The test `dses_6_is_dses_5_in_the_intermission_the_finale_and_the_melt` runs both sessions over the seven items of the restore comparison and compares the saved bytes before every tic and melt step, each embedded level field by field against the `DSIM` 48 one with `profile` and `context.schema` put back (added after the read of section 9; the same counts on its re-run); the states compared equal at **1,312 in a level, 468 in the intermission, 3,851 in the finale and 1,079 in the melt** (CHAIN2, SECRET2, PAUSE2, BOSSE2M8, BOSSE8R, REBORN2, FINALE2).
 - **The gate** (run 2026-12-18 on the tree of commits `6e32c6d1` and `eb56b418`; not re-run on later heads, which add fuzz targets and documents): format, format of the fuzz workspace, build, Clippy with warnings denied, the workspace tests (2,548 passed, 0 failed, 121 ignored), the release simulation and type tests, warnings-denied rustdoc, `tools/check_docs.py`, a build on Rust 1.85.0, the four wire 33 comparisons of section 2 and 4 on stable in release, and `wire33_session` on 1.85.0: **every one exited 0.**
 
 ## 7. Fuzzing the two new readers
@@ -95,7 +98,17 @@ PENDING(mutation testing: the GitHub Mutants run with the `run-mutants` label an
 
 ## 9. Independent read
 
-PENDING(a fresh reviewer's read of the production diff, build scripts included, and that wires 1 to 32 are unchanged; findings and answers).
+**Read 1** (a fresh reviewer, 2026-12-18): `git diff origin/master..dd188bb2` read through `git show` only, against the C at `a77dfb96`. **0 MUST, 4 SHOULD, 10 NOTE.**
+
+- **Verified by reading:** that wires 1 to 32 cannot behave differently (every changed `matches!`, the snapshot version, the readers' refusals, the `DSES` 2 to 5 sites); the bite path against p_enemy.c:794-795, 935-948, 174-192 and p_inter.c:775-918, and that the allowed flags are complete for a single-player body without cheats; the build scripts' replacement counts and test lists; the put-back helpers, fuzz targets and Python tools; the naming and commit rules; the CI filters against the `6e92b8d5` log.
+- **Not verified by it** (nothing built or run; the disk was below its floor): compiling, Clippy, rustdoc, format, the test and capture counts, the Python tools, fuzz builds, sanitizer and instruction-count gate, the local-only tests, and commits after `dd188bb2`.
+- **SHOULD 1**, a genuine comparison (`CLAMPM0`, `CLAMPM10`) left out undeclared: kept (`0dd178ee`); AB12 carries a dated correction.
+- **SHOULD 2**, no CI test reached doom-play's Episode 2 loader, session arm and recorder: the app-recording test kept with counted replacements and a check of the app's configuration (`0dd178ee`); section 4 has its failure when planted.
+- **SHOULD 3**, the lock-step test swapped the whole level unseen: it now compares the levels field by field first (`e594f76a`).
+- **SHOULD 4**, a comment in `demon.rs` cited a test and a mutants run covering four of the five flag terms: corrected (`7317f0ac`).
+- **NOTEs:** the two stale comments corrected (`7317f0ac`); the seed writer fails on a refused tic (`e594f76a`); the local-only tests, the reader's coverage, the whole-capture comparisons, the encoder's independence and the dropped self-test stated in section 13; CI time in section 10; the state of the record at `dd188bb2` is superseded by later commits.
+
+PENDING(the read of these fixes).
 
 ## 10. CI
 
@@ -104,6 +117,8 @@ PENDING(a fresh reviewer's read of the production diff, build scripts included, 
 | [50366136587](https://github.com/Copgunn/mutara/actions/runs/50366136587) | `3065e8e3` (the policy and `DSIM` 49) | success, all jobs |
 | [50389541145](https://github.com/Copgunn/mutara/actions/runs/50389541145) | `6e92b8d5` (adds the session) | success on all ten jobs; the first run to build and run the session step on Windows and macOS |
 | [50402289242](https://github.com/Copgunn/mutara/actions/runs/50402289242) | `dd188bb2` (fuzz targets) | PENDING(in progress when this was written) |
+
+**CI time (the read's observation):** Windows took 36.8 min of its 45-minute cap at `6e92b8d5` (20.9 min on master `69716cf1`); most of the growth is in steps wire 33 did not change, so runner speed may explain it. Watch the cap.
 
 PENDING(the exact-head run of the final head, including Windows, macOS and Minimum Rust, and the post-merge run on master).
 
@@ -123,5 +138,10 @@ PENDING(the Windows artifact, and the owner's hand test of an Episode 2 bite on 
 - **The recording's appended commands are stand-ins** (idle; attack): the owner's real command at tic 38,224 is unknown, the genuine runs of the appended copies used the strict build only, and no real map reaches the bite except through the owner's recording.
 - **Leak detection:** the genuine engine's address builds run with `ASAN_OPTIONS=detect_leaks=0`, so they are not LeakSanitizer coverage; the fuzz campaigns of section 7 are the only LeakSanitizer coverage, of the Rust readers.
 - **Not re-run at the final head:** the gate of section 6 ran on the tree before the fuzz and document commits; the exact-head CI is the check on later heads (section 10).
+- **Local-only tests of `wire33_session`:** the two play checks, the scripted recorder and the seed writer pass in CI without doing anything (section 4); CI's comparisons in that target are the other six.
+- **The `DSIM` 49 reader** is not run over wire 32's 53 items (the generated wire 32 harness leaves out its reader test). It reads the 262 genuine-encoded captures, every capture of the two shadow items, `dsim49_is_dsim48_but_for_the_three_values_on_every_capture`, the lock-step states and the refusal tests; it is the `DSIM` 48 reader with the shadow flag chosen by version.
+- **Whole captures:** the genuine digests leave out `map.*` and the events other than sounds (the existing design). A `DSIM` 49 capture is compared in full with a `DSIM` 48 one only in that three-value test, the 72 shadow-item states and the M7a level states of the lock-step test.
+- **The `DSIM` 49 golden** is wire 32's independent encoder with three constants changed: independent of Rust, not a second independent encoder.
+- **The M7a harness's self-test** `the_masked_digest_comparison_can_fail` is left out of the generated copy; that the copy can fail is shown by its planted-fault test.
 - The owner's two audio underruns were not part of this work ([the note's AA6](../E2M4_REFUSAL_INVESTIGATION.md#81-the-owners-rulings-2026-12-18)).
 - The choices AB1 to AB16 await the owner's signature.
