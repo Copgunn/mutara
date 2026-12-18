@@ -1,10 +1,11 @@
 //! Writes `tests/m7a_session.rs` a second time into `OUT_DIR` for the test target
 //! `wire33_session`: the episode-session harness over the session that plays a bite on a shadowed
 //! player body (`Session::new_episode_bite_on_shadowed_body`, `DSES` version 6 in the restore
-//! round trip, the app's loader of it in the recorder), each capture's DSIM48 digest taken with
+//! round trip and the app test's save, the app's loader of it in the recorder and the app recording,
+//! the constructors the app and clamp tests call), each capture's DSIM48 digest taken with
 //! the wire 32 `profile` and `context.schema` put back, and only its comparisons with the genuine
-//! engine, the app's Episode 2 recording and its recorder kept as tests. Every replacement must occur exactly as often as stated
-//! and every test of the harness must be named below, so a change to the harness stops the build
+//! engine, the app's Episode 2 recording and its recorder kept as tests. Every replacement must
+//! occur exactly as often as stated and every test of the harness must be named below, so a change to the harness stops the build
 //! instead of changing the copy unseen. The harness itself is not edited.
 use std::{env, fs, path::PathBuf};
 

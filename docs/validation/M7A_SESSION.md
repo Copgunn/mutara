@@ -330,7 +330,7 @@ decide how Episode 2 enters it. The section was first written with one mode coun
 4. **The three hand recordings count as their 30,401 session tics.** M6A §14.2 counts a session's intermission and finale tics, which are compared by rows, frames and sound; these
    recordings hold no pause command, so every one of their session tics was compared ([§8.1](#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)). WIRE29 §8 took the smaller
    figure for its six hand recordings, captures and not session tics; there the difference was paused tics, which these recordings do not have, so M6A's rule is the one that applies.
-   Counted as their 27,560 level captures instead, the totals below would be 641,550 and 2,734,277; the README's rounded figures are the same either way.
+   Counted as their 27,560 level captures instead, the totals below would be 641,550 and 2,734,277; the README's rounded figures are the same either way for these three recordings (but see §8.3 for the fourth).
 
 **Figure 1: distinct recordings.**
 
@@ -373,8 +373,8 @@ Two checks: one mode of §5's matrix is 519,253 tics, and 519,253 - 63,306 (`pau
 ### 8.3 The README's tic figures, with the owner's fourth recording (2026-12-18)
 
 An index written on 2026-12-18 (checked with `date`, America/Los_Angeles), after §8.2 and with no new observation: the counting rule is §8.2's, and the figures added are the fourth recording's, from
-[the E2M4 investigation's §2 and §7](../E2M4_REFUSAL_INVESTIGATION.md#7-what-the-recording-adds-on-real-maps) (38,224 session tics, every stream equal, played by hand) and re-counted in
-[the wire 33 record](WIRE33.md). **Only the owner's 38,224 hand-played tics count.** The two scratch copies of the recording with 70 commands appended (38,294 tics each, the stand-ins of [the wire 33 record's §5](WIRE33.md))
+[the E2M4 investigation's §2 and §7](../E2M4_REFUSAL_INVESTIGATION.md#7-what-the-recording-adds-on-real-maps) (38,224 session tics, every stream equal, played by hand) and restated in
+[the wire 33 record](WIRE33.md). **Only the owner's 38,224 hand-played tics count.** The two scratch copies of the recording with 70 commands appended (38,294 tics each, the stand-ins of [the wire 33 record's §5](WIRE33.md#5-the-owners-recording-replayed-through-the-new-session))
 are not counted: the 70 appended commands were not played by a person, and the two copies are the same recording.
 The recording adds no addend to figure 2 (it was not replayed on another skill, setting or mode).
 
@@ -386,7 +386,7 @@ The recording adds no addend to figure 2 (it was not replayed on another skill, 
 | Tics in all (figures 1 and 2) | 2,737,118 | 38,224 | 2,775,342 |
 
 323,872 + 38,224 = 362,096; 644,391 + 38,224 = 682,615; 2,737,118 + 38,224 = 2,775,342; 89 + 1 = 90. Figure 2, 2,092,727, is unchanged (682,615 + 2,092,727 = 2,775,342).
-**The README's figures:** "90 hand-played sessions (over 360,000 tics)", "more than 680,000" real-map tics from distinct recordings, and "more than 2,700,000" in all (unchanged). The total clears 2,700,000 by 75,342.
+**The README's figures:** "90 hand-played sessions (over 360,000 tics)", "more than 680,000" real-map tics from distinct recordings, and "more than 2,700,000" in all (unchanged). The total clears 2,700,000 by 75,342. **Figure 1 clears 680,000 by only 2,615 session tics.** Counted as level captures it would be 641,550 + 37,971 = 679,521, below 680,000, so §8.2's "the same either way" does not hold from here on: the README's figure rests on the session-tic rule of §8.2 point 4.
 
 ## 9. Not run, and limits
 
@@ -407,5 +407,5 @@ The recording adds no addend to figure 2 (it was not replayed on another skill, 
 Added 2026-12-18 (America/Los_Angeles); the text above is unchanged. A fourth hand-played recording, the owner's, of E2M2 in registered mode at skill 2 (38,224 session tics),
 was replayed against the genuine engine with every stream equal ([the E2M4 investigation §2](../E2M4_REFUSAL_INVESTIGATION.md#2-the-replay); counts only, as the recording is not committed).
 It reaches the **normal exits of E2M2 and E2M3** and their intermissions (107 and 147 tics), and enters E2M3 and E2M4 with a carried player ([§7 of the note](../E2M4_REFUSAL_INVESTIGATION.md#7-what-the-recording-adds-on-real-maps)).
-It also holds a death and a reborn start on E2M2. **Still with no real-map run that reaches it:** the exits of E2M4, E2M6 and E2M7 and E2M5's normal exit. The recording ends at a refused tic (a Spectre's bite on a player with partial invisibility), which wire 33 plays ([the wire 33 record](WIRE33.md)).
+It also holds a death and a reborn start on E2M2. **Still with no real-map run that reaches it:** the exits of E2M4, E2M6 and E2M7 and E2M5's normal exit. The recording ends one tic before a refused tic (a Spectre's bite on a player with partial invisibility), which wire 33 plays ([the wire 33 record](WIRE33.md)).
 So of the "Not run" list above, the real-map run through the exits of E2M2 and E2M3 now exists, as a hand-played recording and not a scripted run.

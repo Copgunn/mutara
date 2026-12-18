@@ -3815,8 +3815,8 @@ SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-game --release --locked 
 ```
 
 - `crates/doom-game/tests/wire33_session.rs` includes `crates/doom-game/build.rs`'s second copy of `tests/m7a_session.rs` with
-  the new session's constructor, `DSES` 6 in the restore round trip, the app's new loader in the scripted recorder and the
-  put-back digest (each replacement must occur exactly once, or the test build stops). It keeps eight of the harness's tests:
+  the new session's constructors, `DSES` 6 in the restore round trip and in the app test's save, the app's new loader in the
+  scripted recorder and the app recording, and the put-back digest (each replacement must occur exactly once, or the test build stops). It keeps eight of the harness's tests:
   every stream equal, the restore before every tic, the planted faults, the demo header's clamps (`CLAMPM0`, `CLAMPM10`), the
   app recording Episode 2 through doom-play's loader, the two local play checks and the recorder; the last three do nothing
   without `M7A_PLAY_CHECK` or `M7A_RECORD`. The harness file itself is unchanged. Its own test

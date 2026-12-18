@@ -2,13 +2,14 @@
 //! (`Configuration::EpisodeSessionBiteOnShadowedBody`, doom-sim's `PlayerMonstersEpisode2V4`)
 //! against the genuine Episode 2 session goldens of `m7a_session.rs`: that harness, written a
 //! second time by `build.rs` with the new session's constructor, `DSES` version 6 in the restore
-//! round trip and the app's loader of it in the recorder, and each DSIM49 capture's DSIM48 digest
+//! round trip and the app test's save, the app's loader of it in the recorder and the app recording,
+//! the constructors the app and clamp tests call, and each DSIM49 capture's DSIM48 digest
 //! taken with wire 32's `profile` and `context.schema` put back ([`put_back`]), so the existing
 //! DSIM48 goldens are the expectation. Kept as tests: every stream equal, the restore before every
 //! tic and melt step, the planted faults caught at the variants' places, the demo header's clamps,
 //! the app's Episode 2 recording through doom-play's loader replayed to equal `DSES` 6 states, the
-//! two local play checks and the scripted recorder. Run with `M7A_SESSION_INPUTS` (and `M7A_PLAY_CHECK` or `M7A_RECORD`)
-//! as that harness is.
+//! two local play checks and the scripted recorder. Run with `M7A_SESSION_INPUTS` (and
+//! `M7A_PLAY_CHECK` or `M7A_RECORD`) as that harness is.
 #![allow(
     dead_code,
     unused_imports,

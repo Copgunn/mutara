@@ -4,7 +4,7 @@ Observed results of wire 33 (`PlayerMonstersEpisode2V4`, captures `DSIM` 49, ses
 `feat/wire33`, [PR #108](https://github.com/Copgunn/mutara/pull/108) (draft). The rule and what is admitted are in
 [COMPATIBILITY](../COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player), the formats in
 [STATE_FORMAT](../STATE_FORMAT.md#dsim-v49--wire-33-a-bite-on-a-shadowed-player), the commands in
-[TESTING](../TESTING.md#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine), and the question, the rulings AA1 to AA6 and the choices AB1 to AB16 in the
+[TESTING](../TESTING.md#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine), and the question, the rulings AA1 to AA6 and the choices AB1 to AB17 in the
 [investigation](../E2M4_REFUSAL_INVESTIGATION.md). Exact review commits and CI belong to GitHub. Only counts, pass/fail facts and map names from the commercial IWAD appear here;
 the owner's recording is his and is not committed.
 
@@ -76,7 +76,7 @@ What the recording itself shows on real maps, and the README's figures from it, 
 
 - **AB13, the build scripts cannot stop a plain build.** Each of `doom-sim` and `doom-game` has a cargo feature `generated-harnesses`, turned on by the crate's own dev-dependency (test builds only); the build script writes nothing without it (32 added lines). With the feature off a test build stops at a `compile_error!`. Proved by planting a change at one replacement site of each harness in the working tree (reverted, never committed): `cargo build -p doom-play` and its `--release` build finished, and the test builds of both crates stopped in their build scripts naming the replacement.
 - **AB14, `DSES` 6 against `DSES` 5 in lock step.** The test `dses_6_is_dses_5_in_the_intermission_the_finale_and_the_melt` runs both sessions over the seven items of the restore comparison and compares the saved bytes before every tic and melt step, each embedded level field by field against the `DSIM` 48 one with `profile` and `context.schema` put back (added after the read of section 9; the same counts on its re-run); the states compared equal at **1,312 in a level, 468 in the intermission, 3,851 in the finale and 1,079 in the melt** (CHAIN2, SECRET2, PAUSE2, BOSSE2M8, BOSSE8R, REBORN2, FINALE2).
-- **The gate** (run 2026-12-18 on the tree of commits `6e32c6d1` and `eb56b418`; not re-run on later heads, which add fuzz targets and documents): format, format of the fuzz workspace, build, Clippy with warnings denied, the workspace tests (2,548 passed, 0 failed, 121 ignored), the release simulation and type tests, warnings-denied rustdoc, `tools/check_docs.py`, a build on Rust 1.85.0, the four wire 33 comparisons of section 2 and 4 on stable in release, and `wire33_session` on 1.85.0: **every one exited 0.**
+- **The gate** (run 2026-12-18 on the tree of commits `6e32c6d1` and `eb56b418`; not re-run as a whole on later heads, which add fuzz targets, documents and the code changes of section 9; see section 13): format, format of the fuzz workspace, build, Clippy with warnings denied, the workspace tests (2,548 passed, 0 failed, 121 ignored), the release simulation and type tests, warnings-denied rustdoc, `tools/check_docs.py`, a build on Rust 1.85.0, the four wire 33 comparisons of section 2 and 4 on stable in release, and `wire33_session` on 1.85.0: **every one exited 0.**
 
 ## 7. Fuzzing the two new readers
 
@@ -108,19 +108,22 @@ PENDING(mutation testing: the GitHub Mutants run with the `run-mutants` label an
 - **SHOULD 4**, a comment in `demon.rs` cited a test and a mutants run covering four of the five flag terms: corrected (`7317f0ac`).
 - **NOTEs:** the two stale comments corrected (`7317f0ac`); the seed writer fails on a refused tic (`e594f76a`); the local-only tests, the reader's coverage, the whole-capture comparisons, the encoder's independence and the dropped self-test stated in section 13; CI time in section 10; the state of the record at `dd188bb2` is superseded by later commits.
 
-PENDING(the read of these fixes).
+**Read 2** (a fresh reviewer, 2026-12-18): `git diff dd188bb2..d8791dde` read through `git show` and `git diff` only, plus two read-only scripts on that output. **0 MUST, 4 SHOULD, 8 NOTE.**
+
+- **Verified by reading:** that each read 1 finding was fixed; that the harness file is unchanged and the build script's 13 replacements each occur once, with the 8 kept and 22 dropped tests disjoint and covering all 30; that no call site of the two newly kept tests is left on the frozen configuration; that the lock-step test cannot pass if the levels differ beyond the version word, `profile` and `context.schema`; that the changed lines of `demon.rs` and `finale_melt.rs` are comments only and their C citations are right; and that the links on the added lines resolve. **Not verified by it:** compiling, Clippy, rustdoc, format, any test count, CI.
+- **SHOULD 1**, status lines said AB1 to AB16 all await the owner and AB12 widened after its ruling without saying so: AB1 to AB15 are stated as ruled, AB16 and the new AB17 (eight kept tests) as awaiting him.
+- **SHOULD 2**, the gate's later heads: section 13 names the commits after it and what was and was not run on them.
+- **SHOULD 3**, the wire 29 merge date: 2026-11-28 in COMPATIBILITY.
+- **SHOULD 4**, a CI table: replaced by prose in section 10.
+- **NOTEs:** the thin margin of figure 1 stated in M7A_SESSION §8.3; the replacement descriptions and file headers completed; small wording points fixed; the Episode 1 screen described as naming `PlayerBody(Invariant)`; the stale AA1 to AA6 status in docs/README fixed. Left alone: the stale field docs in `crates/doom-game/src/session/mod.rs` (code file); the `.err()` and shared-reader notes (no change needed).
 
 ## 10. CI
 
-| Run | Head | Result |
-| --- | --- | --- |
-| [50366136587](https://github.com/Copgunn/mutara/actions/runs/50366136587) | `3065e8e3` (the policy and `DSIM` 49) | success, all jobs |
-| [50389541145](https://github.com/Copgunn/mutara/actions/runs/50389541145) | `6e92b8d5` (adds the session) | success on all ten jobs; the first run to build and run the session step on Windows and macOS |
-| [50402289242](https://github.com/Copgunn/mutara/actions/runs/50402289242) | `dd188bb2` (fuzz targets) | PENDING(in progress when this was written) |
+The exact-head CI belongs to GitHub and is not tabulated here. Observed: run 50366136587 on `3065e8e3` and run 50389541145 on `6e92b8d5` both succeeded; the latter was the first to build and run the session step on Windows and macOS.
 
 **CI time (the read's observation):** Windows took 36.8 min of its 45-minute cap at `6e92b8d5` (20.9 min on master `69716cf1`); most of the growth is in steps wire 33 did not change, so runner speed may explain it. Watch the cap.
 
-PENDING(the exact-head run of the final head, including Windows, macOS and Minimum Rust, and the post-merge run on master).
+PENDING(the exact-head run of the final head and the post-merge run on master: on the PR and on GitHub).
 
 ## 11. The picture
 
@@ -137,11 +140,11 @@ PENDING(the Windows artifact, and the owner's hand test of an Episode 2 bite on 
 - **Frames at screen size 11 of the recording were not compared** (the play check renders size 10).
 - **The recording's appended commands are stand-ins** (idle; attack): the owner's real command at tic 38,224 is unknown, the genuine runs of the appended copies used the strict build only, and no real map reaches the bite except through the owner's recording.
 - **Leak detection:** the genuine engine's address builds run with `ASAN_OPTIONS=detect_leaks=0`, so they are not LeakSanitizer coverage; the fuzz campaigns of section 7 are the only LeakSanitizer coverage, of the Rust readers.
-- **Not re-run at the final head:** the gate of section 6 ran on the tree before the fuzz and document commits; the exact-head CI is the check on later heads (section 10).
+- **After the gate of section 6** came: `3633ed39` (the `--help` string of `doom-play`), `7317f0ac` (comments and rustdoc text in `demon.rs` and `finale_melt.rs`, no code token), `0dd178ee` (`crates/doom-game/build.rs`: two more kept tests and five more replacements), `e594f76a` (the lock-step test compares the levels field by field; the seed writer fails on a refused tic), the two fuzz targets and the documents. **Run on them:** `cargo fmt --all -- --check`, Clippy over the workspace and all targets with warnings denied, `wire33_session --ignored` in release (10 passed), `wire33_shadow_session --ignored` (2 passed), doom-sim `wire33_tests` (5 passed), `cargo test -p doom-play` (194 passed), warnings-denied rustdoc (exit 0 at `d8791dde`) and `tools/check_docs.py`. **Not run on them:** the debug workspace test suite and Rust 1.85.0, locally, because the Windows drive was under its 20 GB floor; CI runs both on GitHub.
 - **Local-only tests of `wire33_session`:** the two play checks, the scripted recorder and the seed writer pass in CI without doing anything (section 4); CI's comparisons in that target are the other six.
 - **The `DSIM` 49 reader** is not run over wire 32's 53 items (the generated wire 32 harness leaves out its reader test). It reads the 262 genuine-encoded captures, every capture of the two shadow items, `dsim49_is_dsim48_but_for_the_three_values_on_every_capture`, the lock-step states and the refusal tests; it is the `DSIM` 48 reader with the shadow flag chosen by version.
 - **Whole captures:** the genuine digests leave out `map.*` and the events other than sounds (the existing design). A `DSIM` 49 capture is compared in full with a `DSIM` 48 one only in that three-value test, the 72 shadow-item states and the M7a level states of the lock-step test.
 - **The `DSIM` 49 golden** is wire 32's independent encoder with three constants changed: independent of Rust, not a second independent encoder.
 - **The M7a harness's self-test** `the_masked_digest_comparison_can_fail` is left out of the generated copy; that the copy can fail is shown by its planted-fault test.
 - The owner's two audio underruns were not part of this work ([the note's AA6](../E2M4_REFUSAL_INVESTIGATION.md#81-the-owners-rulings-2026-12-18)).
-- The choices AB1 to AB16 await the owner's signature.
+- AB1 to AB15 were ruled by the owner on 2026-12-18 ([§10.5](../E2M4_REFUSAL_INVESTIGATION.md#105-the-owners-rulings-on-wire-33-2026-12-18); AB13 and AB14 changed by him). AB16 (how the build scripts are kept out of a plain build) and AB17 (eight kept tests, not the six of AB12 as ruled) await him.
