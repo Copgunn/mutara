@@ -1,13 +1,13 @@
 # Gallery
 
-Fifteen of the project's animations and figures, each with a link to how it is made; the README shows three of them small. All fifteen use synthetic maps,
+The project's seventeen animations and figures, each with a link to how it is made; the README shows three of them small. All seventeen use synthetic maps,
 because the game's own maps are id's and cannot be redistributed. Back to the [README](../README.md#parity-evidence).
 
 **What to watch for:**
 
 - In the side-by-sides with the original, the third panel is the difference between the two pictures, and it stays black.
-- The two-skills run and the pause show Rust frames only: their third panel shows where the two skills differ, or what
-  changed since the last tic.
+- Where a caption says Rust frames, the picture shows no frame of the original: a third panel, if there is one, shows where
+  two runs differ or what changed since the last tic.
 - For game logic, each tic's line shows both engines' values, and they agree. For sound, the bottom lane is the difference,
   and it is flat.
 
@@ -20,6 +20,10 @@ because the game's own maps are id's and cannot be redistributed. Back to the [R
 ![The same recorded commands on a synthetic map at skill 0 and skill 1 side by side with their per-pixel difference; the runs part at tic 32.](media/wire28-skills-side-by-side.gif)
 
 *One recording on skill 0 and skill 1 (Rust frames, each equal to the original engine's; [how](TESTING.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)).*
+
+![A scrolling table with one row per shown tic: the player's and a Baron's health and a crusher's ceiling height and direction, as the original C engine and the Rust engine report them, with both state digests and a check mark where they match.](media/wire30-crushb-side-by-side.svg)
+
+*A crusher comes down on the player and a Baron: the original's numbers beside Rust's, tic by tic (every 6th tic shown, every tic around the crusher's bottom step), and every state matches ([how](TESTING.md#wire-30-episode-2s-line-specials-against-the-genuine-engine)).*
 
 ![A synthetic hall drawn by the Rust engine, beside a readout of the tic and the Cyberdemon's state and a panel of the pixels changed since the last tic: the Cyberdemon fires its three rockets, the later two at the dead player's body.](media/wire32-cyberdemon-volley.gif)
 
@@ -42,6 +46,10 @@ because the game's own maps are id's and cannot be redistributed. Back to the [R
 ![The original C renderer and the Rust renderer draw the same synthetic rooms side by side, with a third panel showing their pixel difference, which stays black.](media/m5a-renderer-side-by-side.gif)
 
 *Renderer: three synthetic rooms; the difference stays black ([how](TESTING.md#readme-animations)).*
+
+![Two synthetic runs drawn by the Rust engine, beside a readout of the tic, the palette, the face and the colour map and a panel of the pixels changed since the last tic: the player fires the plasma rifle down a dark corridor, then invulnerability turns the view to inverse colours.](media/wire31-plasma-invulnerability.gif)
+
+*The plasma rifle fired at a zombieman, then invulnerability's inverse colours. Rust frames, each equal to the original engine's ([how](TESTING.md#wire-31-the-episode-2-things-against-the-genuine-engine)).*
 
 ![The far wall of a synthetic E2M2, zoomed four times, in registered mode on the left and retail mode on the right: the sky strip is green on the left and blue on the right.](media/m7a-session-sky.gif)
 
