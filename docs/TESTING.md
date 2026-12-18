@@ -3825,6 +3825,24 @@ SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-game --release --locked 
   the frozen episode session refusing both at session tic 35, and `DSES` 6 equal to `DSES` 5 but for its version word and the
   level's three values, in lock step; its readers' version checks also run with plain `cargo test -p doom-game`.
 - CI runs both beside the M7a session steps, in the Stable jobs and the Minimum Rust job.
+- **Fuzz** (`wire33_dsim49`: the `DSIM` 49 reader, which the `DSIM` 48 and 47 readers must refuse on what it accepts;
+  `wire33_dses6`: the `DSES` 6 reader, with the `wire32_dsim48` and `m7a_session_dses5` properties for the new versions). The
+  workspace forbids `unsafe`, so the sanitizer covers only the readers. `wire33_fuzz_seeds.py` is `wire32_fuzz_seeds.py` with
+  the `DSIM` 49 encoder and the two shadow-bite items added (it needs the C build and exits 1 unless every case, a shadowed
+  player body among them, has a seed); the ignored test `write_dses_6_fuzz_seeds` saves the new session's states in levels,
+  intermissions, the finale, melts and pauses. Seeds and corpora stay outside the repository; a campaign runs on a copy of
+  the seeds. Leak detection is on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset.
+
+```sh
+python3 tools/reference/wire33_fuzz_seeds.py SEEDS/wire33_dsim49 WORK_DIR
+M7A_SESSION_INPUTS=DIR WIRE33_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test wire33_session -- --ignored --exact write_dses_6_fuzz_seeds
+cargo +nightly fuzz build --sanitizer address wire33_dsim49 && cargo +nightly fuzz build --sanitizer address wire33_dses6
+cargo +nightly fuzz run TARGET SEEDS/TARGET --sanitizer address -- -runs=0 -max_len=MAX   # seed replay
+cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
+cargo +nightly fuzz run TARGET CORPUS --sanitizer none -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
+```
+
+- `MAX` is 131072 for `wire33_dsim49` and 300000 for `wire33_dses6`. `CORPUS` is a fresh copy of `SEEDS/TARGET`.
 
 ### The nine maps of Episode 2
 
