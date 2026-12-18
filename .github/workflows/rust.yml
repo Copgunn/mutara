@@ -814,6 +814,8 @@ jobs:
           python3 tools/reference/wire32_wad.py --check
           python3 tools/reference/wire32_goldens.py --work "$RUNNER_TEMP/wire32" --check --selftest --emit "$RUNNER_TEMP/wire32_captures"
           python3 tools/reference/wire32_wake_goldens.py --work "$RUNNER_TEMP/wire32_wake" --check --selftest
+          python3 tools/reference/shadow_bite_wad.py --check
+          python3 tools/reference/shadow_bite_goldens.py --work "$RUNNER_TEMP/shadow_bite" --check --selftest
       - name: Install the stable Rust toolchain for the wire 32 reader check
         if: env.DOCS_ONLY != 'true'
         run: rustup toolchain install stable --profile minimal
