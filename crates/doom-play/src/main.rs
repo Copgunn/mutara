@@ -228,7 +228,9 @@ then the art screen, which stays until you quit; skills 0 to 4 with --respawn an
 and E1M7 on skill 3 plays. A possible stop: when a
 monster or a corpse is shoved through a one-sided wall (by a strong enough blow while it
 stands close to the wall), the original lets it through; the session refuses that tic and
-stops with a TIC REFUSED screen naming the rule; the demo is kept. Cheat codes
+stops with a TIC REFUSED screen naming the rule; the demo is kept. A second: on Episode 1,
+a Demon's or Spectre's bite while the player holds partial invisibility stops the session
+the same way (the TIC REFUSED screen); Episode 2 plays that bite. Cheat codes
 have no effect: their keys reach the game as ordinary keys. The status bar face's idle glance follows the sound's random draws as the genuine
 engine replaying the session's demo does, under the declared schedule and build; a vanilla
 player's menu keys (Esc, -, =, F1-F10), which start menu sounds, are not part of a demo and
