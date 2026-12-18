@@ -101,3 +101,65 @@ fn dses_6_is_dses_5_in_the_intermission_the_finale_and_the_melt() {
     eprintln!("DSES 6 against DSES 5 in lock step, [level, intermission, finale, melt]: {seen:?}");
     assert!(seen.iter().all(|&n| n > 0), "{seen:?}");
 }
+
+/// Fuzz seeds for `fuzz/fuzz_targets/wire33_dses6.rs`, written to `WIRE33_FUZZ_SEEDS/wire33_dses6`
+/// (a no-op without it): the new session's `DSES` 6 states over six items every 150 tics, either
+/// side of each change of game state or pause, and at the start of each melt. Each of level,
+/// intermission, finale, melt in progress and paused must be saved at least once.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS and WIRE33_FUZZ_SEEDS"]
+fn write_dses_6_fuzz_seeds() {
+    let Some(dir) =
+        std::env::var_os("WIRE33_FUZZ_SEEDS").map(|d| PathBuf::from(d).join("wire33_dses6"))
+    else {
+        return;
+    };
+    std::fs::create_dir_all(&dir).expect("seed directory");
+    let mut seen = [0usize; 5];
+    let mut save = |s: &Session, write: bool, tag: &str| {
+        let bytes = s.save_v6().expect("saveable").encode();
+        if write {
+            let kind = if s.melt_in_progress() {
+                3
+            } else {
+                state_of(s) as usize
+            };
+            seen[kind] += 1;
+            seen[4] += usize::from(s.paused());
+            SessionStateV6::decode(&bytes).expect("a seed decodes");
+            std::fs::write(dir.join(tag), &bytes).expect("seed");
+        }
+        bytes
+    };
+    for name in [
+        "CHAIN2", "CHAIN2R", "SECRET2", "PAUSE2", "BOSSE2M8", "REBORN2",
+    ] {
+        let (data, cmds, settings, parameters) =
+            item(name, 10, &Inputs::default()).expect("session data");
+        let mut s = Session::new_episode_bite_on_shadowed_body(data, settings, parameters, 2)
+            .expect("starts");
+        let mut last: Option<((GameState, bool), Vec<u8>)> = None;
+        for (t, &c) in cmds.iter().enumerate() {
+            let key = (s.gamestate(), s.paused());
+            let changed = last.as_ref().is_some_and(|(k, _)| *k != key);
+            if let Some((_, bytes)) = last.as_ref().filter(|_| changed) {
+                std::fs::write(dir.join(format!("{name}_{}", t - 1)), bytes).expect("seed");
+            }
+            last = Some((
+                key,
+                save(&s, t % 150 == 0 || changed, &format!("{name}_{t}")),
+            ));
+            if s.tic_finale_and_melt(c).is_err() {
+                break;
+            }
+            if s.melt_in_progress() {
+                save(&s, true, &format!("{name}_{t}_melt"));
+            }
+            while s.melt_in_progress() {
+                s.melt_step(&mut Frame::new()).expect("a melt step");
+            }
+        }
+    }
+    eprintln!("DSES 6 seeds [level, intermission, finale, melt, paused]: {seen:?}");
+    assert!(seen.iter().all(|&n| n > 0), "{seen:?}");
+}
