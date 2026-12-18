@@ -23,17 +23,14 @@ is built on top of it, and proven behavior is worth building on.
 - **89 hand-played sessions** (over 320,000 tics), every one in sync with the original
   ([M5c](docs/validation/M5C.md#hand-played-checks), [M5d](docs/validation/M5D.md#hand-played-checks), [M6a](docs/validation/M6A.md#5-after-the-hand-test-gate-2026-11-22-evening), [Episode 2](docs/validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)).
   So is the original's own [`DEMO1` recording](docs/validation/M4B.md#real-maps-and-demo1).
-- **More than 550,000** real-map tics from distinct recordings, each compared with the original and every one equal.
-- **More than 1,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
-  settings: different games that no one played by hand. Every one equal.
-- **Episode 2:** 488 real-map session runs (every map, every skill, the fast, respawn and pause variants, and the original's `DEMO2`), with more than 500,000 tics in each game mode, equal to the original on game state, sound and every frame at two screen sizes; plus more than 6,000 tics of synthetic items ([record](docs/validation/M7A_SESSION.md#5-the-real-maps-local-only-counts-only)). None of those runs reaches an exit; three hand-played sessions (more than 30,000 tics) do, and are equal to the original through E2M1's exit and intermission, the secret exit to E2M9 and back to E2M6, and E2M8's victory and finale ([replay](docs/validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)).
+- **More than 640,000** real-map tics from distinct recordings across Episodes 1 and 2, each compared with the original and every one equal.
+- **More than 2,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
+  settings (different games that no one played by hand), and in both game modes. Every one equal.
 - **More than 500** entries in the [quirk register](docs/QUIRKS.md), which catalogues bugs, accidents and surprises in the original
   source, each with the C file and line that causes it, what a player sees, and where this engine stands on it. None is fixed, on
   purpose, because vanilla means quirks included.
 
-[How each tic figure is summed](docs/validation/M6A.md#142-the-readmes-evidence-figures-summed-from-the-records), and [wire 29's additions](docs/validation/WIRE29.md#8-real-maps-and-the-session).
-
-Not counted: pause commands inserted into the existing recordings, which changed nothing in play.
+[How each tic figure is summed](docs/validation/M7A_SESSION.md#82-the-readmes-tic-figures-summed-again-with-episode-2-2026-12-18).
 
 <table><tr>
 <td align="center"><a href="docs/GALLERY.md#game-logic"><img src="docs/media/m4b-tele1-side-by-side.svg" width="250" alt="The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches."></a><br>Game logic</td>
@@ -41,12 +38,12 @@ Not counted: pause commands inserted into the existing recordings, which changed
 <td align="center"><a href="docs/GALLERY.md#sound"><img src="docs/media/m5c-mixer-waveforms.svg" width="250" alt="Waveforms of the genuine sound mixer, the Rust sound mixer and their difference for one synthetic session, in three panels; the difference panel is flat."></a><br>Sound</td>
 </tr></table>
 
-[See it match: all 9 animations and figures. In every side-by-side picture comparison with the original, the difference panel stays black.](docs/GALLERY.md)
+[See it match: all 17 animations and figures. In every side-by-side picture comparison with the original, the difference panel stays black.](docs/GALLERY.md)
 
 The original C source is the ground truth. Each behavior runs in both the original and the Rust code, and the whole game state is
 compared after every tic. Expected results come from a separate program written from the C output alone, so Rust is never checked
 against itself; sanitizers, fuzzing and mutation testing (a mind-numbing amount of it:
-[more than 16,000](docs/TESTING.md#mutation-totals) deliberately planted bugs so far) back that up.
+[more than 17,000](docs/TESTING.md#mutation-totals) deliberately planted bugs so far) back that up.
 Anything not proven identical is refused, not guessed.
 
 Who writes the code, who decides and how each change is reviewed: [how it's built](docs/HOW_ITS_BUILT.md).
@@ -65,7 +62,7 @@ Where the original does something this engine has not proven, such as throwing a
 
 **Not yet**
 
-Episodes 3 and 4, menus, the automap, music and general playback of recorded demos ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)). On real Episode 2 maps, only the exits of E2M1, E2M5 (secret), E2M9 and E2M8 have been compared with the original, each in one hand-played session; the other maps' exits are compared on synthetic maps only ([what is admitted](docs/COMPATIBILITY.md#the-episode-2-session-m7a)).
+Episodes 3 and 4, menus, the automap, music and general playback of recorded demos ([the full checklist](docs/ROADMAP.md#vanilla-completeness-checklist)). Only four of Episode 2's exits have been compared with the original on the real maps, each in one hand-played session ([which ones](docs/validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)).
 
 ## Play it
 

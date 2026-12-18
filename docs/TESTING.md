@@ -4137,7 +4137,7 @@ once the loop is explained.
 
 ### Mutation totals
 
-Every cargo-mutants run that an evidence record under `validation/` reports with figures, as of 2026-12-02 (the wire 31 record is the latest). The figures
+Every cargo-mutants run that an evidence record under `validation/` reports with figures, as of 2026-12-18 (the M7a session record is the latest). The figures
 are the records' own; nothing was run again for this table.
 
 **The counting rule.** A mutant counts once, and only if it was built and tested (generated minus unviable). For each pull request the table counts one
@@ -4194,15 +4194,19 @@ is in the record. "Counted" is the part of "Tested" that enters the total.
 | [Wire 31](validation/WIRE31.md#9-mutation-testing) | pass 1, the wire 31 diff: `doom-sim` 698 and `doom-render` 43, each with its own tests | recorded 2026-12-02 | 741 | 37 | 704 | 467 | 237 | 0 | 704 |
 | Wire 31 | the later passes (the 237 misses against the full library, the ignored genuine comparisons, the new survivor tests; the render misses with CI's set, which timed out on 2) | recorded 2026-12-02 | - | - | - | - | - | 2 | 0 |
 | Wire 31 | ruling Q3's diff of `diagnostic.rs` (and its re-run of the 2 misses) | recorded 2026-12-02 | 17 | 1 | 16 | 14 | 2 | 0 | 16 |
-| **Total counted** | | | **17,062** | **788** | **16,274** | | | | **16,274** |
+| [Wire 32](validation/WIRE32.md#94-cis-judging-set-the-mutants-run-on-github-and-its-reconciliation) | CI, `be9f71a7`, the whole diff (the 981 mutants of the local passes and two more) | 2026-12-16 to 2026-12-17 | 983 | 92 | 891 | 689 | 202 | 0 | 891 |
+| [Wire 32](validation/WIRE32.md#9-mutation-testing) | the local passes on the same mutants: pass 1 (981), pass 3 (the 440 misses outside the reader), the full-library pass (71) | recorded 2026-12-16 | 981, 440, 71 | 92, 0, 0 | 889, 440, 71 | 349, 317, 0 | 540, 123, 71 | 0 | 0 |
+| [M7a session](validation/M7A_SESSION.md#8-fuzzing-mutation-ci-the-pictures-and-the-hand-test) | CI, `1eb230ed`, the pull request's diff | 2026-12-17 | 511 | 86 | 425 | 261 | 164 | 0 | 425 |
+| M7a session | the local pass of the 164 misses with the genuine comparisons | 2026-12-17 | 164 | 0 | 164 | 138 | 26 | 0 | 0 |
+| **Total counted** | | | **18,556** | **966** | **17,590** | | | | **17,590** |
 
-The total row sums the counted rows only: 17,062 generated, 788 unviable, **16,274 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
-(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720.
+The total row sums the counted rows only: 18,556 generated, 966 unviable, **17,590 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
+(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425.
 
 **What the total is and is not.** It is a floor from the records, not a census. Left out although tested: M4a's run 2 where it reaches past run 1, the
 test-harness mutants of M5d's first local run, wire 27's scope 3 and the two CI runs of M5d whose counts were never read. In the other direction,
 `--in-diff` can pick up an unchanged line beside a changed one, so a later pull request may have tested a few mutants that an earlier one already had; the
-records do not say how many. The README therefore says "more than 16,000", which leaves 274 for that. No two records gave figures that contradict each other.
+records do not say how many. The README therefore says "more than 17,000", which leaves 590 for that. No two records gave figures that contradict each other.
 
 ## Whole-level simulation-only timing
 
