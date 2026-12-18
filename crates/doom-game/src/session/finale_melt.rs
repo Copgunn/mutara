@@ -95,6 +95,14 @@ pub enum Configuration {
     /// and `-fast` parameters (rulings N1, N10), and the original's pause (rulings N5, N6:
     /// the session owns `paused`; module documentation of [`super`] and [`Session::paused`]).
     FinaleAndMeltWire29,
+    /// An episode session ([`Session::new_episode`], [`Session::tic_finale_and_melt`],
+    /// [`Session::melt_step`], `DSES` version 5 in [`super::state_v5`]): [`Self::FinaleAndMeltWire29`]'s
+    /// session, skills, parameters, pause, display and sound on Episode 2's maps
+    /// ([`SessionData::load_episode`]), over doom-sim's `PlayerMonstersEpisode2V3` (captures
+    /// DSIM48) in the declared mode. The episode names the maps, the level music, `wminfo.epsd`,
+    /// its `next` after map 9, the par times (g_game.c:1065, 1084-1119; s_sound.c:235-236) and the
+    /// finale's flat, text and art screen (`finale::start_episode`; f_finale.c:122-124, 722-725).
+    EpisodeSession,
 }
 
 impl Configuration {
@@ -102,10 +110,24 @@ impl Configuration {
     pub(crate) fn chain_mode(self) -> ChainMode {
         match self {
             Self::RefusesFinaleAndMelt => ChainMode::RefusesMelt,
-            Self::FinaleAndMelt | Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29 => {
-                ChainMode::FinaleAndMelt
-            }
+            Self::FinaleAndMelt
+            | Self::FinaleAndMeltWire28
+            | Self::FinaleAndMeltWire29
+            | Self::EpisodeSession => ChainMode::FinaleAndMelt,
         }
+    }
+
+    /// `gameepisode` of this configuration's maps: 2 for [`Self::EpisodeSession`], 1 otherwise.
+    pub(crate) fn episode(self) -> u8 {
+        match self {
+            Self::EpisodeSession => 2,
+            _ => 1,
+        }
+    }
+
+    /// Whether the session runs `G_Ticker`'s special buttons and the pause.
+    pub(crate) fn pauses(self) -> bool {
+        matches!(self, Self::FinaleAndMeltWire29 | Self::EpisodeSession)
     }
 
     /// Whether the session shows the finale and melts (both configurations but the frozen one):
@@ -115,15 +137,20 @@ impl Configuration {
     }
 
     /// The skill of the settings' skill byte in this configuration: 2 and 3 in every one, 0
-    /// (`sk_baby`) and 1 (`sk_easy`) under wires 28 and 29 only; the two older configurations
-    /// refuse them as before (`NotYet::EasySkill`); 4 (`sk_nightmare`) under wire 29 only, and
+    /// (`sk_baby`) and 1 (`sk_easy`) under wires 28 and 29 and the episode session only; the two
+    /// older configurations refuse them as before (`NotYet::EasySkill`); 4 (`sk_nightmare`) under
+    /// wire 29 and the episode session only, and
     /// every other configuration refuses 4 and above (`StartError::Domain`). A byte above 4 is the
     /// demo reader's to clamp (g_game.c:1379-1380), not the session's.
     pub(crate) fn skill(self, byte: u8) -> Result<Skill, StartError> {
         match (self, byte) {
-            (Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29, 0) => Ok(Skill::Baby),
-            (Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29, 1) => Ok(Skill::Easy),
-            (Self::FinaleAndMeltWire29, 4) => Ok(Skill::Nightmare),
+            (Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29 | Self::EpisodeSession, 0) => {
+                Ok(Skill::Baby)
+            }
+            (Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29 | Self::EpisodeSession, 1) => {
+                Ok(Skill::Easy)
+            }
+            (Self::FinaleAndMeltWire29 | Self::EpisodeSession, 4) => Ok(Skill::Nightmare),
             _ => super::skill_of(byte),
         }
     }
@@ -134,8 +161,11 @@ impl Configuration {
     /// (`PlayerMonstersEpisode1V6`, DSIM44) for [`Self::FinaleAndMeltWire28`] and wire 29
     /// (`PlayerMonstersEpisode1V7`, DSIM45, with `parameters`) for [`Self::FinaleAndMeltWire29`];
     /// the older configurations take no parameters (always the default).
+    /// [`Self::EpisodeSession`] builds `PlayerMonstersEpisode2V3` (DSIM48) with `data`'s
+    /// episode, texture heights and declared mode.
     pub(crate) fn level_at(
         self,
+        data: &SessionData,
         map: Map,
         map_number: u8,
         (skill, parameters): (Skill, GameParameters),
@@ -143,6 +173,24 @@ impl Configuration {
         gametic: u64,
     ) -> Result<Simulation, LevelStartError> {
         let build = match self {
+            Self::EpisodeSession => {
+                let mode = match data.mode.mode {
+                    super::SessionMode::Registered => doom_sim::GameMode::Registered,
+                    super::SessionMode::Retail => doom_sim::GameMode::Retail,
+                };
+                return Simulation::original_player_episode2_v3_level_at(
+                    map,
+                    data.episode.number(),
+                    map_number,
+                    skill,
+                    parameters,
+                    data.heights.clone(),
+                    mode,
+                    MapContextOptions::default(),
+                    start,
+                    gametic,
+                );
+            }
             Self::RefusesFinaleAndMelt => Simulation::original_player_episode1_v4_level_at,
             Self::FinaleAndMelt => Simulation::original_player_episode1_v5_level_at,
             Self::FinaleAndMeltWire28 => Simulation::original_player_episode1_v6_level_at,
@@ -172,9 +220,10 @@ impl Configuration {
     pub(crate) fn display_config(self, mode: GameMode) -> doom_render::SessionConfig {
         match self {
             Self::RefusesFinaleAndMelt => doom_render::SessionConfig::RefusesFinaleAndMelt,
-            Self::FinaleAndMelt | Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29 => {
-                doom_render::SessionConfig::FinaleAndMelt { mode }
-            }
+            Self::FinaleAndMelt
+            | Self::FinaleAndMeltWire28
+            | Self::FinaleAndMeltWire29
+            | Self::EpisodeSession => doom_render::SessionConfig::FinaleAndMelt { mode },
         }
     }
 
@@ -191,6 +240,13 @@ impl Configuration {
             Self::FinaleAndMeltWire29 => {
                 Display::new_session_pause(data.res.clone(), level, cfg, mode)
             }
+            Self::EpisodeSession => Display::new_session_pause_episode(
+                data.res.clone(),
+                level,
+                cfg,
+                mode,
+                data.episode.number(),
+            ),
             _ => Display::new_session_with(data.res.clone(), level, cfg, self.display_config(mode)),
         }
     }
@@ -206,6 +262,9 @@ impl Configuration {
         let config = doom_sound::chain::ChainConfig::fresh(data.textures);
         match self {
             Self::FinaleAndMeltWire29 => ChainSound::new_pause(set, music, config, map),
+            Self::EpisodeSession => {
+                ChainSound::new_pause_episode(set, music, config, map, data.episode.number())
+            }
             _ => ChainSound::new_with(set, music, config, map, self.chain_mode()),
         }
     }
@@ -363,12 +422,29 @@ impl Session {
         )
     }
 
-    /// `respawnparm` and `fastparm` (the default outside [`Configuration::FinaleAndMeltWire29`]).
+    /// A new game of episode `episode` in [`Configuration::EpisodeSession`] over `data` loaded by
+    /// [`SessionData::load_episode`] for that episode (another is [`StartError::Domain`]): as
+    /// [`Session::new_finale_and_melt_wire29`] on map `settings.map` of the episode.
+    pub fn new_episode(
+        data: Arc<SessionData>,
+        settings: SessionSettings,
+        parameters: GameParameters,
+        episode: u8,
+    ) -> Result<Self, StartError> {
+        if data.episode() != episode {
+            return Err(StartError::Domain);
+        }
+        Self::new_in_with(data, settings, Configuration::EpisodeSession, parameters)
+    }
+
+    /// `respawnparm` and `fastparm` (the default outside [`Configuration::FinaleAndMeltWire29`]
+    /// and [`Configuration::EpisodeSession`]).
     pub fn parameters(&self) -> GameParameters {
         self.parameters
     }
 
-    /// `paused` after the last tic (always false outside [`Configuration::FinaleAndMeltWire29`]).
+    /// `paused` after the last tic (always false outside [`Configuration::FinaleAndMeltWire29`]
+    /// and [`Configuration::EpisodeSession`]).
     pub fn paused(&self) -> bool {
         self.paused
     }
@@ -411,7 +487,7 @@ impl Session {
                 self.melt_step(&mut unseen)?;
             }
         }
-        if self.config == Configuration::FinaleAndMeltWire29 {
+        if self.config.pauses() {
             return self.tic_wire29(cmd).map_err(refuse);
         }
         let check = |reader| command_domain(&cmd, reader);
@@ -527,7 +603,7 @@ impl Session {
             self.load_tic(cmd, self.map, start, change, 0, hold)
                 .map(frozen)?
         } else if let Some(exit) = exit {
-            if self.map == 8 {
+            if self.map == 8 && self.fault != Some(PlantedFault::VictoryAsIntermission) {
                 self.victory_tic(exit)?
             } else {
                 self.completion_tic(wi_cmd, exit).map(frozen)?
@@ -640,11 +716,17 @@ impl Session {
         let mut display = self.display.clone();
         display.begin_finale().map_err(SessionWitness::Display)?;
         let entered = display.clone();
-        // `gameepisode` is 1 in every session (Episode 1).
-        let mut view = finale::start(1).map_err(SessionWitness::Finale)?;
+        // `gameepisode` (f_finale.c:116-137): Episode 1's finale in the Episode 1
+        // configurations, the episode's in an episode session.
+        let episode = i32::from(self.data.episode());
+        let mut view = match self.config {
+            Configuration::EpisodeSession => finale::start_episode(episode),
+            _ => finale::start(episode),
+        }
+        .map_err(SessionWitness::Finale)?;
         if self.fault != Some(PlantedFault::FinaleLate) {
             // On the victory tic stage 1 cannot begin (finalecount becomes 1).
-            finale::tick(&mut view).map_err(SessionWitness::Finale)?;
+            finale::tick_text(&mut view, finale_text(&display)).map_err(SessionWitness::Finale)?;
         }
         let mut sound = self.sound.clone();
         let ts = session_sound::finale_tic(&mut sound, display.random_index(), &self.level)
@@ -670,7 +752,8 @@ impl Session {
             .ok_or(SessionWitness::Display(SessionError::WrongGameState(
                 GameState::Finale,
             )))?;
-        let mut tick = finale::tick(&mut view).map_err(SessionWitness::Finale)?;
+        let mut tick = finale::tick_text(&mut view, finale_text(&self.display))
+            .map_err(SessionWitness::Finale)?;
         if self.fault == Some(PlantedFault::NoArtWipe) {
             tick.wipe = false;
         }
@@ -765,10 +848,23 @@ impl Session {
         })
     }
 
-    /// The fault the session forwards to its sound (`PlantedFault::MixInMelt`).
+    /// The fault the session forwards to its sound (`PlantedFault::MixInMelt`,
+    /// `PlantedFault::EpisodeOneMusic`).
     pub(super) fn plant_sound_fault(&mut self, fault: PlantedFault) {
         if fault == PlantedFault::MixInMelt {
             self.sound.plant_fault(Some(ChainFault::MixInMelt));
         }
+        if fault == PlantedFault::EpisodeOneMusic {
+            self.sound.plant_fault(Some(ChainFault::EpisodeOneMusic));
+        }
     }
+}
+
+/// `finaletext`, whose length times `TEXTSPEED` plus `TEXTWAIT` is the stage-1 threshold
+/// (f_finale.c:241): the text the display's finale shows (Episode 1's on a display of an Episode 1
+/// configuration).
+fn finale_text(display: &Display) -> &'static [u8] {
+    display
+        .finale_screens()
+        .map_or(doom_render::f_finale::E1TEXT, |s| s.text)
 }

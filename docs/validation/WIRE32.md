@@ -339,10 +339,9 @@ before the new tests; 223 - 152 = 71; 7 + 25 = 32 and 32 + 22 + 17 = 71; 818 + 9
 
 ### 9.2 The reader survivors (100)
 
-93 are killed by the 15 reader tests, grouped by the rule each pins: the capability predicates of the registry by profile (41, `each_capability_predicate_holds_from_its_profile_on`), the sky events of the missiles
-(11), the missile spawns of the monsters (5, with 8 and 2 more shared with the sky events), the Lost Soul's float, gravity, charge and momentum rules (7, and 3 shared), the Cacodemon's (4, and 3 shared), the cyborg-state predicates
-(2), the optional-handle rule (2, `an_unissued_target_handle_is_refused_by_dsim48_alone`), the player and attacker ranges (3 and 1), role admission (2 and 1), and singles for the bonus-statistics bound, the registry
-validation and the placed Lost Soul's roster entry. **7 are equivalent and survive**:
+93 are killed by the 15 reader tests, grouped by the rule each pins (each mutant counted once, as the survivors' notes have it: the 93 are the sum): the capability predicates of the registry by profile (41, `each_capability_predicate_holds_from_its_profile_on`), the missile spawns and flags of the monsters (13), the sky events of the missiles
+(11), the Lost Soul's float, gravity, charge and momentum rules (7), the Cacodemon's (6), the floater type rule (2), the cyborg-state predicates (2), the optional-handle rule (2, `an_unissued_target_handle_is_refused_by_dsim48_alone`), the player and attacker ranges (4), role admission (2), and singles for the registry
+validation (1) and the bonus-statistics bound and statistics (2). (An earlier wording listed some mutants under two rules and its groups added to 82.) **7 are equivalent and survive**:
 
 - `diagnostic.rs:2623:34` `|` to `^` in `validate_floaters`: `MF_FLOAT` (0x4000) and `MF_INFLOAT` (0x200000) share no bit, so `flags & (A | B)` equals `flags & (A ^ B)` for every `flags`.
 - `original_registry.rs:1609:13` and `:1667:13`, `<` to `==`, `>` and `<=` (6): the loop bound of a compile-time `const _` assertion (1607-1621, 1664-1684). `<=` adds `t = 256`, where every predicate is false, so the assertion
@@ -541,7 +540,7 @@ map, and hand-authoring them map by map was judged unreasonable for step 8. Each
 | Tier 2 goal | Maps | Status | What covers the path meanwhile |
 | --- | --- | --- | --- |
 | A walk to the normal exit | E2M1 to E2M8 (E2M9 returns to E2M6) | not attempted | the synthetic CHAIN2 (two levels), SECRET2 (four) and CARRY across exits; the E2M8 exit items of step 6 (§3) |
-| The secret route | E2M4 to E2M9 and back | not attempted | SECRET2 (the secret exit, the route and the return from E2M9) |
+| The secret route | E2M5 to E2M9 and back to E2M6 | not attempted | SECRET2 (the secret exit, the route and the return from E2M9) |
 | The Cyberdemon's kill on E2M8 ending the level | E2M8 | not attempted | BOSSE2M8, BOSSRET, BOSSTWO and BOSSLATE (§3): the exit on a synthetic arena |
 | A reborn reload as a level | any | partly covered | every level a Tier 1 recording or the IWAD's second demo reaches counts as a level in §6, a reborn reload included |
 

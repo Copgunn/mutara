@@ -372,9 +372,9 @@ impl Display {
         self.bg.fill(0);
         self.bg_defined.fill(false);
         if let Some(s) = &mut self.session {
-            let pause = s.pause.map(session::pause::Pause::fresh);
+            let (pause, episode) = (s.pause.map(session::pause::Pause::fresh), s.episode);
             **s = session::Session::fresh(s.config);
-            s.pause = pause;
+            (s.pause, s.episode) = (pause, episode);
         }
         Ok(())
     }
@@ -1159,6 +1159,14 @@ pub(crate) struct Tail {
 /// Decodes [`write_tail`]'s rows, which must end `bytes`, with version 1's bounds (and its
 /// order of checks).
 fn read_tail(bytes: &[u8]) -> Result<Tail, StateDecodeError> {
+    read_tail_with(bytes, &hu_stuff::ALL_MESSAGES)
+}
+
+/// [`read_tail`] with the stored message one of `messages`.
+pub(crate) fn read_tail_with(
+    bytes: &[u8],
+    messages: &[PickupMessage],
+) -> Result<Tail, StateDecodeError> {
     let mut at = 0usize;
     let mut take = |n: usize| -> Result<&[u8], StateDecodeError> {
         let b = bytes.get(at..at + n).ok_or(StateDecodeError::Truncated)?;
@@ -1181,7 +1189,7 @@ fn read_tail(bytes: &[u8]) -> Result<Tail, StateDecodeError> {
         *v = i32::from_le_bytes(take(4)?.try_into().expect("4"));
     }
     let lens = take(2)?;
-    let stored = hu_stuff::ALL_MESSAGES
+    let stored = messages
         .iter()
         .copied()
         .find(|m| *m as u8 == lens[0])

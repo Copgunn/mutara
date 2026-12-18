@@ -24,9 +24,9 @@ use super::{Refusal, Session, SessionMode, TicReport};
 use crate::app::Timestamp;
 use doom_render::Frame;
 use doom_sim::demo::{
-    DEMO_HEADER, DEMO_MAP_INDEX, DemoError, DemoHeaderV2, EPISODE1_DEMO_MAPS,
-    parse_demo_episode1_v2, parse_demo_episode1_v3, parse_demo_episode1_v4, write_demo_episode1_v2,
-    write_demo_episode1_v3, write_demo_episode1_v4,
+    DEMO_HEADER, DEMO_MAP_INDEX, DemoError, DemoHeaderV2, EPISODE1_DEMO_MAPS, parse_demo_episode,
+    parse_demo_episode1_v2, parse_demo_episode1_v3, parse_demo_episode1_v4, write_demo_episode,
+    write_demo_episode1_v2, write_demo_episode1_v3, write_demo_episode1_v4,
 };
 use doom_sim::{GameParameters, TicCommand};
 
@@ -147,6 +147,81 @@ pub fn mode_of_session_name(name: &str) -> Option<SessionMode> {
         "registered" => Some(SessionMode::Registered),
         _ => None,
     }
+}
+
+/// A session demo of the episode session ([`Session::new_episode`]): the game `G_DoPlayDemo`
+/// starts from its header in a game mode, after `G_InitNew`'s clamps (g_game.c:1379-1412).
+#[derive(Clone, Debug, Default, Eq, PartialEq)]
+pub struct EpisodeDemo {
+    /// `gameepisode` after the clamp.
+    pub episode: u8,
+    /// The start map after the clamp.
+    pub map: u8,
+    /// The skill played (a byte above 4 is 4).
+    pub skill: u8,
+    /// `respawnparm` and `fastparm`.
+    pub parameters: GameParameters,
+    /// One command per session tic, in order.
+    pub commands: Vec<TicCommand>,
+}
+
+/// Why [`EpisodeDemo::parse`] refused a demo.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum EpisodeDemoError {
+    /// doom-sim's reader refused the bytes.
+    Demo(DemoError),
+    /// The clamped episode is one the episode session does not play (it plays Episode 2 only):
+    /// the original plays it, the port refuses instead.
+    Episode(u8),
+}
+
+impl EpisodeDemo {
+    /// Reads a demo of any episode (doom-sim's `parse_demo_episode`) and starts it as
+    /// `G_DoPlayDemo` does in `mode`: the clamps of `G_InitNew` (g_game.c:1379-1412), then an
+    /// episode other than 2 refused ([`EpisodeDemoError::Episode`]). A header episode byte 0 is
+    /// episode 1 after the clamp and refused as such.
+    pub fn parse(bytes: &[u8], mode: SessionMode) -> Result<Self, EpisodeDemoError> {
+        let (h, demo) = parse_demo_episode(bytes).map_err(EpisodeDemoError::Demo)?;
+        let mode = match mode {
+            SessionMode::Registered => doom_sim::GameMode::Registered,
+            SessionMode::Retail => doom_sim::GameMode::Retail,
+        };
+        let start = h.start(mode);
+        if start.episode != 2 {
+            return Err(EpisodeDemoError::Episode(start.episode));
+        }
+        Ok(Self {
+            episode: start.episode,
+            map: start.map,
+            skill: start.skill,
+            parameters: h.parameters,
+            commands: demo.commands,
+        })
+    }
+
+    /// The demo's bytes, written by doom-sim's `write_demo_episode` (the recorder's writer).
+    pub fn bytes(&self) -> Result<Vec<u8>, DemoError> {
+        write_demo_episode(
+            self.episode,
+            self.map,
+            self.skill,
+            self.parameters,
+            &self.commands,
+        )
+    }
+}
+
+/// The file name of an episode session's demo: [`session_mode_name`]'s with the episode,
+/// `E<episode>M<map>-skill<n>-<retail|registered>-<yyyymmdd-hhmmss>.lmp`.
+pub fn episode_session_name(
+    episode: u8,
+    map: u8,
+    skill: u8,
+    mode: SessionMode,
+    t: Timestamp,
+) -> String {
+    let name = session_mode_name(map, skill, mode, t);
+    format!("E{episode}{}", &name[2..])
 }
 
 /// Why a replay tool cannot choose the game mode.

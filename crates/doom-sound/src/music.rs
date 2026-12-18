@@ -28,6 +28,15 @@ pub enum Music {
     Inter,
     /// `mus_victor` (`D_VICTOR`).
     Victor,
+    /// `mus_e1m1 + (gameepisode-1)*9 + gamemap-1` (s_sound.c:235-236) for Episode 2:
+    /// `D_E2M<map>` (sounds.c:49-57). It shares the nine level slots of [`MusicLumps`], whose
+    /// lumps are the episode's ([`MusicLumps::from_directory_episode`]).
+    EpisodeLevel {
+        /// `gameepisode`, 2 ([`Music::level_in`] makes no other).
+        episode: u8,
+        /// `gamemap`, 1..=9.
+        map: u8,
+    },
 }
 
 impl Music {
@@ -40,10 +49,23 @@ impl Music {
             .map(Self::Level)
     }
 
+    /// The level music of map `map` of episode `episode` (s_sound.c:235-236): [`Self::level`] for
+    /// episode 1, [`Self::EpisodeLevel`] for episode 2; `None` outside maps 1..=9 and for another
+    /// episode (Episode 3's names are not here, and Episode 4's are a table, s_sound.c:218-238).
+    pub fn level_in(episode: u8, map: i32) -> Option<Self> {
+        let map = u8::try_from(map).ok().filter(|m| (1..=9).contains(m))?;
+        match episode {
+            1 => Some(Self::Level(map)),
+            2 => Some(Self::EpisodeLevel { episode, map }),
+            _ => None,
+        }
+    }
+
     /// The lump name `W_GetNumForName` is given: `"d_" + name` (s_sound.c:673-674).
     pub fn lump_name(self) -> String {
         match self {
             Self::Level(m) => format!("d_e1m{m}"),
+            Self::EpisodeLevel { episode, map } => format!("d_e{episode}m{map}"),
             Self::Inter => "d_inter".to_string(),
             Self::Victor => "d_victor".to_string(),
         }
@@ -53,8 +75,10 @@ impl Music {
     /// number outside 1..=9 (which [`Self::level`] never makes).
     fn slot(self) -> Option<usize> {
         match self {
-            Self::Level(m @ 1..=9) => Some(usize::from(m - 1)),
-            Self::Level(_) => None,
+            Self::Level(m @ 1..=9) | Self::EpisodeLevel { map: m @ 1..=9, .. } => {
+                Some(usize::from(m - 1))
+            }
+            Self::Level(_) | Self::EpisodeLevel { .. } => None,
             Self::Inter => Some(9),
             Self::Victor => Some(10),
         }
@@ -88,6 +112,18 @@ impl MusicLumps {
         Self { present }
     }
 
+    /// [`Self::from_directory`] with the nine level slots holding episode `episode`'s lumps
+    /// (`d_e<episode>m1` to `d_e<episode>m9`, s_sound.c:235-236); `D_INTER` and `D_VICTOR` as there.
+    /// For an episode [`Music::level_in`] does not name, no level music is present.
+    pub fn from_directory_episode(dir: &LumpDirectory, episode: u8) -> Self {
+        let mut lumps = Self::from_directory(dir);
+        for map in 1..=9u8 {
+            lumps.present[usize::from(map - 1)] = Music::level_in(episode, i32::from(map))
+                .is_some_and(|m| dir.check_num_for_name(m.lump_name().as_bytes()).is_some());
+        }
+        lumps
+    }
+
     /// Every lump present (every IWAD of Episode 1 holds all eleven).
     pub fn all() -> Self {
         Self {
@@ -107,5 +143,28 @@ impl MusicLumps {
     /// Whether `music`'s lump is present (false for a level number outside 1..=9).
     pub fn present(&self, music: Music) -> bool {
         music.slot().is_some_and(|i| self.present[i])
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// `mus_e1m1 + (gameepisode-1)*9 + gamemap-1` (s_sound.c:235-236) names `D_E2M<map>` in
+    /// episode 2 (sounds.c:49-57) and `D_E1M<map>` in episode 1; another episode or map has no
+    /// level music here.
+    #[test]
+    fn the_level_music_of_episode_2_is_named_d_e2m() {
+        for map in 1..=9u8 {
+            let m = Music::level_in(2, i32::from(map)).expect("a map of 1..=9");
+            assert_eq!(m, Music::EpisodeLevel { episode: 2, map });
+            assert_eq!(m.lump_name(), format!("d_e2m{map}"));
+            let e1 = Music::level_in(1, i32::from(map)).map(Music::lump_name);
+            assert_eq!(e1, Some(format!("d_e1m{map}")));
+        }
+        for episode in [0, 3, 4, 255] {
+            assert_eq!(Music::level_in(episode, 1), None, "{episode}");
+        }
+        assert_eq!(Music::level_in(2, 10), None);
     }
 }

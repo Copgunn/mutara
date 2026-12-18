@@ -168,6 +168,14 @@ jobs:
         if: env.DOCS_ONLY != 'true'
         shell: bash
         run: WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +stable test -p doom-render --release --locked --lib wire31_frames -- --ignored
+      - name: Rust episode session against the genuine Episode 2 session goldens, restored before every tic, and the planted chain faults caught (inputs generated and checked by digest)
+        if: env.DOCS_ONLY != 'true'
+        shell: bash
+        run: |
+          python3 tools/reference/m7a_session_wad.py --check
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+          python3 tools/reference/m7a_session_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+          M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +stable test -p doom-game --release --locked --test m7a_session -- --ignored
       - name: Reproduce isolated reference vectors and snapshot goldens
         if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
         run: |
@@ -498,6 +506,12 @@ jobs:
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams (minimum supported Rust)
         if: env.DOCS_ONLY != 'true'
         run: WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +1.85.0 test -p doom-render --locked --lib wire31_frames -- --ignored
+      - name: Rust episode session against the genuine Episode 2 session goldens (minimum supported Rust)
+        if: env.DOCS_ONLY != 'true'
+        run: |
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+          python3 tools/reference/m7a_session_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+          M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +1.85.0 test -p doom-game --locked --test m7a_session -- --ignored
       - name: Documentation-only fast path
         if: env.DOCS_ONLY == 'true'
         run: echo "documentation-only change, so the build, test, evidence and example steps were skipped and the documentation check ran"
@@ -775,6 +789,11 @@ jobs:
           python3 tools/reference/e2_wad.py --check
           python3 tools/reference/e2_build.py --check
           python3 tools/reference/e2_goldens.py --work "$RUNNER_TEMP/e2" --check --selftest
+      - name: The Episode 2 session in the genuine engine (session, sound, E2 and frame rows and the DSIM48 digests of every level of the e2 session items, which must reproduce their e2_genuine.txt rows, and nine new items; planted-fault variants; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0), and self-test
+        if: env.DOCS_ONLY != 'true'
+        run: |
+          python3 tools/reference/m7a_session_wad.py --check
+          python3 tools/reference/m7a_session_goldens.py --work "$RUNNER_TEMP/m7a_session" --check --selftest
       - name: Wire 30 against the genuine engine (the Episode 2 line and sector special items in the strict Episode 2 runner with the slot observer, dump sets equal to e2_genuine.txt, DSIM46 state goldens and the planted-fault variants), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/wire30_goldens.py --work "$RUNNER_TEMP/wire30" --check --selftest

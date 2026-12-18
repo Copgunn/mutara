@@ -408,20 +408,20 @@ commits and CI belong to GitHub. See
 The current milestone is **M7a: Episode 2, The Shores of Hell** (E2M1 to E2M9, played as exactly as Episode 1 is
 now). The owner ruled on its name and plan on 2026-11-29 (K1 to K12, in the
 [investigation note](M7A_REFERENCE_INVESTIGATION.md#rulings)). **Phase 1**, the investigation (merged as PR #97), is
-written. **Wire 30**, lines and movers, is built on the draft [PR #98](https://github.com/Copgunn/mutara/pull/98) and is not
-merged: the 23 line specials Episode 2 uses that no earlier wire admitted, the three load rules of K8 and the game mode as
+written. **Wire 30**, lines and movers, was built in [PR #98](https://github.com/Copgunn/mutara/pull/98), merged: the 23 line specials Episode 2 uses that no earlier wire admitted, the three load rules of K8 and the game mode as
 a simulation input, compared with the genuine engine on synthetic items ([support](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers), [evidence](validation/WIRE30.md);
 the owner ruled on the choices it took without a ruling, J1 to J23 in the note, on 2026-12-01).
-**Wire 31**, the things, is built on the draft [PR #101](https://github.com/Copgunn/mutara/pull/101) and is not merged: the plasma rifle and cells,
+**Wire 31**, the things, was built in [PR #101](https://github.com/Copgunn/mutara/pull/101), merged: the plasma rifle and cells,
 the three skull keys, berserk and invulnerability with the colour map in play, the 27 decorations with thing 23 and the hanging things, and plats 20 and
 22 refusing at the read of the never-written `low` (J14), compared with the genuine engine on synthetic items in both game modes
 ([support](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md); the choices it took without a ruling, L1 to L15 in the note,
 were signed as written by the owner on 2026-12-03).
-**Wire 32**, the monsters, is built on the draft [PR #103](https://github.com/Copgunn/mutara/pull/103) and is not merged: the Cacodemon and floating, the Lost Soul, the Cyberdemon, `A_BossDeath` by episode with the E2M8 exit,
+**Wire 32**, the monsters, is built and merged ([PR #103](https://github.com/Copgunn/mutara/pull/103), 2026-12-17): the Cacodemon and floating, the Lost Soul, the Cyberdemon, `A_BossDeath` by episode with the E2M8 exit,
 the episode number as a constructor input and a monster's line clears outside its own turn, compared with the genuine engine on 53 synthetic items in both game modes, and the nine real maps played from recordings and
-compared at the simulation level, every capture equal and no typed stop in the cold run at the final code ([support](COMPATIBILITY.md#wire-32-the-episode-2-monsters), [evidence](validation/WIRE32.md); the choices it took without a ruling, Y1 to Y37 in the note, await the owner's sign-off except Y22 and Y26, which he took). The pull request is a draft awaiting the owner's review.
-The load rules that are stricter than the original are [listed below](#load-rules-stricter-than-the-original). The session (Episode 2 as a playable game, its intermission, finale, sky and music) is the fifth pull request.
-**Tier 2 walks for the session's pull request (decision Y35).** Step 8 played only generated recordings (idle, seeded chaos, chaos without use) and the IWAD's second demo on the nine maps; nothing hand-authored, because no tool in the repository makes routes on a real map. When the session can play a recording, hand-authored closed loops are to be recorded against the genuine engine, each reported per map as goal reached or not: a walk to each map's exit, the secret route E2M4 to E2M9 and the return from E2M9, and the Cyberdemon's kill on E2M8 ending the level. The goals are listed in [the wire 32 record](validation/WIRE32.md#14-what-was-not-run-and-the-tier-2-walks) with what each is expected to cover.
+compared at the simulation level, every capture equal and no typed stop in the cold run at the final code ([support](COMPATIBILITY.md#wire-32-the-episode-2-monsters), [evidence](validation/WIRE32.md); the choices it took without a ruling, Y1 to Y37 in the note, await the owner's sign-off except Y22 and Y26, which he took). The pull request is merged.
+The load rules that are stricter than the original are [listed below](#load-rules-stricter-than-the-original). **The Episode 2 session** (the fifth pull request) is built in [PR #104](https://github.com/Copgunn/mutara/pull/104) and is not merged: `doom-play --episode 2` plays E2M1 to E2M9 in registered and retail mode, with the chain, the secret exit to E2M9 and the return to E2M6, Episode 2's intermission, sky by mode, E2M8's exit into the finale and the demo with its episode byte, compared with the genuine engine tic for tic on synthetic items and, on real maps, by scripted session runs in both modes that reach no exit and by the owner's three hand-played recordings, which reach E2M1's exit, the secret route and E2M8's finale ([support](COMPATIBILITY.md#the-episode-2-session-m7a), [evidence](validation/M7A_SESSION.md); the choices it took without a ruling, Z1 to Z23 in the note, await the owner's sign-off). The owner's hand test of the Windows build was done on 2026-12-18 and his recordings replay equal to the genuine engine ([record §8.1](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)); it awaits his review.
+**Tier 2 walks (decision Y35), moved to the owner's recordings (Z9).** One bounded search on E2M1 reached no exit, so no scripted route to any exit, the secret exit or E2M8's is committed, and no scripted real-map run has reached an intermission or a finale. The goals stay those of [the wire 32 record](validation/WIRE32.md#14-what-was-not-run-and-the-tier-2-walks) (a walk to each exit, the secret route E2M5 to E2M9 and back to E2M6, the Cyberdemon's kill on E2M8); the owner's three hand-played recordings of 2026-12-18, replayed with `tools/local/m7a_play_check.py` and equal to the genuine engine, give E2M1's exit, the secret route E2M5 to E2M9 and back to E2M6, and the Cyberdemon's kill on E2M8 with the finale ([record §8.1](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18). The exits of E2M2, E2M3, E2M4, E2M6 and E2M7 and E2M5's normal exit still have no real-map run.
+**To close M7a:** the owner's review of the session pull request (his hand test and the replay of his recordings are done, 2026-12-18) and his sign-off of Y1 to Y37 (except Y22 and Y26, which he took), Z1 to Z23 and D50. Music playback is a later milestone; the session carries the music names as data only.
 
 Before it: M6a (Episode 1 as one session, with the finale, the easy skills and E1M7 on skill 3, wires 26 to 28) and M6b
 (Nightmare, `-fast`, `-respawn` and the original's pause, wire 29) are merged; both are described under
@@ -443,7 +443,7 @@ Before it: M6a (Episode 1 as one session, with the finale, the easy skills and E
 - **Later bounds and skills.** Barrels beyond 16 and pickups beyond 64 for the rest of
   Episode 1 need more actor slots (the M3h9b note's §5.3 formula) and their own evidence.
   Easy and hard skill (E4 option ii) were deferred by decision F10, not dropped: hard skill came
-  with M4b, and easy skill is ruled into M6a (owner's ruling, 2026-11-21, under [Later](#later); parts 1 and 2 merged without it, and by his ruling of 2026-11-24 it is wire 28, built on the draft [PR #86](https://github.com/Copgunn/DOOM/pull/86)).
+  with M4b, and easy skill is ruled into M6a (owner's ruling, 2026-11-21, under [Later](#later); parts 1 and 2 merged without it, and by his ruling of 2026-11-24 it is wire 28, built in [PR #86](https://github.com/Copgunn/DOOM/pull/86)).
 - **A faster `DSIM` reader (parked; a later, separate PR that starts with an investigation).** The reader check on every capture was 53% of the real-map replay example's instructions in one Callgrind run ([PR #91](https://github.com/Copgunn/mutara/pull/91)); the reader is in `crates/doom-sim`.
 
 Also revisit the rules the 14 other IWAD maps break (13 with one-sided walls of odd
@@ -568,6 +568,11 @@ was removed when the last wire 31 thing was admitted (decision L9).
 **Wire 32** adds the two rows above (the Cyberdemon's height against the map's tallest sector, and the episode argument). Its other refusals happen while a game runs and are in
 [COMPATIBILITY](COMPATIBILITY.md#wire-32-the-episode-2-monsters): a read of a freed mobj by kind (`SimError::FreedReadOf`) and the states the `DSIM` 48 reader refuses
 ([STATE_FORMAT](STATE_FORMAT.md#dsim-v48--wire-32-the-episode-2-monsters)). A map that places a Cacodemon, a Lost Soul or a Cyberdemon no longer refuses at load.
+
+**The Episode 2 session** adds no load rule; its refusals are at launch, in the session or at a restore, and are listed in
+[COMPATIBILITY](COMPATIBILITY.md#the-episode-2-session-m7a): episodes 3 and 4 and an episode above the mode's count (the original clamps or plays them),
+registered Episode 2 without `SKY1` (the original never looks it up), retail without `SKY3` (the original stops there too, later), a shareware or
+Episode 1-only IWAD given `--episode 2`, a demo whose clamped episode is not 2, a repeated `--map` or `--episode`, and a splat that fits at no node.
 
 **Not in the list, because the original is undefined or stops there too** (the load refusal only moves the stop earlier; for most of
 them the C misbehaves only if play reaches the state, so these too can refuse a map that happens to play): a DR door line with no
@@ -816,7 +821,7 @@ The entries marked merged below are done; they keep their place here because thi
   other line specials Episode 2 uses; a game started on episode 2, the secret route through E2M9, the boss death on
   E2M8, the Episode 2 intermission, sky and finale; both game modes. Split (ruling K2): wire 30 lines and
   movers, wire 31 things, wire 32 monsters, then the episode in the session, one pull request each.
-  **Wire 30** (`PlayerMonstersEpisode2V1`, `DSIM` 46; draft [PR #98](https://github.com/Copgunn/mutara/pull/98), not merged):
+  **Wire 30** (`PlayerMonstersEpisode2V1`, `DSIM` 46; [PR #98](https://github.com/Copgunn/mutara/pull/98), merged):
   crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor
   types with texture heights, two light types, the gun line and the -1 line; the three load rules of K8; registered and
   retail as a simulation input. Built and compared with the genuine engine on synthetic items, with planted faults, a load
@@ -828,7 +833,7 @@ The entries marked merged below are done; they keep their place here because thi
   owner ruled on the choices taken without a ruling (J1 to J23) on 2026-12-01: plats 20 and 22 move to the read under
   wire 31 (J14), and the instruction-count gate is to measure one codegen unit in a pull request of its own (J22, done
   there: [the measurements](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23)).
-  **Wire 31** (`PlayerMonstersEpisode2V2`, `DSIM` 47; draft [PR #101](https://github.com/Copgunn/mutara/pull/101), not merged): the plasma rifle and cells with
+  **Wire 31** (`PlayerMonstersEpisode2V2`, `DSIM` 47; [PR #101](https://github.com/Copgunn/mutara/pull/101), merged): the plasma rifle and cells with
   `P_CheckAmmo`'s whole order, the three skull keys and their locks, berserk and invulnerability (the powers, the punch, the fist and chainsaw toggle, damage
   under invulnerability, the colour map, the palette and the status bar), the 27 decorations with thing 23 and the hanging things, a carried level with the rifle
   and no power or key, and plats 20 and 22 refusing at the read of the never-written `low` (J14). Built and compared with the genuine engine on 34 synthetic
@@ -836,11 +841,12 @@ The entries marked merged below are done; they keep their place here because thi
   reads and the owner's rulings of 2026-12-02 ([rule](COMPATIBILITY.md#wire-31-the-episode-2-things), [evidence](validation/WIRE31.md)). Not done, by design: the
   BFG and the super shotgun, the monsters (wire 32), the episode number and the session (pull request 5); a strength past `INT_MAX` and a damage request above 1,000 are
   refuse-the-tic stops; the owner signed the choices L1 to L15 as written on 2026-12-03.
-  **Wire 32** (`PlayerMonstersEpisode2V3`, `DSIM` 48; draft [PR #103](https://github.com/Copgunn/mutara/pull/103), not merged): floating, the Cacodemon, the Lost Soul's charge, slam and removal, the Cyberdemon with its radius of 40, `A_BossDeath`
+  **Wire 32** (`PlayerMonstersEpisode2V3`, `DSIM` 48; merged [PR #103](https://github.com/Copgunn/mutara/pull/103), 2026-12-17): floating, the Cacodemon, the Lost Soul's charge, slam and removal, the Cyberdemon with its radius of 40, `A_BossDeath`
   by episode with the E2M8 exit, the episode number as a constructor input, a monster's line clears outside its own turn and a berserk pack at full health. Built and compared with the genuine engine on 53 synthetic items, with planted faults, a
   real-map harness over the nine maps in both modes and the Episode 1 control ([rule](COMPATIBILITY.md#wire-32-the-episode-2-monsters), [evidence](validation/WIRE32.md)). Not done, by design: a read of a freed mobj (a removed Lost Soul, a respawned corpse) is a
   refuse-the-tic stop, not the original's behaviour (decision D50 for a later milestone); no Episode 2 map is played by a person or by the session, and no recording reached an exit (0 exits in the cold run at the final code; the record has the counts); Episode 2's
-  session, intermission, finale, sky and music are pull request 5; the choices Y1 to Y37 await the owner's sign-off, except Y22 and Y26, which he took. The Tier 2 walks of decision Y35 belong to pull request 5.
+  session, intermission, finale and sky are the next entry; the choices Y1 to Y37 await the owner's sign-off, except Y22 and Y26, which he took.
+  **The Episode 2 session** (draft [PR #104](https://github.com/Copgunn/mutara/pull/104), not merged; `DSES` 5, `DDSP` 6, the demo's episode byte): `doom-play --episode 2` and `--map E2M<N>` in both modes, the chain and the E2M9 return, Episode 2's intermission, the sky by mode, E2M8's finale, the music names as data. Compared with the genuine engine on synthetic items and, on real maps, by scripted session runs that reach no exit and by the owner's three hand-played recordings of 2026-12-18 (E2M1's exit, the secret route, E2M8's finale; [rule](COMPATIBILITY.md#the-episode-2-session-m7a), [evidence](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)). Not done, by design: music playback, Episodes 3 and 4, a scripted route to any exit on a real map (the Tier 2 walks are the owner's recordings, Z9); the choices Z1 to Z23 await the owner's sign-off.
 - **Simulation follow-up (decided: the THING-loading truncation is closed under wire 25 only).** `P_LoadThings` ends the
   whole THINGS loop at the first Doom II type (doomednums 64-69, 71, 84, 88, 89) when `gamemode != commercial`
   (p_setup.c:317-337). Wire 25 (decision T4, confirmed 2026-11-18) stops loading there, with a synthetic map and
@@ -887,8 +893,8 @@ and in [COMPATIBILITY](COMPATIBILITY.md) on 2026-11-21:
   also named where they apply: "M4 — Demo compatibility" and the M3e direction for moving sectors.
 - **in M7a**: Episode 2 ([Current milestone](#current-milestone)); "phase 1 investigated" means read in the source and, where the
   row says so, run in the genuine engine on synthetic items, with nothing built in Rust yet (rows updated 2026-11-29); "built in
-  wire 30" means built on the draft [PR #98](https://github.com/Copgunn/mutara/pull/98) and compared with the genuine engine (rows
-  updated 2026-12-01); "built in wire 31" means the same on the draft [PR #101](https://github.com/Copgunn/mutara/pull/101) (rows updated 2026-12-02).
+  wire 30" means built in [PR #98](https://github.com/Copgunn/mutara/pull/98) and compared with the genuine engine (rows
+  updated 2026-12-01); "built in wire 31" means the same in [PR #101](https://github.com/Copgunn/mutara/pull/101) (rows updated 2026-12-02).
 - **in a later milestone, to be named by the owner**: ruled in on 2026-11-21, no milestone named yet.
 - **not started**: no milestone is named for it yet. It is not optional; it waits for the owner to name one.
 - **declined by the owner's ruling (2026-11-21)**: code in the source that is a separate DOS program, a separate
@@ -934,8 +940,8 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | `-devparm`: the development banner, F1 screenshots, the tic dots | `d_main.c:811`, `m_menu.c:1511`, `i_video.c:361` | not started |
 | `-deathmatch`, `-altdeath` | `d_main.c:812-815` | not started |
 | `-skill` | `d_main.c:967` | partly done (M5b): `doom-play --skill` picks medium or hard; the option itself not started |
-| `-episode` | `d_main.c:974` | not started |
-| `-warp` | `d_main.c:997` | partly done (M5b): `doom-play --map` starts E1M1-E1M9 directly; the option itself not started |
+| `-episode` | `d_main.c:974` | partly done (M7a session): `doom-play --episode 1` or `2`; the option itself not started |
+| `-warp` | `d_main.c:997` | partly done (M5b; Episode 2 in the M7a session): `doom-play --map` starts E1M1-E1M9 and E2M1-E2M9 directly; the option itself not started |
 | `-turbo` | `d_main.c:885` | not started (the turbo message is done; see [single-player](#playing-a-single-player-game)) |
 | `-file` | `d_main.c:938` | not started |
 | `-playdemo` | `d_main.c:948`, `d_main.c:1135` | partly done (M4b): see [demos](#demos); the option itself not started |
@@ -979,7 +985,7 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | The 3D view: walls, floors and ceilings, sky, sprites, weapon sprites, the Spectre's fuzz, light levels, the light-amplification colormap | `r_main.c:870` (`R_RenderPlayerView`), `r_bsp.c`, `r_segs.c`, `r_plane.c`, `r_things.c`, `r_draw.c`, `r_sky.c`, `r_data.c` | done (M5a): high detail, screen sizes 9-11 |
 | Screen sizes 3-8, with the view border | `r_main.c:658` (`R_SetViewSize`), `r_draw.c:731`, `r_draw.c:843` | not started (M5a draws sizes 9-11 and never the border) |
 | Low detail | `r_draw.c:211`, `r_draw.c:643`, `r_main.c:654` | not started (M5a refuses it: this source's low-detail column drawer is broken, decision R2) |
-| The invulnerability colormap | `p_user.c:362-369` | built in wire 31 (draft PR #101): the inverse map, its blink and the sky left alone, equal to the genuine frames of a synthetic item; no game shows it yet, because the session refuses episode 2 |
+| The invulnerability colormap | `p_user.c:362-369` | built in wire 31 (PR #101): the inverse map, its blink and the sky left alone, equal to the genuine frames of a synthetic item; no game shows it yet, because the session refuses episode 2 |
 | Player colours 2-4 | `r_draw.c:385`, `r_draw.c:459` | not started (M5a refuses it) |
 | The status bar: numbers, keys, weapons owned, the face and its idle glance | `st_stuff.c:1108` (`ST_Drawer`), `st_stuff.c:988` (`ST_Ticker`), `st_lib.c` | done (M5b; the glance with sound in M5c) for single player |
 | Palette flashes for damage, pickups, berserk and the radiation suit | `st_stuff.c:1000` | partly done (M5b, M7a wire 31): every palette wire 24 can reach, and under wire 31 the berserk term, compared with the genuine frames (BERVIS) |
@@ -1097,12 +1103,12 @@ Every `M_CheckParm` call in `linuxdoom-1.10/`; the DOS drivers' own options are 
 | The Cyberdemon | `p_enemy.c:969`, `p_enemy.c:1759`, `p_enemy.c:1765` | in M7a (built at wire 32 step 5 and compared with the genuine engine, its `A_BossDeath` at step 6; draft) |
 | The Spider Mastermind | `p_enemy.c:821`, `p_enemy.c:882`, `p_enemy.c:1765` | not started |
 | The boss deaths of E2M8, E3M8, E4M6 and E4M8 | `p_enemy.c:1609` (`A_BossDeath`) | partly done (M4b, M7a wire 32 step 6): E1M8's; E2M8's exit in the simulation is in M7a (built at wire 32 step 6 and compared with the genuine engine; draft), its victory screen waits for the session (pull request 5); the rest not started |
-| The plasma rifle and the BFG 9000 | `p_pspr.c:564`, `p_pspr.c:578`, `p_pspr.c:781`, `p_pspr.c:818` | the plasma rifle is built in wire 31 (draft PR #101), compared with the genuine engine on synthetic items; the BFG is not placed in Episode 2 and is not started |
-| Items wire 24 does not admit: berserk, invulnerability, skull keys, cells | `p_inter.c:339` (`P_TouchSpecialThing`) | built in wire 31 (draft PR #101), compared with the genuine engine on synthetic items |
-| The skies of episodes 2-4, and the level load that replaces them in retail | `g_game.c:1464-1479`, `g_game.c:458-468` | episode 2's is in M7a (phase 1 investigated; not built); the rest not started |
+| The plasma rifle and the BFG 9000 | `p_pspr.c:564`, `p_pspr.c:578`, `p_pspr.c:781`, `p_pspr.c:818` | the plasma rifle is built in wire 31 (PR #101), compared with the genuine engine on synthetic items; the BFG is not placed in Episode 2 and is not started |
+| Items wire 24 does not admit: berserk, invulnerability, skull keys, cells | `p_inter.c:339` (`P_TouchSpecialThing`) | built in wire 31 (PR #101), compared with the genuine engine on synthetic items |
+| The skies of episodes 2-4, and the level load that replaces them in retail | `g_game.c:1464-1479`, `g_game.c:458-468` | episode 2's is built in M7a's session (draft PR #104; both modes compared with the genuine engine); the rest not started |
 | Switch textures by game mode (registered: episodes 1-2; retail: episode 1 only; commercial: all) | `p_switch.c:107-131` | partly done (M4a, M7a wire 30): the episode 1 list, and under wire 30 the list of the game mode (registered 29 pairs, retail 19), proven in both modes on synthetic items; a texture only in another list is still refused on wires 23 to 29 (decision D3); commercial is refused |
-| Episode 2's line specials that Episode 1 does not use: crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor types, two light types, a gun line | `p_ceilng.c:172`, `p_plats.c:139`, `p_doors.c:264`, `p_floor.c:260`, `p_lights.c:236` | built in wire 30 (draft PR #98): all 23, compared with the genuine engine on synthetic items; no Episode 2 map loads yet |
-| Episode 2 as a game: the start on episode 2, the secret route through E2M9, the Episode 2 intermission and finale | `g_game.c:1386-1481`, `g_game.c:1097-1099`, `wi_stuff.c:240-251`, `f_finale.c:122-124` | in M7a (phase 1 investigated and run in the genuine engine; not built) |
+| Episode 2's line specials that Episode 1 does not use: crushers and their stop line, the crushing floor, close and switch doors, perpetual lifts and their stop line, six floor types, two light types, a gun line | `p_ceilng.c:172`, `p_plats.c:139`, `p_doors.c:264`, `p_floor.c:260`, `p_lights.c:236` | built in wire 30 (PR #98): all 23, compared with the genuine engine on synthetic items; no Episode 2 map loads yet |
+| Episode 2 as a game: the start on episode 2, the secret route through E2M9, the Episode 2 intermission and finale | `g_game.c:1386-1481`, `g_game.c:1097-1099`, `wi_stuff.c:240-251`, `f_finale.c:122-124` | built in M7a's session (draft PR #104): E2M1 to E2M9 in both modes, the E2M5 secret route, the intermission, E2M8's finale; hand-tested by the owner on 2026-12-18, his three recordings equal to the genuine engine (E2M1's exit, the secret route, E2M8's finale; the other maps' exits have no real-map run); awaits his review |
 | Episode 4 (retail only) and the shareware limit of one episode | `g_game.c:1389-1403`, `m_menu.c:919-948` | not started |
 
 ### Doom II

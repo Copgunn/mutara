@@ -1,15 +1,17 @@
-//! The Doom 1 Episode 1 finale logic of f_finale.c (M6a note §1.8): what `F_StartFinale`
+//! The Doom 1 finale logic of f_finale.c (M6a note §1.8): what `F_StartFinale`
 //! (f_finale.c:96-191) and `F_Ticker` (f_finale.c:207-249) do to `finalestage` and
-//! `finalecount`.
+//! `finalecount`. [`start`] and [`tick`] are Episode 1's; [`start_episode`] and [`tick_text`]
+//! serve Episodes 1 and 2, whose texts differ in length and so in the tic of stage 1
+//! (f_finale.c:241).
 //!
 //! **Reached by the finale-and-melt configuration only** (`super::finale_melt`); the frozen
 //! session still refuses the victory tic ([`super::NotYet::Victory`]). These pure functions are
 //! proven against the genuine engine's committed session rows. The rest of `F_StartFinale`
 //! belongs to the session: `gameaction = ga_nothing`, `gamestate = GS_FINALE`,
 //! `viewactive` and `automapactive` false (f_finale.c:98-101) and `S_ChangeMusic(mus_victor)`
-//! (f_finale.c:114, a refusal when `D_VICTOR` is missing). `finaleflat` and `finaletext` are fixed
-//! for Episode 1 (`FLOOR4_8` and `E1TEXT`, f_finale.c:118-121) and are the drawer's constants
-//! ([`doom_render::f_finale::E1FLAT`], [`doom_render::f_finale::E1TEXT`]).
+//! (f_finale.c:114, a refusal when `D_VICTOR` is missing). `finaleflat` and `finaletext` are set
+//! by episode (f_finale.c:117-125) and are the drawer's ([`doom_render::f_finale::episode_screens`],
+//! read through the display's `finale_screens`).
 //!
 //! The Doom 1 finale starts no sound and draws no random number (no `M_Random` or `P_Random`
 //! call in f_finale.c's Doom 1 path; M6a note §1.8), reads no command (the skip test is Doom II
@@ -28,11 +30,22 @@ pub const TEXTWAIT: i32 = 250;
 /// g_game.c:740-742).
 pub const STAGE_THRESHOLD: i32 = E1TEXT.len() as i32 * TEXTSPEED + TEXTWAIT;
 
+/// `strlen(finaletext) * TEXTSPEED + TEXTWAIT` (f_finale.c:241) for `finaletext` = `text`:
+/// [`STAGE_THRESHOLD`] for Episode 1's text, 466 * 3 + 250 = 1648 for Episode 2's. A text too
+/// long for an `int` gives `i32::MAX`, which no count exceeds.
+pub fn stage_threshold(text: &[u8]) -> i32 {
+    i32::try_from(text.len())
+        .ok()
+        .and_then(|n| n.checked_mul(TEXTSPEED))
+        .and_then(|n| n.checked_add(TEXTWAIT))
+        .unwrap_or(i32::MAX)
+}
+
 /// A refused finale tic. Nothing changes.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FinaleRefusal {
-    /// `gameepisode` other than 1: episodes 2 to 4 are a later milestone, to be named by the
-    /// owner.
+    /// A `gameepisode` whose finale is not built: other than 1 for [`start`], other than 1 and 2
+    /// for [`start_episode`] (episodes 3 and 4 are a later milestone).
     Episode(i32),
     /// `finalestage` other than 0 or 1 (stage 2 is Doom II's cast, f_finale.c:232-236).
     Stage(i32),
@@ -65,15 +78,30 @@ pub fn start(episode: i32) -> Result<FinaleView, FinaleRefusal> {
     Ok(FinaleView { stage: 0, count: 0 })
 }
 
+/// [`start`] for episode 1 or 2 (f_finale.c:117-125); Episodes 3 and 4, whose finales are not
+/// built, are refused as [`FinaleRefusal::Episode`].
+pub fn start_episode(episode: i32) -> Result<FinaleView, FinaleRefusal> {
+    if !(1..=2).contains(&episode) {
+        return Err(FinaleRefusal::Episode(episode));
+    }
+    Ok(FinaleView { stage: 0, count: 0 })
+}
+
 /// `F_Ticker` for Doom 1 Episode 1 (f_finale.c:207-249): `finalecount++`, then in stage 0, when
 /// `finalecount > STAGE_THRESHOLD`, `finalecount = 0`, `finalestage = 1` and a forced wipe
 /// (f_finale.c:241-248; the bunny music is episode 3's). On a refusal `v` is unchanged.
 pub fn tick(v: &mut FinaleView) -> Result<FinaleTick, FinaleRefusal> {
+    tick_text(v, E1TEXT)
+}
+
+/// [`tick`] with `finaletext` = `text` (Episode 2's for an Episode 2 finale): stage 1 when
+/// `finalecount` exceeds [`stage_threshold`] of it (f_finale.c:241).
+pub fn tick_text(v: &mut FinaleView, text: &[u8]) -> Result<FinaleTick, FinaleRefusal> {
     if !(0..=1).contains(&v.stage) {
         return Err(FinaleRefusal::Stage(v.stage));
     }
     let count = v.count.checked_add(1).ok_or(FinaleRefusal::Count)?;
-    if v.stage == 0 && count > STAGE_THRESHOLD {
+    if v.stage == 0 && count > stage_threshold(text) {
         *v = FinaleView { stage: 1, count: 0 };
         return Ok(FinaleTick { wipe: true });
     }

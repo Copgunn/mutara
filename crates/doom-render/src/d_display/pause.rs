@@ -214,8 +214,17 @@ impl Display {
         self.session_state_v5_checked().ok()
     }
 
-    /// [`Self::session_state_v5`] with the reason for a refusal named.
+    /// [`Self::session_state_v5`] with the reason for a refusal named. An episode display
+    /// ([`Self::new_session_pause_episode`]) saves `DDSP` version 6 only.
     pub fn session_state_v5_checked(&self) -> Result<SessionDisplayStateV5, SessionStateRefusal> {
+        if self.session.as_deref().is_some_and(|s| s.episode != 1) {
+            return Err(SessionStateRefusal::EpisodeSavesVersion6);
+        }
+        self.pause_state()
+    }
+
+    /// The version 5 contents of a pause display, an episode display's included.
+    pub(crate) fn pause_state(&self) -> Result<SessionDisplayStateV5, SessionStateRefusal> {
         let p = self
             .pause_part()
             .ok_or(SessionStateRefusal::NotPauseDisplay)?;
@@ -235,13 +244,13 @@ impl Display {
     /// Restores a `DDSP` version 5 state after [`SessionDisplayStateV5::check`], as
     /// [`Self::restore_session_v4`] restores version 4. Refused with
     /// [`SessionRestoreError::WrongConfig`] unless the display is a pause display of the state's
-    /// game mode. On an error the display keeps its state.
+    /// game mode (and not an episode display). On an error the display keeps its state.
     pub fn restore_session_v5(
         &mut self,
         state: SessionDisplayStateV5,
         level: Option<(Arc<Level>, &Simulation)>,
     ) -> Result<(), SessionRestoreError> {
-        if self.pause_part().is_none() {
+        if self.pause_part().is_none() || self.session.as_deref().is_some_and(|s| s.episode != 1) {
             return Err(SessionRestoreError::WrongConfig);
         }
         let pause = state.pause;
@@ -299,6 +308,14 @@ impl SessionDisplayStateV5 {
     /// decoder (every count and range it checks). Every other version is refused as `Version`.
     /// The rules across fields are [`Self::check`]'s.
     pub fn decode(bytes: &[u8]) -> Result<Self, StateDecodeError> {
+        Self::decode_with(bytes, &crate::hu_stuff::ALL_MESSAGES)
+    }
+
+    /// [`Self::decode`] with the HUD's stored message one of `messages`.
+    pub(crate) fn decode_with(
+        bytes: &[u8],
+        messages: &[doom_sim::PickupMessage],
+    ) -> Result<Self, StateDecodeError> {
         if bytes.get(..4).ok_or(StateDecodeError::Truncated)? != MAGIC {
             return Err(StateDecodeError::Magic);
         }
@@ -324,7 +341,7 @@ impl SessionDisplayStateV5 {
         rest.extend_from_slice(&super::finale_melt::VERSION_FINALE_MELT.to_le_bytes());
         rest.extend_from_slice(&bytes[AT + LEN..]);
         Ok(Self {
-            display: SessionDisplayStateV4::decode(&rest)?,
+            display: SessionDisplayStateV4::decode_with(&rest, messages)?,
             pause: PauseFields {
                 paused,
                 level_paused,

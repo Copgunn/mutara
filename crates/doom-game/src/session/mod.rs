@@ -115,6 +115,7 @@ pub mod state;
 pub mod state_v2;
 pub mod state_v3;
 pub mod state_v4;
+pub mod state_v5;
 
 use doom_map::Map;
 use doom_render::{
@@ -129,7 +130,7 @@ use doom_sound::chain::{ChainRefusal, ChainSound, ChainTic, IntermissionSound};
 use doom_sound::lumps::{SoundCaps, SoundLoadError, SoundSet};
 use doom_types::{DoomRng, Fixed};
 use finale_melt::Configuration;
-use intermission::{Intermission, Latches, PARS_E1, WbPlayer, WbStart, next_map};
+use intermission::{Episode, Intermission, Latches, PARS_E1, WbPlayer, WbStart};
 use sound::{Music, MusicLumps, SoundWitness};
 use std::fmt;
 use std::sync::Arc;
@@ -237,6 +238,8 @@ pub enum DataError {
     Resources(ResourceError),
     /// The sound data could not be loaded.
     SoundData(SoundLoadError),
+    /// [`SessionData::load_episode`]: an episode other than 2.
+    Episode(u8),
 }
 
 impl fmt::Display for DataError {
@@ -258,6 +261,14 @@ pub struct SessionData {
     sound_set: Arc<SoundSet>,
     textures: u32,
     music: MusicLumps,
+    /// `gameepisode` of the maps: 1, or [`Self::load_episode`]'s.
+    episode: Episode,
+    /// The textures' names and heights in `numtextures` order (r_data.c:480, 530, 533, 556),
+    /// which the Episode 2 levels read (`raiseToTexture`, p_floor.c:376-400).
+    heights: doom_sim::TextureHeights,
+    /// The sky was chosen by another mode's rule ([`Self::load_episode_with_sky_of`]): a planted
+    /// fault, so no session over this data is saved or restored.
+    planted_sky: bool,
 }
 
 impl SessionData {
@@ -273,6 +284,51 @@ impl SessionData {
         wads: &[&[u8]],
         lumps: &[(&str, &[u8])],
         setting: ModeSetting,
+    ) -> Result<Self, DataError> {
+        Self::load_in(wads, lumps, setting, Episode::One, None)
+    }
+
+    /// [`Self::load_with`] for episode `episode` (2 only, else [`DataError::Episode`]): the maps
+    /// `E2M1` to `E2M9`, the music `D_E2M1` to `D_E2M9` (s_sound.c:235-236), and the sky of
+    /// `G_InitNew` and `G_DoLoadLevel` in the declared mode (g_game.c:458-464, 1464-1478;
+    /// doom-render's `Resources::select_episode2_sky`).
+    pub fn load_episode(
+        wads: &[&[u8]],
+        lumps: &[(&str, &[u8])],
+        setting: ModeSetting,
+        episode: u8,
+    ) -> Result<Self, DataError> {
+        if episode != 2 {
+            return Err(DataError::Episode(episode));
+        }
+        Self::load_in(wads, lumps, setting, Episode::Two, None)
+    }
+
+    /// [`Self::load_episode`] with the sky selected by `sky`'s rule instead of the declared
+    /// mode's: the evidence self-tests' planted faults `sky2` (registered given `SKY1`,
+    /// g_game.c:1471) and `plut` (retail keeping `SKY2`, g_game.c:458). Never used by the app; a
+    /// session over this data refuses `save_v5` ([`state::DsesError::NotSaveable`]) and a restore over
+    /// it is refused ([`state::DsesError::PlantedData`]).
+    #[doc(hidden)]
+    pub fn load_episode_with_sky_of(
+        wads: &[&[u8]],
+        lumps: &[(&str, &[u8])],
+        setting: ModeSetting,
+        episode: u8,
+        sky: SessionMode,
+    ) -> Result<Self, DataError> {
+        if episode != 2 {
+            return Err(DataError::Episode(episode));
+        }
+        Self::load_in(wads, lumps, setting, Episode::Two, Some(sky))
+    }
+
+    fn load_in(
+        wads: &[&[u8]],
+        lumps: &[(&str, &[u8])],
+        setting: ModeSetting,
+        episode: Episode,
+        sky: Option<SessionMode>,
     ) -> Result<Self, DataError> {
         let iwad = wads.first().ok_or(DataError::NoWad)?;
         let mode = match setting {
@@ -301,19 +357,32 @@ impl SessionData {
             dir.add_single_lump(name, bytes)
                 .map_err(DataError::Resources)?;
         }
-        let music = MusicLumps::from_directory(&dir);
+        let music = match episode {
+            Episode::One => MusicLumps::from_directory(&dir),
+            Episode::Two => MusicLumps::from_directory_episode(&dir, 2),
+        };
         let sound_set =
             Arc::new(SoundSet::load(&dir, SoundCaps::default()).map_err(DataError::SoundData)?);
-        let res =
-            Arc::new(Resources::load(dir, mode.mode.game_mode()).map_err(DataError::Resources)?);
+        let mut res = Resources::load(dir, mode.mode.game_mode()).map_err(DataError::Resources)?;
+        if episode == Episode::Two {
+            res.select_episode2_sky(sky.unwrap_or(mode.mode).game_mode())
+                .map_err(DataError::Resources)?;
+        }
+        let heights = res.textures.iter().map(|t| (t.name, t.height)).collect();
+        let res = Arc::new(res);
         // numtextures (r_data.c:480), for the layout detector of decision T12.
         let textures = u32::try_from(res.textures.len()).unwrap_or(u32::MAX);
         let set = doom_wad::WadSet::new(&parsed);
         let maps = (1..=9u8)
             .map(|n| {
-                let map = Map::load(&set, &format!("E1M{n}"), doom_map::MapLimits::default())
+                let name = format!("E{}M{n}", episode.number());
+                let map = Map::load(&set, &name, doom_map::MapLimits::default())
                     .map_err(MapLoadError::Map)?;
-                let level = Level::load(&res, &map, 1).map_err(MapLoadError::Level)?;
+                let level = match episode {
+                    Episode::One => Level::load(&res, &map, 1),
+                    Episode::Two => Level::load_episode2(&res, &map),
+                }
+                .map_err(MapLoadError::Level)?;
                 Ok((map, Arc::new(level)))
             })
             .collect();
@@ -324,7 +393,23 @@ impl SessionData {
             sound_set,
             textures,
             music,
+            episode,
+            heights,
+            planted_sky: sky.is_some(),
         })
+    }
+
+    /// `gameepisode` of the maps (1, or [`Self::load_episode`]'s).
+    pub fn episode(&self) -> u8 {
+        self.episode.number()
+    }
+
+    /// The level music of map `map` (s_sound.c:235-236).
+    pub(crate) fn level_music(&self, map: u8) -> Music {
+        match self.episode {
+            Episode::One => Music::Level(map),
+            Episode::Two => Music::EpisodeLevel { episode: 2, map },
+        }
     }
 
     /// The declared game mode.
@@ -340,6 +425,11 @@ impl SessionData {
     /// The music lumps present.
     pub fn music(&self) -> MusicLumps {
         self.music
+    }
+
+    /// Whether the data holds a planted sky ([`Self::load_episode_with_sky_of`]).
+    pub(crate) fn planted_sky(&self) -> bool {
+        self.planted_sky
     }
 
     pub(crate) fn map(&self, n: u8) -> Result<&(Map, Arc<Level>), MapLoadError> {
@@ -596,6 +686,29 @@ pub enum PlantedFault {
     /// from the intermission drawn from viewz 1 for a reborn player too (g_game.c:815 not
     /// clearing p_setup.c:604's value; doom-render's planted viewz fault).
     WorldDoneViewzOne,
+    /// The altered genuine engine `e2next` of `tools/reference/m7a_session_goldens.py`: E2M9's
+    /// normal exit returns to E2M4 (`wminfo.next` 3, episode 1's, not 5; g_game.c:1097-1099).
+    SecretReturnToFour,
+    /// `parsrow`: the par time read from episode 1's row (`pars[1]`, not `pars[gameepisode]`;
+    /// g_game.c:1119).
+    EpisodeOnePars,
+    /// `victory8`: map 8's exit completes to the intermission, as a map 1 to 7 exit (no
+    /// `ga_victory`, g_game.c:1033-1052).
+    VictoryAsIntermission,
+    /// `epsd`: `wminfo.epsd` 0 whatever the episode (g_game.c:1065).
+    EpisodeZero,
+    /// `animdraw`: `WI_initAnimatedBack` draws `M_Random() % period` for an `ANIM_LEVEL`
+    /// animation too, as for `ANIM_ALWAYS` (wi_stuff.c:524-527), at the intermission's start.
+    LevelAnimationDraws,
+    /// `hack7`: animation 7 not held off during the tally (wi_stuff.c:566-568).
+    AnimationSevenNotHeld,
+    /// `mondo` and `lnodes`: the episode display's intermission graphics loaded with this fault.
+    Intermission(doom_render::WiFault),
+    /// `e1text`, `e2flat`, `victory2` and `victoryr`: the finale shows these, its stage-1
+    /// threshold following the text (f_finale.c:117-125, 241, 712-725).
+    Finale(doom_render::f_finale::FinaleScreens),
+    /// `music`: the level music of episode 1 in any episode (s_sound.c:236).
+    EpisodeOneMusic,
 }
 
 /// Which domain judges a command, by the part of `G_Ticker` that reads it (module
@@ -722,12 +835,16 @@ impl Session {
             return Err(StartError::Domain);
         }
         let skill = config.skill(settings.skill)?;
+        if data.episode.number() != config.episode() {
+            return Err(StartError::Domain);
+        }
         let sound = config
             .new_sound(&data, i32::from(settings.map))
             .map_err(|e| StartError::Sound(SoundWitness::Chain(e)))?;
         let (map, level) = data.map(settings.map).map_err(StartError::Map)?;
         let sim = config
             .level_at(
+                &data,
                 map.clone(),
                 settings.map,
                 (skill, parameters),
@@ -885,6 +1002,15 @@ impl Session {
         }
         if fault == PlantedFault::WorldDoneViewzOne {
             self.display.plant_viewz_fault();
+        }
+        match fault {
+            PlantedFault::Intermission(f) => self
+                .display
+                .plant_episode_fault(doom_render::EpisodeFault::Intermission(f)),
+            PlantedFault::Finale(f) => self
+                .display
+                .plant_episode_fault(doom_render::EpisodeFault::Finale(f)),
+            _ => {}
         }
         self.fault = Some(fault);
     }
@@ -1051,8 +1177,9 @@ impl Session {
     ) -> Result<TicReport, SessionWitness> {
         // S_Start's music lookup comes first in P_SetupLevel (p_setup.c:607), before the map's
         // lumps are read (p_setup.c:618-650).
-        if sound::music_lookup_fails(&self.sound, Music::Level(map)) {
-            return Err(self.music_missing(Music::Level(map)));
+        let music = self.data.level_music(map);
+        if sound::music_lookup_fails(&self.sound, music) {
+            return Err(self.music_missing(music));
         }
         let (m, level) = self
             .data
@@ -1067,6 +1194,7 @@ impl Session {
         let mut sim = self
             .config
             .level_at(
+                &self.data,
                 m.clone(),
                 map,
                 (self.skill, self.parameters),
@@ -1179,7 +1307,7 @@ impl Session {
         cmd: TicCommand,
         exit: LevelExit,
     ) -> Result<TicReport, SessionWitness> {
-        if self.map == 8 {
+        if self.map == 8 && self.fault != Some(PlantedFault::VictoryAsIntermission) {
             return Err(SessionWitness::NotYet(NotYet::Victory));
         }
         let finish = self
@@ -1206,15 +1334,27 @@ impl Session {
         // Map 9: every player's didsecret (g_game.c:1039-1042), then wminfo's (1064).
         let didsecret = self.didsecret || self.map == 9;
         let n = |v: i32| v;
+        let episode = self.data.episode;
+        // wminfo.epsd, next and partime (g_game.c:1065, 1084-1109, 1119).
         let mut wminfo = WbStart {
-            epsd: 0,
+            epsd: match self.fault {
+                Some(PlantedFault::EpisodeZero) => 0,
+                _ => i32::from(episode.number()) - 1,
+            },
             didsecret,
             last: i32::from(self.map) - 1,
-            next: next_map(self.map, secretexit),
+            next: match self.fault {
+                Some(PlantedFault::SecretReturnToFour) if self.map == 9 && !secretexit => 3,
+                _ => episode.next_map(self.map, secretexit),
+            },
             maxkills: n(finish.totals[0]),
             maxitems: n(finish.totals[1]),
             maxsecret: n(finish.totals[2]),
-            partime: 35 * PARS_E1[usize::from(self.map) - 1],
+            partime: 35
+                * match self.fault {
+                    Some(PlantedFault::EpisodeOnePars) => PARS_E1,
+                    _ => *episode.pars(),
+                }[usize::from(self.map) - 1],
             plyr: WbPlayer {
                 skills: finish.counts[0],
                 sitems: finish.counts[1],
@@ -1225,7 +1365,7 @@ impl Session {
         // WI_Start's WI_loadData (inside G_DoCompleted) stops before WI_Ticker's music lookup.
         let mut display = self.display.clone();
         display
-            .begin_intermission()
+            .begin_intermission_of(wminfo.epsd)
             .map_err(SessionWitness::Display)?;
         if sound::music_lookup_fails(&self.sound, Music::Inter) {
             return Err(self.music_missing(Music::Inter));
@@ -1237,8 +1377,17 @@ impl Session {
             rng = DoomRng::from_indices(0, rng.indices()[1].wrapping_sub(1));
             pre -= 1;
         }
+        if self.fault == Some(PlantedFault::LevelAnimationDraws) && wminfo.epsd == 1 {
+            // The nine `ANIM_LEVEL` animations' `nexttic += M_Random() % period` (TICRATE / 3).
+            for a in &mut wi.anims[..9] {
+                a.nexttic += i32::from(rng.m_random()) % 11;
+                pre += 1;
+            }
+        }
         let mut latches = carried.latches;
+        let before = wi;
         let out = wi.ticker(&wminfo, cmd.buttons, &mut latches, &mut rng);
+        self.release_animation_seven(&before, &mut wi, &wminfo);
         let mut sound = self.sound.clone();
         let ts = sound::intermission_tic(&mut sound, &out.starts, out.sound_index, &self.level)
             .map_err(SessionWitness::Sound)?;
@@ -1283,7 +1432,9 @@ impl Session {
         let mut wi = self.wi;
         let mut rng = DoomRng::from_indices(0, self.display.random_index());
         let mut latches = carried.latches;
+        let before = wi;
         let out = wi.ticker(&self.wminfo, cmd.buttons, &mut latches, &mut rng);
+        self.release_animation_seven(&before, &mut wi, &self.wminfo);
         if self.fault == Some(PlantedFault::TallyOffByOne) && wi.sp_state == 2 {
             wi.cnt_kills += 1;
         }
@@ -1307,6 +1458,22 @@ impl Session {
         self.carried = Some(CarriedPlayer { latches, ..carried });
         self.apply_world_done(out.world_done);
         Ok(r)
+    }
+
+    /// The planted fault `AnimationSevenNotHeld` after a `WI_Ticker` that stayed in `StatCount`:
+    /// animation 7 advances as the others do when due and `wbs->next` is its level, 8
+    /// (wi_stuff.c:566-575 without the hold).
+    fn release_animation_seven(&self, before: &Intermission, wi: &mut Intermission, wbs: &WbStart) {
+        let a = &mut wi.anims[7];
+        if self.fault == Some(PlantedFault::AnimationSevenNotHeld)
+            && wbs.epsd == 1
+            && (before.state, wi.state) == (0, 0)
+            && wi.bcnt == before.anims[7].nexttic
+            && wbs.next == 8
+        {
+            a.ctr = (a.ctr + 1).min(2);
+            a.nexttic = wi.bcnt + 11;
+        }
     }
 
     /// The genuine engine's stop at a missing music lump in this tic (U10 (i)).
@@ -1334,7 +1501,10 @@ impl Session {
         if !(1..=9).contains(&map) {
             return Err(SessionWitness::Map {
                 map,
-                error: MapLoadError::Level(ResourceError::LumpNotFound(format!("E1M{map}"))),
+                error: MapLoadError::Level(ResourceError::LumpNotFound(format!(
+                    "E{}M{map}",
+                    self.data.episode.number()
+                ))),
             });
         }
         let planted = i32::from(self.fault == Some(PlantedFault::CarriedHealth));

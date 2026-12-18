@@ -6,9 +6,10 @@
 //! same way here, with the same `M_Random` accounting (each wipe's 320 draws after the frame of
 //! the first tic in the new state, M6a note §1.11 and §4.5). What this configuration adds:
 //!
-//! - **The finale drawer.** [`Display::draw_finale`] runs `F_Drawer` for Episode 1
-//!   ([`crate::f_finale::draw`], f_finale.c:700-736) over the persistent `screens[0]`: stage 0 the
-//!   text crawl, stage 1 the art screen of the declared game mode (f_finale.c:714-720). A frame
+//! - **The finale drawer.** [`Display::draw_finale`] runs `F_Drawer` for the display's episode
+//!   ([`crate::f_finale::draw_screens`] of [`Display::finale_screens`], f_finale.c:700-736) over
+//!   the persistent `screens[0]`: stage 0 the text crawl, stage 1 the art screen (Episode 1's of
+//!   the declared game mode, f_finale.c:714-720; Episode 2's `VICTORY2`, 722-725). A frame
 //!   the genuine engine would stop on (a missing `HELP2` in registered mode, w_wad.c:399-409) is
 //!   the typed refusal [`SessionError::Finale`]: the display and the last good frame are unchanged
 //!   (owner ruling U4 (3)).
@@ -39,8 +40,10 @@ use super::{
     SessionDisplayState, SessionError, SessionRestoreError, write_runs,
 };
 use crate::d_display::{
-    Display, DisplayConfig, DisplayRestoreError, MAGIC, WIPE_DRAWS, advanced, read_tail, write_tail,
+    Display, DisplayConfig, DisplayRestoreError, MAGIC, WIPE_DRAWS, advanced, read_tail_with,
+    write_tail,
 };
+use crate::f_finale::DrawRefusal;
 use crate::f_wipe::{MELT_COLUMNS, Melt, melt_offsets};
 use crate::state::WallSteps;
 use crate::{Frame, GameMode, Level, RenderState, Resources, StateDecodeError};
@@ -112,6 +115,10 @@ pub enum SessionStateRefusal {
     PauseSavesVersion5,
     /// `DDSP` version 5 is the state of a pause display only.
     NotPauseDisplay,
+    /// An episode display is saved as `DDSP` version 6 only.
+    EpisodeSavesVersion6,
+    /// `DDSP` version 6 is the state of an episode display only.
+    NotEpisodeDisplay,
 }
 
 impl std::fmt::Display for SessionStateRefusal {
@@ -246,7 +253,6 @@ impl Display {
     /// `F_Drawer` for [`SessionConfig::FinaleAndMelt`] (module documentation).
     pub(crate) fn draw_finale_frame(
         &mut self,
-        mode: GameMode,
         view: &super::FinaleView,
         out: &mut Frame,
     ) -> Result<NonLevelFrame, SessionError> {
@@ -255,9 +261,19 @@ impl Display {
             .carried
             .as_ref()
             .ok_or(SessionError::WrongGameState(s.gamestate))?;
+        let screens = self
+            .finale_screens()
+            .ok_or(SessionError::Finale(DrawRefusal::Episode(s.episode)))?;
         let (mut screen, mut taint) = (c.screen.clone(), c.taint.clone());
-        crate::f_finale::draw(&self.res, &self.font, mode, view, &mut screen, &mut taint)
-            .map_err(SessionError::Finale)?;
+        crate::f_finale::draw_screens(
+            &self.res,
+            &self.font,
+            &screens,
+            view,
+            &mut screen,
+            &mut taint,
+        )
+        .map_err(SessionError::Finale)?;
         // The pause picture over the frame (d_main.c:303-311).
         self.draw_pause(&mut screen, &mut taint)
             .map_err(|e| SessionError::PausePicture(Some(e)))?;
@@ -414,6 +430,9 @@ impl Display {
             .session
             .as_deref()
             .ok_or(SessionStateRefusal::NotSession)?;
+        if s.episode != 1 {
+            return Err(SessionStateRefusal::EpisodeSavesVersion6);
+        }
         if s.config != SessionConfig::RefusesFinaleAndMelt {
             return Err(SessionStateRefusal::FinaleAndMeltSavesVersion4);
         }
@@ -430,6 +449,9 @@ impl Display {
         match s.config {
             SessionConfig::RefusesFinaleAndMelt => {
                 Err(SessionStateRefusal::RefusesFinaleAndMeltSavesVersion3)
+            }
+            SessionConfig::FinaleAndMelt { .. } if s.episode != 1 => {
+                Err(SessionStateRefusal::EpisodeSavesVersion6)
             }
             SessionConfig::FinaleAndMelt { .. } if s.pause.is_some() => {
                 Err(SessionStateRefusal::PauseSavesVersion5)
@@ -683,6 +705,14 @@ impl SessionDisplayStateV4 {
     /// [`SessionDisplayState::decode`]'s, and each refuses version 4). The rules across fields
     /// are [`Self::check`]'s.
     pub fn decode(bytes: &[u8]) -> Result<Self, StateDecodeError> {
+        Self::decode_with(bytes, &crate::hu_stuff::ALL_MESSAGES)
+    }
+
+    /// [`Self::decode`] with the HUD's stored message one of `messages`.
+    pub(crate) fn decode_with(
+        bytes: &[u8],
+        messages: &[doom_sim::PickupMessage],
+    ) -> Result<Self, StateDecodeError> {
         let mut r = Reader { b: bytes, at: 0 };
         if r.take(4)? != MAGIC {
             return Err(StateDecodeError::Magic);
@@ -771,7 +801,7 @@ impl SessionDisplayStateV4 {
             }
             _ => return Err(StateDecodeError::Invalid("melt")),
         };
-        let tail = read_tail(&bytes[r.at..])?;
+        let tail = read_tail_with(&bytes[r.at..], messages)?;
         Ok(Self {
             mode,
             session: SessionDisplayState {

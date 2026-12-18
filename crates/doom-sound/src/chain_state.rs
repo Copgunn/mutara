@@ -81,6 +81,9 @@ pub enum ChainStateError {
     /// Restore: the playing music's lump is missing from the caller's WADs (the genuine engine
     /// would have stopped when it was looked up).
     MusicMissing(Music),
+    /// `ChainSound::restore_v4_episode`: an episode whose level music is not named here
+    /// ([`Music::level_in`]: 1 and 2 only).
+    Episode(u8),
     /// Restore: the level simulation has not run the state's level tics (`Simulation::tic`).
     TicMismatch {
         /// The level tics the state implies.
@@ -475,6 +478,7 @@ impl ChainSound {
             updates: state.tics,
             fault: None,
             pause: None,
+            episode: 1,
         })
     }
 }

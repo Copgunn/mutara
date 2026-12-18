@@ -88,6 +88,9 @@ pub enum ChainFault {
     UpdateInMelt,
     /// The `D_VICTOR` lookup made on the finale's second tic instead of its first.
     VictorLate,
+    /// The level music of episode 1 in any episode (the altered genuine engine `music`:
+    /// `(gameepisode-1)*9` made 0, s_sound.c:236).
+    EpisodeOneMusic,
 }
 
 /// Why a checked save of a sound session across levels was refused (owner's ruling 3 of

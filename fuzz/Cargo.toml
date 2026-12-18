@@ -577,3 +577,24 @@ path = "fuzz_targets/wire32_dsim48.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "m7a_session_dses5"
+path = "fuzz_targets/m7a_session_dses5.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "m7a_session_ddsp6"
+path = "fuzz_targets/m7a_session_ddsp6.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "m7a_session_demo"
+path = "fuzz_targets/m7a_session_demo.rs"
+test = false
+doc = false
+bench = false

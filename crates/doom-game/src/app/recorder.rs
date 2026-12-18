@@ -10,8 +10,8 @@
 
 use crate::input::{RecordedTic, read_ticcmd_bytes};
 use doom_sim::demo::{
-    DemoError, parse_demo_episode1_v2, write_demo_episode1_v2, write_demo_episode1_v3,
-    write_demo_episode1_v4,
+    DemoError, parse_demo_episode1_v2, write_demo_episode, write_demo_episode1_v2,
+    write_demo_episode1_v3, write_demo_episode1_v4,
 };
 use doom_sim::{
     BT_ATTACK, BT_CHANGE, BT_SPECIAL, BT_USE, BT_WEAPONMASK, GameParameters, TicCommand,
@@ -77,6 +77,8 @@ pub struct Recorder {
     v3: bool,
     /// [`Recorder::new_v4`]: the wire 29 writer with these parameter bytes.
     v4: Option<GameParameters>,
+    /// [`Recorder::new_episode`]: the episode byte written.
+    episode: Option<u8>,
 }
 
 impl Recorder {
@@ -89,6 +91,7 @@ impl Recorder {
             commands: Vec::new(),
             v3: false,
             v4: None,
+            episode: None,
         }
     }
 
@@ -112,6 +115,21 @@ impl Recorder {
         }
     }
 
+    /// [`Recorder::new_v4`] for the episode session: the file is written by doom-sim's
+    /// `write_demo_episode` with the episode byte `episode` (`G_BeginRecording`, g_game.c:1557).
+    pub fn new_episode(
+        episode: u8,
+        map: u8,
+        skill: u8,
+        parameters: GameParameters,
+        cap: usize,
+    ) -> Self {
+        Self {
+            episode: Some(episode),
+            ..Self::new_v4(map, skill, parameters, cap)
+        }
+    }
+
     /// Whether this recording admits `cmd`: [`wire29_admits`] for [`Recorder::new_v4`],
     /// [`wire24_admits`] otherwise.
     pub fn admits(&self, cmd: &TicCommand) -> bool {
@@ -124,7 +142,9 @@ impl Recorder {
 
     /// The demo writer of this recording.
     fn write(&self, commands: &[TicCommand]) -> Result<Vec<u8>, DemoError> {
-        if let Some(p) = self.v4 {
+        if let (Some(e), Some(p)) = (self.episode, self.v4) {
+            write_demo_episode(e, self.map, self.skill, p, commands)
+        } else if let Some(p) = self.v4 {
             write_demo_episode1_v4(self.map, self.skill, p, commands)
         } else if self.v3 {
             write_demo_episode1_v3(self.map, self.skill, commands)

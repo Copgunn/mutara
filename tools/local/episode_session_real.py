@@ -1,0 +1,366 @@
+#!/usr/bin/env python3
+"""Local-only: the episode session against the genuine linuxdoom-1.10 engine on recordings of the real maps of an
+episode, in both game modes, tic for tic: session rows, DSIM48 level state digests, sound rows, E2 rows and frames at
+screen sizes 10 and 11 (the sizes of M6a's session evidence). Never in CI: it reads the commercial IWAD from scratch
+copies, and nothing it writes enters the repository.
+
+Runs (--episode 2, the only episode the episode session plays): the recordings of tools/local/episode_real.py (the 27
+of tests/reference/episode2_real_runs.json and the IWAD's second demo, its version byte made 110 under --work), each
+started on its map as a session, in the kinds of episode_real.py (own, skill0, skill1, skill2, skill4, respawn, fast,
+both: header bytes written in a copy) and `pause` (tools/local/wire29_real.with_pauses: pause pairs and a lone 0x80
+inserted at seeded level tics of the run's `own` session, read from its genuine G rows); the second demo is played in
+`own` only. In a session a death is reborn inside the session and an exit goes on into the intermission and the next
+map; --matrix prints the run matrix with counts and runs nothing.
+
+Per run, the comparison core of tools/local/m7a_play_check.py (imported, never edited): its goldens (the genuine
+Episode 2 runner with the slot observer, every level projected by the independent DSIM48 encoder, and the runner
+rendered at screen size 10 for the session, sound, E2, frame and pause streams), here also the runner rendered at screen
+size 11 (its session, sound and E2 streams must equal size 10's; its frame and pause streams are size 11's), written as one play-check directory; then two ignored
+tests of crates/doom-game/tests/m7a_session.rs (release, one thread), play_check_recordings_equal_the_genuine_engine and
+play_check_recordings_at_screen_size_11_equal_the_genuine_engine, drive the episode session over it and print the counts
+compared equal and the first difference by tic. A frame with columns of undefined reads (the runner's U rows) is
+compared by its digest with those columns zeroed; one the runner excludes whole or refuses, or whose switch parity the
+port does not know, in every field but its digest; both are counted. A Rust refusal before any difference is a typed stop, counted by its
+witness, map, skill and mode; any other difference is a failure. Expected values come from the genuine engine and the
+independent encoder, never from Rust output.
+
+Kept genuine outputs (scratch only): the projected digests as wire29_genuine.py keeps them, and the rendered streams
+under a key made by its cache_key (--work/session/g/digests and g/rendered), so a genuine run is made once and a pass
+cut short resumes on them; a run that differs on kept outputs is run again in full and that result is reported.
+--no-cache neither reads nor keeps them (for the record's figures). The work folder rules, the lock, the free-space
+floor on /mnt/c and the job cap are episode_real.py's; --work must also be empty or hold the marker file
+.episode_session_real (written into an empty one), and only the tool's own folders under it are deleted. Per-run records go to --work/logs/session_<kind>_<mode>_e2.jsonl
+(IWAD-derived digests stay there); the printed lines and --summary hold counts only (a FAIL line names the stream and tic of the first difference, no row values). --selftest, on the first run of
+the selection in `own`: a changed command, an extra genuine P_Random draw, a changed frame (its pixel digest) at each
+screen size, a changed masked digest on the first masked frame of the run (when it has one, at that frame's tic) and
+a changed sound row, each at tic K, must each be the first difference, at K, and not a typed refusal.
+
+    episode_session_real.py --iwad-dir DIR --work DIR [--episode 2] [--mode both] [--kind own,pause] [--only NAME,..]
+                            [--maps 1,2] [--jobs N] [--cc CC] [--no-cache] [--selftest] [--keep] [--matrix]
+    episode_session_real.py --work DIR --summary
+"""
+import argparse, concurrent.futures as cf, fcntl, functools, gzip, json, multiprocessing as mp, os, re, shutil, \
+    subprocess, sys, time
+from collections import Counter
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools/local')); sys.path.insert(0, str(ROOT / 'tools/reference'))
+sys.dont_write_bytecode = True
+import wire29_genuine as GEN       # noqa: E402  first repository module, as it requires
+import m7a_play_check as PC        # noqa: E402  (read-only: goldens, rendered, fresh; it closes the keyed set)
+ER, EGEN = PC.ER, PC.EGEN          # episode_real.py, episode_genuine.py (read-only)
+
+KINDS = (*ER.KINDS, 'pause')       # fixed order: a run's item number depends on it
+MARKER = '.episode_session_real'
+TESTS = ('play_check_recordings_equal_the_genuine_engine',
+         'play_check_recordings_at_screen_size_11_equal_the_genuine_engine')
+CTX = {}                           # read by the forked workers
+_rendered = PC.rendered
+
+
+def rendered(binary, item, out, extra):
+    """m7a_play_check.rendered, kept (gzip) under wire29_genuine.cache_key with the switches as its `extra`."""
+    C = GEN.CACHE
+    if not C['on']: return _rendered(binary, item, out, extra)
+    key = GEN.cache_key(binary, item, 0, 0, ('rendered', *extra), False)
+    entry = CTX['work'] / 'session' / 'g' / 'rendered' / f'{key}.json.gz'
+    if C['read'] and entry.exists():
+        C['hits'] += 1
+        return json.loads(gzip.decompress(entry.read_bytes()))
+    r = _rendered(binary, item, out, extra)
+    if 'fail' in r: return r
+    if entry.exists() and json.loads(gzip.decompress(entry.read_bytes())) != r: C['stale'] += 1
+    entry.parent.mkdir(parents=True, exist_ok=True)
+    tmp = entry.with_suffix(f'.{os.getpid()}.tmp'); tmp.write_bytes(gzip.compress(json.dumps(r).encode()))
+    os.replace(tmp, entry)
+    C['stored'] += 1
+    return r
+
+
+PC.rendered = rendered             # in memory: m7a_play_check.goldens looks it up at each call
+
+
+def number(kind, mode, ri):
+    return 100 * KINDS.index(kind) + 50 * ER.MODES.index(mode) + ri
+
+
+def demo_of(kind, mode, ri):
+    """The run's recording with the kind's header bytes."""
+    skill, respawn, fast = ER.KINDS.get(kind, (None, 0, 0))
+    d = CTX['work'] / 'demos' / f'{kind}_{mode}'; d.mkdir(parents=True, exist_ok=True)
+    data = bytearray(CTX['runs'][ri]['demo'](d).read_bytes())
+    if skill is not None: data[1] = skill
+    data[5], data[6] = respawn, fast
+    return data
+
+
+def goldens(kind, mode, ri, data, extra=(), tag=''):
+    """The run's play-check directory (m7a_play_check.goldens and the screen size 11 frames) and its item name; exits
+    (SystemExit) on a genuine failure."""
+    work, k = CTX['work'], number(kind, mode, ri)
+    rec = work / 'demos' / f'{kind}_{mode}' / f'E2M{data[3]}-skill{data[1]}-{mode}-00000000-{k:06}.lmp'
+    rec.write_bytes(bytes(data))
+    x, out = work / 'session', work / 'check' / f'PC{k:02}{tag}'
+    PC.fresh(out)
+    name, _ = PC.goldens(CTX['binary'], rec, [CTX['iwad'][mode]], x, out, k, extra)
+    item = EGEN.SR.item_for(name, x / f'{name}.lmp', mode, x / f'{name}.wad', data[1], data[3])
+    r = PC.rendered(CTX['binary'], item, x / 'r11' / name, (*extra, '--screenblocks', '11'))
+    if 'fail' in r: sys.exit(f'screen size 11: {r["fail"]}')
+    m = out / 'm7a_session'
+    rows = lambda t: [l for l in t.splitlines() if not l.startswith('#config,')]    # the screen size is noted there
+    if [rows(t) for t in (r['session'], PC.G6.golden_sound(r['sound']), r['e2'])] != [
+            rows((m / f'{name}.{s}').read_text()) for s in ('session', 'sound', 'e2')]:
+        sys.exit('the screen size 11 session, sound or E2 rows differ from size 10\'s')
+    (m / f'{name}.sb11.frames').write_text(PC.G6.golden_frames(r['frames']))
+    (m / f'{name}.sb11.pause').write_text(r['m6b'])
+    return out, name
+
+
+def rust(out):
+    """{line kind: {item: fields}} of the two Rust tests over `out`, and the tail of their error output."""
+    p = subprocess.run([str(CTX['test']), '--ignored', '--exact', *TESTS, '--test-threads', '1', '--nocapture'],
+                       capture_output=True, text=True, env={**os.environ, 'M7A_PLAY_CHECK': str(out)})
+    rows = {}
+    for line in p.stdout.splitlines():
+        line = line[line.find('PLAYCHECK'):]     # one thread: after the harness's "test NAME ... "
+        f = line.split(',', 11 if line.startswith('PLAYCHECK,') else 6)
+        if f[0] in ('PLAYCHECK', 'PLAYCHECK11'): rows.setdefault(f[0], {})[f[1]] = f[2:]
+    return rows, p.stderr[-400:]
+
+
+def once(kind, mode, ri, extra=()):
+    """One run: the genuine goldens, the Rust drives, the counts (genuine levels, intermissions) and the verdict."""
+    data = demo_of(kind, mode, ri)
+    rec = dict(kind=kind, mode=mode, name=CTX['runs'][ri]['name'], map=data[3], skill=min(data[1], 4), episode=data[2])
+    try:
+        if kind == 'pause':
+            o, name = goldens('own', mode, ri, demo_of('own', mode, ri))
+            gs = {g['tic']: tuple(g[c] for c in GEN.SESSION_COLUMNS)
+                  for g in GEN.S6.rows((o / 'm7a_session' / f'{name}.session').read_text(), 'G')}
+            new, rec['inserted'] = EGEN.W29R.with_pauses(bytes(data), gs, ri)
+            data = bytearray(new)
+        out, name = goldens(kind, mode, ri, data, extra)
+    except SystemExit as e:
+        return dict(rec, fail=f'genuine side: {e}')
+    rec['session_tics'] = (len(data) - 14) // 4
+    levels = [l.split(',') for l in (out / 'm7a_session.txt').read_text().splitlines() if l.startswith('L,')]
+    states = [g['gamestate'] for g in GEN.S6.rows((out / 'm7a_session' / f'{name}.session').read_text(), 'G')]
+    rec.update(levels=dict(Counter(l[7] for l in levels)), maps=[int(l[4]) for l in levels],
+               intermissions=sum(b == 1 != a for a, b in zip([0] + states, states)), victories=int(2 in states))
+    rows, err = rust(out)
+    p10, p11 = rows.get('PLAYCHECK', {}).get(name), rows.get('PLAYCHECK11', {}).get(name)
+    if p10 is None or p11 is None: return dict(rec, fail=f'no PLAYCHECK line from a Rust test: {err}')
+    rec.update(tics=int(p10[0]), session_rows=int(p10[1]), captures=int(p10[2]), frames10=int(p10[3]),
+               masked10=int(p10[4]), undefined10=int(p10[5]), sound_rows=int(p10[6]), e2_rows=int(p10[7]),
+               paused=int(p10[8]), frames11=int(p11[1]), masked11=int(p11[2]), undefined11=int(p11[3]), first=p10[9],
+               first11=p11[4])
+    for f in (p10[9], p11[4]):
+        m = re.fullmatch(r'refused at (\d+): (.*)', f)
+        if m: rec.update(witness=m[2], stop_tic=int(m[1]))
+        elif f != 'equal': rec['fail'] = f"differs: {f.split(':')[0]}"
+    return rec
+
+
+def clean(kind, mode, ri):
+    """Deletes what a finished run leaves under --work but its kept outputs and the demo copies."""
+    for k in {number(kind, mode, ri), number('own', mode, ri)}:
+        x = CTX['work'] / 'session'
+        for p in (CTX['work'] / 'check' / f'PC{k:02}', x / 'r' / f'PC{k:02}', x / 'r11' / f'PC{k:02}'):
+            shutil.rmtree(p, ignore_errors=True)
+        for p in (x / f'PC{k:02}.wad', x / f'PC{k:02}.lmp', x / 'obs' / f'PC{k:02}.w30'): p.unlink(missing_ok=True)
+
+
+def job(kind, mode, ri, extra=()):
+    """once, on the kept genuine outputs where there are any (as episode_real.one), timed."""
+    t0, C = time.monotonic(), GEN.CACHE
+    C.update(on=not CTX['a'].no_cache, read=True, hits=0, stored=0, stale=0)
+    try: rec = once(kind, mode, ri, extra)
+    except Exception as e:     # a fault of the tool on one run fails that run, not the batch
+        rec = dict(kind=kind, mode=mode, name=CTX['runs'][ri]['name'], fail=f'tool error: {e!r}')
+    used = ('part' if C['stored'] else 'kept') if C['hits'] else 'stored' if C['stored'] else 'off'
+    if 'fail' in rec and C['hits']:
+        C.update(read=False)
+        rec, used = once(kind, mode, ri, extra), 'full'
+        if C['stale']: rec = dict(rec, fail=f"kept genuine outputs differ from a fresh run ({C['stale']} replaced)"
+                                  + (f"; {rec['fail']}" if 'fail' in rec else ''))
+    if not CTX['a'].keep: clean(kind, mode, ri)
+    return dict(rec, genuine_side=used, wall=round(time.monotonic() - t0, 1))
+
+
+def line(r):
+    verdict = f"FAIL {r['fail']}" if 'fail' in r else f"stop {ER.stop_name(r['witness'])} at {r['stop_tic']}" \
+        if 'witness' in r else 'equal'
+    return (f"{r['kind']} {r['mode']} {r['name']}: {verdict}; tics {r.get('tics', 0)} of {r.get('session_tics', '?')}, "
+            f"session rows {r.get('session_rows', 0)}, captures {r.get('captures', 0)}, frames {r.get('frames10', 0)} "
+            f"and {r.get('frames11', 0)} (masked {r.get('masked10', 0)} and {r.get('masked11', 0)}, not compared by "
+            f"digest {r.get('undefined10', 0)} and {r.get('undefined11', 0)}), paused frames {r.get('paused', 0)}, sound "
+            f"rows {r.get('sound_rows', 0)}, E2 rows {r.get('e2_rows', 0)}; levels "
+            f"{r.get('levels', {})}, intermissions {r.get('intermissions', 0)}, victories {r.get('victories', 0)}"
+            + (f", {r['inserted']} pause insertions" if 'inserted' in r else '')
+            + f"; genuine side {r.get('genuine_side')}, {r.get('wall')} s")
+
+
+COUNTS = ('tics', 'session_rows', 'captures', 'frames10', 'frames11', 'masked10', 'masked11', 'undefined10',
+          'undefined11', 'paused', 'sound_rows', 'e2_rows', 'intermissions', 'victories')
+
+
+def table(recs, title, key):
+    print(f'\n| {title} | Runs | ' + ' | '.join(COUNTS)
+          + ' | New/reborn/carried | Complete | Typed stops | Failures |')
+    print('| --- ' + '| ---: ' * (len(COUNTS) + 5) + '|')
+    for g in sorted({key(r) for r in recs}):
+        mine = [r for r in recs if key(r) == g]
+        lv = '/'.join(str(sum(r.get('levels', {}).get(k, 0) for r in mine)) for k in ('new', 'reborn', 'carried'))
+        stops = sum('witness' in r and 'fail' not in r for r in mine)
+        fails = sum('fail' in r for r in mine)
+        print(f'| {g} | {len(mine)} | ' + ' | '.join(str(sum(r.get(c, 0) for r in mine)) for c in COUNTS)
+              + f' | {lv} | {len(mine) - stops - fails} | {stops} | {fails} |')
+
+
+def summary(work):
+    """Markdown tables from the logs (the last record of every run): by kind and mode, map, skill; the typed stops."""
+    last = {}
+    for f in sorted((work / 'logs').glob('session_*.jsonl')):
+        for l in f.read_text().splitlines():
+            r = json.loads(l); last[(r['kind'], r['mode'], r['name'])] = r
+    recs = list(last.values())
+    table(recs, 'Kind, mode', lambda r: f"{r['kind']} {r['mode']}")
+    table(recs, 'Map, mode', lambda r: f"E2M{r.get('map', '?')} {r['mode']}")
+    table(recs, 'Skill, mode', lambda r: f"{r.get('skill', '?')} {r['mode']}")
+    stops = Counter((ER.stop_name(r['witness']), f"E2M{r['map']}", r['skill'], r['mode']) for r in recs
+                    if 'witness' in r and 'fail' not in r)
+    print('\n| Typed stop | Map | Skill | Mode | Runs |\n| --- | --- | ---: | --- | ---: |')
+    for key, n in sorted(stops.items()): print(f'| {" | ".join(map(str, key))} | {n} |')
+    und = [r.get('undefined10', 0) + r.get('undefined11', 0) for r in recs]
+    print(f'\n{len(recs)} runs, {sum(stops.values())} typed stops, {sum("fail" in r for r in recs)} failures, frames not '
+          f'compared by digest {sum(und)} in {sum(bool(u) for u in und)} runs, wall '
+          f'{sum(r.get("wall", 0) for r in recs):.0f} s summed over runs')
+    return 0
+
+
+def test_binary():
+    p = subprocess.run(['cargo', 'test', '--release', '-p', 'doom-game', '--test', 'm7a_session', '--no-run',
+                        '--message-format=json'], cwd=ROOT, capture_output=True, text=True)
+    exe = [j['executable'] for j in (json.loads(l) for l in p.stdout.splitlines() if l.startswith('{'))
+           if j.get('reason') == 'compiler-artifact' and j['target']['name'] == 'm7a_session' and j.get('executable')]
+    if p.returncode or len(exe) != 1: sys.exit(f'the Rust test build failed: {p.stderr[-600:]}')
+    return Path(exe[0])
+
+
+def selftest(mode, ri):
+    """Five faults on run `ri` in `own`, each at tic K: the first difference must be at K."""
+    data = demo_of('own', mode, ri)
+    out, name = goldens('own', mode, ri, data)
+    k = min(200, (len(data) - 14) // 8)
+    m = f'm7a_session/{name}'
+
+    def masked_tic(path):
+        """The tic of the first masked frame (F's digest `undefined`, a masked digest beside it, and not excluded
+        whole: column `whole`, f[14]) of the golden."""
+        for l in (out / path).read_text().splitlines():
+            f = l.split(',')
+            if f[0] == 'F' and f[2] == 'undefined' and f[3] != '-' and f[14] == '0': return int(f[1])
+        return None
+
+    def frame(path, tic=k, col=None):
+        def edit(d):
+            p = d / path; rows = p.read_text().splitlines()
+            i = next(i for i, l in enumerate(rows) if re.match(rf'[FG],{tic},', l))
+            f = rows[i].split(','); at = col or (2 if f[0] == 'F' else 3)
+            f[at] = ('0' if f[at][0] != '0' else '1') + f[at][1:]; rows[i] = ','.join(f)
+            p.write_text('\n'.join(rows) + '\n')
+        return edit
+
+    def command(d):
+        p = d / 'demos' / f'{name}.lmp'; b = bytearray(p.read_bytes()); b[13 + 4 * k] = (b[13 + 4 * k] + 7) % 256
+        p.write_bytes(b)
+
+    def sound(d):
+        p = d / f'{m}.sound'; rows = p.read_text().splitlines()
+        i = next(i for i, l in enumerate(rows) if l.startswith(f'R,{k},'))
+        f = rows[i].split(','); f[2] = str(int(f[2]) + 1); rows[i] = ','.join(f)
+        p.write_text('\n'.join(rows) + '\n')
+
+    ok, kk = True, masked_tic(f'{m}.sb10.frames')
+    faults = [('a changed command', command, 'PLAYCHECK', k), ('a changed sound row', sound, 'PLAYCHECK', k),
+              ('a changed frame at screen size 10', frame(f'{m}.sb10.frames'), 'PLAYCHECK', k),
+              ('a changed frame at screen size 11', frame(f'{m}.sb11.frames'), 'PLAYCHECK11', k),
+              ('an extra genuine P_Random draw', None, 'PLAYCHECK', k)]
+    if kk is None: print('selftest note: no masked frame in this run, so no masked digest to change')
+    else: faults.append(('a changed masked digest of the first masked frame at screen size 10',
+                         frame(f'{m}.sb10.frames', kk, 3), 'PLAYCHECK', kk))
+    for what, edit, kind, kt in faults:
+        if edit is None: bad, name2 = goldens('own', mode, ri, data, ('--selftest-extra-draw', str(k)), 'd')
+        else:
+            bad, name2 = CTX['work'] / 'check' / 'selftest', name
+            shutil.rmtree(bad, ignore_errors=True); shutil.copytree(out, bad); edit(bad)
+        f = rust(bad)[0].get(kind, {}).get(name2, ['?'])[-1]
+        got = re.search(r' at (-?\d+)', f)
+        good = got is not None and int(got[1]) == kt and not f.startswith('refused')
+        print(f"selftest {'pass' if good else 'FAIL'}: {what} at tic {kt}: first difference {f.split(':')[0]}")
+        ok &= good
+        shutil.rmtree(bad, ignore_errors=True)
+    return ok
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument('--iwad-dir', type=Path); ap.add_argument('--work', type=Path, required=True)
+    ap.add_argument('--episode', type=int, default=2, choices=(2,)); ap.add_argument('--mode', default='both')
+    ap.add_argument('--kind', default='own'); ap.add_argument('--only'); ap.add_argument('--maps')
+    ap.add_argument('--jobs', type=int, default=2); ap.add_argument('--cc', default='cc')
+    ap.add_argument('--no-cache', action='store_true', help='neither read nor keep genuine outputs')
+    ap.add_argument('--selftest', action='store_true'); ap.add_argument('--matrix', action='store_true')
+    ap.add_argument('--keep', action='store_true', help="keep each run's play-check directory under --work/check")
+    ap.add_argument('--summary', action='store_true'); ap.add_argument('--min-free-gb', type=float, default=20)
+    a = ap.parse_args()
+    a.synthetic = False
+    work = PC.work_folder(ER.work_folder(a), MARKER)
+    if a.summary: return summary(work)
+    if a.iwad_dir is None or not ER.iwad_of(a, 'retail').is_file():
+        print(f'skip: no IWAD copies under {a.iwad_dir} (local-only check)'); return 0
+    kinds, modes = a.kind.split(','), list(ER.MODES) if a.mode == 'both' else [a.mode]
+    if any(k not in KINDS for k in kinds): sys.exit(f'--kind: one of {", ".join(KINDS)}')
+    if any(m not in ER.MODES for m in modes): sys.exit('--mode: registered, retail or both')
+    for d in (work / 'logs', work / 'session'): d.mkdir(parents=True, exist_ok=True)
+    runs = ER.runs_of(a, work)
+    batches = [(k, m, [i for i, r in enumerate(runs) if k == 'own' or not r['name'].endswith('_DEMO2')])
+               for k in kinds for m in modes]
+    print(f'run matrix: {len(runs)} recordings ({sum(r["name"].endswith("_DEMO2") for r in runs)} the IWAD\'s second '
+          f'demo, own only), kinds {",".join(kinds)}, modes {",".join(modes)}: {len(batches)} batches, '
+          f'{sum(len(b[2]) for b in batches)} runs')
+    for k, m, idx in batches: print(f'  {k} {m}: {len(idx)} runs')
+    if a.matrix or not runs: return 0
+    jobs = max(1, min(a.jobs, ER.JOBS_CAP))
+    lock = (work / 'lock').open('w')
+    try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except BlockingIOError: sys.exit(f'another process is using {work}')
+    ER.guard(a, work)
+    CTX.update(a=a, work=work, runs=runs, binary=EGEN.build(work / 'runner', a.cc), test=test_binary(),
+               iwad={m: ER.iwad_of(a, m) for m in ER.MODES})
+    GEN.sources_sha()   # before the pool forks: every worker keys on the same content of the keyed set
+    fails, t0 = [], time.monotonic()
+    for kind, mode, idx in batches:
+        ER.guard(a, work)
+        log, recs, t1 = (work / 'logs' / f'session_{kind}_{mode}_e{a.episode}.jsonl').open('a'), [], time.monotonic()
+        with cf.ProcessPoolExecutor(jobs, mp_context=mp.get_context('fork')) as ex:
+            for rec in ex.map(functools.partial(job, kind, mode), idx):
+                recs.append(rec); log.write(json.dumps(rec) + '\n'); log.flush(); print(line(rec), flush=True)
+        stops = Counter(ER.stop_name(r['witness']) for r in recs if 'witness' in r and 'fail' not in r)
+        print(f"{kind} {mode}: {len(recs)} runs, {sum('fail' in r for r in recs)} fail, {sum(stops.values())} end at a "
+              f"typed stop {dict(stops)}; " + ', '.join(f'{c} {sum(r.get(c, 0) for r in recs)}' for c in COUNTS)
+              + f"; frames not compared by digest {sum(r.get('undefined10', 0) + r.get('undefined11', 0) for r in recs)} "
+              f"in {sum(bool(r.get('undefined10', 0) + r.get('undefined11', 0)) for r in recs)} runs"
+              + f'; wall {time.monotonic() - t1:.1f} s at {jobs} jobs', flush=True)
+        fails += [line(r) for r in recs if 'fail' in r]
+    print(f'all batches: wall {time.monotonic() - t0:.1f} s at {jobs} jobs')
+    if a.selftest:
+        GEN.CACHE.update(on=not a.no_cache, read=True)
+        if not selftest(modes[0], batches[0][2][0]): fails.append('selftest')
+    print(f'{len(fails)} failures'); [print(f) for f in fails]
+    return 1 if fails else 0
+
+
+if __name__ == '__main__':
+    sys.exit(main())

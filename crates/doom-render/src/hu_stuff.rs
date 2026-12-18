@@ -120,6 +120,33 @@ pub const ALL_MESSAGES: [PickupMessage; 31] = {
     ]
 };
 
+/// [`ALL_MESSAGES`] and the eight Episode 2 pickups' (p_inter.c:447, 455, 463, 491, 498, 568, 574,
+/// 633), in code order: the table of an episode display's state (`DDSP` version 6).
+pub const ALL_MESSAGES_EPISODE2: [PickupMessage; 39] = {
+    use PickupMessage as P;
+    let mut all = [P::None; 39];
+    let mut i = 0;
+    while i < ALL_MESSAGES.len() {
+        all[i] = ALL_MESSAGES[i];
+        i += 1;
+    }
+    let tail = [
+        P::Plasma,
+        P::Cell,
+        P::CellBox,
+        P::BlueSkull,
+        P::YellowSkull,
+        P::RedSkull,
+        P::Invulnerability,
+        P::Berserk,
+    ];
+    while i < all.len() {
+        all[i] = tail[i - ALL_MESSAGES.len()];
+        i += 1;
+    }
+    all
+};
+
 /// `sounds.h` `sfx_oof` (34), the sound of a locked door (p_doors.c:379, 393, 406).
 const SFX_OOF: u16 = 34;
 

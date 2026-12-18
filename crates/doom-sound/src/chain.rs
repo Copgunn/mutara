@@ -181,6 +181,9 @@ pub enum ChainRefusal {
     Config,
     /// Not yet ([`NotYet`]).
     NotYet(NotYet),
+    /// [`ChainSound::new_pause_episode`]: an episode whose level music is not named here
+    /// ([`Music::level_in`]: 1 and 2 only).
+    Episode(u8),
     /// [`ChainMode::FinaleAndMelt`]: a tic called while the previous tic's display is still
     /// pending (its melt steps, if any, and [`ChainSound::mix_after_display`] not yet done): the C
     /// mixes the buffer of a pass before the next pass runs its tics (d_main.c:374-405).
@@ -230,6 +233,7 @@ impl std::fmt::Display for ChainRefusal {
             }
             Self::Config => write!(f, "the sound configuration is out of range"),
             Self::NotYet(n) => write!(f, "not yet: {n:?}"),
+            Self::Episode(e) => write!(f, "episode {e} has no level music here"),
             Self::DisplayPending { call } => write!(
                 f,
                 "the sound session cannot run {call:?} before the previous tic's display is mixed"
@@ -329,6 +333,9 @@ pub struct ChainSound {
     pub(crate) fault: Option<ChainFault>,
     /// A pause session's pause part (M6b wire 29, `crate::chain_pause`); None otherwise.
     pub(crate) pause: Option<Pause>,
+    /// `gameepisode`, which names the level music (s_sound.c:235-236); 1 but in an episode
+    /// session ([`Self::new_pause_episode`]). Not saved: the session's state holds it.
+    pub(crate) episode: u8,
 }
 
 impl ChainSound {
@@ -342,7 +349,19 @@ impl ChainSound {
         config: ChainConfig,
         map: i32,
     ) -> Result<Self, ChainRefusal> {
-        let level = Music::level(map).ok_or(ChainRefusal::Map { map })?;
+        Self::new_in_episode(set, music, config, map, 1)
+    }
+
+    /// [`Self::new`] on map `map` of episode `episode`, whose level music is
+    /// [`Music::level_in`]'s (s_sound.c:235-236).
+    pub(crate) fn new_in_episode(
+        set: Arc<SoundSet>,
+        music: MusicLumps,
+        config: ChainConfig,
+        map: i32,
+        episode: u8,
+    ) -> Result<Self, ChainRefusal> {
+        let level = Music::level_in(episode, map).ok_or(ChainRefusal::Map { map })?;
         let sound = Sound::new(set, config.sound(map)).map_err(|_| ChainRefusal::Config)?;
         if !music.present(level) {
             return Err(ChainRefusal::MusicMissing {
@@ -363,6 +382,7 @@ impl ChainSound {
             updates: 0,
             fault: None,
             pause: None,
+            episode,
         })
     }
 
@@ -413,9 +433,26 @@ impl ChainSound {
     /// `D_VICTOR` in the finale (f_finale.c:114).
     pub fn music_playing(&self) -> Music {
         match self.state {
-            ChainState::Level => Music::Level(self.gamemap() as u8),
+            // The episode is 1 or 2 (`new_pause_episode` and `restore_v4_episode` refuse another).
+            ChainState::Level => match self.music_episode() {
+                1 => Music::Level(self.gamemap() as u8),
+                episode => Music::EpisodeLevel {
+                    episode,
+                    map: self.gamemap() as u8,
+                },
+            },
             ChainState::Intermission => Music::Inter,
             ChainState::Finale => Music::Victor,
+        }
+    }
+
+    /// The episode of the level music, `gameepisode` (s_sound.c:235-236): 1 under the planted
+    /// fault `EpisodeOneMusic`.
+    fn music_episode(&self) -> u8 {
+        if self.fault == Some(ChainFault::EpisodeOneMusic) {
+            1
+        } else {
+            self.episode
         }
     }
 
@@ -517,7 +554,8 @@ impl ChainSound {
                 music: None,
             });
         };
-        let level = Music::level(load.map).ok_or(ChainRefusal::Map { map: load.map })?;
+        let level = Music::level_in(self.music_episode(), load.map)
+            .ok_or(ChainRefusal::Map { map: load.map })?;
         if self.state == ChainState::Level && load.map != self.gamemap() {
             return Err(ChainRefusal::ReloadMap {
                 current: self.gamemap(),

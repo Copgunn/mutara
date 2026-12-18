@@ -51,6 +51,7 @@ pub mod wi_stuff;
 #[cfg(test)]
 mod wire31_frames_tests;
 
+pub use d_display::session::episode::{EpisodeFault, SessionDisplayStateV6};
 pub use d_display::session::finale_melt::{
     MeltFault, MeltProgress, MeltStep, SessionDisplayStateV4, SessionStateRefusal,
 };
@@ -66,7 +67,7 @@ pub use d_display::{
 pub use r_data::{GameMode, LumpDirectory, ResourceError, Resources};
 pub use r_main::{SCREENHEIGHT, SCREENWIDTH};
 pub use state::{RenderState, RestoreError, StateDecodeError, WallSteps};
-pub use wi_stuff::{IntermissionGraphics, IntermissionView, WiState};
+pub use wi_stuff::{IntermissionGraphics, IntermissionView, WiFault, WiState};
 
 use doom_sim::{PlayerSlot, Simulation};
 

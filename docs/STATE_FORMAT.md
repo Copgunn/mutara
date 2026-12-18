@@ -2708,7 +2708,7 @@ DSIM1-46 bytes, encoders and fixtures are unchanged.
 
 ## DSIM v48 — wire 32: the Episode 2 monsters
 
-`PlayerMonstersEpisode2V3` captures are version 48 (wire 32, [draft PR #103](https://github.com/Copgunn/mutara/pull/103); the rule is in
+`PlayerMonstersEpisode2V3` captures are version 48 (wire 32, [PR #103](https://github.com/Copgunn/mutara/pull/103), merged; the rule is in
 [COMPATIBILITY](COMPATIBILITY.md#wire-32-the-episode-2-monsters) and the choices Y1 to Y37, which await the owner's sign-off except Y22 and Y26 (taken), are in
 [the investigation's section 9](M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward)). **The layout is the DSIM47 layout field for field, plus one field; nothing is removed or
 reordered.** Every other difference is a wider set of values that a DSIM47 field may hold. The independent encoder's header
@@ -2766,6 +2766,39 @@ rules with level tics equal to DSND 2's rule minus `level_paused` (never negativ
 only `DSND` 4; the older `save_v*` functions refuse a pause session. New refusal values: `DsesError::DisplayKind`,
 `ChainStateError::Pause`, `SessionStateRefusal::PauseSavesVersion5`. The restore needs the live level, as every earlier one; a
 restored session continues as the unbroken one ([record §10](validation/WIRE29.md#10-restore-and-continue)).
+
+## Session formats of the episode session (`DSES` 5, `DDSP` 6)
+
+Written and read by the episode session only (`Configuration::EpisodeSession`, Episode 2). **Earlier versions keep their bytes and
+rules:** `DSES` 4's reader refuses version 5 (`Version(5)`), `DDSP` 5's refuses 6, and the new readers refuse the old versions; each
+configuration saves only its own version. `DSND` 4 is embedded unchanged: the sound state stores no music, which the session derives
+from the episode and `gamemap` (s_sound.c:235-236). Byte tables: `crates/doom-game/src/session/state_v5.rs` and
+`crates/doom-render/src/d_display/episode.rs`.
+
+| Format | Layout against its predecessor (offsets from the start, little endian) |
+| --- | --- |
+| `DSES` 5 | `DSES` 4's layout with: version u16 at 4 = 5; **one new byte** at 14, the episode (2), every later field 1 byte later; the level blob is a `DSIM` 48; the display kind byte is 6 (= `DDSP` 6) |
+| `DDSP` 6 | `DDSP` 5's bytes with the version u32 at 4 = 6 and **one byte inserted at offset 17**, after version 5's two fields: the episode (2). The HUD's stored message is read from a 39-entry table: version 5's 31 and the eight Episode 2 pickups (p_inter.c:447, 455, 463, 491, 498, 568, 574, 633) |
+
+**Rules added by the new versions.** `DSES` 5: `DSES` 4's rules; the episode equals the level capture's `level.episode` and the display's; in
+the intermission `wminfo.epsd` is the episode less one and `next` and `partime` are the episode's (g_game.c:1065, 1084-1119), and the
+nine animations are exactly those of `epsd1animinfo` after the last `WI_initAnimatedBack` (wi_stuff.c:240-251, 506-575), whose `bcnt`
+is 0 in the tally, at least 2 in "you are here" and, in the last ten tics, at least 2 and 1 to 140 tics before their first
+(wi_stuff.c:730-769, 1335-1345, 1413-1422); the tenth animation slot is as a fresh process has it in every state, a level's and the
+finale's too (`NUMANIMS[1]` is 9, wi_stuff.c:263-268); in the intermission `NoState` has `snl_pointeron` 1 (wi_stuff.c:812-816) and
+`acceleratestage` 0 at `cnt` 10 (730-735), `sp_state` 1 has `cnt_pause` = 35 - `bcnt` (1325, 1425-1431), after the tally `cnt_pause` is 1
+to 35 (1427-1430), and "you are here" below `cnt` 140 has `snl_pointeron` = `(cnt & 31) < 20` (752-768); in a level or the finale
+after an intermission the leftover `wminfo` and statics pass the intermission's rules, `wminfo` being that of a map whose either exit
+leads to the current one, with `state` -1, `cnt` 0 and `snl_pointeron` 1 (before any intermission: a fresh process's statics and a
+zero `wminfo`, as in the older versions; `wminfo` holds `G_DoCompleted`'s values in every version, not `P_SetupLevel`'s
+`partime = 180`, p_setup.c:595; [Z21](M7A_REFERENCE_INVESTIGATION.md#session-pull-request-choices-taken-without-a-ruling-z1-onward)); in the finale `finalecount` and the tic of stage 1 follow Episode 2's text, 466 * 3 + 250 = 1648 (f_finale.c:122-124, 241;
+Episode 1's 1570 in the older versions). A restore needs session data
+of the same episode (`SessionData::load_episode`); the older restores refuse Episode 2 data. `DDSP` 6: `DDSP` 5's rules, the episode 2;
+an episode display restores its intermission graphics from `wbs->epsd` = episode - 1 (wi_stuff.c:1548-1620). New refusal values:
+`SessionStateRefusal::EpisodeSavesVersion6` (also for an episode display's `DDSP` 3 and 4 saves) and `NotEpisodeDisplay`;
+`DsesError::PlantedData` for a restore over session data with a planted sky (evidence self-tests only; their sessions refuse
+`save_v5` with `NotSaveable`);
+`ChainStateError::Episode` for a sound restore of an episode other than 1 or 2.
 
 ## Sound session state (`DSND` version 1, M5c)
 

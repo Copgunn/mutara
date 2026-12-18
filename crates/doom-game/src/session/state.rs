@@ -133,6 +133,9 @@ pub enum DsesError {
     },
     /// `DSES` version 4: the display slot kind is not one this build reads.
     DisplayKind(u8),
+    /// `DSES` version 5 restore: the session data holds a planted fault (evidence self-tests
+    /// only, [`super::SessionData::load_episode_with_sky_of`]).
+    PlantedData,
 }
 
 impl fmt::Display for DsesError {
@@ -779,6 +782,9 @@ impl Session {
         state.check()?;
         if data.mode != state.mode {
             return Err(DsesError::Mode);
+        }
+        if data.episode() != 1 {
+            return Err(DsesError::Inconsistent("the session data's episode"));
         }
         if level.snapshot().canonical_bytes() != state.level {
             return Err(DsesError::LevelMismatch);

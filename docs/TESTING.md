@@ -3634,7 +3634,7 @@ python3 -I tools/local/episode2_census.py --iwad IWAD --admission target/release
 
 ### Wire 30: Episode 2's line specials against the genuine engine
 
-The genuine-engine tools and Rust tests of wire 30 ([draft PR #98](https://github.com/Copgunn/mutara/pull/98); the figures are in the [wire 30 record](validation/WIRE30.md)). Each tool writes its goldens without
+The genuine-engine tools and Rust tests of wire 30 ([PR #98](https://github.com/Copgunn/mutara/pull/98), merged; the figures are in the [wire 30 record](validation/WIRE30.md)). Each tool writes its goldens without
 `--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers.
 
 ```sh
@@ -3677,7 +3677,7 @@ WIRE30_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-sim --locked wire30_genuine 
 
 ### Wire 31: the Episode 2 things against the genuine engine
 
-The genuine-engine tools and Rust tests of wire 31 ([draft PR #101](https://github.com/Copgunn/mutara/pull/101); the figures are in the [wire 31 record](validation/WIRE31.md)). Each tool writes its goldens without
+The genuine-engine tools and Rust tests of wire 31 ([PR #101](https://github.com/Copgunn/mutara/pull/101), merged; the figures are in the [wire 31 record](validation/WIRE31.md)). Each tool writes its goldens without
 `--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers. These are the commands the CI jobs run
 (`.github/workflows/rust.yml`).
 
@@ -3721,7 +3721,7 @@ WIRE31_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-render --locked --lib wire31
 
 ### Wire 32: the Episode 2 monsters against the genuine engine
 
-The genuine-engine tools and Rust tests of wire 32 ([draft PR #103](https://github.com/Copgunn/mutara/pull/103); the figures are in the [wire 32 record](validation/WIRE32.md)). Each tool writes its goldens without
+The genuine-engine tools and Rust tests of wire 32 ([PR #103](https://github.com/Copgunn/mutara/pull/103), merged; the figures are in the [wire 32 record](validation/WIRE32.md)). Each tool writes its goldens without
 `--check` and compares with `--check`, writing nothing. The genuine builds need a C compiler with the address and undefined-behaviour sanitizers. These are the commands the CI jobs run
 (`.github/workflows/rust.yml`).
 
@@ -3797,6 +3797,139 @@ python3 tools/local/episode_limits.py --iwad-dir IWADDIR --work DIR --jobs 2    
 - **Limits.** `tools/local/episode_limits.py` builds a counters variant of the strict Episode 2 runner (`e2_build.variant`: read-only
   additions that keep high-water marks) and runs every recording of each kind in both modes rendered at screen size 10; it prints per
   limit and mode the highest value, the map and the C's limit.
+
+### The Episode 2 session against the genuine engine
+
+The genuine side of the Episode 2 session (the session pull request's step 2; its step plan is in
+[the M7a note](M7A_REFERENCE_INVESTIGATION.md#10-step-plan-and-size)), and the episode session compared with it.
+
+```sh
+# the session items' demos and IWADs, generated in memory and compared with tests/reference/m7a_session_inputs.txt
+python3 tools/reference/m7a_session_wad.py --check
+# 16 items in the strict, overflow and address builds, the rendered runs, every level through the DSIM48 encoder,
+# the planted-fault variants and four self-tests (--work is outside the repository)
+python3 tools/reference/m7a_session_goldens.py --work DIR --check --selftest
+```
+
+- CI: both lines are a step of the "M6a genuine session" job, after the e2 step.
+- The Rust side, `crates/doom-game/tests/m7a_session.rs`, reads generated inputs (never committed) and compares every item's
+  session (with the L rows), DSIM48, frame, sound (with the Z totals the session counts), E2 and pause rows at every tic (a finished
+  run must also have every genuine session and E2 row, and an E2 row after the genuine stream's end differs; the port writes an E2
+  row on a change only, as the genuine runner does, so a reborn reload writes none), the planted faults at
+  the variants' places, the typed refusals of missing lumps, a planted sky and other episodes, and `DSES` 5's rules on an
+  intermission's leftovers. "Restored before every tic" means: saved as `DSES` 5 before every tic and melt step, the session, its
+  display (`DDSP` 6) and sound (`DSND` 4) rebuilt from those bytes, the level a clone of the live simulation accepted only when its
+  canonical bytes are the embedded DSIM48 capture (no simulation decoder exists). Three tests of the file need no inputs and run
+  with `cargo test`: `DSES` 5's animation rule against every genuine J row and its bounds, the episode demo reader, and the
+  finale's episodes with Episode 2's 1648 text tics. CI runs, in the
+  "Stable" jobs (release) and the "Minimum Rust / 1.85.0" job (debug, without the `--check` line):
+
+```sh
+python3 tools/reference/m7a_session_wad.py --check
+python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+python3 tools/reference/m7a_session_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
+M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +stable test -p doom-game --release --locked --test m7a_session -- --ignored
+M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +1.85.0 test -p doom-game --locked --test m7a_session -- --ignored
+```
+
+- The goldens are `tests/reference/m7a_session.txt` and the row files under `tests/reference/m7a_session/`. The seven e2 items must
+  reproduce their `e2_genuine.txt` rows and their variants' places, or the tool fails.
+- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite the goldens after a
+  deliberate change, run the tool with `--selftest` and without `--check`.
+- The same file reads each item's demo with the episode session's reader (`EpisodeDemo::parse`). It also checks the header
+  clamps (CLAMPM0 and CLAMPM10 against every stream, and CLAMPE0 refused as episode 1). It records and replays Episode 2
+  through the app in both modes, with pauses and a restart. It also covers the `VICTORY2` refusal text and the launch
+  refusals. doom-play's `--episode` tests are in `crates/doom-play/src/m7a_session_tests.rs`, and the demo reader's are in
+  `crates/doom-sim/tests/m7a_session_demo.rs`. Both run with `cargo test`.
+- **Fuzz** (`m7a_session_demo`: `parse_demo_episode`, `DemoHeaderEpisode::start` and `EpisodeDemo::parse`; `m7a_session_dses5`:
+  the `DSES` 5 reader; `m7a_session_ddsp6`: the `DDSP` 6 reader). The workspace forbids `unsafe`, so the sanitizer covers only
+  the readers. The seeds are written outside the repository by the ignored test `write_fuzz_seeds` (each item's demo, and states
+  saved in levels, intermissions, melts, pauses and the finale); a campaign runs on a copy of them. Leak detection is on unless
+  `ASAN_OPTIONS` says otherwise. The figures are in [the record](validation/M7A_SESSION.md#8-fuzzing-mutation-ci-the-pictures-and-the-hand-test).
+
+```sh
+M7A_SESSION_INPUTS=DIR M7A_SESSION_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --test m7a_session -- --ignored --exact write_fuzz_seeds
+cargo +nightly fuzz build --sanitizer address
+cargo +nightly fuzz run TARGET SEEDS/TARGET --sanitizer address -- -runs=0 -max_len=MAX   # seed replay
+cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
+cargo +nightly fuzz run TARGET CORPUS --sanitizer none -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
+```
+
+- `MAX` is 4096 for `m7a_session_demo`, 300000 for `m7a_session_dses5` and 200000 for `m7a_session_ddsp6` (a state saved in a
+  melt holds three 64,000-byte screens). `CORPUS` is a fresh copy of `SEEDS/TARGET`.
+
+#### Checking an Episode 2 recording against the genuine engine (local only)
+
+`tools/local/m7a_play_check.py` replays a recording doom-play wrote (`E2M<map>-skill<n>-<retail|registered>-<stamp>.lmp`;
+the file name gives the game mode) in two places: the genuine Episode 2 runner, and the Rust episode session. It compares
+them tic for tic: session rows, DSIM48 level digests (the independent encoder), sound rows, E2 rows, frames at screen
+size 10 and the pause stream (the paused frames and music calls). It prints the counts and the first difference by tic.
+Give it the WADs doom-play was given, the IWAD first, as a copy in scratch. `--work` must lie outside the repository and
+`/mnt`, and be empty or a folder the tool made (it holds the marker file `.m7a_play_check`); everything it writes stays
+there.
+
+```sh
+# a recording of yours
+python3 tools/local/m7a_play_check.py --wad ~/scratch/m7a/real/doomu.wad --recording FILE --work DIR
+# a scripted recording of ours, made through the app as doom-play records it (MAP,SKILL,TICS,MODE), and the self-tests
+python3 tools/local/m7a_play_check.py --wad IWAD --record 1,2,300,retail --work DIR --selftest
+# no IWAD: the generated Episode 2 WADs
+python3 tools/local/m7a_play_check.py --synthetic --record 1,2,300,registered --work DIR --selftest
+```
+
+- A recording without its PLAYCHECK line from the Rust side fails the check. A recording of zero tics compares only its
+  load; the verdict is then `ZERO TICS`, not `PASS`.
+- `--selftest` proves the check can fail in two ways, on the first recording only, at tic K = min(20, half its tics) (it
+  needs at least 2 tics). First, one command of the recording is changed at tic K, and the Rust side must first differ
+  at K. Second, the genuine runs are given one more `P_Random` draw before tic K, and the first difference must again be
+  at K.
+- The Rust side is the ignored test `play_check_recordings_equal_the_genuine_engine` with `M7A_PLAY_CHECK=DIR`. The scripted
+  recorder is `record_a_scripted_episode_session` with `M7A_RECORD`. Without its variable, each does nothing, so CI's
+  `--ignored` run passes over them.
+
+#### The Episode 2 session on the real maps (local only)
+
+`tools/local/episode_session_real.py` plays the recordings of `episode_real.py` (the 27 Tier 1 recordings and the IWAD's
+second demo) as sessions started on their maps, in both game modes. The kinds are `episode_real.py`'s eight and `pause`
+(pauses inserted at seeded level tics); the second demo is played in `own` only. Per run it writes the play check's
+goldens, with frames at screen sizes 10 and 11, and runs the play-check test and
+`play_check_recordings_at_screen_size_11_equal_the_genuine_engine` over them. A Rust refusal before any difference is a
+typed stop, counted; any other difference fails the run.
+
+```sh
+# the run matrix with counts, nothing run
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work ~/scratch/m7a/real --mode both \
+    --kind own,skill0,skill1,skill2,skill4,respawn,fast,both,pause --matrix
+# one batch (kind, mode), its self-test, then the tables from the logs
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work ~/scratch/m7a/real --mode retail --kind own \
+    --jobs 2 --selftest
+python3 tools/local/episode_session_real.py --work ~/scratch/m7a/real --summary
+```
+
+- The genuine outputs are kept in the work folder under a key of everything that decides them, so each genuine run is made
+  once and a pass cut short resumes cheaply. `--no-cache` neither reads nor keeps them; use it for the record's figures.
+- The work folder rules, the lock, the 20 GB floor on `/mnt/c` and the job cap of 5 are `episode_real.py`'s. The work
+  folder must also be empty or hold the marker file `.episode_session_real`.
+- Frames are compared as Episode 1's real maps were (decision R4): a frame with flagged columns of undefined reads by its
+  digest with those columns zeroed, the columns equal; a frame the genuine runner excludes whole or refuses, or whose
+  switch parity the port does not know, in every field but its digest. Each run's line and the tables count both.
+- `--selftest` changes one command, adds a genuine `P_Random` draw, changes a frame at each screen size and changes a sound
+  row, each at one tic. When the run has a frame with flagged columns of undefined reads at screen size 10, it also
+  changes that frame's masked digest at its tic. The first difference must be at that tic, and a typed refusal never
+  counts as the planted difference.
+
+#### The Episode 2 animations
+
+The four animations `docs/media/m7a-session-{start,intermission,e2m8-exit,sky}.gif` show the Rust session's frames over
+the synthetic items E2START, CHAIN2, BOSSE2M8 and CHAIN2S (with their retail twins); each tic frame shown is checked
+against the genuine digest. No IWAD is read.
+
+```sh
+python3 tools/media/m7a_session_visual.py --work DIR [--cargo-target DIR]
+```
+
+This writes them; `--check` rebuilds all four (the generated inputs and the cargo build of the `m7a_session_frames`
+example of `doom-game` go under `--work`, which lies outside the repository) and compares them byte for byte.
 
 ## Mutation testing
 

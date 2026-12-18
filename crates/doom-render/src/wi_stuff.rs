@@ -65,7 +65,7 @@ pub struct IntermissionView {
     /// `snl_pointeron` before this frame (wi_stuff.c:749): false in a fresh process, written by
     /// `WI_updateShowNextLoc` (wi_stuff.c:768) and set by `WI_drawNoState` (wi_stuff.c:814).
     pub snl_pointeron: bool,
-    /// `wbs->epsd` (0-based); only Episode 1 (0) is admitted.
+    /// `wbs->epsd` (0-based): 0 for [`draw`], the graphics' (0 or 1) for [`draw_episode`].
     pub epsd: i32,
     /// `wbs->last` (0-based map number just finished).
     pub last: i32,
@@ -80,8 +80,8 @@ pub struct IntermissionView {
 pub enum IntermissionRefusal {
     /// A 2D draw the genuine code would make outside its memory (decision S17).
     Draw(DrawError),
-    /// `wbs->epsd` other than 0: only Episode 1 is admitted (episodes 2 to 4 are a later
-    /// milestone, to be named by the owner).
+    /// `wbs->epsd` other than 0 ([`draw`]) or than the graphics' ([`draw_episode`]): Episodes 1
+    /// and 2 are admitted, 3 and 4 are not.
     Episode(i32),
     /// `wbs->last` or `wbs->next` outside 0..=8: `lnames[]` holds nine entries
     /// (wi_stuff.c:1585-1591), and `lnodes[epsd][]` nine (wi_stuff.c:177-203).
@@ -115,17 +115,30 @@ pub struct IntermissionFrame {
     pub snl_pointeron: bool,
 }
 
-/// `lnodes[0]` (wi_stuff.c:179-190): the map positions of Episode 1.
-const LNODES: [[i32; 2]; 9] = [
-    [185, 164],
-    [148, 143],
-    [69, 122],
-    [209, 102],
-    [116, 89],
-    [166, 55],
-    [71, 56],
-    [135, 29],
-    [71, 24],
+/// `lnodes[0]` and `lnodes[1]` (wi_stuff.c:179-203): the map positions of Episodes 1 and 2.
+const LNODES: [[[i32; 2]; 9]; 2] = [
+    [
+        [185, 164],
+        [148, 143],
+        [69, 122],
+        [209, 102],
+        [116, 89],
+        [166, 55],
+        [71, 56],
+        [135, 29],
+        [71, 24],
+    ],
+    [
+        [254, 25],
+        [97, 50],
+        [188, 64],
+        [128, 78],
+        [214, 92],
+        [133, 130],
+        [208, 136],
+        [148, 140],
+        [235, 158],
+    ],
 ];
 /// `WI_TITLEY` (wi_stuff.c:80).
 const TITLEY: i32 = 2;
@@ -135,14 +148,16 @@ const SP_STATSY: i32 = 50;
 /// `SP_TIMEX`, `SP_TIMEY` (wi_stuff.c:87-88).
 const SP_TIMEX: i32 = 16;
 const SP_TIMEY: i32 = SCREENHEIGHT as i32 - 32;
-/// The animation frames of Episode 1: ten animations of three frames each (wi_stuff.c:226-238).
-const ANIMS: usize = 10;
+/// `nanims` of each animation of Episodes 1 and 2 (`epsd0animinfo`, `epsd1animinfo`,
+/// wi_stuff.c:226-251).
+const NANIMS: [&[usize]; 2] = [&[3; 10], &[1, 1, 1, 1, 1, 1, 1, 3, 1]];
 
-/// The intermission graphics of Episode 1, resolved as `WI_loadData` resolves them
+/// The intermission graphics of Episode 1 or 2, resolved as `WI_loadData` resolves them
 /// (wi_stuff.c:1538-1706, in its order; `W_CacheLumpName` is `W_GetNumForName`: the last match
 /// wins and a missing name is `I_Error`, w_wad.c:399-409), and the background buffer.
 ///
-/// Every one of the 79 names must exist, also those single player never draws. The pictures
+/// Every one of the 79 names (59 for Episode 2: ten animation frames, wi_stuff.c:240-251,
+/// 1609-1617) must exist, also those single player never draws. The pictures
 /// the single-player drawer can draw are validated as patches (header and column directory in
 /// the lump; posts when drawn), a conservative refusal where the genuine code would read past
 /// the lump; the pictures only cached (the animation frames, `WIOSTS`, `WIFRGS`, `WIKILRS`,
@@ -150,6 +165,10 @@ const ANIMS: usize = 10;
 /// the C, which never reads them in single player.
 #[derive(Clone, Debug)]
 pub struct IntermissionGraphics {
+    /// `wbs->epsd` the names were built from (0 or 1).
+    epsd: usize,
+    /// `lnodes[epsd]` (wi_stuff.c:177-203), or a planted fault's.
+    lnodes: [[i32; 2]; 9],
     lnames: [Patch; 9],
     yah: [Patch; 2],
     splat: Patch,
@@ -176,7 +195,8 @@ pub enum IntermissionLoadError {
     Resource(ResourceError),
     /// Drawing the background into `screens[1]` (wi_stuff.c:1558) would leave its memory.
     Background(DrawError),
-    /// Only Episode 1 (`wbs->epsd` 0) is admitted.
+    /// `wbs->epsd` other than 0 ([`IntermissionGraphics::load`]), or than 0 and 1
+    /// ([`IntermissionGraphics::load_episode`]).
     Episode(i32),
 }
 
@@ -187,6 +207,22 @@ impl std::fmt::Display for IntermissionLoadError {
 }
 impl std::error::Error for IntermissionLoadError {}
 
+/// A fault planted by the evidence self-tests in an Episode 2 intermission (the altered genuine
+/// engines `mondo` and `lnodes` of `tools/reference/m7a_session_goldens.py`). Never set by the app.
+#[doc(hidden)]
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum WiFault {
+    /// No MONDO HACK: animation 8's frame `WIA10800` looked up as every other's (wi_stuff.c:1610).
+    NoMondoHack,
+    /// `lnodes[epsd][node]` moved to `xy` (wi_stuff.c:192-203).
+    Node {
+        /// The node, 0 to 8.
+        node: usize,
+        /// Its position.
+        xy: [i32; 2],
+    },
+}
+
 impl IntermissionGraphics {
     /// `WI_loadData` for episode `epsd` (0-based; only 0 is admitted) of a Doom 1 game mode:
     /// `WIMAP0` (wi_stuff.c:1548; the retail `INTERPIC` switch is for episode 4 only,
@@ -195,6 +231,28 @@ impl IntermissionGraphics {
         if epsd != 0 {
             return Err(IntermissionLoadError::Episode(epsd));
         }
+        Self::load_episode(res, epsd)
+    }
+
+    /// [`Self::load`] for `wbs->epsd` 0 or 1 (Episodes 1 and 2): `WIMAP<epsd>`, `WILV<epsd><i>`
+    /// and the animation frames `WIA<epsd><j><i>` (wi_stuff.c:1548, 1589, 1602-1620), Episode 2's
+    /// last animation loading none (the "MONDO HACK", wi_stuff.c:1609-1617), then the names both
+    /// share. Any other episode is refused.
+    pub fn load_episode(res: &Resources, epsd: i32) -> Result<Self, IntermissionLoadError> {
+        Self::load_planted(res, epsd, None)
+    }
+
+    /// [`Self::load_episode`] with a planted fault (evidence self-tests only).
+    #[doc(hidden)]
+    pub fn load_planted(
+        res: &Resources,
+        epsd: i32,
+        fault: Option<WiFault>,
+    ) -> Result<Self, IntermissionLoadError> {
+        let e = usize::try_from(epsd)
+            .ok()
+            .filter(|e| *e < NANIMS.len())
+            .ok_or(IntermissionLoadError::Episode(epsd))?;
         let r = IntermissionLoadError::Resource;
         let p = |n: &str| patch_named(res, n).map_err(r);
         let exists = |n: &str| {
@@ -203,7 +261,7 @@ impl IntermissionGraphics {
                 .map(|_| ())
                 .map_err(r)
         };
-        let bg = p("WIMAP0")?;
+        let bg = p(&format!("WIMAP{e}"))?;
         let mut background = vec![0u8; SCREENWIDTH * SCREENHEIGHT];
         // V_DrawPatch(0, 0, 1, bg) (wi_stuff.c:1558): screens[1] is a 320x200 buffer like
         // screens[0] (v_video.c:489-492), so the same drawer serves; its rows end at 200.
@@ -218,13 +276,15 @@ impl IntermissionGraphics {
         c.patch(0, 0, Screen::Fg, &bg)
             .map_err(IntermissionLoadError::Background)?;
         let lnames = (0..9)
-            .map(|i| p(&format!("WILV0{i}")))
+            .map(|i| p(&format!("WILV{e}{i}")))
             .collect::<Result<Vec<_>, _>>()?;
         let yah = [p("WIURH0")?, p("WIURH1")?];
         let splat = p("WISPLAT")?;
-        for j in 0..ANIMS {
-            for i in 0..3 {
-                exists(&format!("WIA0{j:02}{i:02}"))?;
+        for (j, &frames) in NANIMS[e].iter().enumerate() {
+            for i in 0..frames {
+                if e != 1 || j != 8 || fault == Some(WiFault::NoMondoHack) {
+                    exists(&format!("WIA{e}{j:02}{i:02}"))?;
+                }
             }
         }
         let wiminus = p("WIMINUS")?;
@@ -251,7 +311,15 @@ impl IntermissionGraphics {
             exists(&format!("STPB{i}"))?;
             exists(&format!("WIBP{}", i + 1))?;
         }
+        let mut lnodes = LNODES[e];
+        if let Some(WiFault::Node { node, xy }) = fault {
+            if let Some(n) = lnodes.get_mut(node) {
+                *n = xy;
+            }
+        }
         Ok(Self {
+            epsd: e,
+            lnodes,
             lnames: lnames.try_into().expect("nine"),
             yah,
             splat,
@@ -321,7 +389,7 @@ impl Wi<'_> {
     /// length the caller's array has; a one-element `c` that does not fit is refused (the C
     /// would test the word after it).
     fn draw_on_lnode(&mut self, n: usize, c: &[Patch]) -> Result<(), IntermissionRefusal> {
-        let [x, y] = LNODES[n];
+        let [x, y] = self.g.lnodes[n];
         let mut i = 0;
         loop {
             let Some(p) = c.get(i) else {
@@ -473,6 +541,20 @@ pub fn draw(
     screen: &mut [u8],
 ) -> Result<IntermissionFrame, IntermissionRefusal> {
     if v.epsd != 0 {
+        return Err(IntermissionRefusal::Episode(v.epsd));
+    }
+    draw_episode(res, g, v, screen)
+}
+
+/// [`draw`] for the episode of the graphics `g` ([`IntermissionGraphics::load_episode`]): the
+/// view's `epsd` must be theirs, and the map positions are `lnodes[epsd]` (wi_stuff.c:177-203).
+pub fn draw_episode(
+    res: &Resources,
+    g: &IntermissionGraphics,
+    v: &IntermissionView,
+    screen: &mut [u8],
+) -> Result<IntermissionFrame, IntermissionRefusal> {
+    if usize::try_from(v.epsd).ok() != Some(g.epsd) {
         return Err(IntermissionRefusal::Episode(v.epsd));
     }
     let map = |m: i32, name| {
