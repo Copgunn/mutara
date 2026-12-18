@@ -317,11 +317,12 @@ decide how Episode 2 enters it. The section was first written with one mode coun
 2. **On Episode 2 a recording's second game mode counts as a replay, in figure 2 (the owner's ruling of 2026-12-18).** Every matrix run of §5 and every Episode 2 run of WIRE32 §6 was made in both
    modes, registered and retail, and each was compared with the genuine engine separately. M6A §14.2 counts one mode for Episode 1, "because it is the same demo and the same game in the
    other mode", and that stays as it is for Episode 1: along Episode 1 the modes differed in one finale picture ([the note's K4](../M7A_REFERENCE_INVESTIGATION.md#9-decisions-for-the-owner)).
-   On Episode 2 the owner rules them different games: the sky differs (Q-g_game-458), and in the original an Episode 2 switch texture's picture, sound and button differ and under a
+   On Episode 2 the owner's ruling is that the second mode's runs are counted because each was compared with the genuine engine separately, tic for tic. They are not claimed to be
+   different games. What can differ between the modes on Episode 2: the sky differs (Q-g_game-458), and in the original an Episode 2 switch texture's picture, sound and button differ and under a
    floor 30 the mode changes the floor's destination ([WIRE30 §6](WIRE30.md#6-the-game-mode-registered-and-retail); the port refuses the registered side of that last case). The same
-   commands can then give different states, sound and frames, which is M6A §14.2's own reason for counting a skill replay, and K4 records that the modes change `DEMO2`'s state dumps.
+   commands can then give different states, sound and frames, and K4 records that the modes change `DEMO2`'s state dumps.
    How far the runs counted here differ is small by §5's counts: the two modes' rows differ only in the sound rows of `own` (68,703 and 68,700) and `skill2` (63,323 and 63,320), so many
-   second-mode runs differ from the first in the sky and the `game_mode` field alone ([WIRE31 §5](WIRE31.md#5-registered-and-retail)). So one mode is counted as before, and the other mode's runs, its `own`
+   second-mode runs differ from the first in the sky and the `game_mode` field alone ([WIRE31 §5](WIRE31.md#5-registered-and-retail)). One mode is counted as before, and the other mode's runs, its `own`
    runs included, go to figure 2 as replays. Every row of §5's tables has the same tic count in the two modes, so it does not matter which mode is taken first; registered is. The three hand
    recordings were each played in one mode and add nothing here.
 3. **In the first mode `own` goes to figure 1 and the seven changed kinds to figure 2; `pause` goes to neither.** The changed kinds are `skill0`, `skill1`, `skill2`, `skill4`, `respawn`, `fast` and `both`.
