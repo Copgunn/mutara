@@ -68,19 +68,23 @@ jobs:
             echo
             echo "Requires an OpenGL 2.1 (or OpenGL ES 2) driver."
             echo
-            echo "No game data is included. You need your own DOOM IWAD (Episode 1)."
+            echo "No game data is included. You need your own DOOM IWAD (Episode 1; Episode 2"
+            echo "needs a registered or retail IWAD, not the shareware one)."
             echo "Run from a command prompt:"
             echo
             echo "  doom-play.exe --iwad C:\\path\\to\\DOOM.WAD"
             echo
             echo "Run doom-play.exe --help for every option. Useful ones:"
-            echo "  --map N              the map to start at, 1 to 9 (E1M1 to E1M9; default 1)"
+            echo "  --map N              the map to start at, 1 to 9 (default 1); E1M1 to E1M9, or"
+            echo "                       E2M1 to E2M9, which chooses Episode 2 as --episode 2 does"
+            echo "  --episode N          the episode, 1 (default) or 2; 3 and 4 are not built yet and"
+            echo "                       are refused"
             echo "  --skill N            0 I'm Too Young To Die, 1 Hey Not Too Rough, 2 Hurt Me"
             echo "                       Plenty (the default), 3 Ultra-Violence, 4 Nightmare!"
             echo "  --respawn, --fast    the original's -respawn and -fast, on any skill"
             echo "  --game-mode MODE     retail or registered (see below)"
             echo
-            echo "This build plays Episode 1 as ONE session (milestone M6a, up to the hand"
+            echo "This build plays an episode as ONE session (milestone M6a, up to the hand"
             echo "test): when you finish a map (either exit) you see the intermission, press"
             echo "fire or use to go on, and the next map starts with what you carry. When"
             echo "you die, a press of use starts the map again, as in the original."
@@ -100,8 +104,20 @@ jobs:
             echo "mode. The last lines on the command prompt name the mode and where the"
             echo "session ended."
             echo
-            echo "After E1M8 the finale plays: the text screen, then the picture, which"
-            echo "stays until you quit. The screen melt between screens is shown."
+            echo "After E1M8 (E2M8 in Episode 2) the finale plays: the text screen, then the"
+            echo "picture, which stays until you quit. The screen melt between screens is shown."
+            echo
+            echo "Episode 2 (--episode 2, or --map E2M<N>) is the same session on E2M1 to E2M9, with"
+            echo "every option above, in both game modes: E2M5's secret exit leads to E2M9, which"
+            echo "returns to E2M6, and E2M8 ends when its Cyberdemon dies, in the finale text and"
+            echo "the picture VICTORY2. Its demos are named"
+            echo "E2M<map>-skill<n>-<retail|registered>-<yyyymmdd-hhmmss>.lmp and go in the same"
+            echo "doom-sessions folder (or the one you give with --sessions); send those back too."
+            echo "Retail mode shows the Episode 1 sky over Episode 2 and its switches work without"
+            echo "changing picture or clicking, as in the original; registered mode shows SKY2 and"
+            echo "switches that change. The launch line says which. An IWAD without the start map,"
+            echo "its music D_E2M<N> or the sky textures SKY1 and SKY2 (in retail also SKY3) is"
+            echo "refused at launch."
             echo
             echo "Expected stops (not built yet; the screen says TIC REFUSED and the"
             echo "session ends; R starts a new game, Q quits):"
