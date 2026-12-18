@@ -3801,6 +3801,25 @@ WIRE32_INPUTS=DIR/wire32_inputs cargo test -p doom-sim --release --locked --lib 
 - CI: the goldens tool and the reader check are steps of the "M6a genuine session" job; the Rust comparisons run in the three
   Stable jobs (Linux, Windows, macOS) and the Minimum Rust job (the latter with `cargo +1.85.0` and no `--release`).
 
+The episode session over policy 33 (`Configuration::EpisodeSessionBiteOnShadowedBody`, saved as `DSES` 6), the one doom-play runs
+on Episode 2, against the M7a session goldens and the two shadow-bite items:
+
+```sh
+# the M7a session's inputs (as in its section below) and the shadow-bite inputs above
+M7A_SESSION_INPUTS=DIR/m7a_session_inputs cargo test -p doom-game --release --locked --test wire33_session -- --ignored
+SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-game --release --locked --test wire33_shadow_session -- --ignored
+```
+
+- `crates/doom-game/tests/wire33_session.rs` includes `crates/doom-game/build.rs`'s second copy of `tests/m7a_session.rs` with
+  the new session's constructor, `DSES` 6 in the restore round trip, the app's new loader in the scripted recorder and the
+  put-back digest (each replacement must occur exactly once, or the build stops). It keeps six of the harness's tests: every
+  stream equal, the restore before every tic, the planted faults, the two local play checks and the recorder. The harness file
+  itself is unchanged.
+- `crates/doom-game/tests/wire33_shadow_session.rs`: both items through the new session equal at every capture over both goldens,
+  the frozen episode session refusing both at session tic 35, and `DSES` 6 equal to `DSES` 5 but for its version word and the
+  level's three values, in lock step; its readers' version checks also run with plain `cargo test -p doom-game`.
+- CI runs both beside the M7a session steps, in the Stable jobs and the Minimum Rust job.
+
 ### The nine maps of Episode 2
 
 Policy 32 against the genuine engine on recordings of the real Episode 2 maps, at the simulation level (wire 32, step 8; the figures are in
@@ -3935,6 +3954,14 @@ python3 tools/local/m7a_play_check.py --synthetic --record 1,2,300,registered --
 - The Rust side is the ignored test `play_check_recordings_equal_the_genuine_engine` with `M7A_PLAY_CHECK=DIR`. The scripted
   recorder is `record_a_scripted_episode_session` with `M7A_RECORD`. Without its variable, each does nothing, so CI's
   `--ignored` run passes over them.
+- `tools/local/wire33_play_check.py` takes the same options and runs the same genuine side, with the Rust side (the play check and
+  the scripted recorder) in the test target `wire33_session`: the episode session doom-play runs on Episode 2 since wire 33.
+  It imports `m7a_play_check.py` read-only and replaces only that test target in memory.
+
+```sh
+python3 tools/local/wire33_play_check.py --wad IWAD --recording FILE --work DIR --selftest
+python3 tools/local/wire33_play_check.py --synthetic --record 1,2,300,registered --work DIR --selftest
+```
 
 #### The Episode 2 session on the real maps (local only)
 

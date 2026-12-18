@@ -247,3 +247,21 @@ The frozen configuration (`EpisodeSession`, wire 32, `DSES` 5) stays constructib
 **AB5. The local replay tool.** `tools/local/m7a_play_check.py` drives the frozen session's test. A new local tool reuses it read-only and points it at the wire 33 comparison; the genuine side and its `DSIM` 48 encoder are the same. **Recommendation: as stated.**
 
 **AB6. Episode 1 in the meantime.** `doom-play` on Episode 1 keeps the typed stop on wire 29 until the follow-up. `doom-play --help` and COMPATIBILITY say so: fixed on Episode 2, still a stop on Episode 1. **Recommendation: as stated**; it follows from [§10.1](#101-what-moving-episode-1-costs).
+
+**AB7. Wire 23 on the shadow items.** Wire 23 takes no skill but medium and refuses the items' skill 3 at the load (`PlayerBody(Unsupported)`). It is also run at skill 2 as a stand-in, which spawns the same things (every thing of the items has the skill bits 1, 2 and 4), and there it refuses the bite at session tic 35 as wires 24 to 32 do. **Recommendation: keep.**
+
+**AB8. One build for the `DSIM` 49 golden.** `wire33_goldens.py` runs the strict build only and ties itself to `shadow_bite_state.txt`'s dump-set digest, whose three builds (strict, overflow, address) were proved identical when that golden was made. **Recommendation: keep.**
+
+**AB9. The shadow-bite inputs' variable.** A new environment variable, `SHADOW_BITE_INPUTS`, names the generated inputs of the two shadow items, beside each wire's own. **Recommendation: keep.**
+
+**AB10. Wire 32's separate wake golden.** `wire32_wake_genuine_tests` is not run under wire 33. Read when step 3 was built: its comparisons are of policies 30 and 31 only (`DSIM` 46 and 47, `wire32_wake_state.txt`), pinning their known gap; it holds no policy 32 capture. The wake items under policy 32 (WAKEHIT, WAKEROCK, SOULWAKE, BERFULL) are among wire 32's 53 items, which `wire33_on_wire32_items_tests` already runs under wire 33. So there is nothing of it to run under wire 33, and nothing was added. **Recommendation: leave it.**
+
+**AB11. The session's names.** `Configuration::EpisodeSessionBiteOnShadowedBody`, `Session::new_episode_bite_on_shadowed_body`, `GameData::load_episode_session_bite_on_shadowed_body`, after the predicate `has_bite_on_shadowed_body`; the saved state keeps its format's version in its names (`state_v6`, `SessionStateV6`, `save_v6`, `restore_v6`). **Recommendation: as stated.**
+
+**AB12. Which of the M7a session harness's tests run again.** Of its 30 tests, `crates/doom-game/build.rs` keeps six: the three comparisons the plan names (every stream, the restore before every tic, the planted faults), the two local play checks, and the scripted recorder `record_a_scripted_episode_session`, which `wire33_play_check.py --record` needs on the new session. The 24 others check the frozen configuration's own formats, readers, refusals and app, or write fuzz seeds; two of them are comparisons with altered genuine engines (the intermission-start faults and the animation-seven fault), left out because the plan does not name them. **Recommendation: keep as built**; each of those two could be added with one more counted replacement.
+
+**AB13. The build script runs on every build.** `crates/doom-game/build.rs`, like `crates/doom-sim/build.rs`, runs whenever the crate builds, doom-play's release build included, and stops it if `tests/m7a_session.rs` changes where a replacement applies. **Recommendation: keep**: it is what makes a change to the harness impossible to miss.
+
+**AB14. Where `DSES` 6 is compared with `DSES` 5 byte for byte.** In lock step on the shadow items' 72 level states before the frozen session's refusal. The intermission, finale and melt states of `DSES` 6 are saved, read and restored before every tic and melt step of seven M7a items (`wire33_session`), but not compared with `DSES` 5 there. **Recommendation: keep**; a lock-step comparison over the M7a items would be about 30 more lines.
+
+**AB15. The play check's work folder.** `wire33_play_check.py` uses `m7a_play_check.py`'s work folder rules and marker file `.m7a_play_check` unchanged, so a folder made by either tool can be given to the other; each run replaces the folders it writes. **Recommendation: keep.**
