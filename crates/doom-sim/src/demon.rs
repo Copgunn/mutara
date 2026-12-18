@@ -98,8 +98,8 @@ fn strike_player<A: ActorAccess>(host: &mut LifeHost<'_, A>, id: ActorId) -> Res
     }
     let body = host.access.get(target).ok_or(CombatError::Reference)?;
     let body_life = body.life().ok_or(PlayerBodyError::Invariant)?;
-    // Powers/SHADOW (but below), cheats and arbitrary player flag mutations are
-    // unadmitted.
+    // Powers/SHADOW (except under the policy below), cheats and arbitrary player
+    // flag mutations are unadmitted.
     // JUSTHIT and CORPSE are the source damage/death additions to pristine flags.
     // Wire 24 also admits `A_Saw`'s MF_JUSTATTACKED, set by the player's think
     // earlier in the same tic (p_pspr.c:542) and read by nothing on this path
@@ -121,10 +121,10 @@ fn strike_player<A: ActorAccess>(host: &mut LifeHost<'_, A>, id: ActorId) -> Res
     // The five terms are pairwise disjoint bit sets (MT_PLAYER's `MF_SOLID|
     // MF_SHOOTABLE|MF_DROPOFF|MF_PICKUP|MF_NOTDMATCH`, info.c:1130, against
     // `MF_JUSTHIT` 0x40, `MF_JUSTATTACKED` 0x80, `MF_SHADOW` 0x40000 and
-    // `MF_CORPSE` 0x100000, p_mobj.h:120–193;
-    // `saw_bite_tests::the_allowed_flag_terms_are_disjoint`), so
-    // each `|` equals `^` here: the mutants `|` → `^` of Mutants run 43543402068 are
-    // equivalent.
+    // `MF_CORPSE` 0x100000, p_mobj.h:120–193; the first four terms checked by
+    // `saw_bite_tests::the_allowed_flag_terms_are_disjoint`, `shadow` against them by
+    // `wire33_tests::the_shadow_term_is_disjoint_from_the_other_allowed_flags`), so
+    // each `|` equals `^` here and the mutants `|` → `^` are equivalent.
     let allowed = OriginalActorType::MT_PLAYER.descriptor().flags
         | original_player::MF_JUSTHIT
         | original_player::MF_CORPSE

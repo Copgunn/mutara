@@ -472,14 +472,14 @@ impl Session {
         Self::new_in_with(data, settings, config, parameters)
     }
 
-    /// `respawnparm` and `fastparm` (the default outside [`Configuration::FinaleAndMeltWire29`]
-    /// and [`Configuration::EpisodeSession`]).
+    /// `respawnparm` and `fastparm` (the default outside [`Configuration::FinaleAndMeltWire29`],
+    /// [`Configuration::EpisodeSession`] and [`Configuration::EpisodeSessionBiteOnShadowedBody`]).
     pub fn parameters(&self) -> GameParameters {
         self.parameters
     }
 
-    /// `paused` after the last tic (always false outside [`Configuration::FinaleAndMeltWire29`]
-    /// and [`Configuration::EpisodeSession`]).
+    /// `paused` after the last tic (always false outside [`Configuration::FinaleAndMeltWire29`],
+    /// [`Configuration::EpisodeSession`] and [`Configuration::EpisodeSessionBiteOnShadowedBody`]).
     pub fn paused(&self) -> bool {
         self.paused
     }
