@@ -2641,3 +2641,59 @@ fn record_a_scripted_episode_session() {
     let tics = app.recorder().commands().len();
     println!("RECORDED,{name},{tics},{mode}");
 }
+
+/// Seeds for the fuzz targets `m7a_session_demo`, `m7a_session_dses5` and `m7a_session_ddsp6`,
+/// written under `M7A_SESSION_FUZZ_SEEDS` (outside the repository; without it this does nothing,
+/// so CI's `--ignored` run passes over it): every item's demo, and `DSES` 5 with its `DDSP` 6 at
+/// tic 0, every 150th tic, either side of each change of game state or pause, and each melt's
+/// start. Nothing here is an expectation.
+#[test]
+#[ignore = "needs M7A_SESSION_INPUTS and M7A_SESSION_FUZZ_SEEDS"]
+fn write_fuzz_seeds() {
+    let Some(dir) = std::env::var_os("M7A_SESSION_FUZZ_SEEDS").map(PathBuf::from) else {
+        return;
+    };
+    let put = |target: &str, name: &str, bytes: &[u8]| {
+        std::fs::create_dir_all(dir.join(target)).expect("seed directory");
+        std::fs::write(dir.join(target).join(name), bytes).expect("seed");
+    };
+    for (name, _) in ITEMS.iter().chain(&CLAMPS) {
+        put("m7a_session_demo", name, &files(name, &Inputs::default()).1);
+    }
+    let save = |state: &SessionStateV5, tag: &str| {
+        put("m7a_session_dses5", tag, &state.encode());
+        let d = SessionDisplayStateV6 {
+            display: state.base.display.clone(),
+            pause: state.v4.display,
+            episode: state.episode,
+        };
+        put("m7a_session_ddsp6", tag, &d.encode());
+    };
+    for name in [
+        "CHAIN2", "CHAIN2R", "SECRET2", "PAUSE2", "BOSSE2M8", "REBORN2",
+    ] {
+        let (data, cmds, settings, parameters) = item(name, 10, &Inputs::default()).unwrap();
+        let mut s = Session::new_episode(data, settings, parameters, 2).expect("starts");
+        let mut prev: Option<((GameState, bool), SessionStateV5)> = None;
+        for (t, &c) in cmds.iter().enumerate() {
+            let (key, state) = ((s.gamestate(), s.paused()), s.save_v5().expect("saveable"));
+            let changed = prev.as_ref().is_some_and(|p| p.0 != key);
+            if let Some((_, p)) = prev.as_ref().filter(|_| changed) {
+                save(p, &format!("{name}_{}", t - 1));
+            }
+            if t % 150 == 0 || changed {
+                save(&state, &format!("{name}_{t}"));
+            }
+            prev = Some((key, state));
+            if s.tic_finale_and_melt(c).is_err() {
+                break;
+            }
+            if s.melt_in_progress() {
+                save(&s.save_v5().expect("saveable"), &format!("{name}_{t}_melt"));
+            }
+            while s.melt_in_progress() {
+                s.melt_step(&mut Frame::new()).expect("a melt step");
+            }
+        }
+    }
+}
