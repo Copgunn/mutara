@@ -4191,7 +4191,7 @@ in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are u
 
 ## The Episode 2 session (M7a)
 
-**Status: built on the draft [PR #104](https://github.com/Copgunn/mutara/pull/104) (2026-12-17), not merged; the owner's hand test of the Windows build has not been done, and he has not signed the choices Z1 to Z23 (or Y1 to Y37, except Y22 and Y26, which he took).**
+**Status: built on the draft [PR #104](https://github.com/Copgunn/mutara/pull/104) (2026-12-17), not merged; the owner's hand test of the Windows build has not been done, the replay of his recordings (the only real-map evidence of an exit) is open, and he has not signed the choices Z1 to Z23 (or Y1 to Y37, except Y22 and Y26, which he took, or D50).**
 `doom-play --episode 2` plays Episode 2 as one session, in registered and in retail mode: a new session configuration
 (`Configuration::EpisodeSession`) on wire 32's levels (`DSIM` 48) with new session formats `DSES` 5 and `DDSP` 6 and the demo reader and writer
 with the episode byte; `DSND` 4 is unchanged. It is not a new wire, so there is no new row in the [policy table](#policies) (wire 32's row

@@ -8,7 +8,7 @@ the commands in [TESTING](../TESTING.md#the-episode-2-session-against-the-genuin
 commits and CI belong to GitHub. Only counts, pass/fail facts and digest prefixes appear here; nothing from the commercial IWAD. Every genuine item is synthetic (our own
 maps and art, generated at check time and pinned by digest), except the real-map runs of section 5, which are played from local IWAD copies and keep counts only.
 
-**Status of this record: the synthetic evidence is written from the log of the steps; every figure not yet measured is a line marked `PENDING(orchestrator)`.** No pass is
+**Status of this record (2026-12-18, America/Los_Angeles): the synthetic evidence, the real-map matrix, the fuzz and mutation figures, the four independent reads and the CI run of head `03826525` are recorded; the owner's hand test of the Windows build and the replay of his recordings are open.** No pass is
 stated that the log does not record. **Everything labelled Rust-only is Rust-only:** no genuine engine ran it. **Choices Z1 to Z23, Y1 to Y37 (except Y22 and Y26, which the owner took) and D50 await the owner's sign-off;
 nothing here records one as signed.**
 
@@ -93,7 +93,7 @@ clamped start (episode 1, map 1) equals the genuine level row and is then refuse
   ignored), CI's stable step verbatim (17 of 17) and its 1.85.0 step verbatim (17 of 17), the 1.85.0 build, `rustdoc -D warnings`, `check_docs.py`, `m7a_session_wad.py --check`, `m7a_session_goldens.py --check
   --selftest`, `e2_goldens.py --check --selftest` (55 items), and, at the same head (gate log of 2026-12-17, 12:15 to 12:41), the synthetic play check in both modes (`pcreg`, `pcret`: 300 tics each, 10 paused frames each, equal, its two self-tests caught) and `episode_session_real.py`'s self-test (`esrself`: 5 of 5, 0 failures). Not run at that head: the IR gate, mutation, fuzz.
 - **The carried work:** ten of the eleven mutants of `floating.rs:94` and `skull.rs:241` fail the new doom-game tests by hand; `skull.rs:241:23`, `>` to `>=`, is equivalent (`momz` 0 gives 0 either way). CI's judging
-  of them is `PENDING(orchestrator)`. `tools/ci/mutants_selftest.sh`: exit 0, 50 checks, 134 s measured, in CI's `bash -e` form.
+  of them is not measured: the Mutants job judges the diff of this pull request, which does not touch `floating.rs` or `skull.rs`, so those eleven are not among its 511 mutants (section 8). `tools/ci/mutants_selftest.sh`: exit 0, 50 checks, 134 s measured, in CI's `bash -e` form.
 
 ## 4. The demo and doom-play
 
@@ -115,12 +115,78 @@ clamped start (episode 1, map 1) equals the genuine level row and is then refuse
 - **No run reached an exit.** Across the first pilot's 14 runs: 0 intermissions, 0 victories, 0 typed stops. **No real-map run of this record shows an intermission, the secret exit, E2M8's exit or the finale**; those are covered only by the synthetic items of section 3.
 - **Tier 2 (Z9).** One bounded search on E2M1, skill 0, retail: two jobs of 900 s, seeds 1 and 2, 311,262 and 308,800 explorations (18,506,192 and 18,371,130 simulated tics), 378 and 425 cells; one of the map's keys picked up in both, 0 deaths, **no exit**. Seed 2 met one Rust refusal, `MapScale(Intercepts)`, at tic 573 of a 574-command recording; the genuine engine, given the same recording, crashes in `PIT_AddThingIntercepts` in the tic the Rust session refuses (its session rows end at tic 572; the replay exits -11), which is Q-p_maputl-544a witnessed in the genuine engine on a real map. No Tier 2 route is committed;
   the exits are left to the owner's hand-played recordings (decision Z9).
-- `PENDING(orchestrator)`: the real-map matrix figures by map, skill and mode (488 runs; the pilot's 10 above are the only runs recorded so far).
-- `PENDING(orchestrator)`: `DEMO2` in both modes at the full matrix (the pilot's `own` runs of `DEMO2`, one per mode, are among the 10 equal runs above; their separate counts are not recorded here).
+- **The matrix: 488 runs, 0 typed stops, 0 failures, frames not compared by digest 0 in 0 runs.** The 488 runs are 244 recordings (the 27 generated ones in each of nine kinds, plus `DEMO2`) in each of the two modes. **How it was run, plainly: it was not a single `--no-cache` pass.**
+  1. *First runs, 2026-12-17, each with a fresh genuine side* (the genuine engine run for that recording, kept afterwards), in five invocations: `own` and `pause`, 110 runs, 7,059.7 s at 2 jobs; `skill4` and `both`, 108 runs, 5,767.3 s at 2 jobs; `skill0`, 54 runs, 4,860.4 s at 1 job; `skill1` and `skill2`, 108 runs, 5,109.4 s at 2 jobs; `respawn` and `fast`, 108 runs, 5,748.1 s at 2 jobs. Every run was equal. Production code did not change from `1eb230ed` through those runs: `git diff --numstat 1eb230ed 03826525 -- 'crates/*/src'` shows one line group, `crates/doom-game/src/app/finale_melt.rs`, 3 added lines and none removed (a `#[cfg(test)] mod` declaration); the other changes in that range are tests, the example, fuzz targets, tools, pictures and documents.
+  2. *Replay at head `03826525`:* all 488 runs again against the kept genuine outputs, 8,805.7 s at 2 jobs, ending 2026-12-18 00:42 PST. All 488 equal; this is the table below. Not repeated: the genuine side (it is the first runs' output).
+  Every stream is compared: session rows, `DSIM` 48 captures, frames at screen sizes 10 and 11, sound rows, E2 rows and, for `pause`, the paused frames and music calls. Per mode the totals are **519,253 tics** (1,038,506 over both modes). **No run reached an intermission or a victory** (0 and 0 in every row): the chain, the secret exit, E2M8's exit and the finale on a real map are left to the owner's hand-played recordings (Z9). The times are wall times with other jobs running on the machine; the machine was not idle-measured, so they are not speed figures.
+  The tables are the tool's own summary, counts only; "Masked frames" are frames whose undefined columns are compared by the masked digest (Z22), none were left uncompared. The skill column is the recording's header skill: skill 3 holds the `own`, `pause`, `both`, `respawn` and `fast` kinds, which differ in their parameters, not in the skill.
+
+**By kind** (each row is the sum of its runs; every run equal)
+
+| Kind, mode | Runs | Tics | Session rows | Captures | Frames, each size | Masked frames, sizes 10 and 11 | Paused frames | Sound rows | E2 rows |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| both registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 21 and 24 | 0 | 67,106 | 54 |
+| both retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 21 and 24 | 0 | 67,106 | 54 |
+| fast registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 21 and 24 | 0 | 67,090 | 54 |
+| fast retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 21 and 24 | 0 | 67,090 | 54 |
+| own registered | 28 | 59,047 | 118,094 | 59,075 | 59,047 | 40 and 48 | 0 | 68,703 | 56 |
+| own retail | 28 | 59,047 | 118,094 | 59,075 | 59,047 | 40 and 48 | 0 | 68,700 | 56 |
+| pause registered | 27 | 63,306 | 126,612 | 63,333 | 63,306 | 33 and 40 | 6,606 | 72,205 | 54 |
+| pause retail | 27 | 63,306 | 126,612 | 63,333 | 63,306 | 33 and 40 | 6,606 | 72,205 | 54 |
+| respawn registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 33 and 40 | 0 | 65,599 | 54 |
+| respawn retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 33 and 40 | 0 | 65,599 | 54 |
+| skill0 registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 51 and 55 | 0 | 63,892 | 54 |
+| skill0 retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 51 and 55 | 0 | 63,892 | 54 |
+| skill1 registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 12 and 17 | 0 | 63,086 | 54 |
+| skill1 retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 12 and 17 | 0 | 63,086 | 54 |
+| skill2 registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 16 and 26 | 0 | 63,323 | 54 |
+| skill2 retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 16 and 26 | 0 | 63,320 | 54 |
+| skill4 registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 28 and 40 | 0 | 67,590 | 54 |
+| skill4 retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 28 and 40 | 0 | 67,590 | 54 |
+
+**By map** (each row is the sum of its runs; every run equal)
+
+| Map, mode | Runs | Tics | Session rows | Captures | Frames, each size | Masked frames, sizes 10 and 11 | Paused frames | Sound rows | E2 rows |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| E2M1 registered | 27 | 57,536 | 115,072 | 57,563 | 57,536 | 22 and 24 | 836 | 62,769 | 54 |
+| E2M1 retail | 27 | 57,536 | 115,072 | 57,563 | 57,536 | 22 and 24 | 836 | 62,769 | 54 |
+| E2M2 registered | 28 | 59,564 | 119,128 | 59,592 | 59,564 | 12 and 20 | 517 | 68,020 | 56 |
+| E2M2 retail | 28 | 59,564 | 119,128 | 59,592 | 59,564 | 12 and 20 | 517 | 68,017 | 56 |
+| E2M3 registered | 27 | 57,323 | 114,646 | 57,350 | 57,323 | 85 and 95 | 623 | 74,050 | 54 |
+| E2M3 retail | 27 | 57,323 | 114,646 | 57,350 | 57,323 | 85 and 95 | 623 | 74,050 | 54 |
+| E2M4 registered | 27 | 57,631 | 115,262 | 57,658 | 57,631 | 6 and 6 | 931 | 60,403 | 54 |
+| E2M4 retail | 27 | 57,631 | 115,262 | 57,658 | 57,631 | 6 and 6 | 931 | 60,403 | 54 |
+| E2M5 registered | 27 | 57,438 | 114,876 | 57,465 | 57,438 | 18 and 19 | 738 | 63,789 | 54 |
+| E2M5 retail | 27 | 57,438 | 114,876 | 57,465 | 57,438 | 18 and 19 | 738 | 63,789 | 54 |
+| E2M6 registered | 27 | 57,288 | 114,576 | 57,315 | 57,288 | 17 and 19 | 588 | 66,181 | 54 |
+| E2M6 retail | 27 | 57,288 | 114,576 | 57,315 | 57,288 | 17 and 19 | 588 | 66,178 | 54 |
+| E2M7 registered | 27 | 57,666 | 115,332 | 57,693 | 57,666 | 38 and 42 | 966 | 69,562 | 54 |
+| E2M7 retail | 27 | 57,666 | 115,332 | 57,693 | 57,666 | 38 and 42 | 966 | 69,562 | 54 |
+| E2M8 registered | 27 | 57,634 | 115,268 | 57,661 | 57,634 | 27 and 36 | 934 | 61,243 | 54 |
+| E2M8 retail | 27 | 57,634 | 115,268 | 57,661 | 57,634 | 27 and 36 | 934 | 61,243 | 54 |
+| E2M9 registered | 27 | 57,173 | 114,346 | 57,200 | 57,173 | 30 and 53 | 473 | 72,577 | 54 |
+| E2M9 retail | 27 | 57,173 | 114,346 | 57,200 | 57,173 | 30 and 53 | 473 | 72,577 | 54 |
+
+**By skill** (each row is the sum of its runs; every run equal)
+
+| Skill, mode | Runs | Tics | Session rows | Captures | Frames, each size | Masked frames, sizes 10 and 11 | Paused frames | Sound rows | E2 rows |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 0 registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 51 and 55 | 0 | 63,892 | 54 |
+| 0 retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 51 and 55 | 0 | 63,892 | 54 |
+| 1 registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 12 and 17 | 0 | 63,086 | 54 |
+| 1 retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 12 and 17 | 0 | 63,086 | 54 |
+| 2 registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 16 and 26 | 0 | 63,323 | 54 |
+| 2 retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 16 and 26 | 0 | 63,320 | 54 |
+| 3 registered | 136 | 292,453 | 584,906 | 292,589 | 292,453 | 148 and 176 | 6,606 | 340,703 | 272 |
+| 3 retail | 136 | 292,453 | 584,906 | 292,589 | 292,453 | 148 and 176 | 6,606 | 340,700 | 272 |
+| 4 registered | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 28 and 40 | 0 | 67,590 | 54 |
+| 4 retail | 27 | 56,700 | 113,400 | 56,727 | 56,700 | 28 and 40 | 0 | 67,590 | 54 |
+
+- **`DEMO2`** (the IWAD's second demo, started on its own map as a session of kind `own`): equal in both modes, 2,347 tics in each, 4,694 session rows, 2,348 captures, frames at both screen sizes (2,347 each), no frame left uncompared by digest, no intermission or victory (counts included in the tables above).
 
 ## 6. The independent reads
 
-Three fresh reviewers that wrote none of the code read the production diff and its fixes against the C.
+Four fresh reviewers that wrote none of the code read the production diff and its fixes against the C (the fourth also read the documents).
 
 | Read | At | Must-fix | Findings | What was done |
 | --- | --- | ---: | ---: | --- |
@@ -128,7 +194,9 @@ Three fresh reviewers that wrote none of the code read the production diff and i
 | 2 (steps 4 to 8) | `2887c2b1` | 0 | 11 | the planted sky made unsaveable and unrestorable; the E2 stream compared to the longer side; refusal values pinned by tests; `DSES` 5 checks the leftovers of a finished intermission (Z21); the `e2next` digest asserted; the stale quirk rows (updated in the register); the restore's coverage documented; the evidence-only hooks documented |
 | 3 (step 8 and the fixes) | `1107d0f9` | 0 | 15 | `cnt_pause` 1 to 35 and `snl_pointeron` bounds in `DSES` 5; the demo header's C lines; production comments no longer cite rulings; a repeated `--map` or `--episode` refused (Z23); the play check compares the pause stream, requires a marked work folder, raises explicitly, reports zero tics; the help text's refusals; an explicit art match; the unused `mode_of_episode_session_name` removed; REBORN2 and FINALE2 added to close "no item reaches the finale or a reborn after an intermission"; Z20's Episode 1 leftover left as the owner's call |
 
-`PENDING(orchestrator)`: the fourth read (of the final diff, including this pull request's documents), its findings and what was done about each.
+| 4 (the fixes of read 3, and the diff to `7cf25c13`) | `7cf25c13` | 1 | 18 (1 must, 8 should, 9 notes) | all fixed, the documents at `c61119cc` and the tests and tools at `ddd4855b`: the must-fix was a status the register gave without a ruling behind it (Q-d_main-998 back to "not yet ported", with the register's totals); a wrong citation; Y22 and Y26 no longer written as unsigned; wire 32 shown as merged and the index entry for this record; the `-episode` and `-warp` rows of the roadmap; one status per quirk row (Q-p_switch-224a and 224b); the synthetic items asserting no masked or undefined frame; a unit test showing the masked-digest comparison fails; IWAD-derived geometry removed from this record; the real-map tool's self-test planting a masked-digest fault and rejecting a refusal as "caught", its FAIL lines naming the stream and tic only, and the not-by-digest frame count given per batch and in its summary (above); the reborn level-start check in the goldens tool |
+
+Read 4 ran no builds and no tools. **The fixes to read 4 itself and every later commit (the fuzz targets, the pictures, the mutant tests, this pass of documents) have not had an independent read.**
 
 ## 7. Decisions
 
@@ -169,7 +237,7 @@ Z9 (the Tier 2 walks are left to the owner's recordings), Z15 (retail without `S
   - Argued, both in `crates/doom-game/src/app/mod.rs`:
     - `App::claim` (line 1330, guard `episode != 1` to `true`): for episode 1, `episode_session_name` returns `session_mode_name`'s string (`demo.rs:223-224` keeps `E1` and the rest), so both arms name the file alike.
     - `GameData::recorder` (line 616, `&&` to `||`): the two forms differ only for session data in an earlier configuration, which would get `Recorder::new_episode(1, ...)`; its bytes equal `write_demo_episode1_v4`'s (`doom-sim/src/demo.rs:508-509, 522-523`), which equal the v2 and v3 writers' for the skills those configurations admit, and the one wider admission (the pause command) is built only when `original_pause()` (`mod.rs:1501, 1626`).
-- `PENDING(orchestrator)`: exact-head CI run ids (Linux, Windows, native macOS, MSRV) and the post-merge run.
+- **CI** (Rust workflow, all jobs success: Detect changes; Stable on ubuntu-latest, windows-latest and macos-latest; Minimum Rust 1.85.0; Simulation instruction counts; M5a genuine renderer; M5b genuine status bar, HUD and input; M5c genuine sound; M6a genuine session). Head `03826525`: run 50213166924. Earlier heads: 50073796739 (`7400006d`), 50105859416 (`2887c2b1`), 50125128793 (`1107d0f9`), 50153396737 (`1eb230ed`). Mutants run 50175585239 (`1eb230ed`). Heads after `03826525` are documents only, and the pull request's checks page is the authority for the final head and for the post-merge run.
 - **The pictures** (synthetic items, registered on the left and retail on the right; `python3 tools/media/m7a_session_visual.py --work DIR`, [command](../TESTING.md#the-episode-2-session-against-the-genuine-engine)). The Rust session's frames: each tic frame shown equals the genuine engine's digest in `tests/reference/m7a_session/` (the script stops otherwise); the melt steps are in no golden and are not compared.
 
   | Picture | Caption | Size, frames, length |
@@ -180,16 +248,39 @@ Z9 (the Tier 2 walks are left to the owner's recordings), Z15 (retail without `S
   | ![sky](../media/m7a-session-sky.gif) `docs/media/m7a-session-sky.gif` | The sky by mode (CHAIN2S, CHAIN2R): E2M2 after the load, the far wall zoomed 4x; registered draws `SKY2` (green) and retail `SKY1` (blue). | 32,668 bytes, 24 frames, 2.94 s |
 
   The example `crates/doom-game/examples/m7a_session_frames.rs` plays each demo through `Session::new_episode`; every picture was looked at (frames extracted and viewed) and shows what its caption says. `--check` regenerates the four files under `--work` and compares.
-- `PENDING(orchestrator)`: the final line count (6,784 added lines counted as N11 counts, at head `1eb230ed`, before these documents; the ceiling is 11,400).
-- `PENDING(orchestrator)`: the owner's hand test of the Windows build in both modes, and the artifact's name.
+- **Size:** 8,135 added lines at head `03826525`, counted as N11 counts (`git diff --numstat ae3175be...HEAD` without `tests/reference` and `Cargo.lock`); the ceiling is 11,400. The final documents pass adds 93 more lines (8,228 counted the same way, all in `docs` and the README), far below it.
+- **The hand test (K10): not done; it is the owner's next step.** Artifact: the `Windows artifact` workflow (`.github/workflows/windows-artifact.yml`) builds `doom-play.exe` from the pull request's head when the label `windows-artifact` is put on the pull request; the artifact is named `doom-play-windows-x86_64` (it holds `doom-play.exe`, `LICENSE.TXT` and a generated `README.txt`, no game data; kept 30 days). To build a newer head, remove and add the label again. That workflow was not changed in this pull request: **its generated `README.txt` still describes an Episode 1 build** (it names `--map` as 1 to 9 and "E1M8"); the flags below are the ones `doom-play.exe --help` prints, which does describe Episode 2.
+  - *Episode 2 on each mode* (from a command prompt; `DOOM.WAD` is your IWAD; the mode is retail when the IWAD has a fourth episode and registered otherwise, and the launch line says which; `--game-mode` forces it):
+
+    ```
+    doom-play.exe --iwad C:\path\to\DOOM.WAD --episode 2 --game-mode retail
+    doom-play.exe --iwad C:\path\to\DOOM.WAD --episode 2 --game-mode registered
+    ```
+  - *The secret-exit route* (E2M5's secret exit leads to E2M9, which returns to E2M6) starts on E2M5, and *E2M8* (its exit is the Cyberdemon's death, then the finale text and the `VICTORY2` picture) starts on E2M8. `--map E2M<N>` names its episode, so `--episode` is not needed; if both are given they must agree (a disagreeing or repeated flag is refused):
+
+    ```
+    doom-play.exe --iwad C:\path\to\DOOM.WAD --map E2M5 --game-mode registered
+    doom-play.exe --iwad C:\path\to\DOOM.WAD --map E2M8 --game-mode retail
+    ```
+
+    Add `--skill N` (0 to 4; default 2), `--respawn` or `--fast` as wanted. Episodes 3 and 4, and an episode above the mode's count (registered has 3), are refused with a message.
+  - *Recordings:* every session is written as a version-110 demo into the folder `doom-sessions` in the directory the command was run from (`--sessions DIR` changes it), named `E2M<map>-skill<n>-<retail|registered>-<yyyymmdd-hhmmss>.lmp` (the start map, the skill, the game mode and the time in UTC; a suffix `-2`, `-3` ... is added rather than replace a file). The file is complete after a normal quit; a session cut off keeps every tic but those still waiting to be written.
+  - *Replay against the genuine engine* (local only; give the tool a scratch copy of the IWAD doom-play was given, with any extra WADs, and a `--work` folder outside the repository and `/mnt`; the file name gives the game mode):
+
+    ```
+    python3 tools/local/m7a_play_check.py --wad ~/scratch/IWAD_COPY.wad --recording FILE.lmp --work ~/scratch/play_check_work
+    python3 tools/local/m7a_play_check.py --wad ~/scratch/IWAD_COPY.wad --recording FILE.lmp --work ~/scratch/play_check_work --selftest
+    ```
+
+    It prints the counts and the first difference by tic, or `PASS`; the second form also proves the check can fail. Replaying the owner's recordings is a later session; the tool is ready ([TESTING](../TESTING.md#checking-an-episode-2-recording-against-the-genuine-engine-local-only)).
 
 ## 9. Not run, and limits
 
-**Not run (as of this writing):** the full real-map matrix, mutation testing of the diff, the instruction-count gate, a LeakSanitizer run of the genuine engine (its address runs use `detect_leaks=0`; the fuzz campaigns of section 8 are the only LeakSanitizer coverage, of the Rust readers), the Windows and macOS CI at the final head, a retail synthetic play check at the final head `7cf25c13` (both modes ran at the gate head `1eb230ed`, and the IWAD copies earlier, section 4), a run on a shareware IWAD (there is no shareware mode), the music (nothing is played), and the Episode 2 mixer (Z12).
+**Not run (as of this writing):** a single cold `--no-cache` pass of the whole real-map matrix (section 5 says how it was run instead), a real-map run that reaches an exit, the instruction-count gate by hand (CI's job ran it at the exact heads), a LeakSanitizer run of the genuine engine (its address runs use `detect_leaks=0`; the fuzz campaigns of section 8 are the only LeakSanitizer coverage, of the Rust readers), the Mutants job on the heads after `1eb230ed` (the local pass of section 8 stands in for it), a retail synthetic play check at the final head (both modes ran at `1eb230ed`, and the IWAD copies earlier, section 4), a run on a shareware IWAD (there is no shareware mode), the music (nothing is played), the Episode 2 mixer (Z12), the Windows build by hand (the hand test), and an **independent read of the commits after read 4's scope** (the fixes to read 4, the fuzz targets, the pictures, the mutant tests and these documents). The performance of the matrix was not measured: its times are wall times beside other jobs.
 
 **Limits, plainly.**
 
-- **No real-map run reached an exit.** The chain, the secret exit, E2M8's exit and the finale on a real map are shown only by synthetic items; the Tier 2 search found no route (Z9) and the owner's hand-played recordings are to be replayed in a later session.
+- **No real-map run reached an exit** (0 intermissions and 0 victories in the 488 runs). The chain, the secret exit, E2M8's exit and the finale on a real map are shown only by synthetic items; the Tier 2 search found no route (Z9) and the owner's hand-played recordings are to be replayed in a later session.
 - **The address builds ran with leak detection off** (`detect_leaks=0`); that is not LeakSanitizer coverage.
 - **Frames with undefined columns** are compared by the masked digest, not pixel for pixel (Z22).
 - **"Restore before every tic"** rebuilds the session, display and sound from `DSES` 5, `DDSP` 6 and `DSND` 4 bytes; the level is the live simulation, checked against the `DSIM` 48 capture.
