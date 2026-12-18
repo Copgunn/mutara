@@ -296,7 +296,7 @@ What each recording reaches, read from the genuine engine's rows:
 - **E2M5 (registered): the secret exit and the return from E2M9.** E2M5 is played for 11,290 tics and left by its secret exit; the intermission (tics 11290 to 11486, 197 tics) names E2M9 next; E2M9 is loaded at tic 11487 and played for 7,638 tics to its exit; the second intermission (tics 19125 to 19352, 228 tics, the secret level marked done) names E2M6 next; E2M6 is loaded at tic 19353 and played for 164 tics to the recording's end. Sky: `SKY2` on all three maps.
 - **E2M8 (retail): the victory and the finale.** E2M8 is played for 2,938 tics; the Cyberdemon's death ends the level with no intermission; the finale text runs from tic 2938 to 4585 (1,648 tics, `D_VICTOR`), and the `VICTORY2` picture stage from tic 4586 to the recording's end at tic 4960 (375 tics). The run has three melts.
 
-**What the real maps now show, and what they do not.** Reached on a real map and equal to the genuine engine: E2M1's exit, E2M5's secret exit, E2M9's exit, E2M8's victory, three intermissions and the finale's two stages; E2M2, E2M9 and E2M6 entered with a carried player. **Still with no real-map run that reaches it:** the exits of E2M2, E2M3, E2M4, E2M6 and E2M7, and E2M5's normal exit; so E2M3, E2M4, E2M5, E2M7 and E2M8 have never been entered with a carried player on a real map (they are played only as a session's first map), and the secret exit was played in registered mode only. Those stay on the synthetic items of section 3.
+**What the real maps now show, and what they do not.** Reached on a real map and equal to the genuine engine: E2M1's exit, E2M5's secret exit, E2M9's exit, E2M8's victory, three intermissions and the finale's two stages; E2M2, E2M9 and E2M6 entered with a carried player. **Still with no real-map run that reaches it:** the exits of E2M2, E2M3, E2M4, E2M6 and E2M7, and E2M5's normal exit; so E2M3, E2M4, E2M5, E2M7 and E2M8 have never been entered with a carried player on a real map (they are played only as a session's first map), and the secret exit was played in registered mode only. Those stay on the synthetic items of section 3. (Addendum of 2026-12-18: the owner's fourth recording reaches the normal exits of E2M2 and E2M3, [§9.1](#91-addendum-the-owners-fourth-recording-2026-12-18).)
 
 **Limits of this replay.** Frames at screen size 11 were not compared (the play check renders size 10; the size 11 comparison belongs to the matrix tool). The recordings are skill 2 without `-fast` or `-respawn`. The two runs took 3 min 50 s (the self-test run) and 13 min 9 s (the three recordings) of wall time; these are not speed figures.
 
@@ -370,6 +370,24 @@ Two checks: one mode of §5's matrix is 519,253 tics, and 519,253 - 63,306 (`pau
   as in M6A §14.2.
 - **What one game mode alone gives.** Without the second mode's 472,376 tics, figure 2 is 1,620,351 and the total 2,264,742, the figures of this section as first written.
 
+### 8.3 The README's tic figures, with the owner's fourth recording (2026-12-18)
+
+An index written on 2026-12-18 (checked with `date`, America/Los_Angeles), after §8.2 and with no new observation: the counting rule is §8.2's, and the figures added are the fourth recording's, from
+[the E2M4 investigation's §2 and §7](../E2M4_REFUSAL_INVESTIGATION.md#7-what-the-recording-adds-on-real-maps) (38,224 session tics, every stream equal, played by hand) and re-counted in
+[the wire 33 record](WIRE33.md). **Only the owner's 38,224 hand-played tics count.** The two scratch copies of the recording with 70 commands appended (38,294 tics each, the stand-ins of [the wire 33 record's §5](WIRE33.md))
+are not counted: the 70 appended commands were not played by a person, and the two copies are the same recording.
+The recording adds no addend to figure 2 (it was not replayed on another skill, setting or mode).
+
+| Figure | As it stood (§8.1, §8.2) | Added | Now |
+| --- | ---: | ---: | ---: |
+| Hand-played sessions | 89 | 1 | 90 |
+| Hand-played session tics | 323,872 | 38,224 | 362,096 |
+| Figure 1, distinct recordings | 192 recordings, 644,391 tics | 1 recording, 38,224 tics | 193 recordings, 682,615 tics |
+| Tics in all (figures 1 and 2) | 2,737,118 | 38,224 | 2,775,342 |
+
+323,872 + 38,224 = 362,096; 644,391 + 38,224 = 682,615; 2,737,118 + 38,224 = 2,775,342; 89 + 1 = 90. Figure 2, 2,092,727, is unchanged (682,615 + 2,092,727 = 2,775,342).
+**The README's figures:** "90 hand-played sessions (over 360,000 tics)", "more than 680,000" real-map tics from distinct recordings, and "more than 2,700,000" in all (unchanged). The total clears 2,700,000 by 75,342.
+
 ## 9. Not run, and limits
 
 **Not run (as of this writing):** a single cold `--no-cache` pass of the whole real-map matrix (section 5 says how it was run instead), a scripted real-map run that reaches an exit (the owner's three recordings do, [§8.1](#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)), a real-map run through the exit of E2M2, E2M3, E2M4, E2M6 or E2M7 or E2M5's normal exit, the size 11 frames of the hand-played recordings, the instruction-count gate by hand (CI's job ran it at the exact heads), a LeakSanitizer run of the genuine engine (its address runs use `detect_leaks=0`; the fuzz campaigns of section 8 are the only LeakSanitizer coverage, of the Rust readers), the Mutants job on the heads after `1eb230ed` (the local pass of section 8 stands in for it), a retail synthetic play check at the final head (both modes ran at `1eb230ed`, and the IWAD copies earlier, section 4), a run on a shareware IWAD (there is no shareware mode), the music (nothing is played), the Episode 2 mixer (Z12), and an **independent read of the commits after read 5's scope** (the final documents pass `146f209a` and the fixes to read 5). The performance of the matrix was not measured: its times are wall times beside other jobs.
@@ -383,3 +401,11 @@ Two checks: one mode of §5's matrix is 519,253 tics, and 519,253 - 63,306 (`pau
 - The finale's text frames equal the genuine ones with the synthetic M5b font only; whether every line of `E2TEXT` fits the real IWAD's font was not examined (Q-f_finale-321a). The real IWAD's `WISPLAT` at node 8 was not examined (Q-wi_stuff-469).
 - **Rust-only:** the typed refusals of section 3, the `DSES` 5 leftover rules (Z21), and the planted-sky refusal.
 - The synthetic totals include no mixer output (Z12) and no music playback.
+
+### 9.1 Addendum: the owner's fourth recording (2026-12-18)
+
+Added 2026-12-18 (America/Los_Angeles); the text above is unchanged. A fourth hand-played recording, the owner's, of E2M2 in registered mode at skill 2 (38,224 session tics),
+was replayed against the genuine engine with every stream equal ([the E2M4 investigation §2](../E2M4_REFUSAL_INVESTIGATION.md#2-the-replay); counts only, as the recording is not committed).
+It reaches the **normal exits of E2M2 and E2M3** and their intermissions (107 and 147 tics), and enters E2M3 and E2M4 with a carried player ([§7 of the note](../E2M4_REFUSAL_INVESTIGATION.md#7-what-the-recording-adds-on-real-maps)).
+It also holds a death and a reborn start on E2M2. **Still with no real-map run that reaches it:** the exits of E2M4, E2M6 and E2M7 and E2M5's normal exit. The recording ends at a refused tic (a Spectre's bite on a player with partial invisibility), which wire 33 plays ([the wire 33 record](WIRE33.md)).
+So of the "Not run" list above, the real-map run through the exits of E2M2 and E2M3 now exists, as a hand-played recording and not a scripted run.

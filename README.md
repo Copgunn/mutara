@@ -20,17 +20,17 @@ is built on top of it, and proven behavior is worth building on.
 
 ## Parity evidence
 
-- **89 hand-played sessions** (over 320,000 tics), every one in sync with the original
-  ([M5c](docs/validation/M5C.md#hand-played-checks), [M5d](docs/validation/M5D.md#hand-played-checks), [M6a](docs/validation/M6A.md#5-after-the-hand-test-gate-2026-11-22-evening), [Episode 2](docs/validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)).
+- **90 hand-played sessions** (over 360,000 tics), every one in sync with the original
+  ([M5c](docs/validation/M5C.md#hand-played-checks), [M5d](docs/validation/M5D.md#hand-played-checks), [M6a](docs/validation/M6A.md#5-after-the-hand-test-gate-2026-11-22-evening), [Episode 2](docs/validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18), [one more on Episode 2](docs/E2M4_REFUSAL_INVESTIGATION.md#2-the-replay)).
   So is the original's own [`DEMO1` recording](docs/validation/M4B.md#real-maps-and-demo1).
-- **More than 640,000** real-map tics from distinct recordings across Episodes 1 and 2, each compared with the original and every one equal.
+- **More than 680,000** real-map tics from distinct recordings across Episodes 1 and 2, each compared with the original and every one equal.
 - **More than 2,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
   settings (different games that no one played by hand), and in both game modes. Every one equal.
 - **More than 500** entries in the [quirk register](docs/QUIRKS.md), which catalogues bugs, accidents and surprises in the original
   source, each with the C file and line that causes it, what a player sees, and where this engine stands on it. None is fixed, on
   purpose, because vanilla means quirks included.
 
-[How each tic figure is summed](docs/validation/M7A_SESSION.md#82-the-readmes-tic-figures-summed-again-with-episode-2-2026-12-18).
+[How each tic figure is summed](docs/validation/M7A_SESSION.md#82-the-readmes-tic-figures-summed-again-with-episode-2-2026-12-18), and [with the latest recording](docs/validation/M7A_SESSION.md#83-the-readmes-tic-figures-with-the-owners-fourth-recording-2026-12-18).
 
 <table><tr>
 <td align="center"><a href="docs/GALLERY.md#game-logic"><img src="docs/media/m4b-tele1-side-by-side.svg" width="250" alt="The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches."></a><br>Game logic</td>
@@ -57,7 +57,7 @@ Who writes the code, who decides and how each change is reviewed: [how it's buil
 - **Picture**: the renderer, status bar, messages and palette flashes.
 - **Sound effects.** No music yet.
 
-When the original does something this engine has not proven, the session stops at that tic and says so instead of guessing ([what is supported, in detail](docs/COMPATIBILITY.md)).
+When the original does something this engine has not proven, the session stops at that tic and says so instead of guessing ([what is supported, in detail](docs/COMPATIBILITY.md#policies)).
 
 **Not yet**
 
