@@ -4163,11 +4163,11 @@ line clears only from its own turn in the thinker list, so two cases differ from
 
 ## Wire 32: the Episode 2 monsters
 
-**Status: implemented and merged ([PR #103](https://github.com/Copgunn/mutara/pull/103), 2026-12-17); the owner has taken Y22 and Y26 and has not yet signed the other choices of Y1 to Y37.**
+**Status: implemented and merged ([PR #103](https://github.com/Copgunn/mutara/pull/103), 2026-12-17); the owner signed the choices Y1 to Y37 as written on 2026-12-18 (Y22 and Y26 on 2026-12-16).**
 `PlayerMonstersEpisode2V3` (32, `DSIM` 48, constructor `original_player_episode2_v3_level_at`, which takes the episode, reader `Diagnostic::decode_episode2_v3`) is wire 31
 in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are unchanged. It carries the owner's rulings K1 to K12 and the later ones in the
 [note](M7A_REFERENCE_INVESTIGATION.md#rulings); the choices taken without a ruling are Y1 to Y37 in the
-[note](M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward) and, except Y22 and Y26 (taken by the owner), **await his sign-off**. The C facts and the `gamemode` rows this wire owns are in the
+[note](M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward) and **were signed by the owner as written on 2026-12-18** (Y22 and Y26 on 2026-12-16). The C facts and the `gamemode` rows this wire owns are in the
 [M7a note](M7A_REFERENCE_INVESTIGATION.md). The evidence is the [wire 32 record](validation/WIRE32.md).
 
 | Rule | What wire 32 does | Source |
@@ -4191,7 +4191,7 @@ in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are u
 
 ## The Episode 2 session (M7a)
 
-**Status: built on the draft [PR #104](https://github.com/Copgunn/mutara/pull/104) (2026-12-17), not merged; the owner's hand test of the Windows build was done on 2026-12-18 and his three recordings, the only real-map evidence of an exit, replay equal to the genuine engine ([record §8.1](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)); he has not signed the choices Z1 to Z23 (or Y1 to Y37, except Y22 and Y26, which he took, or D50).**
+**Status: implemented and merged ([PR #104](https://github.com/Copgunn/mutara/pull/104), 2026-12-18); the owner's hand test of the Windows build was done on 2026-12-18 and his three recordings, the only real-map evidence of an exit, replay equal to the genuine engine ([record §8.1](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)); he signed the choices Z1 to Z23 as written on 2026-12-18; D50 stays open and unsigned.**
 `doom-play --episode 2` plays Episode 2 as one session, in registered and in retail mode: a new session configuration
 (`Configuration::EpisodeSession`) on wire 32's levels (`DSIM` 48) with new session formats `DSES` 5 and `DDSP` 6 and the demo reader and writer
 with the episode byte; `DSND` 4 is unchanged. It is not a new wire, so there is no new row in the [policy table](#policies) (wire 32's row

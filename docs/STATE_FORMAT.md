@@ -2709,7 +2709,7 @@ DSIM1-46 bytes, encoders and fixtures are unchanged.
 ## DSIM v48 — wire 32: the Episode 2 monsters
 
 `PlayerMonstersEpisode2V3` captures are version 48 (wire 32, [PR #103](https://github.com/Copgunn/mutara/pull/103), merged; the rule is in
-[COMPATIBILITY](COMPATIBILITY.md#wire-32-the-episode-2-monsters) and the choices Y1 to Y37, which await the owner's sign-off except Y22 and Y26 (taken), are in
+[COMPATIBILITY](COMPATIBILITY.md#wire-32-the-episode-2-monsters) and the choices Y1 to Y37, which the owner signed as written on 2026-12-18 (Y22 and Y26 on 2026-12-16), are in
 [the investigation's section 9](M7A_REFERENCE_INVESTIGATION.md#wire-32-choices-taken-without-a-ruling-y1-onward)). **The layout is the DSIM47 layout field for field, plus one field; nothing is removed or
 reordered.** Every other difference is a wider set of values that a DSIM47 field may hold. The independent encoder's header
 (`tools/reference/level_snapshot_wire32.py`) is the line-by-line account.
