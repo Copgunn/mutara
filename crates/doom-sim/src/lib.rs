@@ -1831,3 +1831,9 @@ mod wire32_reader_mutation_tests;
 mod wire32_tests;
 #[cfg(test)]
 mod wire32_wake_genuine_tests;
+#[cfg(test)]
+mod wire33_genuine_tests;
+#[cfg(test)]
+mod wire33_on_wire32_items_tests;
+#[cfg(test)]
+mod wire33_tests;

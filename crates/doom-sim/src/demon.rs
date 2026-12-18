@@ -140,6 +140,14 @@ fn strike_player<A: ActorAccess>(host: &mut LifeHost<'_, A>, id: ActorId) -> Res
         return Err(PlayerBodyError::Invariant.into());
     }
     crate::monsters::face(host, id);
+    // `shadowmiss`: no bite of a shadowed target, whose range is then not
+    // checked (p_enemy.c:943).
+    #[cfg(test)]
+    if crate::floating::planted(crate::floating::Fault::Shadowmiss)
+        && body_life.flags & original_player::MF_SHADOW != 0
+    {
+        return Ok(());
+    }
     if !crate::monsters::melee_host(host, id) {
         // A failed checked sight query is already latched for whole-tic rollback.
         return Ok(());

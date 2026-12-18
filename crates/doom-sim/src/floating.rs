@@ -280,6 +280,10 @@ pub(crate) enum Fault {
     Berstr,
     /// p_inter.c:233 caps health above 100 down to 100.
     Berclamp,
+    /// p_enemy.c:794-795 make no draws for a target with `MF_SHADOW`.
+    Faceshadow,
+    /// p_enemy.c:943 never bites a target with `MF_SHADOW`.
+    Shadowmiss,
 }
 /// The `floatrest` fault: whether `actor`, a floater, runs `P_ZMovement` at
 /// rest.
