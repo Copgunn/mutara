@@ -60,7 +60,10 @@ See [architecture](ARCHITECTURE.md#stepping-and-observation),
 ## Policies
 
 New gameplay is switched on through optional policies, each selected explicitly and adding one slice of Doom to the
-one before. Older policies never change, so earlier results stay reproducible, much like compatibility levels. The
+one before. A policy on master does not change, so earlier results stay reproducible, much like compatibility levels;
+the policies are now being folded into one vanilla profile, and a result made under a policy that has left master is
+reproduced at the tag `wires-1-33` (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`), the last commit that holds every one of them
+([what the fold changes](#the-fold-proofs-pinned-to-a-tag)). The
 number in brackets is the policy's identifier in saved test snapshots; the earlier Demon profiles are under
 [versioned profiles](#versioned-gameplay-profiles). This table is the one list of policies; the README links here.
 
@@ -90,19 +93,36 @@ number in brackets is the policy's identifier in saved test snapshots; the earli
 | `PlayerMonstersLevelV1` (22) | The player start at its place in the map's thing list, with its angle; the full player think, including damage-flash decay and the dead player's turn toward its attacker: the real E1M1 run | [Level runs](#original-level-runs-the-player-start-in-lump-order-and-the-full-player-think-wire-22) |
 | `PlayerMonstersEpisode1V1` (23) | Episode 1, part 1: every door, floor, lift, stair, donut, light and exit special, keys, powerups, chainsaw, rocket launcher and Spectre: the real E1M2-E1M4, E1M6 and E1M7 runs | [Episode 1, part 1](#original-episode-1-part-1-every-door-floor-plat-stair-donut-light-and-exit-special-keys-items-powers-chainsaw-rocket-launcher-and-spectre-wire-23) |
 | `PlayerMonstersEpisode1V2` (24) | Episode 1, part 2: teleporters, the Baron of Hell and the E1M8 boss floor, hard skill: the real E1M5, E1M8, E1M9 and `DEMO1` runs | [Episode 1, part 2](#original-episode-1-part-2-teleporters-the-baron-of-hell-a_bossdeath-and-hard-skill-wire-24) |
-| `PlayerMonstersEpisode1V3` (25) | Episode 1, part 3: wire 24 plus canonical sound records, the sound origins, the corrected hard-death scream and the original's THING-loading stop; it makes no sound itself, and `doom-play` runs on it | [Wire 25](#original-episode-1-part-3-canonical-sound-records-wire-25) |
+| `PlayerMonstersEpisode1V3` (25) | Episode 1, part 3: wire 24 plus canonical sound records, the sound origins, the corrected hard-death scream and the original's THING-loading stop; it makes no sound itself. `doom-play` ran on it when it was the newest; today it runs wire 29 for Episode 1 and wire 33 for Episode 2 | [Wire 25](#original-episode-1-part-3-canonical-sound-records-wire-25) |
 | `PlayerMonstersEpisode1V4` (26) | Episode 1, part 4 (M6a): wire 25 plus a level start (new game, carried player or reborn), the walk exits 52 and 124 and the session's `gametic` for the turbo test; the level chain, played by `doom-play`; skills 2 and 3 only. It stays the wire of part 1's session configuration, which the libraries keep | [One session](#episode-1-as-one-session-m6a) |
 | `PlayerMonstersEpisode1V5` (27) | Episode 1, part 5: wire 26 with `P_InterceptVector`'s `int` wrap reproduced for the caller and wrap-class pairs a genuine item takes, and refused for every other; sight stays checked; the real E1M8 skill 2 sessions that wire 26 refuses. M6a part 2's finale-and-melt session, which `doom-play` played until wire 28, ran on this wire (no new wire for the finale and the melt; pull request #80) | [Wire 27](#wire-27-the-wrapping-p_interceptvector) |
-| `PlayerMonstersEpisode1V6` (28) | Episode 1, part 6: wire 27 plus skills 0 and 1 (double ammunition and halved damage at skill 0), the Demon bite taking the sector-11 cap, and E1M7 on skill 3 (spawn rule S'' with the monster escape witness); `DSIM` 44. The session configuration on this wire, which `doom-play` plays for every skill; nightmare stays refused | [Wire 28](#wire-28-the-easy-skills-and-e1m7-on-skill-3) |
+| `PlayerMonstersEpisode1V6` (28) | Episode 1, part 6: wire 27 plus skills 0 and 1 (double ammunition and halved damage at skill 0), the Demon bite taking the sector-11 cap, and E1M7 on skill 3 (spawn rule S'' with the monster escape witness); `DSIM` 44. The session configuration on this wire, which `doom-play` played for every skill until wire 29; nightmare stays refused | [Wire 28](#wire-28-the-easy-skills-and-e1m7-on-skill-3) |
 | `PlayerMonstersEpisode1V7` (29) | Episode 1, part 7 (M6b): wire 28 plus skill 4 (Nightmare), the `-respawn` and `-fast` options, the corpse respawn, kills above the level total, the original's pause (a command byte with bit 7, the paused tic, the turbo message against the session's `gametic`) and the block-walk's wrapping step sum; `DSIM` 45, `DSES` 4, `DDSP` 5, `DSND` 4, demo version 4. The session configuration on this wire, which `doom-play` plays for every skill, with the Pause key sending the original's command | [Wire 29](#wire-29-nightmare-respawn-fast-and-the-originals-pause) |
 | `PlayerMonstersEpisode2V1` (30) | Episode 2, part 1 (M7a): wire 29 plus the 23 line specials of Episode 2 that no wire admitted (crushers 73, 74, 77 and the crushing floor 56; close doors 3 and 75 and switch doors 29 and 61; plats 10, 21, 14, 87 and the stop line 89; floors 19, 102, 37, 30, 58, 59; lights 13 and 104; the gun line 24; the -1 line), the three load rules of K8, and the game mode (registered or retail) as an input with the switch list of `P_InitSwitchList`; `DSIM` 46. No Episode 2 map loads yet: things are wire 31, monsters wire 32, the session pull request 5 | [Wire 30](#wire-30-episode-2s-line-specials-and-movers) |
 | `PlayerMonstersEpisode2V2` (31) | Episode 2, part 2 (M7a): wire 30 plus the Episode 2 things: the plasma rifle and cells with `P_CheckAmmo`'s whole order, the three skull keys, berserk and invulnerability with the colour map in play, the 27 decorations with thing 23 and the hanging things, and plats 20 and 22 refusing at the first read of the never-written `low`; `DSIM` 47. Monsters (wire 32) and the session (pull request 5) are not in it; no claim is made that an Episode 2 map loads | [Wire 31](#wire-31-the-episode-2-things) |
 | `PlayerMonstersEpisode2V3` (32) | Episode 2, part 3 (M7a): wire 31 plus the Episode 2 monsters and the episode number: the Cacodemon with floating, the Lost Soul's charge, slam and removal, the Cyberdemon (radius 40, its rocket volley), `A_BossDeath` by episode with the E2M8 exit, and a monster's line clears outside its own turn; `DSIM` 48. The session, intermission, finale and sky of Episode 2 are a session configuration on this wire, not part of it ([the Episode 2 session](#the-episode-2-session-m7a)); the nine maps are compared at the simulation level only by the wire itself, and some states the original leaves undefined are typed refusals | [Wire 32](#wire-32-the-episode-2-monsters) |
 | `PlayerMonstersEpisode2V4` (33) | Episode 2, part 4: wire 32 plus one rule, a Demon's or Spectre's bite on a player holding partial invisibility (`MF_SHADOW`) played as the original plays it (every policy from 23 to 32 refuses that tic); `DSIM` 49. The Episode 2 session runs on this wire (`DSES` 6); Episode 1 stays on wire 29 and keeps the stop until its follow-up | [Wire 33](#wire-33-a-bite-on-a-shadowed-player) |
 
+### The fold: proofs pinned to a tag
+
+By the owner's ruling of 2026-12-19 ([fold investigation](FOLD_INVESTIGATION.md#121-the-owners-rulings-2026-12-19), decision AC2), "a proof is pinned
+to a tagged commit" replaces "every policy is frozen forever and stays on master". What that means for support:
+
+- **Today nothing is removed.** All 33 policies and the 20 profiles before them are on master and behave as their sections say.
+- **The tag** `wires-1-33` (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`) is the last commit at which every policy from 1 to 33 and every older profile exists as its
+  evidence record describes. A section below that says a policy is frozen, or left unpatched by rule, is true of master while that
+  policy is on master and stays true at the tag afterwards.
+- **What the fold will remove from master,** in the steps the [roadmap](ROADMAP.md#the-fold-into-one-vanilla-profile) lists: the older policies and
+  the session configurations and format readers nothing shipped can reach. A gap that exists only in a removed policy is then closed on
+  master and remains a fact about the tag. This table stays, as the history of how the vanilla profile was assembled.
+- **What never changes:** a file of expected bytes is never edited; it is kept byte for byte, or it is removed whole in the same pull
+  request as its last reader, after the commit before that removal is tagged. Evidence records and investigation notes are never rewritten.
+  The rule for contributors is in [AGENTS.md](../AGENTS.md#old-proofs-and-the-fold).
+
 ## Versioned gameplay profiles
 
-Historical profile behavior and DSIM bytes remain frozen. New behavior is opt-in.
+Profile behavior and DSIM bytes stay as they are while a profile is on master; the [fold](#the-fold-proofs-pinned-to-a-tag) may remove an
+older profile whole, never alter it, and what it removes stays at the tag `wires-1-33`. New behavior is opt-in.
 
 | Configuration (profile) | Supported foundation |
 | --- | --- |
@@ -424,7 +444,8 @@ requests as a Rust safety policy. Unsupported actions never silently no-op.
 
 ## Deferred systems
 
-Every policy is frozen: its own section says what it admits and refuses, and it keeps
+Every policy on master is frozen until the [fold](#the-fold-proofs-pinned-to-a-tag) removes it:
+its own section says what it admits and refuses, and it keeps
 refusing what it refused when it was written, even where a later policy admits it. A
 sentence in an older section that begins "as of this policy" or "as of this profile" is
 true of that policy only. This section says where the newest ones stand

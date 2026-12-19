@@ -33,7 +33,9 @@ branches explicitly.
 2. Commit source investigation before new runtime behavior. Separate substantial
    implementation, reference tooling, fixtures and documentation logically.
 3. Add independent original-C evidence for admitted behavior and meaningful Rust
-   safety tests. Preserve historical canonical formats, helpers and fixture bytes.
+   safety tests. Never edit a file of expected bytes or an existing test; what the fold
+   into one vanilla profile may remove, and how, is in
+   [AGENTS.md](AGENTS.md#old-proofs-and-the-fold).
 4. Run the [complete validation commands](docs/TESTING.md), including release,
    Rust 1.85.0, references, examples, relevant fuzzing and sanitizer checks.
 5. Update affected guides and the [documentation checklist](docs/DOC_REVIEW_CHECKLIST.md).
@@ -61,6 +63,9 @@ independence are Rust-specific safety policies. Report these evidence families
 separately. Record observed counts, immutable commit/CI references and actual
 sanitizer settings; disabled leak detection provides no LeakSanitizer evidence.
 Historical records belong in the [validation archive](docs/validation/archive/README.md).
+Evidence records and investigation notes are never rewritten. A proof is pinned to a
+tagged commit: one made under a policy that has left master is reproduced in a checkout
+of the tag `wires-1-33`, as its record's first line says.
 
 ## Source, assets and licensing
 

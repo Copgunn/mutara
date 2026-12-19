@@ -1,5 +1,7 @@
 # M5c evidence record
 
+**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`), and its commands run in a checkout of the tag.
+
 Observed results of the M5c milestone (sound effects matched to linuxdoom-1.10, and the closing of the status
 bar face's idle glance gap). Only observations appear here. The
 [M5c investigation](../M5C_REFERENCE_INVESTIGATION.md) owns the source facts, the owner decisions T1-T16 (all

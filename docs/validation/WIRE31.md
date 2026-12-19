@@ -1,5 +1,7 @@
 # Wire 31 evidence record (the Episode 2 things)
 
+**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`), and its commands run in a checkout of the tag.
+
 Observed results of wire 31 (`PlayerMonstersEpisode2V2`, captures `DSIM` 47, context `PLAYER-MONSTERS-EPISODE2-2-v1`), recorded 2026-12-02
 (America/Los_Angeles) on branch `feat/m7a-wire31` and its working branch `wip/m7a-wire31`, [draft PR #101](https://github.com/Copgunn/mutara/pull/101).
 The rule and what is admitted are in [COMPATIBILITY](../COMPATIBILITY.md#wire-31-the-episode-2-things), the format in

@@ -422,13 +422,31 @@ compared at the simulation level, every capture equal and no typed stop in the c
 The load rules that are stricter than the original are [listed below](#load-rules-stricter-than-the-original). **The Episode 2 session** (the fifth pull request) is built and merged ([PR #104](https://github.com/Copgunn/mutara/pull/104), 2026-12-18): `doom-play --episode 2` plays E2M1 to E2M9 in registered and retail mode, with the chain, the secret exit to E2M9 and the return to E2M6, Episode 2's intermission, sky by mode, E2M8's exit into the finale and the demo with its episode byte, compared with the genuine engine tic for tic on synthetic items and, on real maps, by scripted session runs in both modes that reach no exit and by the owner's three hand-played recordings, which reach E2M1's exit, the secret route and E2M8's finale ([support](COMPATIBILITY.md#the-episode-2-session-m7a), [evidence](validation/M7A_SESSION.md); the choices it took without a ruling, Z1 to Z23 in the note, were signed by the owner as written on 2026-12-18). The owner's hand test of the Windows build was done on 2026-12-18 and his recordings replay equal to the genuine engine ([record §8.1](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)).
 **Tier 2 walks (decision Y35), moved to the owner's recordings (Z9).** One bounded search on E2M1 reached no exit, so no scripted route to any exit, the secret exit or E2M8's is committed, and no scripted real-map run has reached an intermission or a finale. The goals stay those of [the wire 32 record](validation/WIRE32.md#14-what-was-not-run-and-the-tier-2-walks) (a walk to each exit, the secret route E2M5 to E2M9 and back to E2M6, the Cyberdemon's kill on E2M8); the owner's three hand-played recordings of 2026-12-18, replayed with `tools/local/m7a_play_check.py` and equal to the genuine engine, give E2M1's exit, the secret route E2M5 to E2M9 and back to E2M6, and the Cyberdemon's kill on E2M8 with the finale ([record §8.1](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18). The exits of E2M4, E2M6 and E2M7 and E2M5's normal exit still have no real-map run (the owner's fourth recording of 2026-12-18 reaches the normal exits of E2M2 and E2M3: [addendum](validation/M7A_SESSION.md#91-addendum-the-owners-fourth-recording-2026-12-18)).
 **Signed and merged (2026-12-18):** the owner signed Z1 to Z23 and Y1 to Y37 as written (Y22 and Y26 he took on 2026-12-16) and merged the session pull request. Decision D50 stays open and unsigned; it is a design question. M7a stays the current milestone: a refused tic the owner met in hand play on E2M4 (a Spectre's bite on a player holding partial invisibility) was investigated ([note](E2M4_REFUSAL_INVESTIGATION.md), merged as PR #106) and is fixed in wire 33 (draft), below. Music playback is a later milestone; the session carries the music names as data only.
-**Wire 33** (`PlayerMonstersEpisode2V4`, `DSIM` 49, `DSES` 6; [PR #108](https://github.com/Copgunn/mutara/pull/108), **draft, awaiting the owner's review**): a Demon's or Spectre's bite on a player holding partial invisibility is played as the original plays it, and the Episode 2 session runs on it ([support](COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player), [evidence](validation/WIRE33.md); the choices AB1 to AB17 are in the [note](E2M4_REFUSAL_INVESTIGATION.md#104-decisions); the owner ruled on all of them on 2026-12-18). Wires 23 to 32 still refuse that bite. **The follow-up, Episode 1 moves to the fix, is not started:** by the owner's ruling it is its own pull request after this one merges, with its evidence re-run in full; until then Episode 1 (wire 29) keeps the stop. **The owner's hand test was done on 2026-12-18** (E2M4, no refusal; his three recordings replay equal against the genuine engine, [record §12.1](validation/WIRE33.md#121-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)).
+**Wire 33** (`PlayerMonstersEpisode2V4`, `DSIM` 49, `DSES` 6; [PR #108](https://github.com/Copgunn/mutara/pull/108), merged 2026-12-19): a Demon's or Spectre's bite on a player holding partial invisibility is played as the original plays it, and the Episode 2 session runs on it ([support](COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player), [evidence](validation/WIRE33.md); the choices AB1 to AB17 are in the [note](E2M4_REFUSAL_INVESTIGATION.md#104-decisions); the owner ruled on all of them on 2026-12-18). Wires 23 to 32 still refuse that bite. **The follow-up, Episode 1 moves to the fix, is not started:** by the owner's ruling it is its own pull request, with its evidence re-run in full, and since 2026-12-19 it is step 2 of [the fold](#the-fold-into-one-vanilla-profile); until then Episode 1 (wire 29) keeps the stop. **The owner's hand test was done on 2026-12-18** (E2M4, no refusal; his three recordings replay equal against the genuine engine, [record §12.1](validation/WIRE33.md#121-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)).
 
 Before it: M6a (Episode 1 as one session, with the finale, the easy skills and E1M7 on skill 3, wires 26 to 28) and M6b
 (Nightmare, `-fast`, `-respawn` and the original's pause, wire 29) are merged; both are described under
 [Later](#later), with the merged M4b to M5d milestones before them. The items of the
 [vanilla completeness checklist](#vanilla-completeness-checklist) that waited for a ruling were ruled on on
 2026-11-21 (declined, or in M6b, or in a later milestone the owner will name). Exact review state belongs to GitHub.
+
+### The fold into one vanilla profile
+
+Beside M7a, the 33 per-wire policies and the profiles before them are being folded into one vanilla profile: wire 33's behaviour, exactly, with
+nothing older left on master. The [investigation](FOLD_INVESTIGATION.md) (PR #109, merged 2026-12-19) has the inventory, the costs and decisions
+AC1 to AC17, which the owner took as recommended on 2026-12-19. The rule it works under, "a proof is pinned to a tagged commit", is in
+[AGENTS.md](../AGENTS.md#old-proofs-and-the-fold); what it means for support is in [COMPATIBILITY](COMPATIBILITY.md#the-fold-proofs-pinned-to-a-tag).
+Tag `wires-1-33` (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`, pushed 2026-12-19) is the last commit that holds every policy and profile.
+
+| Step | What it does | Ceiling (added lines) | Status |
+| ---: | --- | ---: | --- |
+| 1 | The rule change, the tag, the one line on the records of policies 23 to 32, corrections, a manifest of the owner's hand recordings. No engine code | 600 | **In review** (draft pull request) |
+| 2 | Episode 1 moves onto the existing episode session and wire 33's rules, with no new wire, configuration or `DSES` version, proven by the full Episode 1 matrix against the genuine engine ([plan](FOLD_INVESTIGATION.md#14-the-plan-for-step-2)) | 4,000 | Not started |
+| 3 | Remove wires 23 to 32, session configurations 1 to 5 and their formats. Every digest equal before and after | 4,000 | Not started |
+| 4 | Remove wires 1 to 22 and the profiles before them, if the owner so rules after the carry-forward census (decision AC7); the second tag comes first | 1,000 | Not decided |
+| 5 | Names and comments to the [comments and names rule](../AGENTS.md#comments-and-names), the limits value, CI job names together with the ruleset | 2,000 | Not started |
+
+A ceiling decides which pull request something lands in, never whether it lands. No step is merged by an agent.
 
 ## Open follow-ups and plans from earlier milestones
 
@@ -848,7 +866,7 @@ The entries marked merged below are done; they keep their place here because thi
   refuse-the-tic stop, not the original's behaviour (decision D50 for a later milestone); no Episode 2 map is played by a person or by the session, and no recording reached an exit (0 exits in the cold run at the final code; the record has the counts); Episode 2's
   session, intermission, finale and sky are the next entry; the owner signed the choices Y1 to Y37 as written on 2026-12-18 (Y22 and Y26 on 2026-12-16).
   **The Episode 2 session** ([PR #104](https://github.com/Copgunn/mutara/pull/104), merged 2026-12-18; `DSES` 5, `DDSP` 6, the demo's episode byte): `doom-play --episode 2` and `--map E2M<N>` in both modes, the chain and the E2M9 return, Episode 2's intermission, the sky by mode, E2M8's finale, the music names as data. Compared with the genuine engine on synthetic items and, on real maps, by scripted session runs that reach no exit and by the owner's three hand-played recordings of 2026-12-18 (E2M1's exit, the secret route, E2M8's finale; [rule](COMPATIBILITY.md#the-episode-2-session-m7a), [evidence](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)). Not done, by design: music playback, Episodes 3 and 4, a scripted route to any exit on a real map (the Tier 2 walks are the owner's recordings, Z9); the owner signed the choices Z1 to Z23 as written on 2026-12-18.
-  **Wire 33** (`PlayerMonstersEpisode2V4`, `DSIM` 49, `DSES` 6; [PR #108](https://github.com/Copgunn/mutara/pull/108), draft): a bite on a shadowed player, for the Episode 2 session only ([rule](COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player), [evidence](validation/WIRE33.md)). Not done: Episode 1's move to it (a follow-up pull request, not started).
+  **Wire 33** (`PlayerMonstersEpisode2V4`, `DSIM` 49, `DSES` 6; [PR #108](https://github.com/Copgunn/mutara/pull/108), merged 2026-12-19): a bite on a shadowed player, for the Episode 2 session only ([rule](COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player), [evidence](validation/WIRE33.md)). Not done: Episode 1's move to it (step 2 of [the fold](#the-fold-into-one-vanilla-profile), not started).
 - **Simulation follow-up (decided: the THING-loading truncation is closed under wire 25 only).** `P_LoadThings` ends the
   whole THINGS loop at the first Doom II type (doomednums 64-69, 71, 84, 88, 89) when `gamemode != commercial`
   (p_setup.c:317-337). Wire 25 (decision T4, confirmed 2026-11-18) stops loading there, with a synthetic map and
@@ -1231,11 +1249,13 @@ Vanilla behavior stays exact forever; everything here either proves it or builds
   line types, all weapons) and check them by running real maps and demos against the
   original C. The detailed per-mechanic C evidence would be kept for the tricky quirks
   rather than written for every behavior.
-- **One complete vanilla profile, plus a limit-removing profile.** Eventually fold the
-  per-milestone policies into one complete vanilla profile. A separate limit-removing
+- **One complete vanilla profile, plus a limit-removing profile.** Fold the
+  per-milestone policies into one complete vanilla profile: **under way since 2026-12-19**
+  ([the steps](#the-fold-into-one-vanilla-profile)). A separate limit-removing
   profile would lift the original's hard limits (visplanes, intercepts, things and the
-  like) without otherwise changing gameplay. The per-milestone policies stay reproducible.
-  The fold is also when existing code is renamed and re-commented to the [comments and names rule](../AGENTS.md#comments-and-names).
+  like) without otherwise changing gameplay; it is not part of the fold's first steps.
+  The per-milestone policies stay reproducible at the tag `wires-1-33`, not on master.
+  The fold's fifth step is when existing code is renamed and re-commented to the [comments and names rule](../AGENTS.md#comments-and-names).
 - **An optional "fixed" mode.** A separate opt-in mode, off unless chosen, would correct known
   original bugs. The [quirk register](QUIRKS.md) and the fidelity gaps and quirks documented in
   [compatibility](COMPATIBILITY.md) become its to-do list, much like the compatibility levels of

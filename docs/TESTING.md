@@ -4369,6 +4369,14 @@ measure of the shipped build. The threshold stays 3.0% and the baseline is not r
 `tests/reference/m4p_ir_baseline.json` is the baseline of the default build (2026-11-15) that the gate used before; it is
 kept unchanged as history and the tool no longer reads it.
 
+**During the fold into one vanilla profile** ([roadmap](ROADMAP.md#the-fold-into-one-vanilla-profile)) every step is
+gated against the baseline, run alone on an otherwise idle machine. By the owner's ruling AC15 the nine inputs are
+recorded once under wire 33 at the code of the tag `wires-1-33`, the one exception to "not re-recorded per wire".
+Step 1 could not record it: no example runs the nine inputs under wire 33, and step 1 changes nothing under `crates/`.
+It ran `ir --check` at the tag's code instead, which passed. Step 2's first commit adds wire 33 to the example and
+records the baseline there, before any engine change ([plan](FOLD_INVESTIGATION.md#141-the-instruction-count-baseline-which-step-1-could-not-record)).
+Until then the gate checks against `m7a_ir_baseline_cgu1.json` as above.
+
 ```sh
 export CARGO_TARGET_DIR=~/scratch/ir/target
 python3 -I tools/bench_advance.py ir --check                  # fail above the threshold (default 3%)

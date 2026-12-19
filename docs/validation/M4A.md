@@ -1,5 +1,7 @@
 # M4a evidence record
 
+**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`), and its commands run in a checkout of the tag.
+
 Observed results of the M4a milestone (`PlayerMonstersEpisode1V1`, wire 23, DSIM39): Episode 1,
 part 1, proven against the genuine linuxdoom-1.10 engine. Only observations appear here. The
 [M4a investigation](../M4A_REFERENCE_INVESTIGATION.md) owns the source facts, the decisions
