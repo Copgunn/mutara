@@ -491,3 +491,12 @@ What step 1 did instead, alone on an otherwise idle machine (2026-12-19, 11:00 P
 ### 14.4 What the owner does between units
 
 Nothing is required between units: they run overnight, one at a time, on this machine. A unit stops by itself below 20 GB free on `/mnt/c`. Before batch 5 the owner's recordings are needed. Step 1's manifest (scratch only, not committed) matched 83 of the 86 Episode 1 sessions to files on the owner's disks: 6 by the digest prefix wire 29's record kept, 15 by name and tic count, 62 by map, skill and tic count with one candidate each (for 9 of M5C's, only the record's sum of tics per map and skill can be compared, and it agrees). **Three are missing:** the three sound-run demos of M5D's A9 retest (2,843, 2,362 and 2,379 tics), which the record places in a `m5d-retest\audio` folder on `C:` that no longer exists. AC6 asks for all 86. The owner either finds those three files, or rules how the README's count treats them, before batch 5.
+
+### 14.5 The owner's rulings on step 1's four questions (2026-12-19)
+
+Given by the owner on 2026-12-19 at 12:09 Pacific, after fold step 1 (pull request #110) put four questions. This section records them; the text above keeps what was put to him.
+
+1. **The instruction-count baseline (AC15, [§14.1](#141-the-instruction-count-baseline-which-step-1-could-not-record)): option (a).** Step 2's first commit gives `player_level_advance` a `--policy 33` that builds the level with wire 33's constructor and changes nothing else, and its five workloads are recorded there under wire 33. The other four workloads keep their present baseline figures until step 4 removes their code. Every later commit of the fold is gated against the result.
+2. **The three missing M5D sound-run demos are lost.** The README's hand-played count becomes 90. M5D's record is not rewritten; step 2's record says the three matched the original when they were made, under their wire, are cited at the tag, and could not be replayed under the vanilla profile.
+3. **The limits value of [§4.4](#44-room-for-a-limit-removing-profile) stays out of the fold.** AC14 wins over AC11, whose step 5 listed it. Step 5 does names, comments and CI job names only.
+4. **Kept genuine output ([§14.3](#143-what-each-unit-leaves-for-the-next)): the recommendation.** Each matrix unit runs without `--no-cache` on a work folder that holds no genuine output for that unit, so its genuine side is run fresh and then kept. A unit's log shows that no kept output was read; a unit that read one is run again before its figures are used.
