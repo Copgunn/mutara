@@ -239,8 +239,8 @@ pub enum DataError {
     Resources(ResourceError),
     /// The sound data could not be loaded.
     SoundData(SoundLoadError),
-    /// [`SessionData::load_episode`]: an episode other than 2; [`SessionData::load_episode_1_or_2`]:
-    /// an episode other than 1 or 2.
+    /// [`SessionData::load_episode`]: an episode other than 2;
+    /// [`SessionData::load_episode_1_or_2`]: an episode other than 1 or 2.
     Episode(u8),
 }
 

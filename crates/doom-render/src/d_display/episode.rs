@@ -10,9 +10,9 @@
 //! 6 and one byte inserted at offset 17, after version 5's fields: u8 the episode, which must be
 //! 2, or 1 or 2 for an episode display that admits Episode 1
 //! ([`Display::new_session_pause_episode_1_or_2`], read by
-//! [`SessionDisplayStateV6::decode_episode_1_or_2`]). The HUD's stored message is read from [`crate::hu_stuff::ALL_MESSAGES_EPISODE2`]. Rules:
-//! version 5's. Versions 1 to 5 keep their bytes and readers; each refuses version 6, and this
-//! reader refuses them.
+//! [`SessionDisplayStateV6::decode_episode_1_or_2`]). The HUD's stored message is read from
+//! [`crate::hu_stuff::ALL_MESSAGES_EPISODE2`]. Rules: version 5's. Versions 1 to 5 keep their
+//! bytes and readers; each refuses version 6, and this reader refuses them.
 use super::SessionRestoreError;
 use super::finale_melt::{SessionDisplayStateV4, SessionStateRefusal};
 use super::pause::{PauseFields, SessionDisplayStateV5, VERSION_PAUSE};

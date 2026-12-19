@@ -3,9 +3,9 @@
 //! This crate is the only one that depends on the window library (miniquad) and the audio
 //! library (maudio); it reads the files, keeps the monotonic clock, translates input, presents
 //! the picture and hands the mixed sound stream to the device. Every session, of Episode 1 or 2,
-//! is doom-game's episode session that plays a bite on a shadowed player body. Nothing here reaches the
-//! simulation except through [`doom_game::app::App`]'s input calls. No `unsafe` (forbidden by
-//! the workspace lints).
+//! is doom-game's episode session that plays a bite on a shadowed player body. Nothing here
+//! reaches the simulation except through [`doom_game::app::App`]'s input calls. No `unsafe`
+//! (forbidden by the workspace lints).
 
 mod audio;
 mod closing;
