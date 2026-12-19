@@ -4345,7 +4345,7 @@ CARGO_TARGET_DIR=~/scratch/m4p/target cargo +1.85.0 build -p doom-sim --examples
 
 **`ir`** (CI-safe, no IWAD, needs `valgrind`). Runs nine fixed workloads under
 `valgrind --tool=callgrind --toggle-collect` on `Simulation::advance` and compares them with
-`tests/reference/m7a_ir_baseline_cgu1.json`: instructions inside `advance` outside libc and ld.so, plus the
+`tests/reference/fold_ir_baseline_cgu1.json` (the fold's baseline, below): instructions inside `advance` outside libc and ld.so, plus the
 `malloc`, `realloc` and `memcpy` call counts (total `advance` instructions are printed for information).
 A final-state digest or outcome that differs from the baseline also fails, so a behaviour change is caught. A gated
 count that falls to 0 from a nonzero baseline fails too (a renamed glibc symbol would otherwise stop the guard).
@@ -4377,11 +4377,26 @@ nine can be recorded at step 2's first commit; four run synthetic rooms of older
 an open question for the owner ([plan and observations](FOLD_INVESTIGATION.md#141-the-instruction-count-baseline-which-step-1-could-not-record)).
 Until then the gate checks against `m7a_ir_baseline_cgu1.json` as above.
 
+**2026-12-19, fold step 2's first commit.** The gate's baseline is now `tests/reference/fold_ir_baseline_cgu1.json`,
+by the owner's ruling 1 of [FOLD_INVESTIGATION §14.5](FOLD_INVESTIGATION.md#145-the-owners-rulings-on-step-1s-four-questions-2026-12-19)
+(option (a) of §14.1). `player_level_advance` gained `--policy 33`, which builds the level with the episode session's
+wire 33 constructor and changes nothing else, and the five workloads of that example run under it, named `SYNCHAOS`,
+`SCALE2`, `MTELE1`, `TFRAG1` and `BVB1`. Their entries were recorded at that commit, whose simulation code is the tag's,
+with `ir --update-baseline --from tests/reference/m7a_ir_baseline_cgu1.json --only SYNCHAOS --only SCALE2 --only MTELE1
+--only TFRAG1 --only BVB1`. The four `M4a_*` workloads, which run synthetic rooms of older policies, keep their entries
+copied unchanged from `m7a_ir_baseline_cgu1.json` until fold step 4 removes their code. All five ran every command of
+their demo under wire 33 (none refused). `m7a_ir_baseline_cgu1.json` stays unchanged as the earlier baseline; the tool
+no longer reads it by default. The run was alone on an otherwise idle machine (12:21 PST, load average 0.56), built in
+`~/scratch/fold/ir-target` with Rust 1.85.0 and one codegen unit; `ir --check` against the new file then passed with all
+nine equal or within the threshold. Every later commit of the fold is gated against this file.
+
 ```sh
 export CARGO_TARGET_DIR=~/scratch/ir/target
 python3 -I tools/bench_advance.py ir --check                  # fail above the threshold (default 3%)
 python3 -I tools/bench_advance.py ir --update-baseline        # rewrite the baseline after a reviewed change
-python3 -I tools/bench_advance.py ir --only TFRAG1_wire24     # one workload; --jobs N, --keep, --json-out PATH
+python3 -I tools/bench_advance.py ir --update-baseline --only TFRAG1   # rewrite only this entry; the rest are copied
+                                                              # unchanged from the baseline, or from --from PATH
+python3 -I tools/bench_advance.py ir --only TFRAG1            # one workload; --jobs N, --keep, --json-out PATH
 ```
 
 CI runs `ir --check` in the Linux job **Simulation instruction counts** (`simulation-ir`): it installs the
