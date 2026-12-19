@@ -318,3 +318,23 @@ fn each_reader_refuses_the_other_versions() {
     assert!(refused(SessionStateV4::decode(&six).err()));
     assert!(refused(SessionStateV5::decode(&six).err()));
 }
+
+/// `SessionStateV6::check` is the rule its reader applies: it accepts the session's own state
+/// and refuses one whose start map is outside 1 to 9, as the decoder refuses that state's
+/// bytes.
+#[test]
+#[ignore = "needs SHADOW_BITE_INPUTS (tools/reference/e2_wad.py and shadow_bite_wad.py --out)"]
+fn dses_6_check_refuses_what_its_reader_refuses() {
+    let (name, wads, _) = golden("tests/reference/shadow_bite_state.txt").remove(0);
+    let (s, _) = session(
+        &name,
+        &wads,
+        Configuration::EpisodeSessionBiteOnShadowedBody,
+    );
+    let mut state = s.save_v6().expect("v6");
+    assert!(state.check().is_ok());
+    state.base.settings.map = 0;
+    let refused = |e: Option<DsesError>| matches!(e, Some(DsesError::Value("start map")));
+    assert!(refused(state.check().err()));
+    assert!(refused(SessionStateV6::decode(&state.encode()).err()));
+}
