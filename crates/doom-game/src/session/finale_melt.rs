@@ -107,7 +107,8 @@ pub enum Configuration {
     /// (captures DSIM49), which also plays a Demon's or Spectre's bite on a player body that
     /// carries the partial-invisibility sphere's `MF_SHADOW` (p_enemy.c:935-948,
     /// p_inter.c:300-305), where `PlayerMonstersEpisode2V3` refuses the tic
-    /// ([`Session::new_episode_bite_on_shadowed_body`], `DSES` version 6 in [`super::state_v6`]).
+    /// ([`Session::new_episode_bite_on_shadowed_body`], `DSES` version 6 in [`super::state_v6`]),
+    /// and which also runs Episode 1 ([`SessionData::load_episode_1_or_2`]).
     EpisodeSessionBiteOnShadowedBody,
 }
 
@@ -124,12 +125,26 @@ impl Configuration {
         }
     }
 
-    /// `gameepisode` of this configuration's maps: 2 for the two episode sessions, 1 otherwise.
-    pub(crate) fn episode(self) -> u8 {
-        match self {
-            Self::EpisodeSession | Self::EpisodeSessionBiteOnShadowedBody => 2,
-            _ => 1,
+    /// Whether a session of this configuration runs over `data`: Episode 2's data for
+    /// [`Self::EpisodeSession`]; Episode 2's, or Episode 1's of
+    /// [`SessionData::load_episode_1_or_2`], for [`Self::EpisodeSessionBiteOnShadowedBody`];
+    /// Episode 1's for every other configuration.
+    pub(crate) fn admits(self, data: &SessionData) -> bool {
+        match (self, data.episode()) {
+            (Self::EpisodeSession, e) => e == 2,
+            (Self::EpisodeSessionBiteOnShadowedBody, 2) => true,
+            (Self::EpisodeSessionBiteOnShadowedBody, e) => e == 1 && data.episode_1_or_2,
+            (_, e) => e == 1,
         }
+    }
+
+    /// Whether this is one of the two episode sessions, whose demo carries the episode byte and
+    /// whose state holds the episode (`DSES` versions 5 and 6).
+    pub(crate) fn episode_session(self) -> bool {
+        matches!(
+            self,
+            Self::EpisodeSession | Self::EpisodeSessionBiteOnShadowedBody
+        )
     }
 
     /// Whether the session runs `G_Ticker`'s special buttons and the pause.
@@ -258,15 +273,20 @@ impl Configuration {
             Self::FinaleAndMeltWire29 => {
                 Display::new_session_pause(data.res.clone(), level, cfg, mode)
             }
-            Self::EpisodeSession | Self::EpisodeSessionBiteOnShadowedBody => {
-                Display::new_session_pause_episode(
-                    data.res.clone(),
-                    level,
-                    cfg,
-                    mode,
-                    data.episode.number(),
-                )
-            }
+            Self::EpisodeSession => Display::new_session_pause_episode(
+                data.res.clone(),
+                level,
+                cfg,
+                mode,
+                data.episode.number(),
+            ),
+            Self::EpisodeSessionBiteOnShadowedBody => Display::new_session_pause_episode_1_or_2(
+                data.res.clone(),
+                level,
+                cfg,
+                mode,
+                data.episode.number(),
+            ),
             _ => Display::new_session_with(data.res.clone(), level, cfg, self.display_config(mode)),
         }
     }
@@ -458,7 +478,14 @@ impl Session {
     }
 
     /// [`Session::new_episode`] in [`Configuration::EpisodeSessionBiteOnShadowedBody`]: the same
-    /// game over `PlayerMonstersEpisode2V4`, saved as `DSES` version 6.
+    /// game over `PlayerMonstersEpisode2V4`, saved as `DSES` version 6, of Episode 2 over
+    /// [`SessionData::load_episode`]'s data or of episode 1 or 2 over
+    /// [`SessionData::load_episode_1_or_2`]'s (other data is [`StartError::Domain`]). Episode 1
+    /// runs every episode-dependent part from its episode: maps `E1M1` to `E1M9` and their music
+    /// (s_sound.c:235-236), the E1M8 victory and its finale (g_game.c:1033-1038, `A_BossDeath`'s
+    /// Barons of Hell, p_enemy.c:1609-1756; f_finale.c:116-120), E1M3's secret exit to E1M9 and
+    /// E1M9's return to E1M4 (g_game.c:1087-1099), its par times (g_game.c:978-984, 1119) and the
+    /// intermission of `wbs->epsd` 0 (wi_stuff.c:1548-1620).
     pub fn new_episode_bite_on_shadowed_body(
         data: Arc<SessionData>,
         settings: SessionSettings,

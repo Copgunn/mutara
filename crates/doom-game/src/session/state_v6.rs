@@ -10,6 +10,12 @@
 //! | --- | --- | --- |
 //! | version | u16 = 5 at 4 | u16 = 6 at 4 |
 //! | level | `DSIM` 48 (`Diagnostic::decode_episode2_v3`) | `DSIM` 49 (`Diagnostic::decode_episode2_v4`) |
+//! | episode | 2 | 1 or 2, the display's `DDSP` 6 episode byte likewise (`SessionDisplayStateV6::decode_episode_1_or_2`) |
+//!
+//! An Episode 1 state follows Episode 1's tables: its finale text `E1TEXT` (f_finale.c:117-120,
+//! 241), its `wminfo` (g_game.c:978-984, 1084-1119) and its ten intermission animations
+//! (`NUMANIMS[0]`, wi_stuff.c:263-268), so the rule that the tenth slot stays fresh is Episode 2's
+//! only. A restore of an Episode 1 state needs data of [`super::SessionData::load_episode_1_or_2`].
 //!
 //! `DSIM` 49 is `DSIM` 48 field for field; its version word, `profile` and `context.schema` are
 //! the only values that differ, so for the same session the two encodings differ in those values

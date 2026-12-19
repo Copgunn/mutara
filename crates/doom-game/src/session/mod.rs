@@ -239,7 +239,8 @@ pub enum DataError {
     Resources(ResourceError),
     /// The sound data could not be loaded.
     SoundData(SoundLoadError),
-    /// [`SessionData::load_episode`]: an episode other than 2.
+    /// [`SessionData::load_episode`]: an episode other than 2; [`SessionData::load_episode_1_or_2`]:
+    /// an episode other than 1 or 2.
     Episode(u8),
 }
 
@@ -270,6 +271,9 @@ pub struct SessionData {
     /// The sky was chosen by another mode's rule ([`Self::load_episode_with_sky_of`]): a planted
     /// fault, so no session over this data is saved or restored.
     planted_sky: bool,
+    /// Loaded by [`Self::load_episode_1_or_2`]: the data of the episode session that admits
+    /// Episode 1, its sky looked up as every load of the declared mode looks it up.
+    episode_1_or_2: bool,
 }
 
 impl SessionData {
@@ -322,6 +326,36 @@ impl SessionData {
             return Err(DataError::Episode(episode));
         }
         Self::load_in(wads, lumps, setting, Episode::Two, Some(sky))
+    }
+
+    /// The data of the episode session that admits Episode 1
+    /// ([`Session::new_episode_bite_on_shadowed_body`]): [`Self::load_episode`] for episode 1 or 2
+    /// (another is [`DataError::Episode`]). Episode 2's data is [`Self::load_episode`]'s. Episode
+    /// 1's is [`Self::load_with`]'s maps `E1M1` to `E1M9`, music `D_E1M1` to `D_E1M9`
+    /// (s_sound.c:235-236) and sky `SKY1` (`G_InitNew`, g_game.c:1465-1469), with the lookup
+    /// every retail load makes: `G_DoLoadLevel` tests `gamemode == pack_plut`, whose value is
+    /// `retail`'s (doomdef.h:38-57), and looks up `SKY3`, then `SKY1` below map 12
+    /// (g_game.c:458-468; Q-g_game-458), so retail data without `SKY3` is refused here
+    /// ([`DataError::Resources`]), as the genuine engine stops at its first load.
+    pub fn load_episode_1_or_2(
+        wads: &[&[u8]],
+        lumps: &[(&str, &[u8])],
+        setting: ModeSetting,
+        episode: u8,
+    ) -> Result<Self, DataError> {
+        let episode = match episode {
+            1 => Episode::One,
+            2 => Episode::Two,
+            e => return Err(DataError::Episode(e)),
+        };
+        let mut data = Self::load_in(wads, lumps, setting, episode, None)?;
+        if episode == Episode::One && data.mode.mode == SessionMode::Retail {
+            data.res
+                .texture_num_for_name(b"SKY3")
+                .map_err(DataError::Resources)?;
+        }
+        data.episode_1_or_2 = true;
+        Ok(data)
     }
 
     fn load_in(
@@ -397,6 +431,7 @@ impl SessionData {
             episode,
             heights,
             planted_sky: sky.is_some(),
+            episode_1_or_2: false,
         })
     }
 
@@ -836,7 +871,7 @@ impl Session {
             return Err(StartError::Domain);
         }
         let skill = config.skill(settings.skill)?;
-        if data.episode.number() != config.episode() {
+        if !config.admits(&data) {
             return Err(StartError::Domain);
         }
         let sound = config
