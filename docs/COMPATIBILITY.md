@@ -4195,7 +4195,7 @@ in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are u
 **Status: implemented on [PR #108](https://github.com/Copgunn/mutara/pull/108) (draft, 2026-12-18, awaiting the owner's review).**
 `PlayerMonstersEpisode2V4` (33, `DSIM` 49, constructor `original_player_episode2_v4_level_at`, reader `Diagnostic::decode_episode2_v4`) is wire 32 in every
 respect except the rule below. Wires 1 to 32 and `DSIM` 42 to 48 are unchanged. It answers a refused tic the owner met in hand play on E2M4 ([investigation](E2M4_REFUSAL_INVESTIGATION.md),
-rulings AA1 to AA6 of 2026-12-18; the choices AB1 to AB17 are in the note: AB1 to AB15 were ruled by the owner on 2026-12-18, AB16 and AB17 await him). The evidence is the [wire 33 record](validation/WIRE33.md).
+rulings AA1 to AA6 of 2026-12-18; the choices AB1 to AB17 are in the note: all were ruled by the owner on 2026-12-18). The evidence is the [wire 33 record](validation/WIRE33.md).
 
 | Rule | What wire 33 does | Source |
 | --- | --- | --- |

@@ -8,8 +8,6 @@ Observed results of wire 33 (`PlayerMonstersEpisode2V4`, captures `DSIM` 49, ses
 [investigation](../E2M4_REFUSAL_INVESTIGATION.md). Exact review commits and CI belong to GitHub. Only counts, pass/fail facts and map names from the commercial IWAD appear here;
 the owner's recording is his and is not committed.
 
-**Lines marked `PENDING(...)` are not yet known.** They are filled in by a later commit, and nothing in this record claims them.
-
 **Tic convention.** A session tic is the 0-based index of a tic; a refusal at session tic N keeps the state after N tics. A capture *j* is the state after *j* session tics.
 
 ## 1. What was built
@@ -76,7 +74,9 @@ What the recording itself shows on real maps, and the README's figures from it, 
 
 - **AB13, the build scripts cannot stop a plain build.** Each of `doom-sim` and `doom-game` has a cargo feature `generated-harnesses`, turned on by the crate's own dev-dependency (test builds only); the build script writes nothing without it (32 added lines). With the feature off a test build stops at a `compile_error!`. Proved by planting a change at one replacement site of each harness in the working tree (reverted, never committed): `cargo build -p doom-play` and its `--release` build finished, and the test builds of both crates stopped in their build scripts naming the replacement.
 - **AB14, `DSES` 6 against `DSES` 5 in lock step.** The test `dses_6_is_dses_5_in_the_intermission_the_finale_and_the_melt` runs both sessions over the seven items of the restore comparison and compares the saved bytes before every tic and melt step, each embedded level field by field against the `DSIM` 48 one with `profile` and `context.schema` put back (added after the read of section 9; the same counts on its re-run); the states compared equal at **1,312 in a level, 468 in the intermission, 3,851 in the finale and 1,079 in the melt** (CHAIN2, SECRET2, PAUSE2, BOSSE2M8, BOSSE8R, REBORN2, FINALE2).
-- **The gate** (run 2026-12-18 on the tree of commits `6e32c6d1` and `eb56b418`; not re-run as a whole on later heads, which add fuzz targets, documents and the code changes of section 9; see section 13): format, format of the fuzz workspace, build, Clippy with warnings denied, the workspace tests (2,548 passed, 0 failed, 121 ignored), the release simulation and type tests, warnings-denied rustdoc, `tools/check_docs.py`, a build on Rust 1.85.0, the four wire 33 comparisons of section 2 and 4 on stable in release, and `wire33_session` on 1.85.0: **every one exited 0.**
+- **The first gate** (run 2026-12-18 on the tree of commits `6e32c6d1` and `eb56b418`; the final gate, on the later head, is the next item; see also section 13): format, format of the fuzz workspace, build, Clippy with warnings denied, the workspace tests (2,548 passed, 0 failed, 121 ignored), the release simulation and type tests, warnings-denied rustdoc, `tools/check_docs.py`, a build on Rust 1.85.0, the four wire 33 comparisons of section 2 and 4 on stable in release, and `wire33_session` on 1.85.0: **every one exited 0.**
+- **The final gate** (run 2026-12-18 at `e176878e`, the last commit that changes code or tests; the commits after it are documents): format and the fuzz workspace's format; build; Clippy over the workspace and all targets with warnings denied; the debug workspace tests on stable (2,548 passed, 0 failed, 125 ignored) and on Rust 1.85.0 (the same counts); the release simulation and type tests (1,676 passed, 0 failed, 74 ignored); warnings-denied rustdoc; in release on stable with generated inputs, the wire 33 comparisons (the `DSIM` 49 reader 1 test, the two items 3, wire 32's items under wire 33 19, `wire33_session` 10, `wire33_shadow_session` 3), the wire 32 comparisons (`wire32_genuine_tests`, 20, with the genuine captures of `wire32_goldens.py --check --selftest --emit`, which matched its 53 items and 17,629 captures) and `m7a_session` (22); `wire33_goldens.py --check --selftest --emit` (2 items, 262 captures): **every one exited 0.** `cargo fmt` (both workspaces) and Clippy were also run on each of the 15 commits after `6e92b8d5`, in a scratch worktree: all exited 0. The first try of the wire 32 step exited 101 because its reader test was given no captures; it passed once they were generated.
+- **The instruction-count gate** (2026-12-18, run alone with no other build or test going; Rust 1.85.0, one code-generation unit, a fresh target directory on the Linux disk at `~/scratch/wire33/ir/target`): `tools/bench_advance.py ir --check` exited 0 at the 3.0% threshold. The nine workloads stand 0.55% to 1.96% above the baseline in instructions (the largest is `TFRAG1_wire24`), with the `malloc`, `realloc` and `memcpy` call counts unchanged. These are instruction counts of the gate's build against a baseline that is not re-recorded per wire, not this wire's own cost and not speed.
 
 ## 7. Fuzzing the two new readers
 
@@ -102,7 +102,22 @@ Commits `1039802c`, `b5925c52` and `dd188bb2`: targets `wire33_dsim49` (the `DSI
 
 The 29 missed, by file: `crates/doom-game/src/app/mod.rs` 2 (the recorder's condition), `session/finale_melt.rs` 7, `session/state_v2.rs` 9, `session/state_v6.rs` 4, `crates/doom-sim/src/demon.rs` 7 (the bite's entry check). The list is in the run's summary on GitHub.
 
-PENDING(the local pass on those 29 with the genuine comparisons, the tests or arguments for what it leaves, and the row for TESTING's mutation totals. **Not run:** it was not started because the Windows drive that hosts the machine's disk was at 17 GB free, under the 20 GB floor for heavy local batches.)
+**The local pass** (2026-12-18, the 29 missed mutants at head `c2b88d92`, a scratch worktree on the Linux disk, release builds, one mutant at a time). Each mutant was applied as cargo-mutants wrote it and judged with the genuine comparisons switched on by their generated inputs: for a `doom-sim` mutant `cargo test --release --locked -p doom-sim --lib wire33 -- --include-ignored` first (30 tests: `wire33_tests`, the comparisons of section 2 with the `DSIM` 49 reader over the 262 genuine captures, and wire 32's items under wire 33), then for every mutant `cargo test --release --locked -p doom-game --lib --test wire33_session --test wire33_shadow_session --test m7a_session -- --include-ignored` and `cargo test --release --locked -p doom-play`. The unmutated tree passed all of it first.
+
+| Mutants | Caught | Left |
+| ---: | ---: | ---: |
+| 29 | 22 | 7 |
+
+Caught, by file: `app/mod.rs` 1, `session/finale_melt.rs` 7, `session/state_v2.rs` 9, `session/state_v6.rs` 3, `demon.rs` 2. **Two of them hung a test:** with the `new_display` and `new_sound` arms of `finale_melt.rs` deleted, 16 tests of `m7a_session` failed and one more never ended; that test process was stopped by hand after more than five minutes. They are counted as caught by the tests that failed, not as timeouts.
+
+**The 7 left: 1 killed by a new test, 6 argued.**
+
+- `session/state_v6.rs:64`, `SessionStateV6::check` returning `Ok(())`: **killed** by the new test `dses_6_check_refuses_what_its_reader_refuses` in `wire33_shadow_session.rs` (it passes unmutated and fails on the mutant; it needs the generated inputs, so CI runs it in the wire 33 session step). The function has no caller in the shipped path, where the decoder and the restore apply the same rule directly.
+- `demon.rs:130`, `:131`, `:132`, `|` to `^` in the allowed flags (3): **equivalent.** The five terms are pairwise disjoint bit sets, so `^` gives the same value; `saw_bite_tests::the_allowed_flag_terms_are_disjoint` and `wire33_tests::the_shadow_term_is_disjoint_from_the_other_allowed_flags` hold that.
+- `demon.rs:147:28`, `&` to `^` and `&` to `|` in the planted fault `shadowmiss` (2): **not in the shipped binary and without effect where it is used.** The line is inside `#[cfg(test)]`. A player's body always carries its type's flags, so both mutants make the condition true for every body, and the plant would then also drop a bite on a body without `MF_SHADOW`. Its one user, `the_shadow_faults_are_caught_at_their_variants_captures`, runs the two shadow items, whose bodies carry `MF_SHADOW` from capture 1 and are first bitten at capture 36.
+- `app/mod.rs:635:35`, `&&` to `||` in `GameData::recorder` (1): **equivalent**, by the argument of the [M7a session record](M7A_SESSION.md#8-fuzzing-mutation-ci-the-pictures-and-the-hand-test) for the same operator. The two forms differ only for session data in an Episode 1 configuration (the two episode configurations are set only together with a session), which would get `Recorder::new_episode(1, ...)`, whose bytes and admitted commands equal those of the writers it replaces.
+
+**After both:** of the 148 mutants built and tested, 142 are caught (119 on GitHub, 22 by the local pass, 1 by the new test) and 6 are argued; none is left open. The Mutants run was not repeated on the final head. The rows are in [TESTING's mutation totals](../TESTING.md#mutation-totals).
 
 ## 9. Independent read
 
@@ -131,15 +146,26 @@ The exact-head CI belongs to GitHub and is not tabulated here. Observed: run 503
 
 **CI time (the read's observation):** Windows took 36.8 min of its 45-minute cap at `6e92b8d5` (20.9 min on master `69716cf1`); most of the growth is in steps wire 33 did not change, so runner speed may explain it. Watch the cap.
 
-PENDING(the exact-head run of the final head and the post-merge run on master: on the PR and on GitHub).
+The exact-head run of the final head and the post-merge run on master are on the PR and on GitHub, not here.
 
 ## 11. The picture
 
-PENDING(a picture of the bite, if one shows it well; the committed script that generates it and the gallery entry).
+<p align="center"><img src="../media/wire33-shadow-bite.gif" alt="Three panels: the Rust 3D view of a small red room where a Demon bites the player, a readout of the original's and Rust's health and random index at each bite, and the pixels changed since the last tic." width="640"></p>
+
+*A Demon bites a player who holds partial invisibility: the original's recorded health and random index beside Rust's.*
+
+`tools/media/wire33_readme_visual.py` writes it from the synthetic item SHADBITE (captures 12 to 124, every 2nd tic, 57 frames; no IWAD). **These are Rust frames and are not compared with the original's pictures**: no genuine frame stream exists for the item. The readout's numbers are the original's (the M rows of `tests/reference/shadow_bite_state.txt`) and Rust's, and the script writes nothing unless they agree at all 12 entries into a melee state; the bites are at captures 36, 94 and 120 (health 100 to 64, 64 to 52, 52 to 20). The equality of the whole state at every capture is section 2's, not the script's. Observed 2026-12-18: two runs wrote the same bytes, `--check` exited 0, `--selftest` (one expected health raised in memory) exited 1 naming capture 36, and wire 32's `--check` still found its two animations identical after the example gained its `--policy 33` option. It is in the [gallery](../GALLERY.md#game-logic).
 
 ## 12. The hand test
 
-PENDING(the Windows artifact, and the owner's hand test of an Episode 2 bite on a shadowed player; the commands and the route are the owner's to run).
+**Not done yet: the hand test is the owner's.** The artifact is `doom-play-windows-x86_64`, built by the `Windows artifact` workflow when the label `windows-artifact` is put on the pull request; its run is on the PR. The commands (from a command prompt; `DOOM.WAD` is the owner's IWAD):
+
+```
+doom-play.exe --iwad C:\path\to\DOOM.WAD --map E2M4 --game-mode registered
+doom-play.exe --iwad C:\path\to\DOOM.WAD --map E2M6 --game-mode registered
+```
+
+E2M4 in registered mode is where the owner's recording met the bite; E2M6 is the alternative, with a sphere near Demons. **What to look for:** take the partial-invisibility sphere and let a Demon or Spectre bite while it lasts. The bite lands (health drops), play continues and no TIC REFUSED screen appears. On an Episode 1 map (`--map 1` to `9`) the same bite still stops the session with TIC REFUSED until the follow-up pull request (section 13).
 
 ## 13. Not run, and limits
 
@@ -148,11 +174,11 @@ PENDING(the Windows artifact, and the owner's hand test of an Episode 2 bite on 
 - **Frames at screen size 11 of the recording were not compared** (the play check renders size 10).
 - **The recording's appended commands are stand-ins** (idle; attack): the owner's real command at tic 38,224 is unknown, the genuine runs of the appended copies used the strict build only, and no real map reaches the bite except through the owner's recording.
 - **Leak detection:** the genuine engine's address builds run with `ASAN_OPTIONS=detect_leaks=0`, so they are not LeakSanitizer coverage; the fuzz campaigns of section 7 are the only LeakSanitizer coverage, of the Rust readers.
-- **After the gate of section 6** came: `3633ed39` (the `--help` string of `doom-play`), `7317f0ac` (comments and rustdoc text in `demon.rs` and `finale_melt.rs`, no code token), `0dd178ee` (`crates/doom-game/build.rs`: two more kept tests and five more replacements), `e594f76a` (the lock-step test compares the levels field by field; the seed writer fails on a refused tic), the two fuzz targets and the documents. **Run on them:** `cargo fmt --all -- --check`, Clippy over the workspace and all targets with warnings denied, `wire33_session --ignored` in release (10 passed), `wire33_shadow_session --ignored` (2 passed), doom-sim `wire33_tests` (5 passed), `cargo test -p doom-play` (194 passed), warnings-denied rustdoc (exit 0 at `d8791dde`) and `tools/check_docs.py`. **Not run on them:** the debug workspace test suite and Rust 1.85.0, locally, because the Windows drive was under its 20 GB floor; CI runs both on GitHub.
+- **After the gate of section 6** came: `3633ed39` (the `--help` string of `doom-play`), `7317f0ac` (comments and rustdoc text in `demon.rs` and `finale_melt.rs`, no code token), `0dd178ee` (`crates/doom-game/build.rs`: two more kept tests and five more replacements), `e594f76a` (the lock-step test compares the levels field by field; the seed writer fails on a refused tic), the two fuzz targets and the documents. **Run on them:** `cargo fmt --all -- --check`, Clippy over the workspace and all targets with warnings denied, `wire33_session --ignored` in release (10 passed), `wire33_shadow_session --ignored` (2 passed), doom-sim `wire33_tests` (5 passed), `cargo test -p doom-play` (194 passed), warnings-denied rustdoc (exit 0 at `d8791dde`) and `tools/check_docs.py`. **Not run on them:** the debug workspace test suite and Rust 1.85.0, locally, because the Windows drive was under its 20 GB floor; CI runs both on GitHub. Both were run later, in the final gate of section 6.
 - **Local-only tests of `wire33_session`:** the two play checks, the scripted recorder and the seed writer pass in CI without doing anything (section 4); CI's comparisons in that target are the other six.
 - **The `DSIM` 49 reader** is not run over wire 32's 53 items (the generated wire 32 harness leaves out its reader test). It reads the 262 genuine-encoded captures, every capture of the two shadow items, `dsim49_is_dsim48_but_for_the_three_values_on_every_capture`, the lock-step states and the refusal tests; it is the `DSIM` 48 reader with the shadow flag chosen by version.
 - **Whole captures:** the genuine digests leave out `map.*` and the events other than sounds (the existing design). A `DSIM` 49 capture is compared in full with a `DSIM` 48 one only in that three-value test, the 72 shadow-item states and the M7a level states of the lock-step test.
 - **The `DSIM` 49 golden** is wire 32's independent encoder with three constants changed: independent of Rust, not a second independent encoder.
 - **The M7a harness's self-test** `the_masked_digest_comparison_can_fail` is left out of the generated copy; that the copy can fail is shown by its planted-fault test.
 - The owner's two audio underruns were not part of this work ([the note's AA6](../E2M4_REFUSAL_INVESTIGATION.md#81-the-owners-rulings-2026-12-18)).
-- AB1 to AB15 were ruled by the owner on 2026-12-18 ([§10.5](../E2M4_REFUSAL_INVESTIGATION.md#105-the-owners-rulings-on-wire-33-2026-12-18); AB13 and AB14 changed by him). AB16 (how the build scripts are kept out of a plain build) and AB17 (eight kept tests, not the six of AB12 as ruled) await him.
+- AB1 to AB15 were ruled by the owner on 2026-12-18 ([§10.5](../E2M4_REFUSAL_INVESTIGATION.md#105-the-owners-rulings-on-wire-33-2026-12-18); AB13 and AB14 changed by him). AB16 (how the build scripts are kept out of a plain build) and AB17 (eight kept tests, not the six of AB12 as ruled) he took as recommended later the same day.

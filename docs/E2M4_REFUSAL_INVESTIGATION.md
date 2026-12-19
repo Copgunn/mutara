@@ -282,6 +282,8 @@ The owner ruled on 2026-12-18 (America/Los_Angeles), after the stop of step 5:
 | AB1 to AB12, AB15 | As recommended |
 | AB13 | Changed: the build scripts must not be able to stop a plain build of the shipped binary. If it costs under about 60 lines they write the second harnesses only when tests are built, with a check that fails loudly if a generated harness is missing or a replacement stops matching; otherwise AB13 stays and is recorded as debt |
 | AB14 | Changed: the lock-step comparison of `DSES` 6 with `DSES` 5 on the intermission, finale and melt states over the M7a items is added |
+| AB16 | Taken (ruled later the same day): the feature is turned on by a self dev-dependency |
+| AB17 | Taken (ruled later the same day): eight harness tests are kept, not six |
 
 **What was done on AB13.** Built as AB16 describes, in 32 added lines. Proved by planting a change at one replacement site of each harness in the working tree (reverted, never committed): `cargo build -p doom-play` and its `--release` build finished, and the test builds of both crates stopped in their build scripts naming the replacement. With the feature off a test build stops at a `compile_error!` in the including file.
 

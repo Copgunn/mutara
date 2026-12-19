@@ -3825,7 +3825,11 @@ SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-game --release --locked 
   level field by field.
 - `crates/doom-game/tests/wire33_shadow_session.rs`: both items through the new session equal at every capture over both goldens,
   the frozen episode session refusing both at session tic 35, and `DSES` 6 equal to `DSES` 5 but for its version word and the
-  level's three values, in lock step; its readers' version checks also run with plain `cargo test -p doom-game`.
+  level's three values, in lock step; its readers' version checks also run with plain `cargo test -p doom-game`. A fourth
+  test, written for a mutation survivor, requires `SessionStateV6::check` to refuse a start map of 0 as the decoder does.
+- **The animation** (`docs/media/wire33-shadow-bite.gif`, item SHADBITE, the Rust display's frames over a synthetic map; the frames
+  are **not** compared with the genuine engine's, the readout's health and random index are, against the golden's M rows):
+  `python3 tools/media/wire33_readme_visual.py --work DIR [--cargo-target DIR] [--check] [--selftest]`. A local check: it runs cargo.
 - CI runs both beside the M7a session steps, in the Stable jobs and the Minimum Rust job.
 - **Fuzz** (`wire33_dsim49`: the `DSIM` 49 reader, which the `DSIM` 48 and 47 readers must refuse on what it accepts;
   `wire33_dses6`: the `DSES` 6 reader, with the `wire32_dsim48` and `m7a_session_dses5` properties for the new versions). The
@@ -4279,15 +4283,17 @@ is in the record. "Counted" is the part of "Tested" that enters the total.
 | [Wire 32](validation/WIRE32.md#9-mutation-testing) | the local passes on the same mutants: pass 1 (981), pass 3 (the 440 misses outside the reader), the full-library pass (71) | recorded 2026-12-16 | 981, 440, 71 | 92, 0, 0 | 889, 440, 71 | 349, 317, 0 | 540, 123, 71 | 0 | 0 |
 | [M7a session](validation/M7A_SESSION.md#8-fuzzing-mutation-ci-the-pictures-and-the-hand-test) | CI, `1eb230ed`, the pull request's diff | 2026-12-17 | 511 | 86 | 425 | 261 | 164 | 0 | 425 |
 | M7a session | the local pass of the 164 misses with the genuine comparisons | 2026-12-17 | 164 | 0 | 164 | 138 | 26 | 0 | 0 |
-| **Total counted** | | | **18,556** | **966** | **17,590** | | | | **17,590** |
+| [Wire 33](validation/WIRE33.md#8-mutation-testing) | CI, `93247f7b`, the pull request's diff | 2026-12-18 | 177 | 29 | 148 | 119 | 29 | 0 | 148 |
+| Wire 33 | the local pass of the 29 misses with the genuine comparisons | 2026-12-18 | 29 | 0 | 29 | 22 | 7 | 0 | 0 |
+| **Total counted** | | | **18,733** | **995** | **17,738** | | | | **17,738** |
 
-The total row sums the counted rows only: 18,556 generated, 966 unviable, **17,590 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
-(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425.
+The total row sums the counted rows only: 18,733 generated, 995 unviable, **17,738 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
+(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425, wire 33 148.
 
 **What the total is and is not.** It is a floor from the records, not a census. Left out although tested: M4a's run 2 where it reaches past run 1, the
 test-harness mutants of M5d's first local run, wire 27's scope 3 and the two CI runs of M5d whose counts were never read. In the other direction,
 `--in-diff` can pick up an unchanged line beside a changed one, so a later pull request may have tested a few mutants that an earlier one already had; the
-records do not say how many. The README therefore says "more than 17,000", which leaves 590 for that. No two records gave figures that contradict each other.
+records do not say how many. The README therefore says "more than 17,000", which leaves 738 for that. No two records gave figures that contradict each other.
 
 ## Whole-level simulation-only timing
 

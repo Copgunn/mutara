@@ -38,7 +38,7 @@ is built on top of it, and proven behavior is worth building on.
 <td align="center"><a href="docs/GALLERY.md#sound"><img src="docs/media/m5c-mixer-waveforms.svg" width="250" alt="Waveforms of the genuine sound mixer, the Rust sound mixer and their difference for one synthetic session, in three panels; the difference panel is flat."></a><br>Sound</td>
 </tr></table>
 
-[See it match: all 17 animations and figures. In every side-by-side picture comparison with the original, the difference panel stays black.](docs/GALLERY.md)
+[See it match: all 18 animations and figures. In every side-by-side picture comparison with the original, the difference panel stays black.](docs/GALLERY.md)
 
 The original C source is the ground truth. Each behavior runs in both the original and the Rust code, and the whole game state is
 compared after every tic. Expected results come from a separate program written from the C output alone, so Rust is never checked
