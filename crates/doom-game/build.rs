@@ -7,6 +7,13 @@
 //! engine, the app's Episode 2 recording and its recorder kept as tests. Every replacement must
 //! occur exactly as often as stated and every test of the harness must be named below, so a change to the harness stops the build
 //! instead of changing the copy unseen. The harness itself is not edited.
+//!
+//! It writes the harness a third time for the test target `episode1_session_genuine`: the same
+//! session over Episode 1 (`SessionData::load_episode_1_or_2`, `EpisodeDemo::parse_episode_1_or_2`),
+//! the goldens of `tools/reference/episode1_session_goldens.py` with their DSIM49 captures, the ten
+//! animations of Episode 1's intermission (`NUMANIMS`, wi_stuff.c:263-268) and `DSES` version 6 in
+//! the restore round trip, keeping only the comparison of every stream and the restore before
+//! every tic as tests.
 use std::{env, fs, path::PathBuf};
 
 /// The harness's tests kept: its comparisons with the genuine engine, the app recording and
@@ -129,6 +136,142 @@ const REPLACEMENTS: [(&str, &str, usize); 13] = [
     ),
 ];
 
+/// The Episode 1 copy's tests: every stream of every item, and the restore before every tic.
+const EPISODE_1_KEPT: [&str; 2] = [
+    "the_episode_session_equals_every_genuine_stream",
+    "a_session_restored_before_every_tic_follows_the_genuine_session",
+];
+/// The ignore reason of the harness's tests, and the Episode 1 copy's.
+const IGNORED: &str = "#[ignore = \"needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and \
+                       m7a_session_wad.py --out)\"]";
+const EPISODE_1_IGNORED: &str =
+    "#[ignore = \"needs EPISODE1_SESSION_INPUTS (episode1_session_goldens.py --inputs DIR)\"]";
+/// (text, replacement, occurrences in the harness) of the Episode 1 copy. The harness's own item
+/// list stays, unread, under another name.
+const EPISODE_1_REPLACEMENTS: [(&str, &str, usize); 20] = [
+    (
+        "const ITEMS: [(&str, &str); 13] = [",
+        "const ITEMS: [(&str, &str); 9] = [(\"CHAIN1\", \"e1sky\"), (\"CHAIN1R\", \"e1sky\"), \
+         (\"SECRET1\", \"e1sec\"), (\"BOSS1\", \"e1end\"), (\"BOSS1R\", \"e1end\"), \
+         (\"PAUSE1\", \"e1pse\"), (\"CLMP1M0\", \"e1sky\"), (\"CLMP1M10\", \"e1sec\"), \
+         (\"CLMP1E0\", \"e1sky\")];\nconst EPISODE_2_ITEMS: [(&str, &str); 13] = [",
+        1,
+    ),
+    (
+        "std::env::var_os(\"M7A_SESSION_INPUTS\").expect(\"M7A_SESSION_INPUTS\")",
+        "std::env::var_os(\"EPISODE1_SESSION_INPUTS\").expect(\"EPISODE1_SESSION_INPUTS\")",
+        1,
+    ),
+    (
+        "std::env::var_os(\"M7A_PLAY_CHECK\").map(PathBuf::from)",
+        "None",
+        1,
+    ),
+    ("\"m7a_session.txt\"", "\"episode1_session.txt\"", 6),
+    ("\"m7a_session/", "\"episode1_session/", 13),
+    (".dsim48\"", ".dsim49\"", 1),
+    (
+        "assert_eq!(s.version(), 48, \"a policy 32 capture\");",
+        "assert_eq!(s.version(), 49, \"a policy 33 capture\");",
+        1,
+    ),
+    (
+        "body.extend(48_u32.to_le_bytes());",
+        "body.extend(49_u32.to_le_bytes());",
+        1,
+    ),
+    (
+        "None => SessionData::load_episode(&refs, &lumps, setting, 2),",
+        "None => SessionData::load_episode_1_or_2(&refs, &lumps, setting, 1),",
+        1,
+    ),
+    (
+        "EpisodeDemo::parse(&lmp, mode).expect(\"an Episode 2 demo\");",
+        "EpisodeDemo::parse_episode_1_or_2(&lmp, mode).expect(\"an Episode 1 demo\");",
+        1,
+    ),
+    (
+        "Session::new_episode(data.clone(), settings, parameters, 2).expect(\"starts\");\n    \
+         assert_eq!(s.configuration(), Configuration::EpisodeSession);",
+        "Session::new_episode_bite_on_shadowed_body(data.clone(), settings, parameters, 1)\
+         .expect(\"starts\");\n    \
+         assert_eq!(s.configuration(), Configuration::EpisodeSessionBiteOnShadowedBody);",
+        1,
+    ),
+    REPLACEMENTS[1],
+    REPLACEMENTS[2],
+    REPLACEMENTS[3],
+    ("(\"nanims\", 9),", "(\"nanims\", 10),", 1),
+    ("wi.anims[..9]", "wi.anims[..10]", 2),
+    (
+        ".chain([(\"CHAIN2S\", 11)])",
+        ".chain([(\"CHAIN1\", 11)])",
+        1,
+    ),
+    (
+        "let items = [\n        \"CHAIN2\", \"SECRET2\", \"PAUSE2\", \"BOSSE2M8\", \"BOSSE8R\", \
+         \"REBORN2\", \"FINALE2\",\n    ];",
+        "let items = ITEMS.map(|i| i.0);",
+        1,
+    ),
+    (
+        "eprintln!(\"episode session totals: {total:?}\");",
+        "eprintln!(\"episode 1 session totals: {total:?}\");",
+        1,
+    ),
+    (IGNORED, EPISODE_1_IGNORED, 18),
+];
+
+/// One copy of the harness text: every replacement made exactly as often as stated, the tests in
+/// `kept` kept and every other one compiled out; with `dropped`, every test must be named in
+/// `kept` or `dropped` once, else every kept test must have been found.
+fn copy(
+    text: &str,
+    replacements: &[(&str, &str, usize)],
+    kept: &[&str],
+    dropped: Option<&[&str]>,
+) -> String {
+    let mut text = text.to_owned();
+    for (old, new, count) in replacements {
+        assert_eq!(text.matches(old).count(), *count, "{old}");
+        text = text.replace(old, new);
+    }
+    let mut parts = text.split("#[test]\n");
+    let mut out = parts.next().expect("text").to_owned();
+    let mut seen = Vec::new();
+    for part in parts {
+        // The function follows `#[test]` directly or after one `#[ignore]` line.
+        let at = if part.starts_with("fn ") {
+            Some(3)
+        } else {
+            part.find("\nfn ").map(|i| i + 4)
+        };
+        let rest = &part[at.expect("a test function")..];
+        let name = &rest[..rest.find('(').expect("a test function")];
+        out.push_str(if kept.contains(&name) {
+            "#[test]\n"
+        } else {
+            assert!(
+                dropped.is_none_or(|d| d.contains(&name)),
+                "the harness's test {name} is not named"
+            );
+            "#[cfg(any())]\n"
+        });
+        out.push_str(part);
+        seen.push(name.to_owned());
+    }
+    seen.sort_unstable();
+    let mut named: Vec<String> = (kept.iter().chain(dropped.unwrap_or(&[])))
+        .map(|s| (*s).to_owned())
+        .collect();
+    named.sort_unstable();
+    match dropped {
+        Some(_) => assert_eq!(seen, named, "every named test once"),
+        None => assert!(named.iter().all(|k| seen.contains(k)), "every kept test"),
+    }
+    out
+}
+
 fn main() {
     println!("cargo:rerun-if-changed=build.rs");
     println!("cargo:rerun-if-changed=tests/m7a_session.rs");
@@ -155,42 +298,13 @@ fn main() {
     );
     assert_eq!(text.matches(mods).count(), 1, "the harness's submodules");
     text = text.replace(mods, &with_paths);
-    for (old, new, count) in REPLACEMENTS {
-        assert_eq!(text.matches(old).count(), count, "{old}");
-        text = text.replace(old, new);
-    }
-    let mut parts = text.split("#[test]\n");
-    let mut out = parts.next().expect("text").to_owned();
-    let mut seen = Vec::new();
-    for part in parts {
-        // The function follows `#[test]` directly or after one `#[ignore]` line.
-        let at = if part.starts_with("fn ") {
-            Some(3)
-        } else {
-            part.find("\nfn ").map(|i| i + 4)
-        };
-        let rest = &part[at.expect("a test function")..];
-        let name = &rest[..rest.find('(').expect("a test function")];
-        out.push_str(if KEPT.contains(&name) {
-            "#[test]\n"
-        } else {
-            assert!(
-                DROPPED.contains(&name),
-                "the harness's test {name} is not named"
-            );
-            "#[cfg(any())]\n"
-        });
-        out.push_str(part);
-        seen.push(name.to_owned());
-    }
-    seen.sort_unstable();
-    let mut named: Vec<String> = KEPT
-        .iter()
-        .chain(&DROPPED)
-        .map(|s| (*s).to_owned())
-        .collect();
-    named.sort_unstable();
-    assert_eq!(seen, named, "every named test once");
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
-    fs::write(out_dir.join("m7a_session_bite_on_shadowed_body.rs"), out).expect("written");
+    let shadowed = copy(&text, &REPLACEMENTS, &KEPT, Some(&DROPPED));
+    fs::write(
+        out_dir.join("m7a_session_bite_on_shadowed_body.rs"),
+        shadowed,
+    )
+    .expect("written");
+    let episode_1 = copy(&text, &EPISODE_1_REPLACEMENTS, &EPISODE_1_KEPT, None);
+    fs::write(out_dir.join("episode1_session_genuine.rs"), episode_1).expect("written");
 }
