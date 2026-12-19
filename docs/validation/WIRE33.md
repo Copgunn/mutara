@@ -94,7 +94,15 @@ Commits `1039802c`, `b5925c52` and `dd188bb2`: targets `wire33_dsim49` (the `DSI
 
 ## 8. Mutation testing
 
-PENDING(mutation testing: the GitHub Mutants run with the `run-mutants` label and the local pass on what it reports missed; counts, survivors and their answers, and the row for TESTING's mutation totals).
+**The GitHub run** (the `run-mutants` label on head `93247f7b`, 2026-12-18; Mutants run 50418909847, all 123 jobs successful, 120 of 120 shards with results). It judges each mutant of the diff by the tests CI can run without generated inputs, so the comparisons with the genuine engine do not take part.
+
+| Planned | Judged | Caught | Missed | Timeout | Unviable | Not judged |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 177 | 177 | 119 | 29 | 0 | 29 | 0 |
+
+The 29 missed, by file: `crates/doom-game/src/app/mod.rs` 2 (the recorder's condition), `session/finale_melt.rs` 7, `session/state_v2.rs` 9, `session/state_v6.rs` 4, `crates/doom-sim/src/demon.rs` 7 (the bite's entry check). The list is in the run's summary on GitHub.
+
+PENDING(the local pass on those 29 with the genuine comparisons, the tests or arguments for what it leaves, and the row for TESTING's mutation totals. **Not run:** it was not started because the Windows drive that hosts the machine's disk was at 17 GB free, under the 20 GB floor for heavy local batches.)
 
 ## 9. Independent read
 
