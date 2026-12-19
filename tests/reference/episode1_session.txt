@@ -38,6 +38,7 @@ V,help2,BOSS1,frames,1962,Y:1642,94013409dd7faa373e951e238cea2ede452882f36f54ced
 V,lnodes1,SECRET1,frames,396,G:79,660cae1da4dbab3f96b72a0b2871d8495e6b33ea40c1d009631cbb1903602e8b,-,-,-
 V,mapclamp,CLMP1M0,session,9,L:-1,-,stop,-,-
 V,mapclamp9,CLMP1M10,session,9,L:-1,-,stop,-,-
+V,nosky3,CHAIN1R,session,9,L:-1,-,stop,-,-
 V,pause_keep,PAUSE1,capture,90,-,a248440296f9494e277b24b6eab67782719a7139700705fd9ff83024576f07d6,1:1,6dea2f8a2e953ebe93355e60ad1e6f764aedde1dce448c3517364305d44caf3b,-
 V,victory8,BOSS1,session,154,G:72,7f1adf3e0fb16b3063ef9ac50173a2510a3d5e291b06a081f186e35d840c568d,-,-,-
 S,an extra P_Random draw before session tic 20 of CHAIN1,capture 21; DSIM49 0:21; session row G:20,1
