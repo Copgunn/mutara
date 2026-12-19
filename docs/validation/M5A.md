@@ -1,5 +1,7 @@
 # M5a evidence record
 
+**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag, and its commands run in a checkout of the tag.
+
 Observed results of the M5a milestone (a faithful Rust software renderer, pixel-identical to
 linuxdoom-1.10's `R_RenderPlayerView`). Only observations appear here. The
 [M5a investigation](../M5A_REFERENCE_INVESTIGATION.md) owns the source facts, the decisions R1-R16

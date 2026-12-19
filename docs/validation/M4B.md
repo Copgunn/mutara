@@ -1,5 +1,7 @@
 # M4b evidence record
 
+**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag, and its commands run in a checkout of the tag.
+
 Observed results of the M4b milestone (Episode 1 completion: teleporters, the Baron of Hell,
 `A_BossDeath`, hard skill, `DEMO1`). Only observations appear here. The
 [M4b investigation](../M4B_REFERENCE_INVESTIGATION.md) owns the source facts, the decisions

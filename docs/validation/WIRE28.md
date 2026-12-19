@@ -1,5 +1,7 @@
 # Wire 28 evidence record (the easy skills and E1M7 on skill 3)
 
+**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag, and its commands run in a checkout of the tag.
+
 Observed results of wire 28 (`PlayerMonstersEpisode1V6`, captures `DSIM` 44, session state `DSES` 3), recorded 2026-11-25
 (America/Los_Angeles; sections 5.3 to 5.5, 9, 10 and 11 added 2026-11-26; recording file-name stamps are UTC) on branch `feat/wire28-easy-skills`, [PR #86](https://github.com/Copgunn/DOOM/pull/86). The rule and what
 is admitted are in [COMPATIBILITY](../COMPATIBILITY.md#wire-28-the-easy-skills-and-e1m7-on-skill-3), the format in

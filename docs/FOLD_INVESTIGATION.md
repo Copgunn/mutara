@@ -4,12 +4,12 @@ What it would take to replace the 33 numbered simulation policies ("wires") with
 
 The behavioural authority is the original id Software Linux DOOM 1.10 at `a77dfb96cb91780ca334d0d4cfd86957558007e0`; every `file:line` without a directory is in `linuxdoom-1.10/`. Dates are America/Los_Angeles. Milestone status lives in [ROADMAP](ROADMAP.md) and support in [COMPATIBILITY](COMPATIBILITY.md); this note changes neither. Only counts and pass/fail facts from the commercial IWAD appear here.
 
-**Status (2026-12-19).** Written at master `53064c95` (the merge of pull request #108, wire 33), on branch `feat/fold-investigation`. Decisions AC1 to AC17 in [§12](#12-decisions-for-the-owner) await the owner. AC is this note's prefix; no document uses it.
+**Status (2026-12-19).** Written at master `53064c95` (the merge of pull request #108, wire 33), on branch `feat/fold-investigation`. Decisions AC1 to AC17 in [§12](#12-decisions-for-the-owner) await the owner. AC is this note's prefix; no document uses it. **2026-12-19, fold step 1:** the owner took AC1 to AC17 as recommended ([§12.1](#121-the-owners-rulings-2026-12-19)); the tag `wires-1-33` exists, on commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7` ([§7](#7-how-old-proofs-stay-citable)); the rule change is written into AGENTS.md, CONTRIBUTING.md, COMPATIBILITY and ROADMAP; the plan for step 2 is [§14](#14-the-plan-for-step-2). Sentences below that the tag or the rulings overtook carry a dated note; the rest is as it was written.
 
 **How to read the figures.** Three kinds, always labelled:
 
 - **Counted:** printed by `python3 tools/fold_census.py` (tracked files only, about three seconds, no build), or by the command given beside the figure.
-- **From a record:** a figure an evidence record states, cited by file and line. Most recorded durations carry the record's own warning that the machine was not idle; they size work and are not speed figures.
+- **From a record:** a figure an evidence record states, cited by file and line. *(2026-12-19: every `file:line` in this note is of the tree at the tag `wires-1-33`. Fold step 1 put a line and a blank under the title of 18 records (M4A, M4B, M4P, M5A to M5D, M6A, WIRE27 to WIRE33, AUDIT1, M7A_SESSION, BLOCKMAP_CORNER) and added lines to COMPATIBILITY, so on master those citations point further down.)* Most recorded durations carry the record's own warning that the machine was not idle; they size work and are not speed figures.
 - **Measured here:** the one timing sample of [§5.2](#52-the-sample-measured-here). Everything described as *scaled* multiplies a recorded or measured rate by a tic count, and is an estimate.
 
 ## Summary
@@ -322,7 +322,7 @@ Rates used for scaling, all from the records: the Episode 2 session matrix first
 | `DDSP` 1 to 5 and `DSND` 1 to 3 | **Kept** for now | They are not keyed on a wire, and versions 6 and 4 wrap the earlier structs |
 | The two `build.rs` harness copiers and the `generated-harnesses` feature | **Deleted** | The harness they copy becomes the one harness |
 | Test files of removed wires that assert an older wire's refusal or its exact bytes | **Deleted whole**, named in the pull request | They test code that no longer exists |
-| Genuine-engine comparisons of removed wires (the `wireNN_genuine_tests`, the synthetic WADs and scripts) | **Kept as inputs; re-pointed** at the one constructor with a `DSIM` 49 golden added beside the old one | The item is evidence about the original, not about a wire |
+| Genuine-engine comparisons of removed wires (the `wireNN_genuine_tests`, the synthetic WADs and scripts) | **Kept as inputs; re-pointed** at the one constructor with a `DSIM` 49 golden added beside the old one. *(2026-12-19, by the rule as written in AGENTS.md: a comparison that reads the new golden is a new test; the old test goes whole with its reader.)* | The item is evidence about the original, not about a wire |
 | Golden encodings in `DSIM` 39 to 48 | **Removed whole** once their reader goes; the genuine dumps and scripts they were made from stay | Superseded by the `DSIM` 49 encoding of the same genuine output |
 | The `m3a` to `m3f` fixture families (490 MB) and the `m3g`, `m3h` families (38 MB) | **Removed whole** in the last deleting step, or kept as a frozen library: decision AC7 | No wire-33 code reads them; they are 88.5% of `tests/reference` |
 | Tools named for a wire or milestone | **Kept where imported** by the current encoder or builder (§1.5); the rest removed with their CI steps | The chain |
@@ -333,10 +333,10 @@ Git history keeps every removed byte: the repository is public and its history i
 
 ## 7. How old proofs stay citable
 
-- **There are no tags today** (`git tag -l` prints nothing; the GitHub tag and release lists are empty). Records cite commits and Actions run ids.
+- **There are no tags today** (`git tag -l` prints nothing; the GitHub tag and release lists are empty). Records cite commits and Actions run ids. *2026-12-19:* the annotated tag `wires-1-33` was created and pushed on commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`, master at the merge of pull request #109 (this note). That commit differs from `53064c95` in this note, its index entry in `docs/README.md` and `tools/fold_census.py` only: nothing under `crates/`, `tests/` or `.github/` (`git diff --name-only 53064c95 wires-1-33`). `git ls-remote --tags origin` shows the tag object `d0b364ea9092c2e607c61ea4b7ac45179cff8726` and the commit it points at.
 - **One tag is enough, because the wires are cumulative.** Every wire and every older profile exists, frozen as its record describes, at one commit: master before the first pull request that changes a frozen configuration. Today that is `53064c95`. A tag there (say `wires-1-33`) is the last commit at which every claim of every record can be reproduced with the commands in TESTING as they stood.
 - **A second tag is worth having** on the commit before the oldest layers are removed, since by then the tools and CI will have changed.
-- **What a record then points at.** Each record of a removed wire gets one line under its title: the policy is no longer on master; the record describes the tree at the tag; its commands run in a checkout of the tag. Nothing else in the record changes, so no observation is presented as re-run.
+- **What a record then points at.** *(2026-12-19: done in step 1 for the 18 records with work under policies 23 to 32, worded to be true before and after the removal; WIRE33's line says only its parts on those policies are pinned. The records of wires 1 to 22 (M3H9C among them) and of the profiles before them get theirs in the step that removes those layers, if AC7 so rules.)* Each record of a removed wire gets one line under its title: the policy is no longer on master; the record describes the tree at the tag; its commands run in a checkout of the tag. Nothing else in the record changes, so no observation is presented as re-run.
 - **COMPATIBILITY.** The [policy table](COMPATIBILITY.md#policies) becomes the history of how the vanilla profile was assembled, each row linking its record and the tag. The per-wire sections that describe a *gap in a frozen wire* become history too: the gap is closed on master and remains true at the tag.
 - **The README's figures.** "More than 700,000 real-map tics" and "more than 2,700,000 tics in all" are sums over records of several wires ([how they are summed](validation/M7A_SESSION.md#82-the-readmes-tic-figures-summed-again-with-episode-2-2026-12-18)). After the Episode 1 step the Episode 1 share is replaced by the new matrix's counts, under one profile, and the sum is made again in the new record. The 93 hand-played sessions stay 93 if all are replayed; a session that cannot be replayed (a lost file) would have to be dropped from the figure or kept with the tag's link, which is the owner's call (decision AC6).
 - **Recorded GitHub runs** stay as they are; Actions logs expire on GitHub's schedule, which the tag does not change.
@@ -439,6 +439,17 @@ Lines are added lines counted as [N11](M6B_REFERENCE_INVESTIGATION.md#rulings) c
 
 **AC17. Two stale lines found on the way.** COMPATIBILITY.md:93 says of wire 25 that `doom-play` runs on it; the code runs wires 29 and 33. `docs/README.md` called wire 33 a draft; this pull request corrects that one line, since it adds its own entry beside it. Options for the first: (a) step 1 corrects it; (b) a documents pull request now. **Recommendation: (a).**
 
+### 12.1 The owner's rulings (2026-12-19)
+
+Given by the owner on 2026-12-19 at 10:09 and 10:10 Pacific, after reading this note. Each decision above keeps its text as it was put to the owner; this is the ruling.
+
+- **AC1 to AC17 are all taken as recommended.** None was changed.
+- **In short:** the staged fold, in five pull requests with the ceilings of AC11 (AC1, AC11). "A proof is pinned to a tagged commit" replaces "every policy is frozen forever and stays on master" (AC2). One tag now, `wires-1-33`, and a second before the oldest layers go (AC3). Episode 1 moves onto the existing episode session, with no new wire, configuration or `DSES` version (AC4). The full Episode 1 matrix, one kind and one mode at a time (AC5). The owner supplies the Episode 1 hand recordings (AC6). A fold step may delete a test file whole, or change only the constructor it calls, and names each such file (AC10). No record in code of which wire a behaviour came from (AC9).
+- **The tag.** The agent may create and push the tag `wires-1-33`. That permission is for this one tag; a pushed tag is never moved or deleted.
+- **Where the heavy batches run (AC12).** On this machine, on its present hardware, overnight, one unit at a time, starting with step 2. None runs in step 1.
+- **The tag's commit.** AC3 names `53064c95`, master when the note was written. The tag is on `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`, master when step 1 branched: the same tree plus this note, its index line and the counting tool, so that the tag holds the note that explains it.
+- **Still to be decided, as the decisions themselves say:** the oldest layers' golden files, after the census of batch 1 (AC7); the open job-cap ruling that AC12 names.
+
 ## 13. Not measured, and limits
 
 - **No Episode 1 run under policy 33.** The example `crates/doom-sim/examples/episode_real.rs:199` is fixed to policy 32, and changing it is a change under `crates/`. The sample of §5.2 ran policy 32, on 9 of the 61 recordings and 2 of the kinds.
@@ -451,3 +462,32 @@ Lines are added lines counted as [N11](M6B_REFERENCE_INVESTIGATION.md#rulings) c
 - **Which golden family each test target reads,** and which wire each of the 70,826 lines of unlabelled test files pins.
 - **The surveys behind §1, §5 and §9 read the long records by section,** not end to end: M3H8 and parts of M3H5 to M3H9B, M5C and M5D were read through their status, evidence, reproduction and limits sections.
 - **Durations.** Only §5.2 was measured for this note, once, with light reading commands running beside it. Every other duration is a record's, with that record's caveats, or is scaled and says so.
+
+## 14. The plan for step 2
+
+Written 2026-12-19 in fold step 1, before any code of step 2. Step 2 moves Episode 1 onto the existing episode session and wire 33's rules (AC4) and proves it by the full matrix (AC5). Durations are the scaled estimates of [§5.3](#53-the-batches-their-sizes-and-an-order-that-can-stop), not measurements.
+
+### 14.1 The instruction-count baseline, which step 1 could not record
+
+AC15 asks for the gate's nine inputs recorded under wire 33 at the tag's code. **Step 1 could not do it.** Each of the nine runs through an example fixed to an older policy: five through `player_level_advance`, which offers wires 22, 23 and 24 only (`crates/doom-sim/examples/player_level_advance.rs:16-17`), and four through examples bound to older policies (`tools/bench_advance.py:439-457`). No example can run them under wire 33, and step 1 changes nothing under `crates/`.
+
+What step 1 did instead, alone on an otherwise idle machine (2026-12-19, 11:00 PST, load average 0.77; build in `~/scratch/fold/ir-target`, Rust 1.85.0, one codegen unit): `ir --check` against the existing baseline at the tag's code passed. The nine counts of instructions inside `advance` outside libc rose by +0.88%, +1.16%, +1.74%, +1.96%, +1.83%, +0.55%, +0.93%, +0.83% and +0.55% (`SYNCHAOS_wire22`, `SCALE2_episode1v2`, `MTELE1_wire24`, `TFRAG1_wire24`, `BVB1_wire24`, `M4a_dense64_lift`, `M4a_dense64_fight`, `M4a_gallery_patrol`, `M4a_corpse_continuation`); every `malloc`, `realloc` and `memcpy` count and every outcome were equal.
+
+**Recommendation for step 2:** its first commit gives `player_level_advance` a `--policy 33` that builds the level with wire 33's constructor and changes nothing else. At that commit the simulation code is still the tag's, so the five workloads of that example recorded there are the tag's code under wire 33, as AC15 asks. Workloads that wire 33 refuses or that end differently are listed, not dropped. **The other four cannot be moved to wire 33:** their examples build the synthetic rooms of older policies (wires 20 and 21 and an older Demon policy), which wire 33 has no form of ([§4.2](#42-the-layers-under-wire-23)). Options for the owner: (a) they stay gated against their present baseline figures until step 4 removes their code; (b) they leave the gate in step 2. Recommendation: (a). Every later commit of the fold is gated against the result.
+
+### 14.2 The order
+
+1. **Code first.** The episode session admits episode 1 (loader, data check, `level_at` with the texture table and the mode, the Episode 2 demo reader's clamps, AC14). `tools/local/episode_real.py` and `episode_session_real.py` accept `--episode 1`. The genuine item for the stale `spechit` reading (AC16). Synthetic items and CI as usual; pushed before any local batch.
+2. **The pre-check (batch 2):** kinds `own`, `skill4` and `both` of the 61 recordings, retail, at the simulation level under wire 33, `--no-cache`. About 3 to 4 hours. Any difference that is not one of rows 1 to 4 of [§3.1](#31-what-differs-on-episode-1-content) stops the step and is reported before the long batch starts.
+3. **The 18 matrix units (batch 3):** one kind in one mode each, about 73 minutes each, in this order: `own`, `skill4`, `both`, `respawn`, `fast`, `pause`, `skill2`, `skill1`, `skill0`, each first in retail and then in registered. `own` comes first because it is what the old records compare with; then the kinds that exercise the most code; the easy skills last.
+4. **The chains (batch 4)** and **the hand recordings (batch 5)**, then the record and the README's sums.
+
+### 14.3 What each unit leaves for the next
+
+- A log per unit, `--work/logs/session_<kind>_<mode>_e1.jsonl`, and its `--summary` line of counts. A unit with a log that holds every run of the unit is done; the next run of the plan starts at the first unit without one.
+- The genuine outputs it made, kept under their content key in `--work/session/g/`, so that a unit cut short resumes on them and the deleting steps replay against them (AC13).
+- **One point to settle at the start of step 2:** the ruling of 2026-11-29 has a record's figures come from a `--no-cache` run, and `--no-cache` keeps nothing. Recommendation: each unit runs without `--no-cache` on a work folder that holds no genuine output for that unit, so its genuine side is run fresh and then kept. The unit's log shows that no kept output was read; a unit that read one is run again before its figures are used.
+
+### 14.4 What the owner does between units
+
+Nothing is required between units: they run overnight, one at a time, on this machine. A unit stops by itself below 20 GB free on `/mnt/c`. Before batch 5 the owner's recordings are needed. Step 1's manifest (scratch only, not committed) matched 83 of the 86 Episode 1 sessions to files on the owner's disks: 6 by the digest prefix wire 29's record kept, 15 by name and tic count, 62 by map, skill and tic count with one candidate each (for 9 of M5C's, only the record's sum of tics per map and skill can be compared, and it agrees). **Three are missing:** the three sound-run demos of M5D's A9 retest (2,843, 2,362 and 2,379 tics), which the record places in a `m5d-retest\audio` folder on `C:` that no longer exists. AC6 asks for all 86. The owner either finds those three files, or rules how the README's count treats them, before batch 5.

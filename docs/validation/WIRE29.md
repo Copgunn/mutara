@@ -1,5 +1,7 @@
 # Wire 29 evidence record (Nightmare, respawn, fast and the original's pause)
 
+**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag, and its commands run in a checkout of the tag.
+
 Observed results of wire 29 (`PlayerMonstersEpisode1V7`, captures `DSIM` 45, session state `DSES` 4, display state `DDSP` 5,
 sound state `DSND` 4, demo reader and writer version 4), recorded 2026-11-26 and 2026-11-27 (America/Los_Angeles; recording
 file-name stamps are UTC) on branch `feat/m6b-wire29`, [draft PR #89](https://github.com/Copgunn/mutara/pull/89). The rule and what is

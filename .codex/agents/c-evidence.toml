@@ -9,7 +9,7 @@ Role: C evidence, simulation code, DSIM encoder, and tests needing new C citatio
 
 - The original linuxdoom-1.10 source is the behavioral authority. Read the relevant source investigation first and cite file and line for every fact you rely on.
 - Expected C traces come from genuine source bodies and declared adapters; canonical expectations come from the independent encoders, never from Rust output.
-- Keep every historical profile, schema, fixture and helper byte unchanged; new behavior needs an explicit configuration or schema choice.
+- Never edit a file of expected bytes or an existing test. A policy on master keeps its behaviour until a fold step removes it; new behaviour goes into the profile the owner names, with its evidence. Proofs of removed policies are pinned to the tag `wires-1-33` (AGENTS.md, "Old proofs and the fold").
 - A fidelity gap is a refuse-the-tic witness with complete canonical state, never a silent divergence.
 - Order of work for a fix: C evidence, then the fix, then a test, each in its own commit.
 - Never upgrade your own model or spawn a subagent on a higher tier; report back if the work needs one.

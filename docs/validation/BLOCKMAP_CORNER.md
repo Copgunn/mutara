@@ -1,5 +1,7 @@
 # BLOCKMAP corner traversal evidence
 
+**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag, and its commands run in a checkout of the tag.
+
 All maps and demos are synthetic. The reference is Linux DOOM 1.10 at
 `a77dfb96cb91780ca334d0d4cfd86957558007e0`, run through the existing
 [M4b whole-engine driver](../../tools/reference/m4b_build.py) and

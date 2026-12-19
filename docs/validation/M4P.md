@@ -1,5 +1,7 @@
 # M4p evidence record
 
+**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag, and its commands run in a checkout of the tag.
+
 Observed results of the M4p milestone (simulation performance with no behaviour change). Only observations
 appear here. The [M4p investigation](../M4P_REFERENCE_INVESTIGATION.md) owns the profile, the decisions P1 to P9
 and the plan; [testing](../TESTING.md#advance-benchmarks-m4p) owns the commands. Exact review state and CI belong

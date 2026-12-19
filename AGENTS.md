@@ -33,9 +33,10 @@
   thinker budgets retain their separately documented nontransactional contract.
 - Reuse actor storage, geometry, state entry, shared damage and lifecycle services.
   Unsupported actions must reject explicitly; callbacks must never silently no-op.
-- Keep every historical profile, canonical schema and fixture expectation unchanged.
-  New behavior requires an explicit configuration/schema choice. Preserve actor roles and
-  existing admission/resource bounds; see [compatibility](docs/COMPATIBILITY.md).
+- A policy, profile, canonical schema or format reader that is on master is changed only
+  as [old proofs and the fold](#old-proofs-and-the-fold) allows, and a file of expected
+  bytes is never edited. A change to a format's layout needs a new version. Preserve actor
+  roles and existing admission/resource bounds; see [compatibility](docs/COMPATIBILITY.md).
   Source-compatible original state entry is immediate; raw spawn has no action.
 
 ## Validation
@@ -53,10 +54,56 @@
   must prove the harness can fail.
 - Expected C traces come from genuine source bodies and declared adapters;
   canonical expectations come from independent encoders, never Rust output.
-  Preserve historical fixtures, helper bytes, provenance and qualified evidence.
+  Preserve fixtures, helper bytes, provenance and qualified evidence as
+  [old proofs and the fold](#old-proofs-and-the-fold) says.
 - Distinguish source equivalence, explicit fixture projection, independent DSIM
   consistency and Rust-only safety tests. Report actual counts, sanitizer options,
   findings and limitations. Disabled leak detection is not LeakSanitizer coverage.
+
+## Old proofs and the fold
+
+A proof is pinned to a tagged commit. This replaces the older rule that every policy is
+frozen forever and stays on master (owner's ruling of 2026-12-19, decision AC2 of the
+[fold investigation](docs/FOLD_INVESTIGATION.md#121-the-owners-rulings-2026-12-19)). The
+33 per-wire policies and the profiles before them are being folded into one vanilla
+profile, in the steps listed in the [roadmap](docs/ROADMAP.md#the-fold-into-one-vanilla-profile).
+Records and investigation notes keep the line numbers of the tree they were written at.
+
+- **The tag.** `wires-1-33` (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`) is the last
+  commit at which every policy from 1 to 33 and every older profile exists as its record
+  describes. A proof made under a policy that has left master is reproduced in a checkout
+  of that tag, with the commands as they stood there. A second tag is made on the commit
+  before the oldest layers are removed. A tag is created only on the owner's word, and a
+  pushed tag is never moved or deleted.
+- **Policies.** Until a fold step removes it, a policy, profile or format reader on
+  master keeps its behaviour and its bytes. The one exception is a change the owner rules
+  for what `doom-play` plays, such as Episode 1 moving onto the episode session in step 2
+  (decisions AC4 and AC14). Such a change is new behaviour: it is proven against the
+  genuine engine in the same pull request and gets new tests. No new wire is made to keep
+  older Rust behaviour reproducible: the tag does that.
+- **Files of expected bytes.** A file of expected bytes is never edited. It is kept byte
+  for byte, or it is removed whole in the same pull request as its last reader, after the
+  commit before that removal is tagged. The check, at any head after the tag:
+  `git diff --no-renames --diff-filter=MT --name-only wires-1-33 HEAD -- tests/reference`
+  prints nothing.
+- **Existing tests.** A pull request does not edit an existing test; new behaviour gets
+  new tests. A fold step, and only a fold step, may do two things to an existing test
+  file: delete it whole, when the code it tests is removed; or change the constructor it
+  calls and nothing else. Step 5 may also rename, in a test, a type or function that it
+  renames in the code, and nothing else. The pull request's description names every such
+  file. A fold step may not change an assertion, an expected value or an input, and may
+  not remove, skip or weaken single tests inside a file it keeps. A comparison that is to
+  read a different golden file is a new test; the old one goes whole with its reader.
+- **Behaviour.** A step that deletes adds no behaviour of its own: every digest is the
+  same before and after it.
+- **Records.** Evidence records and investigation notes are never rewritten: what was
+  observed stays as it was written. A later fact is added with its date. The record of a
+  policy the fold removes carries one line under its title that points at the tag; nothing
+  in it is presented as run again.
+- **No wire history in new code.** Code written for the vanilla profile does not record
+  which wire a behaviour came from; existing wire labels go in step 5, as the comments and
+  names rule below says. The history is the [policy table](docs/COMPATIBILITY.md#policies),
+  each row with its record.
 
 ## Branches, review and documentation
 
@@ -127,9 +174,10 @@ written from wire 32 on.
   keep the wire number in their file names (for example `wire32_tests.rs`,
   `wire32_goldens.py`, `WIRE32.md`). The naming rule above is for production types,
   functions, variants and modules.
-- Existing code is not renamed or re-commented to fit this rule. That clean-up is planned
-  for when the per-wire profiles are folded into one vanilla profile
-  ([roadmap](docs/ROADMAP.md)).
+- Existing code is not renamed or re-commented to fit this rule yet. The fold of the
+  per-wire profiles into one vanilla profile is under way, and its fifth step does that
+  clean-up, after the older policies are removed
+  ([roadmap](docs/ROADMAP.md#the-fold-into-one-vanilla-profile)).
 
 Example, from `crates/doom-sim/src/lines.rs`. Before:
 
@@ -167,7 +215,8 @@ pub enum LineSpecialStop {
   in the evidence.
 - The instruction-count gate measures builds made with `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`
   and Rust 1.85.0 in a target directory of their own (ruling J22). Its threshold is 3.0%; its
-  baseline is not re-recorded per wire. It is not the shipped binary: never quote it as speed.
+  baseline is not re-recorded per wire, except once during the fold (decision AC15, in
+  [testing](docs/TESTING.md#advance-benchmarks-m4p)). It is not the shipped binary: never quote it as speed.
 - Keep scratch builds, baseline checkouts and fuzz corpora outside the working tree;
   delete them at the end of a milestone after their results are recorded.
 - Subagent models follow [model routing](#model-routing-for-subagents).
