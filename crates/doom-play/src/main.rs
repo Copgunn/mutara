@@ -2,8 +2,8 @@
 //! M5b, decisions S2, S13, S14, S19–S21), with sound (milestone M5c, decisions T7–T9, T15).
 //! This crate is the only one that depends on the window library (miniquad) and the audio
 //! library (maudio); it reads the files, keeps the monotonic clock, translates input, presents
-//! the picture and hands the mixed sound stream to the device. Every session is the M6a
-//! session in its finale-and-melt configuration (M6a part 2, owner's ruling V1). Nothing here reaches the
+//! the picture and hands the mixed sound stream to the device. Every session, of Episode 1 or 2,
+//! is doom-game's episode session that plays a bite on a shadowed player body. Nothing here reaches the
 //! simulation except through [`doom_game::app::App`]'s input calls. No `unsafe` (forbidden by
 //! the workspace lints).
 
@@ -209,7 +209,8 @@ it reach the game right after it, mouse motion during it is ignored, and no soun
 the Linux sound server played on). The session ends only when the player quits (or at a
 refusal, or after 1,048,576 tics). On exit, a line starting \"session:\" names the game
 mode, the start and where the session was, and after E1M8 the tics at which the finale and
-its art screen began.
+its art screen began. In retail mode an IWAD without the texture SKY3 is refused at launch:
+the original looks it up at every level load in retail.
 
 Episode 2 (--episode 2, or --map E2M<N>): the same session on E2M1 to E2M9, with every option
 above; E2M5's secret exit leads to E2M9, which returns to E2M6, and E2M8 ends when its
@@ -228,9 +229,8 @@ then the art screen, which stays until you quit; skills 0 to 4 with --respawn an
 and E1M7 on skill 3 plays. A possible stop: when a
 monster or a corpse is shoved through a one-sided wall (by a strong enough blow while it
 stands close to the wall), the original lets it through; the session refuses that tic and
-stops with a TIC REFUSED screen naming the rule; the demo is kept. A second: on Episode 1,
-a Demon's or Spectre's bite while the player holds partial invisibility stops the session
-the same way (the TIC REFUSED screen); Episode 2 plays that bite. Cheat codes
+stops with a TIC REFUSED screen naming the rule; the demo is kept. A Demon's or Spectre's
+bite while the player holds partial invisibility plays, on both episodes. Cheat codes
 have no effect: their keys reach the game as ordinary keys. The status bar face's idle glance follows the sound's random draws as the genuine
 engine replaying the session's demo does, under the declared schedule and build; a vanilla
 player's menu keys (Esc, -, =, F1-F10), which start menu sounds, are not part of a demo and
@@ -614,17 +614,12 @@ fn run(o: Options) -> Result<(), String> {
     Ok(())
 }
 
-/// The game data of `o` from the files `refs` (the IWAD first). Episode 1: the Episode 1 session
-/// (sound across levels, the declared game mode) in its wire 29 configuration for every skill
-/// (skills 0 to 4, --respawn, --fast, the original's pause; the wire 28 configuration, like the
-/// ones before it, is no longer offered). Episode 2: the episode session that plays a bite on a
-/// shadowed player body, after the game mode (forced, or probed from the IWAD) admits the
-/// episode.
+/// The game data of `o` from the files `refs` (the IWAD first): Episodes 1 and 2 alike, the
+/// episode session that plays a bite on a shadowed player body (sound across levels, the
+/// declared game mode, skills 0 to 4, --respawn, --fast, the original's pause), after the game
+/// mode (forced, or probed from the IWAD) admits the episode. Episode 1's demo keeps its bytes
+/// and its file name `E1M<map>-skill<n>-<mode>-<time>.lmp`.
 fn load(o: &Options, refs: &[&[u8]]) -> Result<GameData, String> {
-    if o.episode == 1 {
-        return GameData::load_wire29_session(refs, o.game_mode, o.map, o.skill, o.parameters)
-            .map_err(|e| e.to_string());
-    }
     let mode = match o.game_mode {
         ModeSetting::Force(m) => m,
         ModeSetting::Probe => doom_game::session::probe_game_mode(refs[0])
