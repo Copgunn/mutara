@@ -4,7 +4,7 @@ What it would take to replace the 33 numbered simulation policies ("wires") with
 
 The behavioural authority is the original id Software Linux DOOM 1.10 at `a77dfb96cb91780ca334d0d4cfd86957558007e0`; every `file:line` without a directory is in `linuxdoom-1.10/`. Dates are America/Los_Angeles. Milestone status lives in [ROADMAP](ROADMAP.md) and support in [COMPATIBILITY](COMPATIBILITY.md); this note changes neither. Only counts and pass/fail facts from the commercial IWAD appear here.
 
-**Status (2026-12-19).** Written at master `53064c95` (the merge of pull request #108, wire 33), on branch `feat/fold-investigation`. Decisions AC1 to AC17 in [§12](#12-decisions-for-the-owner) await the owner. AC is this note's prefix; no document uses it.
+**Status (2026-12-19).** Written at master `53064c95` (the merge of pull request #108, wire 33), on branch `feat/fold-investigation`. The owner took decisions AC1 to AC17 as recommended on 2026-12-19 ([§12.1](#121-the-owners-rulings-2026-12-19)). AC is this note's prefix; no document uses it.
 
 **How to read the figures.** Three kinds, always labelled:
 
@@ -438,6 +438,16 @@ Lines are added lines counted as [N11](M6B_REFERENCE_INVESTIGATION.md#rulings) c
 **AC16. The stale `spechit` reading (§3.1, row 3).** Options: (a) build a genuine item for it in step 2, so that the Episode 1 record shows wire 33 equal and the tag's wire 29 different, and correct COMPATIBILITY and decision Y17 then; (b) correct the documents now from the reading; (c) leave it. **Recommendation: (a).** A claim about a divergence should rest on a run.
 
 **AC17. Two stale lines found on the way.** COMPATIBILITY.md:93 says of wire 25 that `doom-play` runs on it; the code runs wires 29 and 33. `docs/README.md` called wire 33 a draft; this pull request corrects that one line, since it adds its own entry beside it. Options for the first: (a) step 1 corrects it; (b) a documents pull request now. **Recommendation: (a).**
+
+### 12.1 The owner's rulings (2026-12-19)
+
+Given by the owner on 2026-12-19 at 10:09 and 10:10 Pacific, after reading this note. Each decision above keeps its text as it was put to him; this is what he ruled.
+
+- **AC1 to AC17 are all taken as recommended.** None was changed.
+- **In short:** the staged fold, in five pull requests with the ceilings of AC11 (AC1, AC11). "A proof is pinned to a tagged commit" replaces "every policy is frozen forever and stays on master" (AC2). One tag now, `wires-1-33`, and a second before the oldest layers go (AC3). Episode 1 moves onto the existing episode session, with no new wire, configuration or `DSES` version (AC4). The full Episode 1 matrix, one kind and one mode at a time (AC5). The owner supplies the Episode 1 hand recordings (AC6). A fold step may delete a test file whole, or change only the constructor it calls, and names each such file (AC10). No record in code of which wire a behaviour came from (AC9).
+- **The tag.** The agent may create and push the tag `wires-1-33`. That permission is for this one tag; a pushed tag is never moved or deleted.
+- **Where the heavy batches run (AC12).** On this machine, on its present hardware, overnight, one unit at a time, starting with step 2. None runs in step 1.
+- **Still to be decided, as the decisions themselves say:** the oldest layers' golden files, after the census of batch 1 (AC7); the open job-cap ruling that AC12 names.
 
 ## 13. Not measured, and limits
 
