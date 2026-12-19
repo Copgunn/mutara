@@ -388,6 +388,26 @@ The recording adds no addend to figure 2 (it was not replayed on another skill, 
 323,872 + 38,224 = 362,096; 644,391 + 38,224 = 682,615; 2,737,118 + 38,224 = 2,775,342; 89 + 1 = 90. Figure 2, 2,092,727, is unchanged (682,615 + 2,092,727 = 2,775,342).
 **The README's figures:** "90 hand-played sessions (over 360,000 tics)", "more than 680,000" real-map tics from distinct recordings, and "more than 2,700,000" in all (unchanged). The total clears 2,700,000 by 75,342. **Figure 1 clears 680,000 by only 2,615 session tics.** Counted as level captures it would be 641,550 + 37,971 = 679,521, below 680,000, so §8.2's "the same either way" does not hold from here on: the README's figure rests on the session-tic rule of §8.2 point 4.
 
+### 8.4 The README's tic figures, with the wire 33 hand test (2026-12-18)
+
+An index written on 2026-12-18 (checked with `date`, America/Los_Angeles), after §8.3 and with no new observation: the counting rule is §8.2's, and the figures added are those of the owner's three hand-test recordings of wire 33, from
+[the wire 33 record §12.1](WIRE33.md#121-the-hand-test-and-the-replay-of-its-recordings-2026-12-18) (E2M4 in registered mode; 1,657, 10,732 and 6,531 session tics; every stream equal).
+**All three count as hand-played sessions**, the two early attempts included: each was played by hand and replayed equal on every tic, and the earlier records count every such recording whatever its length or how it ended
+([M6A §14.2](M6A.md#142-the-readmes-evidence-figures-summed-from-the-records) counts sessions of 173, 623 and 767 tics). They count as their session tics by §8.2's point 4: none holds a pause command, so every session tic was compared.
+They add no addend to figure 2 (none was replayed on another skill, setting or mode; the third is a different recording at skill 0, not a replay of the others).
+
+| Figure | As it stood (§8.3) | Added | Now |
+| --- | ---: | ---: | ---: |
+| Hand-played sessions | 90 | 3 | 93 |
+| Hand-played session tics | 362,096 | 18,920 | 381,016 |
+| Figure 1, distinct recordings | 193 recordings, 682,615 tics | 3 recordings, 18,920 tics | 196 recordings, 701,535 tics |
+| Tics in all (figures 1 and 2) | 2,775,342 | 18,920 | 2,794,262 |
+
+1,657 + 10,732 + 6,531 = 18,920; 362,096 + 18,920 = 381,016; 682,615 + 18,920 = 701,535; 2,775,342 + 18,920 = 2,794,262; 90 + 3 = 93. Figure 2, 2,092,727, is unchanged (701,535 + 2,092,727 = 2,794,262).
+**The README's figures:** "93 hand-played sessions (over 380,000 tics)", "more than 700,000" real-map tics from distinct recordings, and "more than 2,700,000" in all (unchanged; the total is 5,738 short of 2,800,000).
+**Figure 1 clears 700,000 by only 1,535 session tics.** Counted as level captures (§8.3's 679,521 + 18,923) it would be 698,444, below 700,000: the README's figure rests on the session-tic rule of §8.2 point 4, as in §8.3.
+The hand-played figure clears 380,000 by 1,016. With the third recording alone (the one that shows the bite) the figures would be 91 sessions, 368,627 hand-played tics and 689,146 for figure 1, and the README would keep "more than 680,000".
+
 ## 9. Not run, and limits
 
 **Not run (as of this writing):** a single cold `--no-cache` pass of the whole real-map matrix (section 5 says how it was run instead), a scripted real-map run that reaches an exit (the owner's three recordings do, [§8.1](#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)), a real-map run through the exit of E2M2, E2M3, E2M4, E2M6 or E2M7 or E2M5's normal exit, the size 11 frames of the hand-played recordings, the instruction-count gate by hand (CI's job ran it at the exact heads), a LeakSanitizer run of the genuine engine (its address runs use `detect_leaks=0`; the fuzz campaigns of section 8 are the only LeakSanitizer coverage, of the Rust readers), the Mutants job on the heads after `1eb230ed` (the local pass of section 8 stands in for it), a retail synthetic play check at the final head (both modes ran at `1eb230ed`, and the IWAD copies earlier, section 4), a run on a shareware IWAD (there is no shareware mode), the music (nothing is played), the Episode 2 mixer (Z12), and an **independent read of the commits after read 5's scope** (the final documents pass `146f209a` and the fixes to read 5). The performance of the matrix was not measured: its times are wall times beside other jobs.

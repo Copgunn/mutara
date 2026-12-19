@@ -284,6 +284,8 @@ The owner ruled on 2026-12-18 (America/Los_Angeles), after the stop of step 5:
 | AB14 | Changed: the lock-step comparison of `DSES` 6 with `DSES` 5 on the intermission, finale and melt states over the M7a items is added |
 | AB16 | Taken (ruled later the same day): the feature is turned on by a self dev-dependency |
 | AB17 | Taken (ruled later the same day): eight harness tests are kept, not six |
+| The `--policy 33` option of the `wire32_frames` example | Kept (ruled later the same day): the existing example of `doom-render` keeps its optional `--policy 33` flag, which the picture's script uses ([record §11](validation/WIRE33.md#11-the-picture)) |
+| The hand test | Done by the owner that evening on E2M4: no refusal, and his three recordings replay equal, the third with 35 bites on the shadowed player ([record §12.1](validation/WIRE33.md#121-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)) |
 
 **What was done on AB13.** Built as AB16 describes, in 32 added lines. Proved by planting a change at one replacement site of each harness in the working tree (reverted, never committed): `cargo build -p doom-play` and its `--release` build finished, and the test builds of both crates stopped in their build scripts naming the replacement. With the feature off a test build stops at a `compile_error!` in the including file.
 
