@@ -14,6 +14,10 @@
 //! animations of Episode 1's intermission (`NUMANIMS`, wi_stuff.c:263-268) and `DSES` version 6 in
 //! the restore round trip, keeping only the comparison of every stream and the restore before
 //! every tic as tests.
+//!
+//! It writes the shadowed-body copy once more for the test target `episode_session_play_check`,
+//! with the item's data and session on the demo's episode, 1 or 2 ([`EPISODE_1_OR_2`]), and only
+//! the two local play checks kept as tests.
 use std::{env, fs, path::PathBuf};
 
 /// The harness's tests kept: its comparisons with the genuine engine, the app recording and
@@ -222,6 +226,45 @@ const EPISODE_1_REPLACEMENTS: [(&str, &str, usize); 20] = [
     (IGNORED, EPISODE_1_IGNORED, 18),
 ];
 
+/// The play checks kept in the copy for episodes 1 and 2.
+const EPISODE_1_OR_2_KEPT: [&str; 2] = [
+    "play_check_recordings_equal_the_genuine_engine",
+    "play_check_recordings_at_screen_size_11_equal_the_genuine_engine",
+];
+/// (text, replacement, occurrences in the shadowed-body copy) of the copy for episodes 1 and 2,
+/// made after [`REPLACEMENTS`]: the demo read by the reader that admits episodes 1 and 2 with
+/// `G_InitNew`'s clamps (g_game.c:1379-1412), the data loaded for its episode by the loader that
+/// admits both, the session started on that episode, and the intermission's `J` row compared over
+/// that episode's animations, ten on Episode 1's map and nine on Episode 2's (`NUMANIMS`,
+/// wi_stuff.c:226-268).
+const EPISODE_1_OR_2: [(&str, &str, usize); 6] = [
+    (
+        "    let data = match edit.sky {\n        None => SessionData::load_episode(&refs, &lumps, setting, 2),",
+        "    let episode = EpisodeDemo::parse_episode_1_or_2(&lmp, mode).map_or(0, |d| d.episode);\n    \
+         let data = match edit.sky {\n        \
+         None => SessionData::load_episode_1_or_2(&refs, &lumps, setting, episode),",
+        1,
+    ),
+    (
+        "EpisodeDemo::parse(&lmp, mode).expect(\"an Episode 2 demo\")",
+        "EpisodeDemo::parse_episode_1_or_2(&lmp, mode).expect(\"an Episode 1 or 2 demo\")",
+        1,
+    ),
+    (
+        "Session::new_episode_bite_on_shadowed_body(data.clone(), settings, parameters, 2)",
+        "Session::new_episode_bite_on_shadowed_body(data.clone(), settings, parameters, data.episode())",
+        1,
+    ),
+    (
+        "    let (w, wi, p) = (s.wminfo(), s.intermission(), &s.wminfo().plyr);\n",
+        "    let (w, wi, p) = (s.wminfo(), s.intermission(), &s.wminfo().plyr);\n    \
+         let nanims: u8 = if s.data().episode() == 1 { 10 } else { 9 };\n",
+        1,
+    ),
+    ("(\"nanims\", 9),", "(\"nanims\", i64::from(nanims)),", 1),
+    ("wi.anims[..9]", "wi.anims[..usize::from(nanims)]", 2),
+];
+
 /// One copy of the harness text: every replacement made exactly as often as stated, the tests in
 /// `kept` kept and every other one compiled out; with `dropped`, every test must be named in
 /// `kept` or `dropped` once, else every kept test must have been found.
@@ -307,4 +350,19 @@ fn main() {
     .expect("written");
     let episode_1 = copy(&text, &EPISODE_1_REPLACEMENTS, &EPISODE_1_KEPT, None);
     fs::write(out_dir.join("episode1_session_genuine.rs"), episode_1).expect("written");
+    let both: Vec<_> = REPLACEMENTS
+        .iter()
+        .chain(&EPISODE_1_OR_2)
+        .copied()
+        .collect();
+    // Every other test of the harness is named and compiled out.
+    let dropped: Vec<&str> = (KEPT.iter().chain(&DROPPED).copied())
+        .filter(|t| !EPISODE_1_OR_2_KEPT.contains(t))
+        .collect();
+    let episode_1_or_2 = copy(&text, &both, &EPISODE_1_OR_2_KEPT, Some(&dropped));
+    fs::write(
+        out_dir.join("m7a_session_episode_1_or_2.rs"),
+        episode_1_or_2,
+    )
+    .expect("written");
 }

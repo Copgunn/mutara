@@ -4,13 +4,26 @@ episode, in both game modes, tic for tic: session rows, DSIM48 level state diges
 screen sizes 10 and 11 (the sizes of M6a's session evidence). Never in CI: it reads the commercial IWAD from scratch
 copies, and nothing it writes enters the repository.
 
-Runs (--episode 2, the only episode the episode session plays): the recordings of tools/local/episode_real.py (the 27
-of tests/reference/episode2_real_runs.json and the IWAD's second demo, its version byte made 110 under --work), each
-started on its map as a session, in the kinds of episode_real.py (own, skill0, skill1, skill2, skill4, respawn, fast,
+Runs (--episode 2): the recordings of tools/local/episode_real.py (the 27 of tests/reference/episode2_real_runs.json and
+the IWAD's second demo, its version byte made 110 under --work), each started on its map as a session, in the kinds
+of episode_real.py (own, skill0, skill1, skill2, skill4, respawn, fast,
 both: header bytes written in a copy) and `pause` (tools/local/wire29_real.with_pauses: pause pairs and a lone 0x80
 inserted at seeded level tics of the run's `own` session, read from its genuine G rows); the second demo is played in
 `own` only. In a session a death is reborn inside the session and an exit goes on into the intermission and the next
 map; --matrix prints the run matrix with counts and runs nothing.
+
+--episode 1: the 61 Episode 1 recordings of episode_real.py --episode 1 (tests/reference/m4b_real_results.json) in the
+same kinds, through the episode session of DSES 6 (Configuration::EpisodeSessionBiteOnShadowedBody), which plays
+episodes 1 and 2; the Rust side is crates/doom-game/tests/episode_session_play_check.rs (the same two play checks over
+that session on the demo's episode, read by EpisodeDemo::parse_episode_1_or_2). Two more sets, kind `own` only, each
+run in its own mode and logged as session_chain_<mode>_e1.jsonl and session_hand_<mode>_e1.jsonl:
+  --set chains   the nine chains of M6a (tools/local/m6a_session_real.py CHAINS, CH1 to CH9: a map's walk to its
+                 exit, the intermission, the next map's walk), each spliced in each mode by its build_chain with the M6a
+                 runner as it built them, kept as --work/chains/<mode>/CH<n>.lmp and reused (the record's
+                 chain_demo says built or kept, with the demo's SHA-256);
+  --recording FILE ..  recordings doom-play made (hand recordings), each in the mode of its file name's token
+                 (E<episode>M<map>-skill<n>-<retail|registered>-...) or, for a name without one (doom-play's names
+                 before it had game modes), the mode of --untokened-mode; header bytes as recorded.
 
 Per run, the comparison core of tools/local/m7a_play_check.py (imported, never edited): its goldens (the genuine
 Episode 2 runner with the slot observer, every level projected by the independent DSIM48 encoder, and the runner
@@ -27,20 +40,27 @@ independent encoder, never from Rust output.
 Kept genuine outputs (scratch only): the projected digests as wire29_genuine.py keeps them, and the rendered streams
 under a key made by its cache_key (--work/session/g/digests and g/rendered), so a genuine run is made once and a pass
 cut short resumes on them; a run that differs on kept outputs is run again in full and that result is reported.
---no-cache neither reads nor keeps them (for the record's figures). The work folder rules, the lock, the free-space
+--no-cache neither reads nor keeps them. Each record holds cache_hits, the kept outputs it read (0: its genuine side was
+run fresh) and, of those, placement_hits, read only for the `own` run whose G rows place a `pause` run's insertions;
+--summary names every unit with a compared run that read kept output, which is to be run again before its figures are
+used. The work folder rules, the lock, the free-space
 floor on /mnt/c and the job cap are episode_real.py's; --work must also be empty or hold the marker file
-.episode_session_real (written into an empty one), and only the tool's own folders under it are deleted. Per-run records go to --work/logs/session_<kind>_<mode>_e2.jsonl
+.episode_session_real (written into an empty one), and only the tool's own folders under it are deleted. Per-run records go to --work/logs/session_<kind>_<mode>_e<episode>.jsonl
 (IWAD-derived digests stay there); the printed lines and --summary hold counts only (a FAIL line names the stream and tic of the first difference, no row values). --selftest, on the first run of
 the selection in `own`: a changed command, an extra genuine P_Random draw, a changed frame (its pixel digest) at each
 screen size, a changed masked digest on the first masked frame of the run (when it has one, at that frame's tic) and
-a changed sound row, each at tic K, must each be the first difference, at K, and not a typed refusal.
+a changed sound row, each at tic K, must each be the first difference, at K, and not a typed refusal (with --set or
+--recording on the first run of the set in its kind). --summary also counts the freed-read stops by their kind, the
+run's kind, the map, the skill and the mode.
 
-    episode_session_real.py --iwad-dir DIR --work DIR [--episode 2] [--mode both] [--kind own,pause] [--only NAME,..]
+    episode_session_real.py --iwad-dir DIR --work DIR [--episode 1|2] [--mode both] [--kind own,pause] [--only NAME,..]
                             [--maps 1,2] [--jobs N] [--cc CC] [--no-cache] [--selftest] [--keep] [--matrix]
+    episode_session_real.py --iwad-dir DIR --work DIR --episode 1 --set chains [--mode both] [--only CH1,..] [...]
+    episode_session_real.py --iwad-dir DIR --work DIR --episode 1 --recording FILE .. [--untokened-mode MODE] [...]
     episode_session_real.py --work DIR --summary
 """
-import argparse, concurrent.futures as cf, fcntl, functools, gzip, json, multiprocessing as mp, os, re, shutil, \
-    subprocess, sys, time
+import argparse, concurrent.futures as cf, fcntl, functools, gzip, hashlib, inspect, json, multiprocessing as mp, os, \
+    re, shutil, subprocess, sys, time
 from collections import Counter
 from pathlib import Path
 
@@ -52,6 +72,8 @@ import m7a_play_check as PC        # noqa: E402  (read-only: goldens, rendered, 
 ER, EGEN = PC.ER, PC.EGEN          # episode_real.py, episode_genuine.py (read-only)
 
 KINDS = (*ER.KINDS, 'pause')       # fixed order: a run's item number depends on it
+SETS = ('chain', 'hand')           # the kinds of --set chains and --recording, numbered after KINDS
+TOKEN = re.compile(r'^E([12])M[1-9]-skill[0-9]-(retail|registered)-')
 MARKER = '.episode_session_real'
 TESTS = ('play_check_recordings_equal_the_genuine_engine',
          'play_check_recordings_at_screen_size_11_equal_the_genuine_engine')
@@ -82,7 +104,9 @@ PC.rendered = rendered             # in memory: m7a_play_check.goldens looks it 
 
 
 def number(kind, mode, ri):
-    return 100 * KINDS.index(kind) + 50 * ER.MODES.index(mode) + ri
+    """The run's item number: Episode 2's 100 per kind and 50 per mode, twice that for Episode 1's sets."""
+    span = CTX['span']
+    return 2 * span * (KINDS + SETS).index(kind) + span * ER.MODES.index(mode) + ri
 
 
 def demo_of(kind, mode, ri):
@@ -90,6 +114,7 @@ def demo_of(kind, mode, ri):
     skill, respawn, fast = ER.KINDS.get(kind, (None, 0, 0))
     d = CTX['work'] / 'demos' / f'{kind}_{mode}'; d.mkdir(parents=True, exist_ok=True)
     data = bytearray(CTX['runs'][ri]['demo'](d).read_bytes())
+    if kind in SETS: return data   # a chain or a recording plays its header as it is
     if skill is not None: data[1] = skill
     data[5], data[6] = respawn, fast
     return data
@@ -99,7 +124,7 @@ def goldens(kind, mode, ri, data, extra=(), tag=''):
     """The run's play-check directory (m7a_play_check.goldens and the screen size 11 frames) and its item name; exits
     (SystemExit) on a genuine failure."""
     work, k = CTX['work'], number(kind, mode, ri)
-    rec = work / 'demos' / f'{kind}_{mode}' / f'E2M{data[3]}-skill{data[1]}-{mode}-00000000-{k:06}.lmp'
+    rec = work / 'demos' / f'{kind}_{mode}' / f'E{data[2]}M{data[3]}-skill{data[1]}-{mode}-00000000-{k:06}.lmp'
     rec.write_bytes(bytes(data))
     x, out = work / 'session', work / 'check' / f'PC{k:02}{tag}'
     PC.fresh(out)
@@ -132,10 +157,12 @@ def rust(out):
 def once(kind, mode, ri, extra=()):
     """One run: the genuine goldens, the Rust drives, the counts (genuine levels, intermissions) and the verdict."""
     data = demo_of(kind, mode, ri)
-    rec = dict(kind=kind, mode=mode, name=CTX['runs'][ri]['name'], map=data[3], skill=min(data[1], 4), episode=data[2])
+    rec = dict(kind=kind, mode=mode, name=CTX['runs'][ri]['name'], map=data[3], skill=min(data[1], 4), episode=data[2],
+               **CTX['runs'][ri].get('note', {}))
     try:
         if kind == 'pause':
             o, name = goldens('own', mode, ri, demo_of('own', mode, ri))
+            rec['placement_hits'] = GEN.CACHE['hits']
             gs = {g['tic']: tuple(g[c] for c in GEN.SESSION_COLUMNS)
                   for g in GEN.S6.rows((o / 'm7a_session' / f'{name}.session').read_text(), 'G')}
             new, rec['inserted'] = EGEN.W29R.with_pauses(bytes(data), gs, ri)
@@ -185,7 +212,16 @@ def job(kind, mode, ri, extra=()):
         if C['stale']: rec = dict(rec, fail=f"kept genuine outputs differ from a fresh run ({C['stale']} replaced)"
                                   + (f"; {rec['fail']}" if 'fail' in rec else ''))
     if not CTX['a'].keep: clean(kind, mode, ri)
-    return dict(rec, genuine_side=used, wall=round(time.monotonic() - t0, 1))
+    # every kept output read in any attempt, the pause placement's among them
+    return dict(rec, genuine_side=used, cache_hits=C['hits'], placement_hits=rec.get('placement_hits', 0),
+                wall=round(time.monotonic() - t0, 1))
+
+
+def read_kept(r):
+    """Whether a run's compared genuine side read a kept output, in any attempt (a run read again in full counts; a record
+    without cache_hits: by its genuine side)."""
+    if 'cache_hits' in r: return r['cache_hits'] > r.get('placement_hits', 0) or r.get('genuine_side') == 'full'
+    return r.get('genuine_side') in ('kept', 'part', 'full')
 
 
 def line(r):
@@ -198,7 +234,10 @@ def line(r):
             f"rows {r.get('sound_rows', 0)}, E2 rows {r.get('e2_rows', 0)}; levels "
             f"{r.get('levels', {})}, intermissions {r.get('intermissions', 0)}, victories {r.get('victories', 0)}"
             + (f", {r['inserted']} pause insertions" if 'inserted' in r else '')
-            + f"; genuine side {r.get('genuine_side')}, {r.get('wall')} s")
+            + f"; genuine side {r.get('genuine_side')}"
+            + (f", kept outputs read {r['cache_hits']} ({r['placement_hits']} for the pause placement)"
+               if r.get('cache_hits') else '')
+            + f", {r.get('wall')} s")
 
 
 COUNTS = ('tics', 'session_rows', 'captures', 'frames10', 'frames11', 'masked10', 'masked11', 'undefined10',
@@ -225,13 +264,26 @@ def summary(work):
         for l in f.read_text().splitlines():
             r = json.loads(l); last[(r['kind'], r['mode'], r['name'])] = r
     recs = list(last.values())
-    table(recs, 'Kind, mode', lambda r: f"{r['kind']} {r['mode']}")
-    table(recs, 'Map, mode', lambda r: f"E2M{r.get('map', '?')} {r['mode']}")
+    unit = lambda r: f"{r['kind']} {r['mode']}" + (f" e{r['episode']}" if r.get('episode', 2) != 2 else '')
+    table(recs, 'Kind, mode', unit)
+    table(recs, 'Map, mode', lambda r: f"E{r.get('episode', 2)}M{r.get('map', '?')} {r['mode']}")
     table(recs, 'Skill, mode', lambda r: f"{r.get('skill', '?')} {r['mode']}")
-    stops = Counter((ER.stop_name(r['witness']), f"E2M{r['map']}", r['skill'], r['mode']) for r in recs
-                    if 'witness' in r and 'fail' not in r)
+    stops = Counter((ER.stop_name(r['witness']), f"E{r.get('episode', 2)}M{r['map']}", r['skill'], r['mode'])
+                    for r in recs if 'witness' in r and 'fail' not in r)
     print('\n| Typed stop | Map | Skill | Mode | Runs |\n| --- | --- | ---: | --- | ---: |')
     for key, n in sorted(stops.items()): print(f'| {" | ".join(map(str, key))} | {n} |')
+    freed = Counter()
+    for r in recs:
+        m = re.search(r'FreedReadOf\((\w+)\)|FreedRead\b', r.get('witness', '')) if 'fail' not in r else None
+        if m: freed[(m[1] or 'unnamed', r['kind'], f"E{r.get('episode', 2)}M{r['map']}", r['skill'], r['mode'])] += 1
+    print('\n| Freed read (kind) | Run kind | Map | Skill | Mode | Runs |\n| --- | --- | --- | ---: | --- | ---: |')
+    for key, n in sorted(freed.items()): print(f'| {" | ".join(map(str, key))} | {n} |')
+    print(f'\nfreed-read stops: {sum(freed.values())}; by kind {dict(Counter(k[0] for k in freed.elements()))}')
+    kept = Counter(unit(r) for r in recs if read_kept(r))
+    print(f'\nunits with a compared run that read kept genuine output (run them again before using their figures): '
+          + (', '.join(f'{u} ({n} runs)' for u, n in sorted(kept.items())) or 'none')
+          + '; runs whose pause placement alone read kept output: '
+          + str(sum(r.get('placement_hits', 0) > 0 and not read_kept(r) for r in recs)))
     und = [r.get('undefined10', 0) + r.get('undefined11', 0) for r in recs]
     print(f'\n{len(recs)} runs, {sum(stops.values())} typed stops, {sum("fail" in r for r in recs)} failures, frames not '
           f'compared by digest {sum(und)} in {sum(bool(u) for u in und)} runs, wall '
@@ -239,19 +291,19 @@ def summary(work):
     return 0
 
 
-def test_binary():
-    p = subprocess.run(['cargo', 'test', '--release', '-p', 'doom-game', '--test', 'm7a_session', '--no-run',
+def test_binary(target):
+    p = subprocess.run(['cargo', 'test', '--release', '-p', 'doom-game', '--test', target, '--no-run',
                         '--message-format=json'], cwd=ROOT, capture_output=True, text=True)
     exe = [j['executable'] for j in (json.loads(l) for l in p.stdout.splitlines() if l.startswith('{'))
-           if j.get('reason') == 'compiler-artifact' and j['target']['name'] == 'm7a_session' and j.get('executable')]
+           if j.get('reason') == 'compiler-artifact' and j['target']['name'] == target and j.get('executable')]
     if p.returncode or len(exe) != 1: sys.exit(f'the Rust test build failed: {p.stderr[-600:]}')
     return Path(exe[0])
 
 
-def selftest(mode, ri):
-    """Five faults on run `ri` in `own`, each at tic K: the first difference must be at K."""
-    data = demo_of('own', mode, ri)
-    out, name = goldens('own', mode, ri, data)
+def selftest(mode, ri, run_kind='own'):
+    """Five faults on run `ri` in `run_kind`, each at tic K: the first difference must be at K."""
+    data = demo_of(run_kind, mode, ri)
+    out, name = goldens(run_kind, mode, ri, data)
     k = min(200, (len(data) - 14) // 8)
     m = f'm7a_session/{name}'
 
@@ -291,7 +343,7 @@ def selftest(mode, ri):
     else: faults.append(('a changed masked digest of the first masked frame at screen size 10',
                          frame(f'{m}.sb10.frames', kk, 3), 'PLAYCHECK', kk))
     for what, edit, kind, kt in faults:
-        if edit is None: bad, name2 = goldens('own', mode, ri, data, ('--selftest-extra-draw', str(k)), 'd')
+        if edit is None: bad, name2 = goldens(run_kind, mode, ri, data, ('--selftest-extra-draw', str(k)), 'd')
         else:
             bad, name2 = CTX['work'] / 'check' / 'selftest', name
             shutil.rmtree(bad, ignore_errors=True); shutil.copytree(out, bad); edit(bad)
@@ -304,10 +356,61 @@ def selftest(mode, ri):
     return ok
 
 
+def episode_goldens():
+    """m7a_play_check.goldens for the recordings of any episode (in memory, its file unchanged; each replacement must
+    occur exactly once): an E1M recording name admitted, and the I and L rows' episode and the count line's map name
+    the header's (data[2]) where they say 2."""
+    src = inspect.getsource(PC.goldens)
+    edits = [("f'I,{name},{mode},{skill},2,{map_number},", "f'I,{name},{mode},{skill},{data[2]},{map_number},"),
+             ("f'L,{name},{i},2,{v[2]}", "f'L,{name},{i},{data[2]},{v[2]}"),
+             ("E2M{map_number} skill", "E{data[2]}M{map_number} skill")]
+    if PC.NAME.pattern.count('E2M') != 1 or any(src.count(old) != 1 for old, _ in edits):   # checked under -O too
+        raise SystemExit('m7a_play_check.goldens or NAME changed: a replacement does not occur exactly once')
+    PC.NAME = re.compile(PC.NAME.pattern.replace('E2M', 'E[12]M'))
+    exec(EGEN._patched(src, edits), PC.__dict__)
+
+
+def chain_runs(a, work, modes, only):
+    """The nine chains of M6a in each mode: m6a_session_real.build_chain with the M6a runner (built only when a chain
+    demo is not kept yet), kept under --work/chains/<mode>/ and reused."""
+    specs, runs, runner = [c for c in EGEN.SR.CHAINS if not only or c[0] in only], [], None
+    for mode in modes:
+        d = work / 'chains' / mode; d.mkdir(parents=True, exist_ok=True)
+        for spec in specs:
+            path, built = d / f'{spec[0]}.lmp', 'kept'
+            if not path.exists():
+                runner = runner or EGEN.SR.ST.build(work / 'chains' / 'runner', a.cc)
+                tmp = d / 'building'; shutil.rmtree(tmp, ignore_errors=True); tmp.mkdir()
+                os.replace(EGEN.SR.build_chain(runner, spec, mode, ER.iwad_of(a, mode), tmp, tmp / 'work'), path)
+                shutil.rmtree(tmp); built = 'built'
+            sha = hashlib.sha256(path.read_bytes()).hexdigest()
+            runs.append(dict(name=spec[0], map=spec[1], mode=mode, demo=lambda _d, p=path: p,
+                             note=dict(chain_demo=built, chain_demo_sha256=sha)))
+            print(f'  {mode} {spec[0]}: chain demo {built}, {(path.stat().st_size - 14) // 4} tics')
+    return runs
+
+
+def hand_runs(a, paths):
+    """The recordings, each in its file name's mode or, without a token, --untokened-mode's; of --episode's episode."""
+    runs = []
+    for path in paths:
+        data, m = path.read_bytes(), TOKEN.match(path.name)
+        mode = m[2] if m else a.untokened_mode
+        if mode is None: sys.exit(f'{path.name}: no mode token in the name; give --untokened-mode retail or registered')
+        if len(data) < 14 or data[0] != 110 or data[2] != a.episode: sys.exit(f'{path}: not a version 110 demo of '
+                                                                              f'episode {a.episode}')
+        runs.append(dict(name=path.stem, map=data[3], mode=mode, demo=lambda _d, p=path: p))
+    if len({r['name'] for r in runs}) != len(runs): sys.exit('two recordings have the same file name')
+    return runs
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--iwad-dir', type=Path); ap.add_argument('--work', type=Path, required=True)
-    ap.add_argument('--episode', type=int, default=2, choices=(2,)); ap.add_argument('--mode', default='both')
+    ap.add_argument('--episode', type=int, default=2, choices=(1, 2)); ap.add_argument('--mode', default='both')
+    ap.add_argument('--set', choices=('chains',), help='the nine chains of M6a (--episode 1)')
+    ap.add_argument('--recording', type=Path, nargs='+', action='extend', default=[], help='hand recordings')
+    ap.add_argument('--untokened-mode', choices=ER.MODES, help='the mode of a recording whose name has no mode token')
     ap.add_argument('--kind', default='own'); ap.add_argument('--only'); ap.add_argument('--maps')
     ap.add_argument('--jobs', type=int, default=2); ap.add_argument('--cc', default='cc')
     ap.add_argument('--no-cache', action='store_true', help='neither read nor keep genuine outputs')
@@ -321,12 +424,22 @@ def main():
     if a.iwad_dir is None or not ER.iwad_of(a, 'retail').is_file():
         print(f'skip: no IWAD copies under {a.iwad_dir} (local-only check)'); return 0
     kinds, modes = a.kind.split(','), list(ER.MODES) if a.mode == 'both' else [a.mode]
-    if any(k not in KINDS for k in kinds): sys.exit(f'--kind: one of {", ".join(KINDS)}')
+    if a.set or a.recording:
+        if a.episode != 1 or (a.set and a.recording) or a.kind != 'own': sys.exit('--set and --recording: --episode 1, '
+                                                                                  'kind own, one of the two')
+        kinds = ['chain' if a.set else 'hand']
+    elif any(k not in KINDS for k in kinds): sys.exit(f'--kind: one of {", ".join(KINDS)}')
     if any(m not in ER.MODES for m in modes): sys.exit('--mode: registered, retail or both')
     for d in (work / 'logs', work / 'session'): d.mkdir(parents=True, exist_ok=True)
-    runs = ER.runs_of(a, work)
-    batches = [(k, m, [i for i, r in enumerate(runs) if k == 'own' or not r['name'].endswith('_DEMO2')])
-               for k in kinds for m in modes]
+    if a.episode == 1: episode_goldens()
+    only = {x.upper() for x in a.only.split(',')} if a.only else None
+    runs = hand_runs(a, a.recording) if a.recording else ER.runs_of(a, work) if not a.set else [
+        dict(name=c[0], map=c[1], mode=m) for m in modes for c in EGEN.SR.CHAINS if not only or c[0] in only]
+    CTX['span'] = 50 if a.episode == 2 else 100
+    if len(runs) > CTX['span']: sys.exit(f'{len(runs)} runs: at most {CTX["span"]} in one pass')
+    batches = [(k, m, [i for i, r in enumerate(runs) if r.get('mode') in (None, m)
+                       and (k == 'own' or not r['name'].endswith('_DEMO2'))]) for k in kinds for m in modes]
+    batches = [b for b in batches if b[2]]
     print(f'run matrix: {len(runs)} recordings ({sum(r["name"].endswith("_DEMO2") for r in runs)} the IWAD\'s second '
           f'demo, own only), kinds {",".join(kinds)}, modes {",".join(modes)}: {len(batches)} batches, '
           f'{sum(len(b[2]) for b in batches)} runs')
@@ -337,8 +450,11 @@ def main():
     try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
     except BlockingIOError: sys.exit(f'another process is using {work}')
     ER.guard(a, work)
-    CTX.update(a=a, work=work, runs=runs, binary=EGEN.build(work / 'runner', a.cc), test=test_binary(),
+    if a.set: runs = chain_runs(a, work, modes, only)     # in the order of the matrix above
+    target = 'm7a_session' if a.episode == 2 else 'episode_session_play_check'
+    CTX.update(a=a, work=work, runs=runs, binary=EGEN.build(work / 'runner', a.cc), test=test_binary(target),
                iwad={m: ER.iwad_of(a, m) for m in ER.MODES})
+    print(f'Rust side: cargo test --release -p doom-game --test {target}')
     GEN.sources_sha()   # before the pool forks: every worker keys on the same content of the keyed set
     fails, t0 = [], time.monotonic()
     for kind, mode, idx in batches:
@@ -352,12 +468,14 @@ def main():
               f"typed stop {dict(stops)}; " + ', '.join(f'{c} {sum(r.get(c, 0) for r in recs)}' for c in COUNTS)
               + f"; frames not compared by digest {sum(r.get('undefined10', 0) + r.get('undefined11', 0) for r in recs)} "
               f"in {sum(bool(r.get('undefined10', 0) + r.get('undefined11', 0)) for r in recs)} runs"
+              + f"; compared runs that read kept genuine output {sum(read_kept(r) for r in recs)}"
               + f'; wall {time.monotonic() - t1:.1f} s at {jobs} jobs', flush=True)
         fails += [line(r) for r in recs if 'fail' in r]
     print(f'all batches: wall {time.monotonic() - t0:.1f} s at {jobs} jobs')
     if a.selftest:
         GEN.CACHE.update(on=not a.no_cache, read=True)
-        if not selftest(modes[0], batches[0][2][0]): fails.append('selftest')
+        k0, m0, idx0 = batches[0]
+        if not selftest(m0, idx0[0], k0 if k0 in SETS else 'own'): fails.append('selftest')
     print(f'{len(fails)} failures'); [print(f) for f in fails]
     return 1 if fails else 0
 
