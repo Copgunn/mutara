@@ -25,4 +25,4 @@
 - **Q-r_data-701**: texture number 0 is also the first real texture; vanilla shares that number with "-" (m3h8_geometry.py).
 - **Q-r_data-299**: One sweep entry said no document records it; wrong on re-check (M5A finding 40 and §2.3.3).
 - **Q-r_data-394**: [M5A](../M5A_REFERENCE_INVESTIGATION.md):995 states the `lump > 0` test but not the lump-0 consequence.
-- **Q-r_data-685**: One sweep entry said no document records it; wrong on re-check (M5A finding 41, validation/M5A.md:553).
+- **Q-r_data-685**: One sweep entry said no document records it; wrong on re-check (M5A finding 41, validation/M5A.md:551).

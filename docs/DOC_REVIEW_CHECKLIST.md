@@ -66,8 +66,9 @@ Return to the [documentation index](README.md) for the file map.
 - [ ] For a stacked PR, verify the base/head and changed-file scope. If existing
       workflow filters exclude that base, report CI as unavailable for the stack;
       retarget and run fresh exact-head validation after the prerequisite merges.
-- [ ] Preserve historical DSIM versions, original-C fixtures and their
-      provenance. Do not silently regenerate expected data from Rust output.
+- [ ] Never edit a file of expected bytes; keep DSIM versions, original-C fixtures and
+      their provenance, or remove them whole as the [fold rule](../AGENTS.md#old-proofs-and-the-fold)
+      allows. Do not silently regenerate expected data from Rust output.
 
 ## 5. Repository safeguards
 

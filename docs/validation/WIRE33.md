@@ -1,5 +1,7 @@
 # Wire 33 evidence record (a bite on a shadowed player)
 
+**Pinned in part to tag `wires-1-33` (line added 2026-12-19).** Wire 33 stays on master; the parts of this record that run policies 23 to 32 (which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master) describe the tree at that tag, and their commands run in a checkout of the tag.
+
 Observed results of wire 33 (`PlayerMonstersEpisode2V4`, captures `DSIM` 49, session `DSES` 6), recorded 2026-12-18 (America/Los_Angeles) on branch
 `feat/wire33`, [PR #108](https://github.com/Copgunn/mutara/pull/108) (draft). The rule and what is admitted are in
 [COMPATIBILITY](../COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player), the formats in

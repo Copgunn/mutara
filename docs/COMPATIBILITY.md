@@ -62,7 +62,7 @@ See [architecture](ARCHITECTURE.md#stepping-and-observation),
 New gameplay is switched on through optional policies, each selected explicitly and adding one slice of Doom to the
 one before. A policy on master does not change, so earlier results stay reproducible, much like compatibility levels;
 the policies are now being folded into one vanilla profile, and a result made under a policy that has left master is
-reproduced at the tag `wires-1-33` (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`), the last commit that holds every one of them
+reproduced at the tag `wires-1-33`, the last commit that holds every one of them
 ([what the fold changes](#the-fold-proofs-pinned-to-a-tag)). The
 number in brackets is the policy's identifier in saved test snapshots; the earlier Demon profiles are under
 [versioned profiles](#versioned-gameplay-profiles). This table is the one list of policies; the README links here.
@@ -109,7 +109,7 @@ By the owner's ruling of 2026-12-19 ([fold investigation](FOLD_INVESTIGATION.md#
 to a tagged commit" replaces "every policy is frozen forever and stays on master". What that means for support:
 
 - **Today nothing is removed.** All 33 policies and the 20 profiles before them are on master and behave as their sections say.
-- **The tag** `wires-1-33` (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`) is the last commit at which every policy from 1 to 33 and every older profile exists as its
+- **The tag** `wires-1-33` ([roadmap](ROADMAP.md#the-fold-into-one-vanilla-profile)) is the last commit at which every policy from 1 to 33 and every older profile exists as its
   evidence record describes. A section below that says a policy is frozen, or left unpatched by rule, is true of master while that
   policy is on master and stays true at the tag afterwards.
 - **What the fold will remove from master,** in the steps the [roadmap](ROADMAP.md#the-fold-into-one-vanilla-profile) lists: the older policies and
@@ -122,7 +122,8 @@ to a tagged commit" replaces "every policy is frozen forever and stays on master
 ## Versioned gameplay profiles
 
 Profile behavior and DSIM bytes stay as they are while a profile is on master; the [fold](#the-fold-proofs-pinned-to-a-tag) may remove an
-older profile whole, never alter it, and what it removes stays at the tag `wires-1-33`. New behavior is opt-in.
+older profile whole, never alter it, and what it removes stays at the tag `wires-1-33`. New behavior is added only as the owner rules,
+with its own evidence: before the fold as a new opt-in profile or policy, during it in the profile `doom-play` plays.
 
 | Configuration (profile) | Supported foundation |
 | --- | --- |
@@ -3482,7 +3483,7 @@ player's volume and mute, and the device itself. Of these the app's code is Rust
   seen by the game; it is not one of the original's keys); **pausing silences the sound** (the queue is cleared and
   frames pushed while paused are ignored), and the game's pause releases it again on resume.
 - **A session and a restart are a fresh process** (decision T15): `gametic` and the handle counter are 0 at the first
-  tic, no channel is busy, the mixer is silent and the queue is cleared. `doom-play` runs wire 25 with sound; wire 24 and the
+  tic, no channel is busy, the mixer is silent and the queue is cleared. `doom-play` ran wire 25 with sound when this was written (it runs wires 29 and 33 today); wire 24 and the
   M5b contract remain selectable in the libraries, are not offered as a launch flag, and `--no-sound` gives silence with
   the same face. Demos recorded by M5b builds stay valid; replayed here they give the same game and the genuine
   glance of this contract.
@@ -4213,7 +4214,7 @@ in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are u
 
 ## Wire 33: a bite on a shadowed player
 
-**Status: implemented on [PR #108](https://github.com/Copgunn/mutara/pull/108) (draft, 2026-12-18, awaiting the owner's review).**
+**Status: implemented on [PR #108](https://github.com/Copgunn/mutara/pull/108), merged 2026-12-19.**
 `PlayerMonstersEpisode2V4` (33, `DSIM` 49, constructor `original_player_episode2_v4_level_at`, reader `Diagnostic::decode_episode2_v4`) is wire 32 in every
 respect except the rule below. Wires 1 to 32 and `DSIM` 42 to 48 are unchanged. It answers a refused tic the owner met in hand play on E2M4 ([investigation](E2M4_REFUSAL_INVESTIGATION.md),
 rulings AA1 to AA6 of 2026-12-18; the choices AB1 to AB17 are in the note: all were ruled by the owner on 2026-12-18). The evidence is the [wire 33 record](validation/WIRE33.md).

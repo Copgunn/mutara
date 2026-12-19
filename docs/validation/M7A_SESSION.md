@@ -1,6 +1,6 @@
 # M7a session evidence record (Episode 2 as one session)
 
-**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`), and its commands run in a checkout of the tag.
+**Pinned to tag `wires-1-33` (line added 2026-12-19).** This record was made under one or more of the policies 23 to 32, which the [fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile) removes from master. It describes the tree at that tag, and its commands run in a checkout of the tag.
 
 Observed results of the session pull request of M7a (pull request 5), written 2026-12-17 (America/Los_Angeles) on branch `feat/m7a-session` and its working
 branch `wip/m7a-session`, [draft PR #104](https://github.com/Copgunn/mutara/pull/104). What it supports and refuses is in

@@ -67,6 +67,7 @@ frozen forever and stays on master (owner's ruling of 2026-12-19, decision AC2 o
 [fold investigation](docs/FOLD_INVESTIGATION.md#121-the-owners-rulings-2026-12-19)). The
 33 per-wire policies and the profiles before them are being folded into one vanilla
 profile, in the steps listed in the [roadmap](docs/ROADMAP.md#the-fold-into-one-vanilla-profile).
+Records and investigation notes keep the line numbers of the tree they were written at.
 
 - **The tag.** `wires-1-33` (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`) is the last
   commit at which every policy from 1 to 33 and every older profile exists as its record
@@ -75,26 +76,34 @@ profile, in the steps listed in the [roadmap](docs/ROADMAP.md#the-fold-into-one-
   before the oldest layers are removed. A tag is created only on the owner's word, and a
   pushed tag is never moved or deleted.
 - **Policies.** Until a fold step removes it, a policy, profile or format reader on
-  master keeps its behaviour and its bytes. No new wire is made to keep older Rust
-  behaviour reproducible: the tag does that.
+  master keeps its behaviour and its bytes. The one exception is a change the owner rules
+  for what `doom-play` plays, such as Episode 1 moving onto the episode session in step 2
+  (decisions AC4 and AC14). Such a change is new behaviour: it is proven against the
+  genuine engine in the same pull request and gets new tests. No new wire is made to keep
+  older Rust behaviour reproducible: the tag does that.
 - **Files of expected bytes.** A file of expected bytes is never edited. It is kept byte
   for byte, or it is removed whole in the same pull request as its last reader, after the
   commit before that removal is tagged. The check, at any head after the tag:
-  `git diff --diff-filter=M --name-only wires-1-33 HEAD -- tests/reference` prints nothing.
+  `git diff --no-renames --diff-filter=MT --name-only wires-1-33 HEAD -- tests/reference`
+  prints nothing.
 - **Existing tests.** A pull request does not edit an existing test; new behaviour gets
   new tests. A fold step, and only a fold step, may do two things to an existing test
   file: delete it whole, when the code it tests is removed; or change the constructor it
-  calls and nothing else. The pull request's description names every such file. A fold
-  step may not change an assertion, an expected value or an input, and may not remove,
-  skip or weaken single tests inside a file it keeps.
+  calls and nothing else. Step 5 may also rename, in a test, a type or function that it
+  renames in the code, and nothing else. The pull request's description names every such
+  file. A fold step may not change an assertion, an expected value or an input, and may
+  not remove, skip or weaken single tests inside a file it keeps. A comparison that is to
+  read a different golden file is a new test; the old one goes whole with its reader.
 - **Behaviour.** A step that deletes adds no behaviour of its own: every digest is the
   same before and after it.
 - **Records.** Evidence records and investigation notes are never rewritten: what was
   observed stays as it was written. A later fact is added with its date. The record of a
   policy the fold removes carries one line under its title that points at the tag; nothing
   in it is presented as run again.
-- **No wire history in code.** Code does not record which wire a behaviour came from. The
-  history is the [policy table](docs/COMPATIBILITY.md#policies), each row with its record.
+- **No wire history in new code.** Code written for the vanilla profile does not record
+  which wire a behaviour came from; existing wire labels go in step 5, as the comments and
+  names rule below says. The history is the [policy table](docs/COMPATIBILITY.md#policies),
+  each row with its record.
 
 ## Branches, review and documentation
 
@@ -206,7 +215,8 @@ pub enum LineSpecialStop {
   in the evidence.
 - The instruction-count gate measures builds made with `CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1`
   and Rust 1.85.0 in a target directory of their own (ruling J22). Its threshold is 3.0%; its
-  baseline is not re-recorded per wire. It is not the shipped binary: never quote it as speed.
+  baseline is not re-recorded per wire, except once during the fold (decision AC15, in
+  [testing](docs/TESTING.md#advance-benchmarks-m4p)). It is not the shipped binary: never quote it as speed.
 - Keep scratch builds, baseline checkouts and fuzz corpora outside the working tree;
   delete them at the end of a milestone after their results are recorded.
 - Subagent models follow [model routing](#model-routing-for-subagents).
