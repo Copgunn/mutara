@@ -11,6 +11,8 @@ mod audio;
 mod closing;
 mod cursor_leave;
 mod episode;
+#[cfg(test)]
+mod episode1_session_tests;
 mod input_log;
 #[cfg(test)]
 mod key_repeat_tests;
