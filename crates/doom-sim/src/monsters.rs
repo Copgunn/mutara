@@ -377,7 +377,13 @@ pub(crate) fn face<A: ActorAccess>(h: &mut LifeHost<'_, A>, id: ActorId) {
             t.position()[1] - a.position()[1],
         ]);
         h.access.get_mut(id).unwrap().life.as_mut().unwrap().flags &= !32;
-        if t.life.unwrap().flags & 262144 != 0 {
+        // `faceshadow`: no draws for a shadowed target (p_enemy.c:794-795).
+        #[cfg(test)]
+        let shadowed = t.life.unwrap().flags & 262144 != 0
+            && !crate::floating::planted(crate::floating::Fault::Faceshadow);
+        #[cfg(not(test))]
+        let shadowed = t.life.unwrap().flags & 262144 != 0;
+        if shadowed {
             let first = i32::from(draw(h, id, 0));
             let second = i32::from(draw(h, id, 1));
             angle = angle.wrapping_add(((first - second) * 2097152) as u32);

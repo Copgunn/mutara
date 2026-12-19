@@ -12,6 +12,10 @@
 //! draws of the tic are not modelled (the display's default contract), so the status bar's
 //! random-number index is not the original's.
 //!
+//! With `--policy 33` the item is played under policy 33
+//! (`original_player_episode2_v4_level_at`) and each readout line ends with the gameplay random
+//! index (`rng.gameplay`) after the tic; without it the output is unchanged.
+//!
 //! ```sh
 //! WIRE32_INPUTS=DIR cargo run -p doom-render --release --example wire32_frames -- \
 //!     --lmp CYBVOLL --map 4 --skill 3 --mode registered --wads a.wad,b.wad --out OUT
@@ -36,6 +40,7 @@ fn usage() -> ! {
 fn main() {
     let (mut lmp, mut map, mut skill, mut mode, mut wads, mut out) =
         (None, None, None, None, None, None);
+    let mut policy33 = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let mut value = || args.next().unwrap_or_else(|| usage());
@@ -46,6 +51,7 @@ fn main() {
             "--mode" => mode = Some(value()),
             "--wads" => wads = Some(value()),
             "--out" => out = Some(PathBuf::from(value())),
+            "--policy" => policy33 = value() == "33",
             _ => usage(),
         }
     }
@@ -96,7 +102,12 @@ fn main() {
         Skill::Nightmare,
     ];
     let textures = res.textures.iter().map(|t| (t.name, t.height)).collect();
-    let mut sim = Simulation::original_player_episode2_v3_level_at(
+    let start = if policy33 {
+        Simulation::original_player_episode2_v4_level_at
+    } else {
+        Simulation::original_player_episode2_v3_level_at
+    };
+    let mut sim = start(
         map,
         2,
         map_no,
@@ -166,7 +177,7 @@ fn main() {
         }
         exited |= sim.level_finish().is_ok_and(|finish| finish.exit.is_some());
         std::fs::write(out.join(format!("frame_{tic:05}.raw")), frame.pixels()).expect("frame");
-        writeln!(
+        write!(
             readout,
             "{tic} {} {} {health} {} {cyber_health} {cyber_state}",
             f.palette,
@@ -174,6 +185,10 @@ fn main() {
             u8::from(exited)
         )
         .expect("readout");
+        if policy33 {
+            write!(readout, " {}", number("rng.gameplay").unwrap_or(-1)).expect("readout");
+        }
+        readout.push('\n');
     }
     std::fs::write(out.join("readout.txt"), readout).expect("readout.txt");
 }

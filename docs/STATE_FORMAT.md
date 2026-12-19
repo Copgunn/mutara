@@ -2742,6 +2742,25 @@ frame, with or without an extra `level.episode`, decodes as it does at master (p
 `Simulation::original_player_episode2_v3_level_at`, which takes the episode (1 or 2; any other is refused, `LevelStartError::Episode`).
 DSIM1-47 bytes, encoders and fixtures are unchanged.
 
+## DSIM v49 — wire 33: a bite on a shadowed player
+
+`PlayerMonstersEpisode2V4` captures are version 49 (wire 33, [rule](COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player),
+[evidence](validation/WIRE33.md)). **The layout is the DSIM48 layout field for field; exactly three values differ:**
+
+| Value | DSIM48 | DSIM49 |
+| --- | --- | --- |
+| version word, byte offset 4 | 48 | 49 |
+| `profile` value | 32 | 33 |
+| `context.schema` string | `PLAYER-MONSTERS-EPISODE2-3-v1` | `PLAYER-MONSTERS-EPISODE2-4-v1` (same length) |
+
+The set of values a field may hold is unchanged too: the one thing wire 33 changes is whether the bite's entry check accepts
+`MF_SHADOW` on the bitten body, which the DSIM48 reader already accepts in a state (the flag is a pickup's, p_inter.c:303).
+**Frozen-reader rule:** the v48 reader and every older one refuse 49 (`Version`), and the v49 reader
+(`Diagnostic::decode_episode2_v4`) reads 49 only. A DSIM49 writer is built only by
+`Simulation::original_player_episode2_v4_level_at`. The independent encoder is `tools/reference/level_snapshot_wire33.py`
+(wire 32's projection with the three values). The reader is fuzzed ([TESTING](TESTING.md#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine)).
+DSIM1-48 bytes, encoders and fixtures are unchanged.
+
 ## Session formats of wire 29 (`DSES` 4, `DDSP` 5, `DSND` 4, demo version 4)
 
 All four are written and read by the wire 29 configuration only (`Configuration::FinaleAndMeltWire29`). **Earlier versions keep their bytes
@@ -2799,6 +2818,17 @@ an episode display restores its intermission graphics from `wbs->epsd` = episode
 `DsesError::PlantedData` for a restore over session data with a planted sky (evidence self-tests only; their sessions refuse
 `save_v5` with `NotSaveable`);
 `ChainStateError::Episode` for a sound restore of an episode other than 1 or 2.
+
+## Session format of the shadowed-bite session (`DSES` 6)
+
+Written and read by the Episode 2 session that runs on wire 33 (`Configuration::EpisodeSessionBiteOnShadowedBody`, which
+`doom-play` plays on Episode 2 since wire 33). **`DSES` 6 is `DSES` 5's layout and rules, [above](#session-formats-of-the-episode-session-dses-5-ddsp-6),
+with two differences and nothing else:** the version word at offset 4 is 6, and the level blob is a `DSIM` 49 (read by
+`Diagnostic::decode_episode2_v4`) in place of a `DSIM` 48. `DDSP` 6, `DSND` 4 and the version 110 demo are unchanged, since none holds a
+level capture or names a policy. **Readers refuse each other's versions:** the `DSES` 5 reader refuses 6 (`Version(6)`), the `DSES` 6
+reader refuses 5 and every earlier version, and each configuration saves only its own version (`DsesError::Configuration` for another).
+The frozen configuration (`Configuration::EpisodeSession`, `DSES` 5) stays constructible with its tests and goldens. Byte table and rules:
+`crates/doom-game/src/session/state_v6.rs`; the readers are fuzzed ([TESTING](TESTING.md#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine)).
 
 ## Sound session state (`DSND` version 1, M5c)
 
@@ -3304,6 +3334,16 @@ first 13 items of `wire31_state.txt` are the phase 1 items of the investigation;
 
 Digests come from the genuine runner's dumps through the independent encoder, never from Rust output; the framing is wire 31's. The 53 items are the 17 phase 1 items of the
 investigation's Lost Soul, Cacodemon, Cyberdemon and boss-death rows (`e2_wad.py`'s inputs) and the 36 of `tools/reference/wire32_wad.py` (floating, the Lost Soul's slam, the Cyberdemon's radius and volley, a monster woken outside its own turn, `A_BossDeath` by episode, berserk at full health); the `T` rows pin the session tic at which the port must refuse a read of a freed mobj. Commands: [TESTING](TESTING.md#wire-32-the-episode-2-monsters-against-the-genuine-engine).
+
+## Wire 33 golden files
+
+| File | Schema | Rows |
+| --- | --- | --- |
+| `tests/reference/shadow_bite_inputs.txt` | `DOOM-SHADOW-BITE-INPUTS-v1` | `file,bytes,sha256` of each generated input of `tools/reference/shadow_bite_wad.py` (the SHADBITE and SHADSPEC maps and demos; synthetic) |
+| `tests/reference/shadow_bite_state.txt` | `DOOM-SHADOW-BITE-STATE-v1` | the two items projected over DSIM48 by wire 32's frozen encoder: row kinds `I` (item), `C` (capture digest), `S` and `M` (the shadow flag's first capture and each melee state with its health and random-index figures) and `V` (the two planted variants) |
+| `tests/reference/wire33_state.txt` | `DOOM-WIRE33-STATE-v1` | the same two items over DSIM49 by `tools/reference/level_snapshot_wire33.py`, tied to the dump-set digest of the DSIM48 file |
+
+Digests come from the genuine runner's dumps through an independent encoder, never from Rust output. Commands: [TESTING](TESTING.md#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine).
 
 ## M6a golden files that hold state digests
 

@@ -98,6 +98,7 @@ number in brackets is the policy's identifier in saved test snapshots; the earli
 | `PlayerMonstersEpisode2V1` (30) | Episode 2, part 1 (M7a): wire 29 plus the 23 line specials of Episode 2 that no wire admitted (crushers 73, 74, 77 and the crushing floor 56; close doors 3 and 75 and switch doors 29 and 61; plats 10, 21, 14, 87 and the stop line 89; floors 19, 102, 37, 30, 58, 59; lights 13 and 104; the gun line 24; the -1 line), the three load rules of K8, and the game mode (registered or retail) as an input with the switch list of `P_InitSwitchList`; `DSIM` 46. No Episode 2 map loads yet: things are wire 31, monsters wire 32, the session pull request 5 | [Wire 30](#wire-30-episode-2s-line-specials-and-movers) |
 | `PlayerMonstersEpisode2V2` (31) | Episode 2, part 2 (M7a): wire 30 plus the Episode 2 things: the plasma rifle and cells with `P_CheckAmmo`'s whole order, the three skull keys, berserk and invulnerability with the colour map in play, the 27 decorations with thing 23 and the hanging things, and plats 20 and 22 refusing at the first read of the never-written `low`; `DSIM` 47. Monsters (wire 32) and the session (pull request 5) are not in it; no claim is made that an Episode 2 map loads | [Wire 31](#wire-31-the-episode-2-things) |
 | `PlayerMonstersEpisode2V3` (32) | Episode 2, part 3 (M7a): wire 31 plus the Episode 2 monsters and the episode number: the Cacodemon with floating, the Lost Soul's charge, slam and removal, the Cyberdemon (radius 40, its rocket volley), `A_BossDeath` by episode with the E2M8 exit, and a monster's line clears outside its own turn; `DSIM` 48. The session, intermission, finale and sky of Episode 2 are a session configuration on this wire, not part of it ([the Episode 2 session](#the-episode-2-session-m7a)); the nine maps are compared at the simulation level only by the wire itself, and some states the original leaves undefined are typed refusals | [Wire 32](#wire-32-the-episode-2-monsters) |
+| `PlayerMonstersEpisode2V4` (33) | Episode 2, part 4: wire 32 plus one rule, a Demon's or Spectre's bite on a player holding partial invisibility (`MF_SHADOW`) played as the original plays it (every policy from 23 to 32 refuses that tic); `DSIM` 49. The Episode 2 session runs on this wire (`DSES` 6); Episode 1 stays on wire 29 and keeps the stop until its follow-up | [Wire 33](#wire-33-a-bite-on-a-shadowed-player) |
 
 ## Versioned gameplay profiles
 
@@ -2418,7 +2419,7 @@ a match only in another episode's switch list is still refused
 | Ammunition | 2010 rocket, 2046 box of rockets; `P_GiveAmmo` for all four types with `maxammo` |
 | Weapons | 2005 chainsaw and 2003 rocket launcher; weapon selections 0-7 under `BT_CHANGE` (unowned selections ignored, 0 chooses the chainsaw once owned, 7 is the chainsaw, 5 and 6 are never owned) |
 | Statics | 34 candle, 46 tall red firestick (four-state loop); 14 (the teleport landing) is **not** admitted |
-| Monster | 58 Spectre: a Demon with `MF_SHADOW` and `MF_COUNTKILL`, with the Demon's exact state and action roles; the shadow aim fuzz applies when a monster attacks an invisible player |
+| Monster | 58 Spectre: a Demon with `MF_SHADOW` and `MF_COUNTKILL`, with the Demon's exact state and action roles; the shadow aim fuzz applies when a monster attacks an invisible player, except a Demon's or Spectre's bite on a player holding partial invisibility, which wires 23 to 32 refuse (a typed stop, `PlayerBody(Invariant)`) and [wire 33](#wire-33-a-bite-on-a-shadowed-player) plays |
 | Rocket | `MT_ROCKET` with `P_SpawnPlayerMissile` (three autoaim tries), `A_Explode` through the generalised `P_RadiusAttack` source and the sky removal of a missile; the chainsaw `A_Saw` lunge rewrite (p_user.c:249-255) and the no-thrust rule that keys on the stored ready weapon |
 
 Wire 22's things (zombieman, sergeant, chaingunner, Imp and Demon, the wire-22 pickups, the
@@ -3988,7 +3989,7 @@ the trace start does not hold when the walk overshoots. No code or certificate c
 
 ## Wire 28: the easy skills and E1M7 on skill 3
 
-**Status: implemented on [PR #86](https://github.com/Copgunn/DOOM/pull/86) (draft, 2026-11-25, not merged).** `PlayerMonstersEpisode1V6` (28, `DSIM` 44,
+**Status: implemented and merged ([PR #86](https://github.com/Copgunn/DOOM/pull/86), 2026-11-26).** `PlayerMonstersEpisode1V6` (28, `DSIM` 44,
 constructors `original_player_episode1_v6_level` and `_at`) is wire 27 in every respect except the rules below. Wires 1-27, `DSIM` 42 and 43,
 `DDSP` 3 and 4, `DSND` 2 and 3 and `DSES` 1 and 2 are unchanged byte for byte. It is the "wire 28" of the owner's rulings of 2026-11-22 to
 2026-11-24 (V7, option 1 of the load report). Evidence: [the wire 28 record](validation/WIRE28.md); the C facts:
@@ -4027,7 +4028,7 @@ skipped the cap (p_inter.c:836-842) in `strike_player`, where the genuine engine
 
 ## Wire 29: Nightmare, respawn, fast and the original's pause
 
-**Status: implemented on [PR #89](https://github.com/Copgunn/mutara/pull/89) (draft, 2026-11-27, not merged).** `PlayerMonstersEpisode1V7` (29,
+**Status: implemented and merged ([PR #89](https://github.com/Copgunn/mutara/pull/89), 2026-11-28).** `PlayerMonstersEpisode1V7` (29,
 `DSIM` 45, constructor `original_player_episode1_v7_level_at`) is wire 28 in every respect except the rules below. Wires 1 to 28, `DSIM` 42 to 44,
 `DDSP` 3 and 4, `DSND` 2 and 3, `DSES` 1 to 3 and the demo readers of versions 2 and 3 are unchanged byte for byte (a run, not only a reading:
 [record §13](validation/WIRE29.md#13-the-frozen-wires-and-the-instruction-counts)). It carries the owner's rulings N1 to N11 of 2026-11-26
@@ -4189,13 +4190,32 @@ in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are u
 - **Formats:** [DSIM48](STATE_FORMAT.md#dsim-v48--wire-32-the-episode-2-monsters). The independent encoder is `tools/reference/level_snapshot_wire32.py`; the goldens are [listed](STATE_FORMAT.md#wire-32-golden-files).
 - **Evidence and its limits:** 53 synthetic genuine-engine items with planted faults and the real-map recordings are in the [wire 32 record](validation/WIRE32.md). **Rust-only, with no genuine item:** a W1 line a nested move cleared (Y16), a line the player used or shot reaching a monster's later move (Y17), the boss-death record's outcomes 4 and 5 (Y22), the vertical invariant's case (g) beyond the items that reach it (Y8), the `FaceTarget`, `MissileOwner` and `MeleeTarget` refusals (Y9, Y14), `P_ChangeSector`'s live walk beyond a relink (Y15). Not covered: a real Episode 2 map's play to its exit (no recording reached one; the record has the counts), playing past a freed read, shareware and commercial, the session, and Episode 2's sound beyond the tic's draws.
 
+## Wire 33: a bite on a shadowed player
+
+**Status: implemented on [PR #108](https://github.com/Copgunn/mutara/pull/108) (draft, 2026-12-18, awaiting the owner's review).**
+`PlayerMonstersEpisode2V4` (33, `DSIM` 49, constructor `original_player_episode2_v4_level_at`, reader `Diagnostic::decode_episode2_v4`) is wire 32 in every
+respect except the rule below. Wires 1 to 32 and `DSIM` 42 to 48 are unchanged. It answers a refused tic the owner met in hand play on E2M4 ([investigation](E2M4_REFUSAL_INVESTIGATION.md),
+rulings AA1 to AA6 of 2026-12-18; the choices AB1 to AB17 are in the note: all were ruled by the owner on 2026-12-18). The evidence is the [wire 33 record](validation/WIRE33.md).
+
+| Rule | What wire 33 does | Source |
+| --- | --- | --- |
+| A bite on a shadowed body | the entry check of a Demon's or Spectre's bite (`A_SargAttack`) accepts a player body that carries `MF_SHADOW`, the flag partial invisibility sets; facing (with the shadow's extra draws), range, damage, thrust and armour are the code the other bites already run | p_enemy.c:782-796, 935-948; p_inter.c:303 |
+
+- **What changes for a player:** on Episode 2 a Demon or Spectre can bite a player who holds the partial-invisibility sphere, and the session goes on. **Wires 23 to 32 still refuse that tic** with the state of the tic before kept
+  (`PlayerBody(Invariant)`), so a bite on a shadowed player is played under wire 33 only; every other bite and attack is unchanged.
+- **Episode 1 keeps the stop.** The Episode 1 session and `doom-play`'s Episode 1 run on wire 29, which has the same refusal. By the owner's ruling of 2026-12-18 Episode 1's move to the fix is a follow-up pull request (not started), with its evidence re-run in full; until it merges, a Demon's or Spectre's bite on a player holding partial invisibility **stops an Episode 1 session** with the TIC REFUSED screen (`doom-play --help` says so; the screen names the rule `PlayerBody(Invariant)`, not the bite).
+- **Formats:** [DSIM49](STATE_FORMAT.md#dsim-v49--wire-33-a-bite-on-a-shadowed-player) (DSIM48 with three values different) and, for the session, [DSES 6](STATE_FORMAT.md#session-format-of-the-shadowed-bite-session-dses-6). The independent encoder is `tools/reference/level_snapshot_wire33.py`; the goldens are [listed](STATE_FORMAT.md#wire-33-golden-files).
+- **Evidence and its limits:** two synthetic genuine-engine items (a Demon's and a Spectre's bite), wire 32's 53 items and the M7a session's evidence re-run under wire 33, and the owner's recording replayed with commands appended are in the [wire 33 record](validation/WIRE33.md). The 488-run Episode 2 real-map matrix is wire 32's and was not re-run under wire 33 (the owner's ruling). The bite itself is no quirk of the original, which plays it; the register row for the facing draws (Q-p_enemy-782 on the [p_enemy.c page](quirks/p_enemy.c.md)) records where it is reproduced.
+
 ## The Episode 2 session (M7a)
 
 **Status: implemented and merged ([PR #104](https://github.com/Copgunn/mutara/pull/104), 2026-12-18); the owner's hand test of the Windows build was done on 2026-12-18 and his three recordings, the only real-map evidence of an exit, replay equal to the genuine engine ([record §8.1](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)); he signed the choices Z1 to Z23 as written on 2026-12-18; D50 stays open and unsigned.**
 `doom-play --episode 2` plays Episode 2 as one session, in registered and in retail mode: a new session configuration
 (`Configuration::EpisodeSession`) on wire 32's levels (`DSIM` 48) with new session formats `DSES` 5 and `DDSP` 6 and the demo reader and writer
-with the episode byte; `DSND` 4 is unchanged. It is not a new wire, so there is no new row in the [policy table](#policies) (wire 32's row
-points here). Episode 1 stays on wire 29's session, unchanged. The investigation is the [M7a note](M7A_REFERENCE_INVESTIGATION.md#5-the-episode),
+with the episode byte; `DSND` 4 is unchanged. It is not a new wire, so it has no row of its own in the [policy table](#policies) (wire 32's row
+points here). **Since wire 33 `doom-play` plays Episode 2 on a second configuration of the same session** (`Configuration::EpisodeSessionBiteOnShadowedBody`) over
+policy 33 (`DSIM` 49), saved as `DSES` 6 (`DSES` 5 with the version word and the level's `DSIM` version, [format](STATE_FORMAT.md#session-format-of-the-shadowed-bite-session-dses-6));
+its menu, intermission, finale, melt and demo are the ones below. The frozen configuration on wire 32 stays constructible and keeps refusing a bite on a shadowed player. Episode 1 stays on wire 29's session, unchanged. The investigation is the [M7a note](M7A_REFERENCE_INVESTIGATION.md#5-the-episode),
 the evidence and its limits the [session record](validation/M7A_SESSION.md), the formats [STATE_FORMAT](STATE_FORMAT.md#session-formats-of-the-episode-session-dses-5-ddsp-6).
 
 | What plays | How it is the original's | Source |
@@ -4226,7 +4246,7 @@ In retail the launch line says what the original shows there: the Episode 1 sky,
 | Episode 1's stale temporary files at start-up | n/a (port-only) | not removed: `is_session_name` lacks the mode token that recordings carry (existing, unchanged) | Z20 |
 
 Not built here: music playback and Episode 2 mixer goldens (Z12; the sound rows are compared row by row), Episodes 3 and 4, shareware, commercial,
-and saving. On real maps the exits are shown by the owner's three hand-played recordings only (E2M1's exit, E2M5's secret exit, E2M9's exit, E2M8's victory and finale; Z9); the exits of E2M2, E2M3, E2M4, E2M6 and E2M7 and E2M5's normal exit have no real-map run. Rust-only, with no genuine item:
+and saving. On real maps the exits are shown by the owner's three hand-played recordings (E2M1's exit, E2M5's secret exit, E2M9's exit, E2M8's victory and finale; Z9); the owner's fourth recording of 2026-12-18 adds the normal exits of E2M2 and E2M3 ([record §9.1](validation/M7A_SESSION.md#91-addendum-the-owners-fourth-recording-2026-12-18)); the exits of E2M4, E2M6 and E2M7 and E2M5's normal exit have no real-map run. Rust-only, with no genuine item:
 the planted sky's refusal and a few `DSES` 5 rules that a restore checks (Z21 lists them). The [record](validation/M7A_SESSION.md) states what each comparison covers and what it does not.
 
 ## Known gap: THING loading stops at the first Doom II type outside commercial mode

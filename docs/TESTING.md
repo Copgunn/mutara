@@ -3757,8 +3757,8 @@ WIRE32_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked --lib
 Two synthetic items, SHADBITE (a Demon) and SHADSPEC (a Spectre), in which the player takes the partial-invisibility sphere
 (`MF_SHADOW` on his body, `p_inter.c:300-305`) and is bitten while it runs: every `A_FaceTarget` draws twice (`p_enemy.c:794-795`)
 and `A_SargAttack` bites (`p_enemy.c:935-948`). The goldens are `DSIM` 48 digests from the genuine engine and the frozen independent
-encoder, for a later policy that admits the bite; no Rust test reads them yet. The genuine builds need a C compiler with the
-address and undefined-behaviour sanitizers.
+encoder; wire 33's tests read them ([the next section](#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine)).
+The genuine builds need a C compiler with the address and undefined-behaviour sanitizers.
 
 ```sh
 # the synthetic IWAD and demos, generated in memory and compared with their digest file
@@ -3772,6 +3772,83 @@ python3 tools/reference/shadow_bite_goldens.py --work DIR/shadow_bite --check --
 - CI: both commands are steps of the "M6a genuine session" job, after `wire32_wake_goldens.py`.
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a
   deliberate change run the tool without `--check`.
+
+### Wire 33: a bite on a shadowed player against the genuine engine
+
+Policy 33 (`PlayerMonstersEpisode2V4`, `DSIM` 49) on SHADBITE and SHADSPEC against two goldens from the genuine engine and an
+independent encoder: `shadow_bite_state.txt` over `DSIM` 48, which a wire 33 capture equals with the version word, `profile` and
+`context.schema` put back, and `wire33_state.txt` over `DSIM` 49; and wire 32's 53 items under wire 33.
+
+```sh
+# the genuine engine on both items (strict build), the DSIM48 and DSIM49 projections, the two variants, the self-test; --emit writes the DSIM49 captures
+python3 tools/reference/wire33_goldens.py --work DIR/wire33 --check --selftest --emit DIR/wire33_captures
+# the DSIM49 reader on every genuine-encoded capture
+WIRE33_CAPTURES=DIR/wire33_captures cargo test -p doom-sim --release --locked --lib wire33_genuine_tests::the_dsim49_reader_reads -- --ignored
+# the inputs (not committed), then the Rust comparisons
+python3 tools/reference/e2_wad.py --out DIR/wire33_inputs
+python3 tools/reference/shadow_bite_wad.py --out DIR/wire33_inputs
+SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-sim --release --locked --lib -- --ignored wire33_genuine_tests::wire_33_equals wire33_genuine_tests::the_shadow_faults wire33_genuine_tests::policies_23_to_32
+# wire 32's items under wire 33, with WIRE32_INPUTS from the wire 32 section
+WIRE32_INPUTS=DIR/wire32_inputs cargo test -p doom-sim --release --locked --lib -- --ignored wire33_on_wire32_items_tests::
+```
+
+- `crates/doom-sim/src/wire33_genuine_tests.rs`: both items equal at every capture over both goldens, `faceshadow` and
+  `shadowmiss` planted in the port and caught at captures 20 and 36, and policies 23 to 32 refusing both items at the first bite.
+- `crates/doom-sim/src/wire33_on_wire32_items_tests.rs` includes `crates/doom-sim/build.rs`'s second copy of
+  `wire32_genuine_tests.rs` with wire 33's constructor, the `DSIM` 49 reader and the put-back digest (each replacement must occur
+  exactly once, or the test build stops); the harness file itself is unchanged.
+- Both build scripts write their copy only under the cargo feature `generated-harnesses`, which each crate's own
+  dev-dependency turns on whenever its tests are built. A build without tests (`cargo build -p doom-play --release`, the Windows
+  build) never runs that step, so a change to a harness cannot stop it. A test build with the feature off does not compile
+  (`compile_error!` in the two including files), and one whose replacement no longer matches stops in the build script.
+- The Rust-only tests, `wire33_tests.rs`, run with plain `cargo test -p doom-sim`.
+- CI: the goldens tool and the reader check are steps of the "M6a genuine session" job; the Rust comparisons run in the three
+  Stable jobs (Linux, Windows, macOS) and the Minimum Rust job (the latter with `cargo +1.85.0` and no `--release`).
+
+The episode session over policy 33 (`Configuration::EpisodeSessionBiteOnShadowedBody`, saved as `DSES` 6), the one doom-play runs
+on Episode 2, against the M7a session goldens and the two shadow-bite items:
+
+```sh
+# the M7a session's inputs (as in its section below) and the shadow-bite inputs above
+M7A_SESSION_INPUTS=DIR/m7a_session_inputs cargo test -p doom-game --release --locked --test wire33_session -- --ignored
+SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-game --release --locked --test wire33_shadow_session -- --ignored
+```
+
+- `crates/doom-game/tests/wire33_session.rs` includes `crates/doom-game/build.rs`'s second copy of `tests/m7a_session.rs` with
+  the new session's constructors, `DSES` 6 in the restore round trip and in the app test's save, the app's new loader in the
+  scripted recorder and the app recording, and the put-back digest (each replacement must occur exactly once, or the test build stops). It keeps eight of the harness's tests:
+  every stream equal, the restore before every tic, the planted faults, the demo header's clamps (`CLAMPM0`, `CLAMPM10`), the
+  app recording Episode 2 through doom-play's loader, the two local play checks and the recorder; the last three do nothing
+  without `M7A_PLAY_CHECK` or `M7A_RECORD`. The harness file itself is unchanged. Its own test
+  `dses_6_is_dses_5_in_the_intermission_the_finale_and_the_melt` runs the frozen session and the new one in lock step over the
+  seven items of the restore comparison and compares `DSES` 6 with `DSES` 5 before every tic and melt step, each embedded
+  level field by field.
+- `crates/doom-game/tests/wire33_shadow_session.rs`: both items through the new session equal at every capture over both goldens,
+  the frozen episode session refusing both at session tic 35, and `DSES` 6 equal to `DSES` 5 but for its version word and the
+  level's three values, in lock step; its readers' version checks also run with plain `cargo test -p doom-game`. A fourth
+  test, written for a mutation survivor, requires `SessionStateV6::check` to refuse a start map of 0 as the decoder does.
+- **The animation** (`docs/media/wire33-shadow-bite.gif`, item SHADBITE, the Rust display's frames over a synthetic map; the frames
+  are **not** compared with the genuine engine's, the readout's health and random index are, against the golden's M rows):
+  `python3 tools/media/wire33_readme_visual.py --work DIR [--cargo-target DIR] [--check] [--selftest]`. A local check: it runs cargo.
+- CI runs both beside the M7a session steps, in the Stable jobs and the Minimum Rust job.
+- **Fuzz** (`wire33_dsim49`: the `DSIM` 49 reader, which the `DSIM` 48 and 47 readers must refuse on what it accepts;
+  `wire33_dses6`: the `DSES` 6 reader, with the `wire32_dsim48` and `m7a_session_dses5` properties for the new versions). The
+  workspace forbids `unsafe`, so the sanitizer covers only the readers. `wire33_fuzz_seeds.py` is `wire32_fuzz_seeds.py` with
+  the `DSIM` 49 encoder and the two shadow-bite items added (it needs the C build and exits 1 unless every case, a shadowed
+  player body among them, has a seed); the ignored test `write_dses_6_fuzz_seeds` saves the new session's states in levels,
+  intermissions, the finale, melts and pauses. Seeds and corpora stay outside the repository; a campaign runs on a copy of
+  the seeds. Leak detection is on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset.
+
+```sh
+python3 tools/reference/wire33_fuzz_seeds.py SEEDS/wire33_dsim49 WORK_DIR
+M7A_SESSION_INPUTS=DIR WIRE33_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test wire33_session -- --ignored --exact write_dses_6_fuzz_seeds
+cargo +nightly fuzz build --sanitizer address wire33_dsim49 && cargo +nightly fuzz build --sanitizer address wire33_dses6
+cargo +nightly fuzz run TARGET SEEDS/TARGET --sanitizer address -- -runs=0 -max_len=MAX   # seed replay
+cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
+cargo +nightly fuzz run TARGET CORPUS --sanitizer none -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
+```
+
+- `MAX` is 131072 for `wire33_dsim49` and 300000 for `wire33_dses6`. `CORPUS` is a fresh copy of `SEEDS/TARGET`.
 
 ### The nine maps of Episode 2
 
@@ -3907,6 +3984,14 @@ python3 tools/local/m7a_play_check.py --synthetic --record 1,2,300,registered --
 - The Rust side is the ignored test `play_check_recordings_equal_the_genuine_engine` with `M7A_PLAY_CHECK=DIR`. The scripted
   recorder is `record_a_scripted_episode_session` with `M7A_RECORD`. Without its variable, each does nothing, so CI's
   `--ignored` run passes over them.
+- `tools/local/wire33_play_check.py` takes the same options and runs the same genuine side, with the Rust side (the play check and
+  the scripted recorder) in the test target `wire33_session`: the episode session doom-play runs on Episode 2 since wire 33.
+  It imports `m7a_play_check.py` read-only and replaces only that test target in memory.
+
+```sh
+python3 tools/local/wire33_play_check.py --wad IWAD --recording FILE --work DIR --selftest
+python3 tools/local/wire33_play_check.py --synthetic --record 1,2,300,registered --work DIR --selftest
+```
 
 #### The Episode 2 session on the real maps (local only)
 
@@ -4198,15 +4283,17 @@ is in the record. "Counted" is the part of "Tested" that enters the total.
 | [Wire 32](validation/WIRE32.md#9-mutation-testing) | the local passes on the same mutants: pass 1 (981), pass 3 (the 440 misses outside the reader), the full-library pass (71) | recorded 2026-12-16 | 981, 440, 71 | 92, 0, 0 | 889, 440, 71 | 349, 317, 0 | 540, 123, 71 | 0 | 0 |
 | [M7a session](validation/M7A_SESSION.md#8-fuzzing-mutation-ci-the-pictures-and-the-hand-test) | CI, `1eb230ed`, the pull request's diff | 2026-12-17 | 511 | 86 | 425 | 261 | 164 | 0 | 425 |
 | M7a session | the local pass of the 164 misses with the genuine comparisons | 2026-12-17 | 164 | 0 | 164 | 138 | 26 | 0 | 0 |
-| **Total counted** | | | **18,556** | **966** | **17,590** | | | | **17,590** |
+| [Wire 33](validation/WIRE33.md#8-mutation-testing) | CI, `93247f7b`, the pull request's diff | 2026-12-18 | 177 | 29 | 148 | 119 | 29 | 0 | 148 |
+| Wire 33 | the local pass of the 29 misses with the genuine comparisons | 2026-12-18 | 29 | 0 | 29 | 22 | 7 | 0 | 0 |
+| **Total counted** | | | **18,733** | **995** | **17,738** | | | | **17,738** |
 
-The total row sums the counted rows only: 18,556 generated, 966 unviable, **17,590 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
-(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425.
+The total row sums the counted rows only: 18,733 generated, 995 unviable, **17,738 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
+(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425, wire 33 148.
 
 **What the total is and is not.** It is a floor from the records, not a census. Left out although tested: M4a's run 2 where it reaches past run 1, the
 test-harness mutants of M5d's first local run, wire 27's scope 3 and the two CI runs of M5d whose counts were never read. In the other direction,
 `--in-diff` can pick up an unchanged line beside a changed one, so a later pull request may have tested a few mutants that an earlier one already had; the
-records do not say how many. The README therefore says "more than 17,000", which leaves 590 for that. No two records gave figures that contradict each other.
+records do not say how many. The README therefore says "more than 17,000", which leaves 738 for that. No two records gave figures that contradict each other.
 
 ## Whole-level simulation-only timing
 

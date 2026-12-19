@@ -16,7 +16,14 @@ doom-map = { path = "../doom-map" }
 doom-sound = { path = "../doom-sound" }
 doom-types = { path = "../doom-types" }
 
+[features]
+# Makes build.rs write the second copy of a genuine-comparison harness that the tests
+# include. The crate's own dev-dependency turns it on whenever tests are built; a build
+# of the library alone never runs that step.
+generated-harnesses = []
+
 [dev-dependencies]
+doom-game = { path = ".", features = ["generated-harnesses"] }
 doom-test-evidence = { path = "../doom-test-evidence" }
 serde_json = "=1.0.150"
 

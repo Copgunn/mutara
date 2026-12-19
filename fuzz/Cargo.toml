@@ -598,3 +598,17 @@ path = "fuzz_targets/m7a_session_demo.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "wire33_dsim49"
+path = "fuzz_targets/wire33_dsim49.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "wire33_dses6"
+path = "fuzz_targets/wire33_dses6.rs"
+test = false
+doc = false
+bench = false

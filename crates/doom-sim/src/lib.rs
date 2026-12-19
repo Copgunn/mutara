@@ -70,7 +70,7 @@ pub use carried_start::{
     PLAYER_EPISODE1_V4_CONTEXT_SCHEMA, PLAYER_EPISODE1_V5_CONTEXT_SCHEMA,
     PLAYER_EPISODE1_V6_CONTEXT_SCHEMA, PLAYER_EPISODE1_V7_CONTEXT_SCHEMA,
     PLAYER_EPISODE2_V1_CONTEXT_SCHEMA, PLAYER_EPISODE2_V2_CONTEXT_SCHEMA,
-    PLAYER_EPISODE2_V3_CONTEXT_SCHEMA, StartKind,
+    PLAYER_EPISODE2_V3_CONTEXT_SCHEMA, PLAYER_EPISODE2_V4_CONTEXT_SCHEMA, StartKind,
 };
 mod player_commands;
 mod player_pistol;
@@ -1831,3 +1831,9 @@ mod wire32_reader_mutation_tests;
 mod wire32_tests;
 #[cfg(test)]
 mod wire32_wake_genuine_tests;
+#[cfg(test)]
+mod wire33_genuine_tests;
+#[cfg(test)]
+mod wire33_on_wire32_items_tests;
+#[cfg(test)]
+mod wire33_tests;

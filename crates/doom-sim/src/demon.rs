@@ -98,7 +98,8 @@ fn strike_player<A: ActorAccess>(host: &mut LifeHost<'_, A>, id: ActorId) -> Res
     }
     let body = host.access.get(target).ok_or(CombatError::Reference)?;
     let body_life = body.life().ok_or(PlayerBodyError::Invariant)?;
-    // Powers/SHADOW, cheats and arbitrary player flag mutations are unadmitted.
+    // Powers/SHADOW (except under the policy below), cheats and arbitrary player
+    // flag mutations are unadmitted.
     // JUSTHIT and CORPSE are the source damage/death additions to pristine flags.
     // Wire 24 also admits `A_Saw`'s MF_JUSTATTACKED, set by the player's think
     // earlier in the same tic (p_pspr.c:542) and read by nothing on this path
@@ -109,16 +110,26 @@ fn strike_player<A: ActorAccess>(host: &mut LifeHost<'_, A>, id: ActorId) -> Res
     } else {
         0
     };
-    // The four terms are pairwise disjoint bit sets (MT_PLAYER's `MF_SOLID|
+    // `PlayerMonstersEpisode2V4` also admits the partial-invisibility sphere's
+    // MF_SHADOW (p_inter.c:303, p_mobj.h:167), read on this path by
+    // `A_FaceTarget` alone (p_enemy.c:794-795, `monsters::face`).
+    let shadow = if player.policy.has_bite_on_shadowed_body() {
+        original_player::MF_SHADOW
+    } else {
+        0
+    };
+    // The five terms are pairwise disjoint bit sets (MT_PLAYER's `MF_SOLID|
     // MF_SHOOTABLE|MF_DROPOFF|MF_PICKUP|MF_NOTDMATCH`, info.c:1130, against
-    // `MF_JUSTHIT` 0x40, `MF_JUSTATTACKED` 0x80 and `MF_CORPSE` 0x100000,
-    // p_mobj.h:120–193; `saw_bite_tests::the_allowed_flag_terms_are_disjoint`), so
-    // each `|` equals `^` here: the mutants `|` → `^` of Mutants run 43543402068 are
-    // equivalent.
+    // `MF_JUSTHIT` 0x40, `MF_JUSTATTACKED` 0x80, `MF_SHADOW` 0x40000 and
+    // `MF_CORPSE` 0x100000, p_mobj.h:120–193; the first four terms checked by
+    // `saw_bite_tests::the_allowed_flag_terms_are_disjoint`, `shadow` against them by
+    // `wire33_tests::the_shadow_term_is_disjoint_from_the_other_allowed_flags`), so
+    // each `|` equals `^` here and the mutants `|` → `^` are equivalent.
     let allowed = OriginalActorType::MT_PLAYER.descriptor().flags
         | original_player::MF_JUSTHIT
         | original_player::MF_CORPSE
-        | lunge;
+        | lunge
+        | shadow;
     if player.mo != Some(target)
         || body_life.actor_type.0 != OriginalActorType::MT_PLAYER.ordinal()
         || player.health != body_life.health.max(0)
@@ -129,6 +140,14 @@ fn strike_player<A: ActorAccess>(host: &mut LifeHost<'_, A>, id: ActorId) -> Res
         return Err(PlayerBodyError::Invariant.into());
     }
     crate::monsters::face(host, id);
+    // `shadowmiss`: no bite of a shadowed target, whose range is then not
+    // checked (p_enemy.c:943).
+    #[cfg(test)]
+    if crate::floating::planted(crate::floating::Fault::Shadowmiss)
+        && body_life.flags & original_player::MF_SHADOW != 0
+    {
+        return Ok(());
+    }
     if !crate::monsters::melee_host(host, id) {
         // A failed checked sight query is already latched for whole-tic rollback.
         return Ok(());

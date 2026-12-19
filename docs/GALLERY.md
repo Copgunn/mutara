@@ -1,6 +1,6 @@
 # Gallery
 
-The project's seventeen animations and figures, each with a link to how it is made; the README shows three of them small. All seventeen use synthetic maps,
+The project's eighteen animations and figures, each with a link to how it is made; the README shows three of them small. All eighteen use synthetic maps,
 because the game's own maps are id's and cannot be redistributed. Back to the [README](../README.md#parity-evidence).
 
 **What to watch for:**
@@ -32,6 +32,10 @@ because the game's own maps are id's and cannot be redistributed. Back to the [R
 ![A synthetic arena drawn by the Rust engine, beside a readout of the tic, the player's health and the Cyberdemon's state and a panel of the pixels changed since the last tic: the Cyberdemon goes through its death states and the level ends.](media/wire32-e2m8-exit.gif)
 
 *The boss death that ends E2M8. The player has teleported into the Cyberdemon, which kills it, and stands inside it, so the view is the arena wall; the readout shows the death states and the exit. Rust frames, not compared with the original's pictures; the game state is ([how](TESTING.md#wire-32-the-episode-2-monsters-against-the-genuine-engine)).*
+
+![Three panels: the Rust 3D view of a small red room where a Demon bites the player, a readout of the original's and Rust's health and random index at each bite, and the pixels changed since the last tic.](media/wire33-shadow-bite.gif)
+
+*A Demon bites a player who holds partial invisibility. Rust frames, not compared with the original's pictures; the readout sets the original's recorded health and random index beside Rust's, and they agree at every bite ([how](TESTING.md#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine)).*
 
 ## Picture
 

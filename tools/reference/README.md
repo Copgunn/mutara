@@ -918,3 +918,14 @@ becomes supported. The facts, the labels (run, read, inferred) and the decisions
   digests, the melee-state facts and the variants' first differing captures to
   [shadow_bite_state.txt](../../tests/reference/shadow_bite_state.txt). The commands are in
   [TESTING](../../docs/TESTING.md#a-demons-bite-on-a-shadowed-player-against-the-genuine-engine).
+
+## Wire 33 against the genuine engine
+
+- [level_snapshot_wire33.py](level_snapshot_wire33.py) is the independent `DSIM` 49 encoder: wire 32's `DSIM` 48 projection,
+  imported read-only, with the version word 49, profile 33 and the context `PLAYER-MONSTERS-EPISODE2-4-v1`, and nothing else.
+- [wire33_goldens.py](wire33_goldens.py) runs SHADBITE and SHADSPEC in the strict Episode 2 runner with
+  [shadow_bite_goldens.py](shadow_bite_goldens.py)'s items and variants (read-only), projects every capture over `DSIM` 48 and
+  `DSIM` 49, fails unless the dump sets and `DSIM` 48 digests equal shadow_bite_state.txt's and the two encodings differ only in
+  the three values, and writes the `DSIM` 49 digests and the variants' first differing captures to
+  [wire33_state.txt](../../tests/reference/wire33_state.txt). The commands are in
+  [TESTING](../../docs/TESTING.md#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine).

@@ -228,7 +228,9 @@ then the art screen, which stays until you quit; skills 0 to 4 with --respawn an
 and E1M7 on skill 3 plays. A possible stop: when a
 monster or a corpse is shoved through a one-sided wall (by a strong enough blow while it
 stands close to the wall), the original lets it through; the session refuses that tic and
-stops with a TIC REFUSED screen naming the rule; the demo is kept. Cheat codes
+stops with a TIC REFUSED screen naming the rule; the demo is kept. A second: on Episode 1,
+a Demon's or Spectre's bite while the player holds partial invisibility stops the session
+the same way (the TIC REFUSED screen); Episode 2 plays that bite. Cheat codes
 have no effect: their keys reach the game as ordinary keys. The status bar face's idle glance follows the sound's random draws as the genuine
 engine replaying the session's demo does, under the declared schedule and build; a vanilla
 player's menu keys (Esc, -, =, F1-F10), which start menu sounds, are not part of a demo and
@@ -615,8 +617,9 @@ fn run(o: Options) -> Result<(), String> {
 /// The game data of `o` from the files `refs` (the IWAD first). Episode 1: the Episode 1 session
 /// (sound across levels, the declared game mode) in its wire 29 configuration for every skill
 /// (skills 0 to 4, --respawn, --fast, the original's pause; the wire 28 configuration, like the
-/// ones before it, is no longer offered). Episode 2: the episode session, after the game mode
-/// (forced, or probed from the IWAD) admits the episode.
+/// ones before it, is no longer offered). Episode 2: the episode session that plays a bite on a
+/// shadowed player body, after the game mode (forced, or probed from the IWAD) admits the
+/// episode.
 fn load(o: &Options, refs: &[&[u8]]) -> Result<GameData, String> {
     if o.episode == 1 {
         return GameData::load_wire29_session(refs, o.game_mode, o.map, o.skill, o.parameters)
@@ -629,7 +632,8 @@ fn load(o: &Options, refs: &[&[u8]]) -> Result<GameData, String> {
     };
     episode::admit(o.episode, mode).map_err(|e| e.to_string())?;
     let (e, map) = (o.episode, o.map);
-    GameData::load_episode_session(refs, o.game_mode, e, map, o.skill, o.parameters)
+    let (mode, skill, p) = (o.game_mode, o.skill, o.parameters);
+    GameData::load_episode_session_bite_on_shadowed_body(refs, mode, e, map, skill, p)
         .map_err(|err| format!("E{e}M{map}: {err}"))
 }
 
