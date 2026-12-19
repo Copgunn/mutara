@@ -1,0 +1,7 @@
+#schema,DOOM-E2-RUNNER-v1
+#columns,E,tic,gamestate,gameepisode,gamemap,skytexture,skyname,skyflatnum
+#columns,MU,tic,lump
+#columns,Z,totals
+MU,-1,D_E1M1
+E,0,0,1,1,6,SKY1,4
+Z,rows,1,songs,1
