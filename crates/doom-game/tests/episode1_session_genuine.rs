@@ -11,7 +11,8 @@
 //! the E2 stream's sky and music rows and PAUSE1's paused frames and music calls), a finished run
 //! holding every genuine row; and every item saved as `DSES` 6 and restored before every tic and
 //! melt step. This file adds the planted faults, caught where the altered genuine engines first
-//! differ, and the demo header's clamps.
+//! differ, the demo header's clamps and the retail data without `SKY3` that stops the genuine
+//! engine at its first load.
 //!
 //! The inputs are generated, never committed: `python3 tools/reference/episode1_session_goldens.py
 //! --inputs DIR`, then `EPISODE1_SESSION_INPUTS=DIR`. Every test here is ignored without it.
@@ -154,4 +155,45 @@ fn the_demo_header_clamps_start_episode_1_where_the_genuine_engine_starts() {
             start.0, start.1
         );
     }
+}
+
+/// Retail Episode 1 data whose last `TEXTURE1` has no `SKY3` (CHAIN1R's WADs and demo with
+/// `e1nosky3.wad` loaded last; `W_CheckNumForName` takes the last lump, w_wad.c:376-386, read by
+/// `R_InitTextures`, r_data.c:463). In retail `G_DoLoadLevel`'s `pack_plut` test (equal to
+/// `retail`, doomdef.h:38-57) looks up `SKY3` at every load (g_game.c:458-462), and
+/// `R_TextureNumForName` stops in `I_Error` when it is missing (r_data.c:718-729): the genuine
+/// engine prints "R_TextureNumForName: SKY3 not found" before writing its first session row, the
+/// `V` row `nosky3` (a stop at CHAIN1R's `L` row of tic -1). The episode session refuses the same
+/// data when it loads, naming the texture, so no session starts; without the PWAD, and in
+/// registered, which makes no `SKY3` lookup, the same files load.
+#[test]
+#[ignore = "needs EPISODE1_SESSION_INPUTS (episode1_session_goldens.py --inputs DIR)"]
+fn retail_episode_1_data_without_sky3_stops_the_genuine_engine_and_is_refused_at_its_load() {
+    let index = Rows::parse(&read("episode1_session.txt"));
+    let v = (index.of("V").iter())
+        .find(|r| r["variant"] == "nosky3")
+        .expect("the V row nosky3");
+    let place = ["item", "stream", "genuine_row", "dsim48_place"].map(|c| v[c].as_str());
+    assert_eq!(place, ["CHAIN1R", "session", "L:-1", "stop"]);
+    assert_eq!(index_row("CHAIN1R")["mode"], "retail");
+    let (mut files, lmp) = files("CHAIN1R", &Inputs::default());
+    let demo = std::fs::read(inputs().join("NOSKY3R.lmp")).expect("NOSKY3R.lmp");
+    assert_eq!(demo, lmp, "the data variant plays CHAIN1R's demo");
+    let load = |files: &[Vec<u8>], mode| {
+        let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
+        let lumps: [(&str, &[u8]); 1] = [("NOSKY3R.lmp", &demo)];
+        SessionData::load_episode_1_or_2(&refs, &lumps, ModeSetting::Force(mode), 1)
+    };
+    assert!(
+        load(&files, SessionMode::Retail).is_ok(),
+        "CHAIN1R's own data"
+    );
+    files.push(std::fs::read(inputs().join("e1nosky3.wad")).expect("e1nosky3.wad"));
+    let r = load(&files, SessionMode::Retail);
+    assert!(
+        matches!(&r, Err(DataError::Resources(ResourceError::TextureNotFound(n))) if n == "SKY3"),
+        "{r:?}"
+    );
+    assert!(load(&files, SessionMode::Registered).is_ok(), "registered");
+    eprintln!("nosky3: the genuine engine stops at CHAIN1R's first load; the session: {r:?}");
 }
