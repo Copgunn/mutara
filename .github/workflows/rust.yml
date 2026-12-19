@@ -173,6 +173,12 @@ jobs:
           python3 tools/reference/shadow_bite_wad.py --out "$RUNNER_TEMP/wire33_inputs"
           SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire33_genuine_tests::wire_33_equals wire33_genuine_tests::the_shadow_faults wire33_genuine_tests::policies_23_to_32
           WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire33_on_wire32_items_tests::
+      - name: Rust run of the stale spechit item STALESPC on E1M1 under the episode session's constructor with episode 1 (equal to its genuine DSIM49 goldens at every capture) and under wire 29's (equal to its genuine DSIM45 goldens up to the wake, then to the planted staleuse build at every capture) (inputs generated and checked by digest)
+        if: env.DOCS_ONLY != 'true'
+        shell: bash
+        run: |
+          python3 tools/reference/stale_spechit_goldens.py --out "$RUNNER_TEMP/stale_spechit_inputs"
+          STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +stable test -p doom-sim --release --locked --test stale_spechit -- --ignored
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams, and the planted presentation faults caught (inputs generated and checked by digest)
         if: env.DOCS_ONLY != 'true'
         shell: bash
@@ -529,6 +535,11 @@ jobs:
           python3 tools/reference/shadow_bite_wad.py --out "$RUNNER_TEMP/wire33_inputs"
           SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +1.85.0 test -p doom-sim --locked --lib -- --ignored wire33_genuine_tests::wire_33_equals wire33_genuine_tests::the_shadow_faults wire33_genuine_tests::policies_23_to_32
           WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +1.85.0 test -p doom-sim --locked --lib -- --ignored wire33_on_wire32_items_tests::
+      - name: Rust run of the stale spechit item STALESPC (minimum supported Rust)
+        if: env.DOCS_ONLY != 'true'
+        run: |
+          python3 tools/reference/stale_spechit_goldens.py --out "$RUNNER_TEMP/stale_spechit_inputs"
+          STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +1.85.0 test -p doom-sim --locked --test stale_spechit -- --ignored
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams (minimum supported Rust)
         if: env.DOCS_ONLY != 'true'
         run: WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +1.85.0 test -p doom-render --locked --lib wire31_frames -- --ignored
@@ -863,6 +874,9 @@ jobs:
       - name: Wire 33 DSIM49 reader on every genuine-encoded capture of the shadow-bite items (the encoder's bytes from the step above)
         if: env.DOCS_ONLY != 'true'
         run: WIRE33_CAPTURES="$RUNNER_TEMP/wire33_captures" cargo +stable test -p doom-sim --release --locked --lib wire33_genuine_tests::the_dsim49_reader_reads -- --ignored
+      - name: The stale spechit item against the genuine engine (STALESPC on E1M1 in the strict Episode 2 runner with the slot observer; the witness build's dumps equal to the strict ones, its observer showing the woken Demon's blocked move with no special line and movedir kept; DSIM49 and DSIM45 goldens; the planted staleuse build caught at the wake), and self-test
+        if: env.DOCS_ONLY != 'true'
+        run: python3 tools/reference/stale_spechit_goldens.py --work "$RUNNER_TEMP/stale_spechit" --check --selftest
       - name: The real-map harness of the Episode 2 monster policy on the synthetic two-level items CHAIN2 and SECRET2 (tools/local/episode_real.py --synthetic, no IWAD; both levels' DSIM48 captures against the genuine engine, the merged WAD's dump sets equal to e2_genuine.txt, three planted faults caught), and the Episode 2 recordings regenerated from their scripts
         if: env.DOCS_ONLY != 'true'
         run: |
