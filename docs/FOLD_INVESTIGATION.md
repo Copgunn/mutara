@@ -516,3 +516,11 @@ Given by the owner on 2026-12-22, after step 2's first matrix unit stopped at a 
 
 - **AD15, taken.** 45 of the 61 Episode 1 recordings were made at skill 2, so a `skill2` unit's copy of each would read the kept genuine output of its `own` copy. Before each `skill2` unit, `own`'s kept genuine output is set aside so the unit runs fresh; afterwards every fresh entry must be byte-identical to the one set aside, and the rest are put back.
 - **AD16, option (a).** Two recordings end on the tic at which the player reaches E1M8's exit. The original runs the pending game action in the `G_Ticker` call that then reads the demo's end marker (g_game.c:617-641, 666-667, 1493-1496); the Rust session stopped at the marker without running it. The episode session is to run the pending game actions when a demo ends, as the original does, for every kind of ending and for both episodes. It is new behaviour in step 2's pull request, proven against the genuine engine, with new tests. The comparison is not narrowed.
+
+### 14.8 The owner's rulings on AD17, AD18 and AD20 (2026-12-22)
+
+Given by the owner on 2026-12-22, after his review of the demo-end fix at `ded7a612`.
+
+- **AD17, accepted.** At a demo's end, a level load that would start a sound is refused with a typed stop, not followed.
+- **AD18, accepted.** The demo-end step also compares the genuine session's totals row with the Rust session's.
+- **AD20, option (a).** Step 2's pull request has a ceiling of 5,000 added lines, counted as before (outside `tests/reference`). If the work reaches it, it stops and is reported; the owner would rather raise the ceiling again than split the pull request.
