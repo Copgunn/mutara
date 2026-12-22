@@ -1,12 +1,13 @@
 //! The end of a session demo in `Configuration::EpisodeSessionBiteOnShadowedBody` against the
 //! genuine linuxdoom-1.10 engine: the items of `tools/reference/demo_end_goldens.py` (genuine
-//! engine and independent DSIM49 encoder; no Rust output feeds an expectation), all but
-//! ENDPAU1 (paused, nothing pending) ending with a game action or a reborn pending, which the `G_Ticker` that reads the marker runs first
-//! (g_game.c:611-667) and `Session::end_demo` follows. The comparison is the harness of
-//! `m7a_session.rs`, copied by `build.rs` with the demo's end after the last tic and the state it leaves
-//! (the X row of `tools/reference/demo_end_state.py`); this file adds the planted fault, the end's contract and the refused load sound. The inputs are generated,
-//! never committed (`demo_end_goldens.py --inputs DIR`, then `DEMO_END_INPUTS=DIR`); every test
-//! here is ignored without them.
+//! engine and independent DSIM49 encoder; no Rust output feeds an expectation). All but ENDPAU1
+//! (paused, nothing pending) end with a game action or a reborn pending, which the `G_Ticker` that
+//! reads the marker runs first (g_game.c:611-667) and `Session::end_demo` follows. The comparison is
+//! the harness of `m7a_session.rs`, copied by `build.rs` with the demo's end after the last tic and
+//! the state it leaves (the X row of `tools/reference/demo_end_state.py`); this file adds the planted
+//! fault, the end's contract and the refused load sound. The inputs are generated, never committed
+//! (`demo_end_goldens.py --inputs DIR`, then `DEMO_END_INPUTS=DIR`); every test here is ignored
+//! without them.
 #![allow(
     dead_code,
     unused_imports,

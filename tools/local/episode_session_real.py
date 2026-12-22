@@ -51,7 +51,8 @@ floor on /mnt/c and the job cap are episode_real.py's; --work must also be empty
 (IWAD-derived digests stay there); the printed lines and --summary hold counts only (a FAIL line names the stream and tic of the first difference, no row values). --selftest, on the first run of
 the selection in `own`: a changed command, an extra genuine P_Random draw, a changed frame (its pixel digest) at each
 screen size, a changed masked digest on the first masked frame of the run (when it has one, at that frame's tic) and
-a changed sound row, each at tic K, and for --episode 1 a changed end row at the demo's end, must each be the first difference, at K, and not a typed refusal (with --set or
+a changed sound row, each at tic K, and for --episode 1 a changed end row at the demo's end (a run that
+ends at a typed stop never reaches it), must each be the first difference, at its tic, and not a typed refusal (with --set or
 --recording on the first run of the set in its kind). --summary also counts the freed-read stops by their kind, the
 run's kind, the map, the skill and the mode.
 
