@@ -69,6 +69,7 @@ import m6b_wad as M6B                # noqa: E402  (read-only: pause_picture)
 import e2_build as B                 # noqa: E402  (read-only: variant)
 import e2_goldens as G               # noqa: E402  (read-only: clean, body, first_diff, item_facts, v)
 import e2_wad as WAD                 # noqa: E402  (read-only; its tables extended in memory by install())
+import demo_end_state as END         # noqa: E402  (install: the E2 stream's X row, the state the demo's end leaves)
 import m7a_session_wad as M7         # noqa: E402  (read-only: lump, PAUSE_LINES; its ITEMS extended in memory)
 import m7a_session_goldens as M7G    # noqa: E402  (read-only: run, levels, first_capture, variant_row, row_at, compare)
 import wire31_carry as CARRY         # noqa: E402  (read-only: build)
@@ -130,7 +131,8 @@ def digest(fields):
 def install():
     """Registers the rooms and items in e2_wad's and m7a_session_wad's tables, the DATA items (their item's entry under
     their own name) and their last PWAD in e2_wad.wads, the DSIM49 projector and digest and the STOPS in
-    m7a_session_goldens, in memory (no module file changes)."""
+    m7a_session_goldens, and demo_end_state.py's X row in the runner, in memory (no module file changes)."""
+    END.install()
     WAD.ROOMS.update(ROOMS); WAD.ITEMS.update(ITEMS); M7.ITEMS.update(ITEMS)
     data = {name: dict(ITEMS[base], what=what) for base, name, _w, what in DATA.values()}
     WAD.ITEMS.update(data); M7.ITEMS.update(data)

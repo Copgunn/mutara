@@ -7,4 +7,6 @@ E,0,0,2,1,7,SKY2,4
 MU,89,D_INTER
 E,89,1,2,1,7,SKY2,4
 MU,139,D_E2M2
+#columns,X,tic,paused,mus_paused,didsecret,secretexit
+X,139,0,0,0,0
 Z,rows,2,songs,3

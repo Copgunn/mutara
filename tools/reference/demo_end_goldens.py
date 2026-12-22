@@ -7,11 +7,15 @@ Runner, builds (address with ASAN_OPTIONS=detect_leaks=0: leak detection disable
 inputs are episode1_session_goldens.py's (read-only; tables extended in memory). Each item cuts an earlier script so
 its last command is the tic named: an exit (EX), a secret exit (SEC), the secret map's exit (M9), the victory (VIC,
 g_game.c:1033-1038; f_finale.c:114), the intermission's last tic (WD, g_game.c:1172-1179; s_sound.c:202-248), the same
-paused (PWD, g_game.c:494, 735-737; s_sound.c:214), a reborn (REB2, g_game.c:924-931; no Episode 1 death room exists)
-and a ready chainsaw's sfx_sawup at the load (SAW1, p_pspr.c:145-146: refused by the Rust session; its address build's
-declared report at st_stuff.c:1292 is allowed). Variant demoend skips both loops when the next demo byte is the marker;
-each V row must be in the marker tic's rows or the session's Z row. Outputs (--check compares, writing nothing):
-tests/reference/demo_end_session_inputs.txt, demo_end_session.txt and demo_end_session/ITEM.*.
+paused (PWD, g_game.c:494, 735-737; s_sound.c:214), the same after the secret map (WS, didsecret kept), a reborn (REB,
+g_game.c:924-931), a reborn on the tic of an exit (RBX, g_game.c:611-617: the dead body slides over the W1 exit line in
+P_RunThinkers, after P_DeathThink took the use, p_user.c:227-228), the load after an exit by a dead player (DED,
+g_game.c:477-480; p_mobj.c:659-660) and a ready chainsaw's sfx_sawup at the load (SAW1, p_pspr.c:145-146: refused by the
+Rust session; its address build's declared report at st_stuff.c:1292 is allowed). PAU ends paused in a level with nothing
+pending, so `paused` and `mus_paused` stay set. Variant demoend skips both loops when the next demo byte is the marker
+(on every item but PAU, whose loops do nothing); each V row must be in the marker tic's rows or the session's Z row. Each E2 stream ends
+with demo_end_state.py's X row: paused, mus_paused, didsecret and secretexit after the marker's action. Outputs (--check
+compares, writing nothing): tests/reference/demo_end_session_inputs.txt, demo_end_session.txt and demo_end_session/ITEM.*.
 
     demo_end_goldens.py [--check] [--work DIR] [--cc CC] [--jobs N]
     demo_end_goldens.py --inputs DIR     check the generated inputs against their digests and write them under DIR
@@ -62,15 +66,22 @@ ITEMS = {
     'ENDVIC2': I2('boss', 8, cut(E2('BOSSE2M8'), 133), 'ends on the tic of A_BossDeath\'s exit: the victory and D_VICTOR at the marker'),
     'ENDWD2': I2('epi', 1, cut(E2('CHAIN2'), 129), 'ends on the intermission\'s last tic: E2M2 loaded at the marker'),
     'ENDREB2': I2('m7rbn', 1, cut(E2('REBORN2'), 325), 'ends on the tic after a dead player\'s use: E2M2 reloaded at the marker'),
+    'ENDWS1': I1('e1sec', 3, cut(E1.SECRET, 337), 'ends on the last tic of E1M9\'s intermission: E1M4 loaded at the marker, didsecret kept'),
+    'ENDREB1': I1('e1rbn', 1, cut(E2('REBORN2'), 325), 'ends on the tic after a dead player\'s use: E1M2 reloaded at the marker'),
+    'ENDRBX1': I1('e1rbx', 3, cut(E1.SECRET, 130) + ['cmd 131 25 0 0 0', 'cmd 1 25 0 0 USE'], 'ends on the tic a dead player '
+                  'presses use and his body crosses E1M9\'s exit: E1M9 reloaded, didsecret cleared, secretexit the lost exit\'s'),
+    'ENDDED1': I1('e1rbx', 9, ['cmd 132 25 0 0 0', *WAD.INTER, 'idle 5'], 'ends on the last tic of the intermission a dead '
+                  'player\'s body entered from E1M9: E1M4 loaded with a reborn player at the marker, didsecret cleared'),
     'ENDPWD1': I1('e1pse', 1, cut(M7.PAUSE_LINES, 139), 'ends paused on the intermission\'s last tic', pauses=[20, 36, 105, 107, 128]),
     'ENDPWD2': I2('m7pse', 1, cut(M7.PAUSE_LINES, 139), 'ends paused on the intermission\'s last tic', pauses=[20, 36, 105, 107, 128]),
+    'ENDPAU1': I1('e1pse', 1, cut(M7.PAUSE_LINES, 30), 'ends paused in E1M1 with nothing pending: the pause and the music\'s stay', pauses=[20]),
     'ENDSAW1': I1('e1saw', 1, cut(E1.CHAIN, 129), 'ends on the intermission\'s last tic with a ready chainsaw: sfx_sawup at the load'),
 }
 GROUPS = sorted({it['group'] for it in ITEMS.values()})
 SKIP = ('while (gameaction != ga_nothing) \n', 'while (gameaction != ga_nothing && !(demoplayback && *demo_p == 0x80)) \n')
 REBORN = ('\tif (playeringame[i] && players[i].playerstate == PST_REBORN) \n',
           '\tif (playeringame[i] && players[i].playerstate == PST_REBORN && !(demoplayback && *demo_p == 0x80)) \n')
-VARIANTS = {'demoend': ({'g_game.c': [SKIP, REBORN]}, list(ITEMS),
+VARIANTS = {'demoend': ({'g_game.c': [SKIP, REBORN]}, [n for n in ITEMS if n != 'ENDPAU1'],
                         'g_game.c:611-617: no reborn and no game action in the G_Ticker that reads the marker')}
 
 
@@ -80,6 +91,8 @@ def install():
     WAD.ITEMS.update(ITEMS); M7.ITEMS.update(ITEMS); E1.ITEMS.update(ITEMS)
     E1.RENDER.update({n: [10] for n in ITEMS})
     E1.ROOMS['e1saw'] = {'E1M1': saw_room, 'E1M2': WAD.start_room}
+    E1.ROOMS['e1rbn'] = {'E1M1': E1.epi('e1m1'), 'E1M2': M7.death_hall}
+    E1.ROOMS['e1rbx'] = {'E1M3': E1.epi('e1m3', exit_special=51), 'E1M4': E1.epi('e1m4'), 'E1M9': W.rbx}
 
 
 def saw_room():
@@ -157,7 +170,7 @@ def main():
         tic = recs[x[1]]['tics']
         if not (x[4].startswith('Z:') or x[4].endswith(f':{tic}')): fails.append(f'variant {x[0]}: {x[1]} differs before the marker tic {tic}')
     files = E1.files_of(recs)
-    files.update({f'{n}.sb10.pause': recs[n]['rendered'][10]['m6b'] for n in ('ENDPWD1', 'ENDPWD2')})
+    files.update({f'{n}.sb10.pause': recs[n]['rendered'][10]['m6b'] for n in ('ENDPWD1', 'ENDPWD2', 'ENDPAU1')})
     shutil.rmtree(work / 'runs', ignore_errors=True)
     if fails: print('\n'.join(['FAILURES:'] + fails)); return 1
     head = E1.index_text(recs, variants, []).split('\n', 2)

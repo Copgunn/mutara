@@ -8,4 +8,6 @@ MU,72,D_INTER
 E,72,1,2,1,7,SKY2,4
 MU,129,D_E2M2
 E,129,0,2,2,7,SKY2,4
+#columns,X,tic,paused,mus_paused,didsecret,secretexit
+X,325,0,0,0,0
 Z,rows,3,songs,3

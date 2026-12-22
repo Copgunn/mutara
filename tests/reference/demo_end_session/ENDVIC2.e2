@@ -5,4 +5,6 @@
 MU,-1,D_E2M8
 E,0,0,2,8,7,SKY2,4
 MU,133,D_VICTOR
+#columns,X,tic,paused,mus_paused,didsecret,secretexit
+X,133,0,0,0,0
 Z,rows,1,songs,2
