@@ -207,6 +207,12 @@ jobs:
         run: |
           python3 tools/reference/episode1_session_goldens.py --inputs "$RUNNER_TEMP/episode1_session_inputs"
           EPISODE1_SESSION_INPUTS="$RUNNER_TEMP/episode1_session_inputs" cargo +stable test -p doom-game --release --locked --test episode1_session_genuine -- --ignored
+      - name: Rust episode session at a demo's end against the genuine engine (eleven items that end with a game action pending, restored before every tic, the planted fault caught; inputs generated and checked by digest)
+        if: env.DOCS_ONLY != 'true'
+        shell: bash
+        run: |
+          python3 tools/reference/demo_end_goldens.py --inputs "$RUNNER_TEMP/demo_end_inputs"
+          DEMO_END_INPUTS="$RUNNER_TEMP/demo_end_inputs" cargo +stable test -p doom-game --release --locked --test episode_demo_end -- --ignored
       - name: Reproduce isolated reference vectors and snapshot goldens
         if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
         run: |
@@ -569,6 +575,11 @@ jobs:
         run: |
           python3 tools/reference/episode1_session_goldens.py --inputs "$RUNNER_TEMP/episode1_session_inputs"
           EPISODE1_SESSION_INPUTS="$RUNNER_TEMP/episode1_session_inputs" cargo +1.85.0 test -p doom-game --locked --test episode1_session_genuine -- --ignored
+      - name: Rust episode session at a demo's end against the genuine engine (minimum supported Rust)
+        if: env.DOCS_ONLY != 'true'
+        run: |
+          python3 tools/reference/demo_end_goldens.py --inputs "$RUNNER_TEMP/demo_end_inputs"
+          DEMO_END_INPUTS="$RUNNER_TEMP/demo_end_inputs" cargo +1.85.0 test -p doom-game --locked --test episode_demo_end -- --ignored
       - name: Documentation-only fast path
         if: env.DOCS_ONLY == 'true'
         run: echo "documentation-only change, so the build, test, evidence and example steps were skipped and the documentation check ran"
@@ -854,6 +865,9 @@ jobs:
       - name: Episode 1 in the episode session in the genuine engine (session, sound, E2, frame and pause rows and the DSIM49 digests of every level of nine Episode 1 session items, the inputs checked by digest; planted-fault variants; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/episode1_session_goldens.py --work "$RUNNER_TEMP/episode1_session" --check --selftest
+      - name: The end of a session demo in the genuine engine (eleven items that end with a game action pending, both episodes, with the planted-fault variant; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0)
+        if: env.DOCS_ONLY != 'true'
+        run: python3 tools/reference/demo_end_goldens.py --work "$RUNNER_TEMP/demo_end" --check
       - name: Wire 30 against the genuine engine (the Episode 2 line and sector special items in the strict Episode 2 runner with the slot observer, dump sets equal to e2_genuine.txt, DSIM46 state goldens and the planted-fault variants), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/wire30_goldens.py --work "$RUNNER_TEMP/wire30" --check --selftest
