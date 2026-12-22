@@ -500,3 +500,10 @@ Given by the owner on 2026-12-19 at 12:09 Pacific, after fold step 1 (pull reque
 2. **The three missing M5D sound-run demos are lost.** The README's hand-played count becomes 90. M5D's record is not rewritten; step 2's record says the three matched the original when they were made, under their wire, are cited at the tag, and could not be replayed under the vanilla profile.
 3. **The limits value of [§4.4](#44-room-for-a-limit-removing-profile) stays out of the fold.** AC14 wins over AC11, whose step 5 listed it. Step 5 does names, comments and CI job names only.
 4. **Kept genuine output ([§14.3](#143-what-each-unit-leaves-for-the-next)): the recommendation.** Each matrix unit runs without `--no-cache` on a work folder that holds no genuine output for that unit, so its genuine side is run fresh and then kept. A unit's log shows that no kept output was read; a unit that read one is run again before its figures are used.
+
+### 14.6 The owner's rulings on step 2's decisions AD1 to AD14 (2026-12-20)
+
+Given by the owner on 2026-12-20, after step 2's draft pull request (#111) put decisions AD1 to AD14 in its description. **All fourteen are taken as recommended.** Two he named:
+
+- **AD11:** the hand recordings whose names carry no mode (12 of M5C's, 44 of M5D's) are replayed in both registered and retail, and each mode is reported. They were checked under the original's registered mode, which linuxdoom picks from the file name (`IdentifyVersion`, d_main.c); doom-play picks retail for that file today.
+- **AD14:** the existing fuzz target `wire33_dses6` is left untouched and fed Episode 2 seeds only; Episode 1 has the new target `episode_dses6`, which covers the `DSES` 6 reader on both episodes.
