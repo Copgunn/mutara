@@ -150,7 +150,9 @@ impl Session {
             .demo_end(Some(i32::from(map)))
             .map_err(|e| SessionWitness::Sound(e.into()))?;
         if let Some(e) = self.level.level_exit_request() {
-            // A reborn that beat a same-tic exit: the exit's `secretexit` stands.
+            // `secretexit` is written only by an exit (g_game.c:1002-1018) and no load clears it.
+            // After an intermission this is the value the completion already stored; for a reborn
+            // that beat a same-tic exit it is the lost exit's.
             self.secretexit = e == LevelExit::Secret;
         }
         if start.kind() == StartKind::Reborn {

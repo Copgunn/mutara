@@ -344,13 +344,14 @@ const DEMO_END_REPLACEMENTS: [(&str, &str, usize); 23] = [
     ),
     (
         "const ITEMS: [(&str, &str); 13] = [",
-        "const ITEMS: [(&str, &str); 19] = [(\"ENDEX1\", \"e1sky\"), (\"ENDSEC1\", \"e1sec\"), \
+        "const ITEMS: [(&str, &str); 21] = [(\"ENDEX1\", \"e1sky\"), (\"ENDSEC1\", \"e1sec\"), \
          (\"ENDM9E1\", \"e1sec\"), (\"ENDVIC1\", \"e1end\"), (\"ENDWD1\", \"e1sky\"), \
          (\"ENDEX2\", \"epi\"), (\"ENDSEC2\", \"epi\"), (\"ENDM9E2\", \"epi\"), \
          (\"ENDVIC2\", \"boss\"), (\"ENDWD2\", \"epi\"), (\"ENDREB2\", \"m7rbn\"), \
          (\"ENDPWD1\", \"e1pse\"), (\"ENDPWD2\", \"m7pse\"), (\"ENDWS1\", \"e1sec\"), \
          (\"ENDREB1\", \"e1rbn\"), (\"ENDRBX1\", \"e1rbx\"), (\"ENDDED1\", \"e1rbx\"), \
-         (\"ENDPAU1\", \"e1pse\"), (\"ENDRBS1\", \"e1rbs\")];\n\
+         (\"ENDPAU1\", \"e1pse\"), (\"ENDRBS1\", \"e1rbs\"), \
+         (\"ENDVCS1\", \"e1vcs\"), (\"ENDINT1\", \"e1sky\")];\n\
          const EPISODE_2_ITEMS: [(&str, &str); 13] = [",
         1,
     ),

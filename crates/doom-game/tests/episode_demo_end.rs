@@ -1,7 +1,7 @@
 //! The end of a session demo in `Configuration::EpisodeSessionBiteOnShadowedBody` against the
 //! genuine linuxdoom-1.10 engine: the items of `tools/reference/demo_end_goldens.py` (genuine
-//! engine and independent DSIM49 encoder; no Rust output feeds an expectation). All but ENDPAU1
-//! (paused, nothing pending) end with a game action or a reborn pending, which the `G_Ticker` that
+//! engine and independent DSIM49 encoder; no Rust output feeds an expectation). All but two
+//! ([`IDLE`]) end with a game action or a reborn pending, which the `G_Ticker` that
 //! reads the marker runs first (g_game.c:611-667) and `Session::end_demo` follows. The comparison is
 //! the harness of `m7a_session.rs`, copied by `build.rs` with the demo's end after the last tic and
 //! the state it leaves (the X row of `tools/reference/demo_end_state.py`); this file adds the planted
@@ -23,17 +23,20 @@ compile_error!(
 );
 include!(concat!(env!("OUT_DIR"), "/episode_demo_end.rs"));
 
+/// The items whose demo ends with nothing pending: paused in a level, and in a running intermission.
+const IDLE: [&str; 2] = ["ENDPAU1", "ENDINT1"];
+
 /// With the planted fault `DemoEndStops` (the end of the demo runs nothing, as the altered genuine
 /// engine `demoend` of `tools/reference/demo_end_goldens.py`), every item first differs where
 /// that engine does (`V` rows): in the session stream, at the marker's tic, and nowhere earlier.
-/// ENDPAU1, with nothing pending, has no `V` row and does not differ.
+/// The [`IDLE`] items have no `V` row and do not differ.
 #[test]
 #[ignore = "needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)"]
 fn the_planted_fault_is_caught_at_the_variants_places() {
     let v = Rows::parse(&read("demo_end_session.txt"));
     for (name, _) in ITEMS {
         let place = v.of("V").iter().find(|r| r["item"] == name);
-        assert_eq!(place.is_none(), name == "ENDPAU1", "V demoend {name}");
+        assert_eq!(place.is_none(), IDLE.contains(&name), "V demoend {name}");
         let tics = int(&index_row(name), "tics");
         let o = Opts {
             fault: Some(PlantedFault::DemoEndStops),
@@ -56,8 +59,8 @@ fn the_planted_fault_is_caught_at_the_variants_places() {
 }
 
 /// `paused`, `mus_paused`, `didsecret` and `secretexit` after the end equal the genuine engine's
-/// after the marker's action, for every item, and the comparison fails when any one of the four, or
-/// the tic, is wrong. The items leave each of the four both set and clear.
+/// after the marker's action, for every item but ENDSAW1, whose end the session refuses, and the
+/// comparison fails when any one of the four, or the tic, is wrong. The items leave each of the four both set and clear.
 #[test]
 #[ignore = "needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)"]
 fn the_state_the_end_leaves_equals_the_genuine_engines() {
@@ -107,6 +110,8 @@ fn the_demo_end_runs_the_pending_action_and_ends_the_session() {
         ("ENDEX1", DemoEndKind::Completion, GameState::Intermission),
         ("ENDEX2", DemoEndKind::Completion, GameState::Intermission),
         ("ENDVIC2", DemoEndKind::Victory, GameState::Finale),
+        ("ENDVCS1", DemoEndKind::Victory, GameState::Finale),
+        ("ENDINT1", DemoEndKind::Nothing, GameState::Intermission),
         ("ENDWD1", wd, level),
         ("ENDPWD1", wd, level),
         ("ENDREB2", DemoEndKind::Reborn, level),
@@ -188,7 +193,7 @@ fn more(s: &mut Session, tic: u64) {
     }
 }
 
-/// Pins `secretexit` after the end (g_game.c:1000, written only by an exit): a normal exit's
+/// Pins `secretexit` after the end (g_game.c:1002-1018, written only by an exit): a normal exit's
 /// `false` stands after the victory (`pending_action`'s victory arm) and after a world-done load
 /// (`load_at_end`'s exit rewrite).
 #[test]
