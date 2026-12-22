@@ -3931,16 +3931,19 @@ cargo +nightly fuzz run episode_dses6 CORPUS --sanitizer address -- -max_total_t
 
 The `G_Ticker` that reads a demo's end marker first runs what is pending ([compatibility](COMPATIBILITY.md#the-end-of-a-demo)).
 
-- `tools/reference/demo_end_goldens.py` cuts twenty demos so that each ends where something is pending (or, for one, paused
-  with nothing pending) and runs them in the genuine Episode 2 runner, in the strict, overflow and address builds, with the
-  DSIM49 captures from the independent encoder. Its planted fault is the variant `demoend`, a genuine engine that skips the
-  pending action when the next demo byte is the marker; every item but `ENDPAU1` must differ there. `--check` regenerates and
-  compares without writing; `--inputs DIR` writes the inputs of the Rust run. `--work` must lie outside the repository.
+- `tools/reference/demo_end_goldens.py` cuts twenty-two demos so that each ends where something is pending (or, for two, with
+  nothing pending: paused in a level, or in a running intermission) and runs them in the genuine Episode 2 runner, in the
+  strict, overflow and address builds, with the DSIM49 captures from the independent encoder. Its planted fault is the variant
+  `demoend`, a genuine engine that skips the pending action when the next demo byte is the marker; every item but those two
+  (`ENDPAU1`, `ENDINT1`) must differ there. `--check` regenerates and compares without writing; `--inputs DIR` writes the inputs of the Rust run. `--work` must lie outside the repository.
 - `tools/reference/demo_end_state.py` makes the runner write one row after the marker's action: `paused`, `mus_paused`,
-  `didsecret` and `secretexit`. The Rust state after the end must equal it.
+  `didsecret` and `secretexit`. The Rust state after the end must equal it (on all but `ENDSAW1`, whose end is refused). The E2
+  stream with that row is `DOOM-E2-RUNNER-v2`; the other tools' runner keeps v1.
 - The address builds run with `ASAN_OPTIONS=detect_leaks=0`: leak detection is disabled, so this is not LeakSanitizer coverage.
 - On `ENDSAW1` (a ready chainsaw at the load) the address build stops at its declared report at `st_stuff.c:1292`, inside the
-  marker's load; the generator accepts that run only if it equals the strict one up to the stop.
+  marker's load; the generator accepts that run only if that report is the only difference in its error output, its
+  state captures equal the strict run's, and its session, sound, E2 and pause streams are each not empty and a beginning of
+  the strict run's.
 - The Rust side is the target `episode_demo_end` (`build.rs`'s copy of the session harness with the demo's end added), with
   `DEMO_END_INPUTS`; its tests are ignored without it. CI runs `--check` in the "M6a genuine session" job and the Rust target in
   the stable and minimum-Rust jobs.
