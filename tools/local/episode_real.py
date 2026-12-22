@@ -135,7 +135,13 @@ def runs_of(a, work):
         else:
             out.append(dict(name=f'E{demo[2]}M{demo[3]}_DEMO2', map=demo[3], wads=None, mode=None,
                             demo=lambda d: write_demo(d, 'DEMO2', iwad_demo(iwad_of(a, 'retail'), 'DEMO2'))))
+    check_maps(maps, out)
     return [r for r in out if (not only or r['name'] in only) and (not maps or r['map'] in maps)]
+
+
+def check_maps(maps, runs):
+    """Stops when a map of --maps has no recording."""
+    if unknown := (maps or set()) - {r['map'] for r in runs}: sys.exit(f'--maps: no recording on map {sorted(unknown)}')
 
 
 def iwad_demo(iwad, name):

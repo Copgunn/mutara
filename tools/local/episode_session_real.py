@@ -39,9 +39,11 @@ must equal it. A Rust refusal before any difference is a typed stop, counted by 
 witness, map, skill and mode; any other difference is a failure. Expected values come from the genuine engine and the
 independent encoder, never from Rust output.
 
-Every batch (a kind in a mode) prints one `compared` line, typed stops counted apart, and fails (COUNT FAIL) on no
-recording or tic compared, a recording short, and, with no typed stop, on tics or (--episode 1) an end row missing; a
-run fails on a missing or disagreeing Rust total line (--episode 1). --summary prints the same lines from the logs.
+Every batch (a kind in a mode) logs a header (its recordings, the head), prints one `compared` line and one per typed
+stop, and fails (COUNT FAIL) on no recording or tic compared, a recording short, typed stops other than --expect-stops
+(default 0), a `pause` run with no insertion or paused frame, and, with no typed stop, on tics or (--episode 1) an end
+row missing; a run fails on a missing or disagreeing Rust total line (--episode 1). --summary checks the logs the same
+way and also fails on any failed run, a unit with no header and records of more than one head.
 
 Kept genuine outputs (scratch only): the projected digests as wire29_genuine.py keeps them, and the rendered streams
 under a key made by its cache_key (--work/session/g/digests and g/rendered), so a genuine run is made once and a pass
@@ -171,8 +173,9 @@ def totals_fault(rows):
     return None
 
 
-def counted(unit, recs, expected, ends):
-    """The line of what a batch compared, and what fails it; `ends`: whether its runs have end rows (Episode 1)."""
+def counted(unit, recs, expected, ends, expect_stops=0):
+    """The lines of what a batch compared (one, then one per typed stop), and what fails it; `ends`: whether its runs
+    have end rows (Episode 1)."""
     got = [r for r in recs if 'tics' in r]
     stops, full = [r for r in got if 'witness' in r], [r for r in got if 'witness' not in r]
     total = lambda rs, k: sum(r.get(k, 0) for r in rs)
@@ -181,13 +184,51 @@ def counted(unit, recs, expected, ends):
             + (str(total(got, 'end_rows')) if ends else 'none (Episode 2: the m7a_session target has no end row)')
             + f"; at a typed stop {len(stops)} recordings, tics {total(stops, 'tics')} of "
             f"{total(stops, 'session_tics')}")
+    text += ''.join(f"\n  typed stop {unit}: {r['name']} {ER.stop_name(r['witness'])} at tic {r['stop_tic']} of "
+                    f"{r['session_tics']}" for r in stops)
     bad = [] if got else ['zero recordings compared']
     if len(got) < expected: bad.append(f'{len(got)} recordings compared, {expected} expected')
     if not total(got, 'tics'): bad.append('zero tics compared')
+    if len(stops) != expect_stops: bad.append(f'{len(stops)} recordings at a typed stop, {expect_stops} expected')
+    bad += [f"{r['name']}: {r.get('inserted', 0)} pause insertions, {r.get('paused', 0)} paused frames compared"
+            for r in got if r.get('kind') == 'pause' and not (r.get('inserted') and r.get('paused'))]
     bad += [f"{r['name']}: {r['tics']} of {r['session_tics']} tics compared with no typed stop"
             for r in full if r['tics'] < r['session_tics']]
     if ends: bad += [f"{r['name']}: no end row compared with no typed stop" for r in full if not r.get('end_rows')]
     return text, [f'COUNT FAIL {unit}: {b}' for b in bad]
+
+
+def log_faults(entries):
+    """The compared lines of logged batches and what fails them: `entries` are the logs' records in order, each batch's
+    header record before its runs."""
+    unit = lambda r: (r['kind'], r['mode'], r.get('episode', 2))
+    heads, last, bad = {}, {}, [] if entries else ['COUNT FAIL: no records in the logs']
+    for r in entries:
+        if 'header' in r: heads.setdefault(unit(r), []).append(r); continue
+        last[(*unit(r), r['name'])] = r
+        if 'fail' in r: bad.append(f"COUNT FAIL {r['kind']} {r['mode']} {r['name']}: a failed run in the log: {r['fail']}")
+    texts = []
+    for u in sorted({*heads, *(k[:3] for k in last)}):
+        name, hs = f'{u[0]} {u[1]} e{u[2]}', heads.get(u, [])
+        mine = [r for k, r in last.items() if k[:3] == u]
+        want = {n: t for h in hs for n, t in h['runs'].items()}
+        text, faults = counted(name, mine, len(want) if hs else len(mine), u[2] == 1, hs[-1]['expect_stops'] if hs else 0)
+        if not hs: faults.append(f'COUNT FAIL {name}: no header in the log')
+        seen = sorted({f"{r.get('head')}{' dirty' if r.get('dirty') else ''}" for r in mine})
+        if len(seen) > 1: faults.append(f"COUNT FAIL {name}: records of more than one head: {', '.join(seen)}")
+        faults += [f"COUNT FAIL {name}: {r['name']}: {r['session_tics']} session tics, the header expects {want[r['name']]}"
+                   for r in mine if want.get(r['name']) not in (None, r.get('session_tics'))]
+        texts.append(f"{text}\n  head {name}: {', '.join(seen) or 'no record'}"); bad += faults
+    return texts, bad
+
+
+def selection_faults(runs, batches, only):
+    """Selected recordings that no batch holds (the IWAD's second demo is left out of kinds other than own unless
+    --only names it) and requested batches that hold none."""
+    placed = {i for _k, _m, idx in batches for i in idx}
+    return ([f"{r['name']}: selected, but in no batch (its mode is {r.get('mode')})" for i, r in enumerate(runs)
+             if i not in placed and (only or not r['name'].endswith('_DEMO2'))]
+            + [f'{k} {m}: the batch holds no recording' for k, m, idx in batches if not idx])
 
 
 def count_selftest():
@@ -198,7 +239,23 @@ def count_selftest():
     ok = not counted('t', [one], 1, True)[1] and all(counted('t', r, n, True)[1] for r, n in recs)
     bad = ('\n'.join(out.split('\n')[1::2]), out.replace('PLAYCHECKTOTAL,1,9,1', ''), out.replace('11TOTAL,1,9', '11TOTAL,1,8'))
     ok &= totals_fault(parse(out)) is None and all(totals_fault(parse(x)) for x in bad)
-    print(f"selftest {'pass' if ok else 'FAIL'}: the count checks fail on missing or short counts")
+    # the logs: a header's runs, a failed run, a second head
+    head = dict(header=1, kind='own', mode='retail', episode=1, expect_stops=0, runs={'x': 9})
+    run = dict(one, kind='own', mode='retail', episode=1, head='a')
+    ok &= not log_faults([head, run])[1] and all(log_faults(x)[1] for x in (
+        [dict(head, runs={'x': 9, 'y': 9}), run], [head, dict(run, fail='f')], [run],
+        [dict(head, runs={'x': 9, 'y': 9}), run, dict(run, name='y', head='b')]))
+    # typed stops, a pause run short of pauses, the selection and --maps
+    stop = dict(one, tics=4, end_rows=0, witness='W(3)', stop_tic=4)
+    ok &= not counted('t', [stop], 1, True, 1)[1] and bool(counted('t', [stop], 1, True)[1])
+    ok &= not counted('t', [dict(one, kind='pause', inserted=5, paused=2)], 1, True)[1] and all(
+        counted('t', [dict(one, kind='pause', inserted=i, paused=p)], 1, True)[1] for i, p in ((0, 2), (5, 0)))
+    pair = [dict(name='x', mode='retail'), dict(name='y', mode='registered')]
+    ok &= not selection_faults(pair[:1], [('hand', 'retail', [0])], None) and all(
+        selection_faults(pair[:n], [('hand', 'retail', idx)], None) for n, idx in ((2, [0]), (1, [])))
+    try: ER.check_maps({9}, pair[:0]); ok = False
+    except SystemExit: pass
+    print(f"selftest {'pass' if ok else 'FAIL'}: the count checks fail on missing or short counts, stops and selections")
     return ok
 
 
@@ -260,6 +317,7 @@ def clean(kind, mode, ri):
 def job(kind, mode, ri, extra=()):
     """once, on the kept genuine outputs where there are any (as episode_real.one), timed."""
     t0, C = time.monotonic(), GEN.CACHE
+    stamp = dict(CTX['head'], episode=CTX['a'].episode)
     C.update(on=not CTX['a'].no_cache, read=True, hits=0, stored=0, stale=0)
     try: rec = once(kind, mode, ri, extra)
     except Exception as e:     # a fault of the tool on one run fails that run, not the batch
@@ -272,7 +330,7 @@ def job(kind, mode, ri, extra=()):
                                   + (f"; {rec['fail']}" if 'fail' in rec else ''))
     if not CTX['a'].keep: clean(kind, mode, ri)
     # every kept output read in any attempt, the pause placement's among them
-    return dict(rec, genuine_side=used, cache_hits=C['hits'], placement_hits=rec.get('placement_hits', 0),
+    return dict(rec, **stamp, genuine_side=used, cache_hits=C['hits'], placement_hits=rec.get('placement_hits', 0),
                 wall=round(time.monotonic() - t0, 1))
 
 
@@ -318,17 +376,10 @@ def table(recs, title, key):
 
 def summary(work):
     """Markdown tables from the logs (the last record of every run): by kind and mode, map, skill; the typed stops."""
-    last = {}
-    for f in sorted((work / 'logs').glob('session_*.jsonl')):
-        for l in f.read_text().splitlines():
-            r = json.loads(l); last[(r['kind'], r['mode'], r['name'])] = r
-    recs = list(last.values())
-    bad = [] if recs else ['COUNT FAIL: no records in the logs']
-    for k, m, e in sorted({(r['kind'], r['mode'], r.get('episode', 2)) for r in recs}):
-        mine = [r for r in recs if (r['kind'], r['mode'], r.get('episode', 2)) == (k, m, e)]
-        text, faults = counted(f'{k} {m} e{e}', mine, len(mine), e == 1)
-        print(text); bad += faults
-    for f in bad: print(f)
+    entries = [json.loads(l) for f in sorted((work / 'logs').glob('session_*.jsonl')) for l in f.read_text().splitlines()]
+    recs = list({(r['kind'], r['mode'], r['name']): r for r in entries if 'header' not in r}.values())
+    texts, bad = log_faults(entries)
+    for f in texts + bad: print(f)
     unit = lambda r: f"{r['kind']} {r['mode']}" + (f" e{r['episode']}" if r.get('episode', 2) != 2 else '')
     table(recs, 'Kind, mode', unit)
     table(recs, 'Map, mode', lambda r: f"E{r.get('episode', 2)}M{r.get('map', '?')} {r['mode']}")
@@ -354,6 +405,12 @@ def summary(work):
           f'compared by digest {sum(und)} in {sum(bool(u) for u in und)} runs, wall '
           f'{sum(r.get("wall", 0) for r in recs):.0f} s summed over runs')
     return 1 if bad else 0
+
+
+def repo_head():
+    """The repository's head and whether its tree differs from it."""
+    git = lambda *c: subprocess.run(['git', *c], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+    return dict(head=git('rev-parse', 'HEAD'), dirty=bool(git('status', '--porcelain', '--', '.', ':!.claude')))
 
 
 def test_binary(target):
@@ -491,6 +548,7 @@ def main():
     ap.add_argument('--no-cache', action='store_true', help='neither read nor keep genuine outputs')
     ap.add_argument('--selftest', action='store_true'); ap.add_argument('--matrix', action='store_true')
     ap.add_argument('--keep', action='store_true', help="keep each run's play-check directory under --work/check")
+    ap.add_argument('--expect-stops', type=int, default=0, help='recordings of each batch that end at a typed stop')
     ap.add_argument('--summary', action='store_true'); ap.add_argument('--min-free-gb', type=float, default=20)
     a = ap.parse_args()
     a.synthetic = False
@@ -508,6 +566,7 @@ def main():
     for d in (work / 'logs', work / 'session'): d.mkdir(parents=True, exist_ok=True)
     if a.episode == 1: episode_goldens()
     only = {x.upper() for x in a.only.split(',')} if a.only else None
+    if a.maps and (a.set or a.recording): sys.exit('--maps: not with --set or --recording')
     runs = hand_runs(a, a.recording) if a.recording else ER.runs_of(a, work) if not a.set else [
         dict(name=c[0], map=c[1], mode=m) for m in modes for c in EGEN.SR.CHAINS if not only or c[0] in only]
     if only and only - {r['name'].upper() for r in runs}: sys.exit(f"--only: no recording named {sorted(only - {r['name'].upper() for r in runs})}")
@@ -515,13 +574,12 @@ def main():
     if len(runs) > CTX['span']: sys.exit(f'{len(runs)} runs: at most {CTX["span"]} in one pass')
     batches = [(k, m, [i for i, r in enumerate(runs) if r.get('mode') in (None, m)
                        and (k == 'own' or not r['name'].endswith('_DEMO2'))]) for k in kinds for m in modes]
-    batches = [b for b in batches if b[2]]
+    if faults := selection_faults(runs, batches, only): sys.exit('COUNT FAIL: ' + '; '.join(faults))
     print(f'run matrix: {len(runs)} recordings ({sum(r["name"].endswith("_DEMO2") for r in runs)} the IWAD\'s second '
           f'demo, own only), kinds {",".join(kinds)}, modes {",".join(modes)}: {len(batches)} batches, '
           f'{sum(len(b[2]) for b in batches)} runs')
     for k, m, idx in batches: print(f'  {k} {m}: {len(idx)} runs')
     if a.matrix: return 0
-    if not batches: print('COUNT FAIL: zero recordings selected, nothing was compared'); return 1
     jobs = max(1, min(a.jobs, ER.JOBS_CAP))
     lock = (work / 'lock').open('w')
     try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -530,7 +588,7 @@ def main():
     if a.set: runs = chain_runs(a, work, modes, only)     # in the order of the matrix above
     target = 'm7a_session' if a.episode == 2 else 'episode_session_play_check'
     CTX.update(a=a, work=work, runs=runs, binary=EGEN.build(work / 'runner', a.cc), test=test_binary(target),
-               iwad={m: ER.iwad_of(a, m) for m in ER.MODES})
+               iwad={m: ER.iwad_of(a, m) for m in ER.MODES}, head=repo_head())
     print(f'Rust side: cargo test --release -p doom-game --test {target}')
     GEN.sources_sha()   # before the pool forks: every worker keys on the same content of the keyed set
     fails, t0 = [], time.monotonic()
@@ -538,6 +596,9 @@ def main():
     for kind, mode, idx in batches:
         ER.guard(a, work)
         log, recs, t1 = (work / 'logs' / f'session_{kind}_{mode}_e{a.episode}.jsonl').open('a'), [], time.monotonic()
+        tics = {runs[i]['name']: None if kind == 'pause' else (len(demo_of(kind, mode, i)) - 14) // 4 for i in idx}
+        log.write(json.dumps(dict(header=1, kind=kind, mode=mode, episode=a.episode, **CTX['head'], runs=tics,
+                                  expect_stops=a.expect_stops, started=time.strftime('%Y-%m-%dT%H:%M:%S%z'))) + '\n')
         with cf.ProcessPoolExecutor(jobs, mp_context=mp.get_context('fork')) as ex:
             for rec in ex.map(functools.partial(job, kind, mode), idx):
                 recs.append(rec); log.write(json.dumps(rec) + '\n'); log.flush(); print(line(rec), flush=True)
@@ -549,7 +610,7 @@ def main():
               + f"; compared runs that read kept genuine output {sum(read_kept(r) for r in recs)}"
               + f'; wall {time.monotonic() - t1:.1f} s at {jobs} jobs', flush=True)
         fails += [line(r) for r in recs if 'fail' in r]
-        text, faults = counted(f'{kind} {mode}', recs, len(idx), a.episode == 1)
+        text, faults = counted(f'{kind} {mode}', recs, len(idx), a.episode == 1, a.expect_stops)
         print(text, flush=True); fails += faults
     print(f'all batches: wall {time.monotonic() - t0:.1f} s at {jobs} jobs')
     if a.selftest:

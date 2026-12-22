@@ -3917,15 +3917,26 @@ cargo +nightly fuzz run episode_dses6 CORPUS --sanitizer address -- -max_total_t
 - The tool sets `M7A_PLAY_CHECK` to each recording's play-check directory, the genuine streams to compare with. Without it, or
   with no recording in the directory, the two tests of `episode_session_play_check` **fail**: `nothing was compared`.
 - Each test prints a total: `PLAYCHECKTOTAL,recordings,tics,end rows` and, at screen size 11, `PLAYCHECK11TOTAL,recordings,tics`.
-- The tool prints one `compared` line per batch (a kind in a mode), and `--summary` prints the same from the logs: recordings
-  compared of those in the batch, tics of their session tics, end rows, and apart from them the recordings that ended at a
-  typed stop with their tics.
+- The tool prints one `compared` line per batch (a kind in a mode): recordings compared of those in the batch, tics of their
+  session tics, end rows, and apart from them the recordings that ended at a typed stop with their tics. A `typed stop` line
+  follows for each of those: recording, stop, tic of session tics.
+- Each batch's log starts with a header record: the recordings expected (with their session tics, but not for `pause`), the
+  repository head, whether the tree was dirty, the start time and `--expect-stops`. Each run record carries the head.
 - A `COUNT FAIL` line and a non-zero exit follow when a batch compared no recording or no tic, or fewer recordings than it
-  holds, or a recording with no typed stop compared fewer tics than it has or, on Episode 1, no end row. A run fails when a
-  total line is missing or disagrees with its per-recording lines. Missing IWAD copies or an empty selection also exit non-zero.
+  holds; when the recordings at a typed stop are not `--expect-stops N` (default 0, the same for every batch of the call); when
+  a `pause` run has no insertion or no paused frame; or when a recording with no typed stop compared fewer tics than it has
+  or, on Episode 1, no end row. A run fails when a total line is missing or disagrees with its per-recording lines.
+- The tool stops before running anything on a selected recording that no batch holds (the IWAD's second demo is left out of
+  kinds other than `own` unless `--only` names it), a requested batch with no recording, an unknown `--only` name or `--maps`
+  map, and `--maps` with `--set` or `--recording`. Missing IWAD copies also exit non-zero.
+- `--summary` reads every log in the work folder, per kind, mode and episode. It expects the recordings named by all of that
+  unit's headers, takes each recording's latest record, and applies the count checks above with the latest header's
+  `--expect-stops`. It exits 1 on those, on any failed run in the logs (even one a later run of the same recording passed),
+  on a record whose session tics differ from the header's, on a unit with no header and on records of more than one head or
+  dirty state. It cannot see a batch that never started.
 - `--episode 2` runs the frozen `m7a_session` target, which prints no total line and has no end row; the `compared` line says so.
-- `--selftest` also shows the count checks failing on made-up short counts and missing lines, and on Episode 1 a changed end
-  row. A pass without a count is not evidence.
+- `--selftest` also shows the count checks failing on made-up short counts, missing lines, logs, stops and selections, and
+  on Episode 1 a changed end row. A pass without a count is not evidence.
 
 ### The end of a session demo (fold step 2)
 
