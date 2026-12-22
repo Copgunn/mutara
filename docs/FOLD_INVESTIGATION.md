@@ -509,3 +509,10 @@ Given by the owner on 2026-12-20, after step 2's draft pull request (#111) put d
 
 - **AD11:** the hand recordings whose names carry no mode (12 of M5C's, 44 of M5D's) are replayed in both registered and retail, and each mode is reported. They were checked under the original's registered mode, which linuxdoom picks from the file name (`IdentifyVersion`, d_main.c); doom-play picks retail for that file today.
 - **AD14:** the existing fuzz target `wire33_dses6` is left untouched and fed Episode 2 seeds only; Episode 1 has the new target `episode_dses6`, which covers the `DSES` 6 reader on both episodes.
+
+### 14.7 The owner's rulings on AD15 and AD16 (2026-12-22)
+
+Given by the owner on 2026-12-22, after step 2's first matrix unit stopped at a difference from the original.
+
+- **AD15, taken.** 45 of the 61 Episode 1 recordings were made at skill 2, so a `skill2` unit's copy of each would read the kept genuine output of its `own` copy. Before each `skill2` unit, `own`'s kept genuine output is set aside so the unit runs fresh; afterwards every fresh entry must be byte-identical to the one set aside, and the rest are put back.
+- **AD16, option (a).** Two recordings end on the tic at which the player reaches E1M8's exit. The original runs the pending game action in the `G_Ticker` call that then reads the demo's end marker (g_game.c:617-641, 666-667, 1493-1496); the Rust session stopped at the marker without running it. The episode session is to run the pending game actions when a demo ends, as the original does, for every kind of ending and for both episodes. It is new behaviour in step 2's pull request, proven against the genuine engine, with new tests. The comparison is not narrowed.
