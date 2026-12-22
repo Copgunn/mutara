@@ -112,6 +112,7 @@ fn the_demo_end_runs_the_pending_action_and_ends_the_session() {
         ("ENDREB2", DemoEndKind::Reborn, level),
         ("ENDREB1", DemoEndKind::Reborn, level),
         ("ENDRBX1", DemoEndKind::Reborn, level),
+        ("ENDRBS1", DemoEndKind::Reborn, level),
         ("ENDDED1", DemoEndKind::WorldDone { map: 4 }, level),
         ("ENDWS1", DemoEndKind::WorldDone { map: 4 }, level),
     ];
