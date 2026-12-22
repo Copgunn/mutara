@@ -151,7 +151,8 @@ const EPISODE_1_KEPT: [&str; 2] = [
 /// The demo's end, after `drive`'s last tic, in the copies over the session that admits Episode 1:
 /// `Session::end_demo` runs what the `G_Ticker` that reads the marker runs before it
 /// (g_game.c:611-667), and its rows are compared: the music (E2), a load's L row, capture 0 and
-/// `S_Start`'s stops (K), then the session's Z row of totals. Made before any other replacement.
+/// `S_Start`'s stops (K), then the session's Z row of totals and the state left ([`END_ROW`]). Made
+/// before any other replacement.
 const DEMO_END: (&str, &str, usize) = (
     "    }\n    // The sound file's Z totals the session counts: the draws by kind and the tics.\n",
     concat!(
@@ -210,6 +211,7 @@ const DEMO_END: (&str, &str, usize) = (
                 if z != Some(got.as_str()) {
                     d.differ("session", tic, format!("{got} genuine {z:?}"));
                 }
+                d.judge("end", tic, end_row(name, tic, end_state(&s)));
                 if let Some((_, mp)) = &g.pause {
                     let z = read(&format!("m7a_session/{name}.sb{sb}.pause"));
                     let held = !z.lines().any(|l| l.ends_with(",paused_at_end,0"));
@@ -226,6 +228,24 @@ const DEMO_END: (&str, &str, usize) = (
     ),
     1,
 );
+/// Added to the copies that run the demo's end: what it left, against the X row the genuine runner
+/// writes after the marker's action (tools/reference/demo_end_state.py).
+const END_ROW: &str = r#"
+/// `paused`, `mus_paused`, `didsecret` and `secretexit` of the session.
+fn end_state(s: &Session) -> [bool; 4] {
+    let music = s.sound().pause_fields().expect("a chain with the pause");
+    [s.paused(), music.mus_paused, s.didsecret(), s.secretexit()]
+}
+
+/// The state `got` after the end at tic `tic` equals the genuine X row, which must be there.
+fn end_row(name: &str, tic: i64, got: [bool; 4]) -> Result<usize, String> {
+    let text = read(&format!("m7a_session/{name}.e2"));
+    let x: Vec<&str> = text.lines().filter(|l| l.starts_with("X,")).collect();
+    let [p, m, d, e] = got.map(u8::from);
+    let got = format!("X,{tic},{p},{m},{d},{e}");
+    if x == [got.as_str()] { Ok(1) } else { Err(format!("{got} genuine {x:?}")) }
+}
+"#;
 /// The ignore reason of the harness's tests, and the Episode 1 copy's.
 const IGNORED: &str = "#[ignore = \"needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and \
                        m7a_session_wad.py --out)\"]";
@@ -254,7 +274,7 @@ const EPISODE_1_REPLACEMENTS: [(&str, &str, usize); 21] = [
         1,
     ),
     ("\"m7a_session.txt\"", "\"episode1_session.txt\"", 6),
-    ("\"m7a_session/", "\"episode1_session/", 15),
+    ("\"m7a_session/", "\"episode1_session/", 16),
     (".dsim48\"", ".dsim49\"", 1),
     (
         "assert_eq!(s.version(), 48, \"a policy 32 capture\");",
@@ -324,11 +344,13 @@ const DEMO_END_REPLACEMENTS: [(&str, &str, usize); 23] = [
     ),
     (
         "const ITEMS: [(&str, &str); 13] = [",
-        "const ITEMS: [(&str, &str); 13] = [(\"ENDEX1\", \"e1sky\"), (\"ENDSEC1\", \"e1sec\"), \
+        "const ITEMS: [(&str, &str); 18] = [(\"ENDEX1\", \"e1sky\"), (\"ENDSEC1\", \"e1sec\"), \
          (\"ENDM9E1\", \"e1sec\"), (\"ENDVIC1\", \"e1end\"), (\"ENDWD1\", \"e1sky\"), \
          (\"ENDEX2\", \"epi\"), (\"ENDSEC2\", \"epi\"), (\"ENDM9E2\", \"epi\"), \
          (\"ENDVIC2\", \"boss\"), (\"ENDWD2\", \"epi\"), (\"ENDREB2\", \"m7rbn\"), \
-         (\"ENDPWD1\", \"e1pse\"), (\"ENDPWD2\", \"m7pse\")];\n\
+         (\"ENDPWD1\", \"e1pse\"), (\"ENDPWD2\", \"m7pse\"), (\"ENDWS1\", \"e1sec\"), \
+         (\"ENDREB1\", \"e1rbn\"), (\"ENDRBX1\", \"e1rbx\"), (\"ENDDED1\", \"e1rbx\"), \
+         (\"ENDPAU1\", \"e1pse\")];\n\
          const EPISODE_2_ITEMS: [(&str, &str); 13] = [",
         1,
     ),
@@ -339,7 +361,7 @@ const DEMO_END_REPLACEMENTS: [(&str, &str, usize); 23] = [
     ),
     EPISODE_1_REPLACEMENTS[3],
     ("\"m7a_session.txt\"", "\"demo_end_session.txt\"", 6),
-    ("\"m7a_session/", "\"demo_end_session/", 15),
+    ("\"m7a_session/", "\"demo_end_session/", 16),
     EPISODE_1_REPLACEMENTS[6],
     EPISODE_1_REPLACEMENTS[7],
     EPISODE_1_REPLACEMENTS[8],
@@ -492,6 +514,7 @@ fn main() {
         shadowed,
     )
     .expect("written");
+    text.push_str(END_ROW);
     // In each later copy every other test of the harness is named and compiled out.
     let dropped_but = |kept: &[&str]| -> Vec<&str> {
         (KEPT.iter().chain(&DROPPED).copied())

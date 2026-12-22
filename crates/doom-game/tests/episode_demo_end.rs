@@ -1,10 +1,10 @@
 //! The end of a session demo in `Configuration::EpisodeSessionBiteOnShadowedBody` against the
 //! genuine linuxdoom-1.10 engine: the items of `tools/reference/demo_end_goldens.py` (genuine
-//! engine and independent DSIM49 encoder; no Rust output feeds an expectation), each ending with
-//! a game action or a reborn pending, which the `G_Ticker` that reads the marker runs first
+//! engine and independent DSIM49 encoder; no Rust output feeds an expectation), all but
+//! ENDPAU1 (paused, nothing pending) ending with a game action or a reborn pending, which the `G_Ticker` that reads the marker runs first
 //! (g_game.c:611-667) and `Session::end_demo` follows. The comparison is the harness of
-//! `m7a_session.rs`, copied by `build.rs` with the demo's end after the last tic; this file adds
-//! the planted fault, the end's contract and the refused load sound. The inputs are generated,
+//! `m7a_session.rs`, copied by `build.rs` with the demo's end after the last tic and the state it leaves
+//! (the X row of `tools/reference/demo_end_state.py`); this file adds the planted fault, the end's contract and the refused load sound. The inputs are generated,
 //! never committed (`demo_end_goldens.py --inputs DIR`, then `DEMO_END_INPUTS=DIR`); every test
 //! here is ignored without them.
 #![allow(
@@ -25,14 +25,14 @@ include!(concat!(env!("OUT_DIR"), "/episode_demo_end.rs"));
 /// With the planted fault `DemoEndStops` (the end of the demo runs nothing, as the altered genuine
 /// engine `demoend` of `tools/reference/demo_end_goldens.py`), every item first differs where
 /// that engine does (`V` rows): in the session stream, at the marker's tic, and nowhere earlier.
+/// ENDPAU1, with nothing pending, has no `V` row and does not differ.
 #[test]
 #[ignore = "needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)"]
 fn the_planted_fault_is_caught_at_the_variants_places() {
     let v = Rows::parse(&read("demo_end_session.txt"));
     for (name, _) in ITEMS {
         let place = v.of("V").iter().find(|r| r["item"] == name);
-        let place = place.unwrap_or_else(|| panic!("V demoend {name}"));
-        assert_eq!(place["stream"], "session", "{name}");
+        assert_eq!(place.is_none(), name == "ENDPAU1", "V demoend {name}");
         let tics = int(&index_row(name), "tics");
         let o = Opts {
             fault: Some(PlantedFault::DemoEndStops),
@@ -40,6 +40,11 @@ fn the_planted_fault_is_caught_at_the_variants_places() {
         };
         let d = drive(name, &o);
         assert_eq!(d.refusal, None, "{name}");
+        let Some(place) = place else {
+            assert_eq!(d.first, BTreeMap::new(), "{name}");
+            continue;
+        };
+        assert_eq!(place["stream"], "session", "{name}");
         assert_eq!(d.first.get("session").map(|f| f.0), Some(tics), "{name}");
         assert!(
             d.first.values().all(|f| f.0 == tics),
@@ -47,6 +52,30 @@ fn the_planted_fault_is_caught_at_the_variants_places() {
             d.first
         );
     }
+}
+
+/// `paused`, `mus_paused`, `didsecret` and `secretexit` after the end equal the genuine engine's
+/// after the marker's action, for every item, and the comparison fails when any one of the four, or
+/// the tic, is wrong. The items leave each of the four both set and clear.
+#[test]
+#[ignore = "needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)"]
+fn the_state_the_end_leaves_equals_the_genuine_engines() {
+    let mut seen = std::collections::BTreeSet::new();
+    for (name, _) in ITEMS {
+        let (mut s, tics) = played(name);
+        s.end_demo().expect("the end");
+        let (tic, got) = (tics as i64, end_state(&s));
+        assert_eq!(end_row(name, tic, got), Ok(1), "{name}");
+        assert!(end_row(name, tic + 1, got).is_err(), "{name}");
+        for k in 0..4 {
+            let mut wrong = got;
+            wrong[k] = !wrong[k];
+            assert!(end_row(name, tic, wrong).is_err(), "{name}: value {k}");
+            seen.insert((k, got[k]));
+        }
+    }
+    assert_eq!(seen.len(), 8, "{seen:?}");
+    eprintln!("the end's four values compared on {} items", ITEMS.len());
 }
 
 /// The session after every command of `name`'s demo, each melt stepped through.
@@ -80,6 +109,10 @@ fn the_demo_end_runs_the_pending_action_and_ends_the_session() {
         ("ENDWD1", wd, level),
         ("ENDPWD1", wd, level),
         ("ENDREB2", DemoEndKind::Reborn, level),
+        ("ENDREB1", DemoEndKind::Reborn, level),
+        ("ENDRBX1", DemoEndKind::Reborn, level),
+        ("ENDDED1", DemoEndKind::WorldDone { map: 4 }, level),
+        ("ENDWS1", DemoEndKind::WorldDone { map: 4 }, level),
     ];
     for (name, kind, state) in kinds {
         let (mut s, tics) = played(name);
