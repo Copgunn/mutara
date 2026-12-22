@@ -46,10 +46,12 @@ impl Session {
     /// [`Configuration::EpisodeSessionBiteOnShadowedBody`] and ends the session: every later tic,
     /// melt step or save is refused ([`SessionWitness::Ended`],
     /// [`super::state::DsesError::NotSaveable`]). Refused with nothing
-    /// changed in another configuration, after the session ended, during a melt, where the
-    /// genuine engine stops (a missing music lump or intermission picture, as in a tic), and
-    /// for a load whose `P_SetupLevel` starts a sound (a carried chainsaw's `sfx_sawup`,
-    /// p_pspr.c:145-146), which is not followed ([`SessionWitness::DemoEndLoadSound`]).
+    /// changed in another configuration, after the session ended, during a melt, for a load
+    /// whose `P_SetupLevel` starts a sound (a carried chainsaw's `sfx_sawup`, p_pspr.c:145-146),
+    /// which is not followed ([`SessionWitness::DemoEndLoadSound`]), and wherever the pending
+    /// action would be refused in a tic: a level that does not load, a missing music lump or
+    /// intermission picture (where the genuine engine stops), a display or sound refusal, or the
+    /// display's random index disagreeing with the level's ([`SessionWitness::RandomIndex`]).
     pub fn end_demo(&mut self) -> Result<DemoEndReport, Refusal> {
         let tic = self.gametic;
         let refuse = |witness| Refusal { tic, witness };

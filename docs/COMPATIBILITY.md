@@ -4251,6 +4251,15 @@ the evidence and its limits the [session record](validation/M7A_SESSION.md), the
 | The music | the names `D_E2M<n>`, `D_INTER` and `D_VICTOR` are chosen and checked as data; nothing is played (music playback is a later milestone) | s_sound.c:235-236 |
 | Demos | a version 110 demo with the episode byte 2 is read, recorded and replayed in both modes (`E2M<map>-skill<n>-<mode>-<stamp>.lmp`); the header's bytes are clamped as `G_InitNew` clamps them | g_game.c:1379-1412, 1555-1566, 1596-1598 |
 
+### The end of a demo
+
+**Added 2026-12-22 (fold step 2, draft PR #111).** Before the `G_Ticker` reads a demo's end marker it runs the pending player
+reborn or game action, and the episode session on wire 33 does the same (`Session::end_demo`): a reborn's reload, a level
+completion, map 8's victory, or the load after an intermission (g_game.c:611-667). A load at the end that would start a sound,
+the carried chainsaw's `sfx_sawup` (p_pspr.c:145-146), is refused with a typed stop. `doom-play` has no demo playback, so
+nothing it ships calls this. The rows are Q-g_game-611 and Q-g_game-617a, 617b and 617c on the
+[g_game.c page](quirks/g_game.c.md); the commands are in [TESTING](TESTING.md#the-end-of-a-session-demo-fold-step-2).
+
 In retail the launch line says what the original shows there: the Episode 1 sky, and Episode 2's switches that work without changing their picture or clicking
 (Q-p_switch-113c, Q-p_switch-224a; `episode::episode2_line`).
 

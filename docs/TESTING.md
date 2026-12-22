@@ -3887,7 +3887,7 @@ STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --tes
   the two play checks of `m7a_session.rs`, written a second time by `build.rs`), with two more sets in kind `own`, each run in its own mode: `--set chains`
   (the nine chains of M6a, spliced in each mode and kept as inputs, the demo's SHA-256 logged) and `--recording FILE ..` (hand recordings, each in the
   mode its file name carries; a name without a mode token takes `--untokened-mode`, and the owner's ruling is that such a recording is replayed in both).
-  The work folder, the lock, the 20 GB floor and the job cap are `episode_real.py`'s; `--selftest` as for the Episode 2 runs.
+  What a run proves it compared is [below](#what-a-play-check-pass-counts). The work folder, the lock, the 20 GB floor and the job cap are `episode_real.py`'s; `--selftest` as for the Episode 2 runs.
 
 ```sh
 cargo build --release -p doom-sim --example episode_real
@@ -3910,6 +3910,48 @@ EPISODE_DSES6_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test
 cargo +nightly fuzz build --sanitizer address episode_dses6
 cargo +nightly fuzz run episode_dses6 SEEDS/episode_dses6 --sanitizer address -- -runs=0 -max_len=300000                                  # seed replay; add SEEDS/wire33_dses6's Episode 2 seeds to it first
 cargo +nightly fuzz run episode_dses6 CORPUS --sanitizer address -- -max_total_time=601 -max_len=300000 -seed=1 -timeout=20 -rss_limit_mb=2048
+```
+
+#### What a play-check pass counts
+
+- The tool sets `M7A_PLAY_CHECK` to each recording's play-check directory, the genuine streams to compare with. Without it, or
+  with no recording in the directory, the two tests of `episode_session_play_check` **fail**: `nothing was compared`.
+- Each test prints a total: `PLAYCHECKTOTAL,recordings,tics,end rows` and, at screen size 11, `PLAYCHECK11TOTAL,recordings,tics`.
+- The tool prints one `compared` line per batch (a kind in a mode), and `--summary` prints the same from the logs: recordings
+  compared of those in the batch, tics of their session tics, end rows, and apart from them the recordings that ended at a
+  typed stop with their tics.
+- A `COUNT FAIL` line and a non-zero exit follow when a batch compared no recording or no tic, or fewer recordings than it
+  holds, or a recording with no typed stop compared fewer tics than it has or, on Episode 1, no end row. A run fails when a
+  total line is missing or disagrees with its per-recording lines. Missing IWAD copies or an empty selection also exit non-zero.
+- `--episode 2` runs the frozen `m7a_session` target, which prints no total line and has no end row; the `compared` line says so.
+- `--selftest` also shows the count checks failing on made-up short counts and missing lines, and on Episode 1 a changed end
+  row. A pass without a count is not evidence.
+
+### The end of a session demo (fold step 2)
+
+The `G_Ticker` that reads a demo's end marker first runs what is pending ([compatibility](COMPATIBILITY.md#the-end-of-a-demo)).
+
+- `tools/reference/demo_end_goldens.py` cuts twenty demos so that each ends where something is pending (or, for one, paused
+  with nothing pending) and runs them in the genuine Episode 2 runner, in the strict, overflow and address builds, with the
+  DSIM49 captures from the independent encoder. Its planted fault is the variant `demoend`, a genuine engine that skips the
+  pending action when the next demo byte is the marker; every item but `ENDPAU1` must differ there. `--check` regenerates and
+  compares without writing; `--inputs DIR` writes the inputs of the Rust run. `--work` must lie outside the repository.
+- `tools/reference/demo_end_state.py` makes the runner write one row after the marker's action: `paused`, `mus_paused`,
+  `didsecret` and `secretexit`. The Rust state after the end must equal it.
+- The address builds run with `ASAN_OPTIONS=detect_leaks=0`: leak detection is disabled, so this is not LeakSanitizer coverage.
+- On `ENDSAW1` (a ready chainsaw at the load) the address build stops at its declared report at `st_stuff.c:1292`, inside the
+  marker's load; the generator accepts that run only if it equals the strict one up to the stop.
+- The Rust side is the target `episode_demo_end` (`build.rs`'s copy of the session harness with the demo's end added), with
+  `DEMO_END_INPUTS`; its tests are ignored without it. CI runs `--check` in the "M6a genuine session" job and the Rust target in
+  the stable and minimum-Rust jobs.
+- Tests written for mutation survivors are in `crates/doom-game/tests/episode_demo_end.rs`,
+  `crates/doom-sound/tests/chain_demo_end.rs` and `crates/doom-game/tests/episode_session_survivors.rs`; the last two run in
+  plain `cargo test`.
+
+```sh
+python3 tools/reference/demo_end_goldens.py --work DIR --check                        # CI: regenerates and compares; no IWAD
+python3 tools/reference/demo_end_goldens.py --inputs DIR                              # the inputs of the Rust run
+DEMO_END_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test episode_demo_end -- --ignored
 ```
 
 ### The nine maps of Episode 2
@@ -4062,7 +4104,8 @@ second demo) as sessions started on their maps, in both game modes. The kinds ar
 (pauses inserted at seeded level tics); the second demo is played in `own` only. Per run it writes the play check's
 goldens, with frames at screen sizes 10 and 11, and runs the play-check test and
 `play_check_recordings_at_screen_size_11_equal_the_genuine_engine` over them. A Rust refusal before any difference is a
-typed stop, counted; any other difference fails the run.
+typed stop, counted; any other difference fails the run. Each batch prints what it
+[compared](#what-a-play-check-pass-counts) and fails on a short count.
 
 ```sh
 # the run matrix with counts, nothing run
