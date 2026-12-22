@@ -9,7 +9,8 @@ its last command is the tic named: an exit (EX), a secret exit (SEC), the secret
 g_game.c:1033-1038; f_finale.c:114), the intermission's last tic (WD, g_game.c:1172-1179; s_sound.c:202-248), the same
 paused (PWD, g_game.c:494, 735-737; s_sound.c:214), the same after the secret map (WS, didsecret kept), a reborn (REB,
 g_game.c:924-931), a reborn on the tic of an exit (RBX, g_game.c:611-617: the dead body slides over the W1 exit line in
-P_RunThinkers, after P_DeathThink took the use, p_user.c:227-228), the load after an exit by a dead player (DED,
+P_RunThinkers, after P_DeathThink took the use, p_user.c:227-228), the same on a W1 secret exit (RBS, p_spec.c:760-763;
+g_game.c:1009-1018: the lost exit's secretexit stays set), the load after an exit by a dead player (DED,
 g_game.c:477-480; p_mobj.c:659-660) and a ready chainsaw's sfx_sawup at the load (SAW1, p_pspr.c:145-146: refused by the
 Rust session; its address build's declared report at st_stuff.c:1292 is allowed). PAU ends paused in a level with nothing
 pending, so `paused` and `mus_paused` stay set. Variant demoend skips both loops when the next demo byte is the marker
@@ -70,6 +71,8 @@ ITEMS = {
     'ENDREB1': I1('e1rbn', 1, cut(E2('REBORN2'), 325), 'ends on the tic after a dead player\'s use: E1M2 reloaded at the marker'),
     'ENDRBX1': I1('e1rbx', 3, cut(E1.SECRET, 130) + ['cmd 131 25 0 0 0', 'cmd 1 25 0 0 USE'], 'ends on the tic a dead player '
                   'presses use and his body crosses E1M9\'s exit: E1M9 reloaded, didsecret cleared, secretexit the lost exit\'s'),
+    'ENDRBS1': I1('e1rbs', 1, ['cmd 131 25 0 0 0', 'cmd 1 25 0 0 USE'], 'ends on the tic a dead player presses use and his '
+                  'body crosses E1M1\'s secret exit: E1M1 reloaded at the marker, secretexit set by the lost exit'),
     'ENDDED1': I1('e1rbx', 9, ['cmd 132 25 0 0 0', *WAD.INTER, 'idle 5'], 'ends on the last tic of the intermission a dead '
                   'player\'s body entered from E1M9: E1M4 loaded with a reborn player at the marker, didsecret cleared'),
     'ENDPWD1': I1('e1pse', 1, cut(M7.PAUSE_LINES, 139), 'ends paused on the intermission\'s last tic', pauses=[20, 36, 105, 107, 128]),
@@ -93,6 +96,14 @@ def install():
     E1.ROOMS['e1saw'] = {'E1M1': saw_room, 'E1M2': WAD.start_room}
     E1.ROOMS['e1rbn'] = {'E1M1': E1.epi('e1m1'), 'E1M2': M7.death_hall}
     E1.ROOMS['e1rbx'] = {'E1M3': E1.epi('e1m3', exit_special=51), 'E1M4': E1.epi('e1m4'), 'E1M9': W.rbx}
+    E1.ROOMS['e1rbs'] = {'E1M1': secret_rbx}
+
+
+def secret_rbx():
+    """m6a_wad.rbx with its W1 exit line (52) made the W1 secret exit (124, p_spec.c:760-763)."""
+    p = W.rbx()
+    p.specials = [(front, back, at, 124, tag) for front, back, at, _exit, tag in p.specials]
+    return p
 
 
 def saw_room():
