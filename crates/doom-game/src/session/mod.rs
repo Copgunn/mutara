@@ -107,6 +107,7 @@
 //! the sound on the load tic as always, and the simulation, which publishes them at the head of
 //! its tic 0's records, is stripped of them when that tic runs later.
 pub mod demo;
+pub mod demo_end;
 pub mod finale;
 pub mod finale_melt;
 pub mod intermission;
@@ -124,8 +125,8 @@ use doom_render::{
     Level, LevelChange, LumpDirectory, ResourceError, Resources, SessionError,
 };
 use doom_sim::{
-    CarriedStart, GameParameters, LevelExit, LevelStart, LevelStartError, SimError, Simulation,
-    Skill, StartKind, TicCommand,
+    CarriedStart, GameParameters, LevelExit, LevelFinish, LevelStart, LevelStartError, SimError,
+    Simulation, Skill, StartKind, TicCommand,
 };
 use doom_sound::chain::{ChainRefusal, ChainSound, ChainTic, IntermissionSound};
 use doom_sound::lumps::{SoundCaps, SoundLoadError, SoundSet};
@@ -559,8 +560,13 @@ pub enum SessionWitness {
         /// The display's.
         display: u8,
     },
-    /// The session already refused a tic after committing the simulation's (rule 2).
+    /// The session already refused a tic after committing the simulation's (rule 2), or its
+    /// demo ended ([`Session::end_demo`]).
     Ended,
+    /// [`Session::end_demo`]: the load the demo's end runs starts a sound in `P_SetupLevel` (a
+    /// carried chainsaw's `sfx_sawup`, p_pspr.c:145-146), which the genuine engine starts in that
+    /// `G_Ticker`; not followed. Nothing changed.
+    DemoEndLoadSound,
     /// The call belongs to the other configuration ([`Configuration`]): a frozen session has no
     /// melt step and no finale-and-melt tic, and a finale-and-melt session runs its tics through
     /// [`Session::tic_finale_and_melt`] only. Nothing changed.
@@ -667,6 +673,23 @@ pub struct CarriedPlayer {
     pub deltaviewheight: i32,
 }
 
+/// What `G_DoCompleted` leaves for a map other than 8 before the first `WI_Ticker`
+/// ([`Session::do_completed`]), on the side.
+struct Completed {
+    carried: CarriedPlayer,
+    wminfo: WbStart,
+    /// The display in the intermission, `WI_loadData` done.
+    display: Display,
+    /// The wi_stuff.c statics after `WI_Start`.
+    wi: Intermission,
+    /// The `M_Random` index after `WI_Start`'s draws.
+    rng: DoomRng,
+    /// `WI_Start`'s draws.
+    pre: u16,
+    secretexit: bool,
+    didsecret: bool,
+}
+
 /// A fault planted by the evidence self-tests (`tests/m6a_session.rs`), to prove that the
 /// comparison with the genuine goldens fails when the session is wrong. Never set by the app;
 /// a session holding one cannot be saved.
@@ -745,6 +768,9 @@ pub enum PlantedFault {
     Finale(doom_render::f_finale::FinaleScreens),
     /// `music`: the level music of episode 1 in any episode (s_sound.c:236).
     EpisodeOneMusic,
+    /// `demoend`: the end of a demo runs no reborn and no game action, as if the marker were read
+    /// first (g_game.c:611-667 in another order; [`Session::end_demo`]).
+    DemoEndStops,
 }
 
 /// Which domain judges a command, by the part of `G_Ticker` that reads it (module
@@ -1211,37 +1237,7 @@ impl Session {
         deltaviewheight: i32,
         paused: bool,
     ) -> Result<TicReport, SessionWitness> {
-        // S_Start's music lookup comes first in P_SetupLevel (p_setup.c:607), before the map's
-        // lumps are read (p_setup.c:618-650).
-        let music = self.data.level_music(map);
-        if sound::music_lookup_fails(&self.sound, music) {
-            return Err(self.music_missing(music));
-        }
-        let (m, level) = self
-            .data
-            .map(map)
-            .map_err(|error| SessionWitness::Map { map, error })?;
-        // `levelstarttic = gametic` (g_game.c:470): this tic's `gametic`.
-        let gametic = if self.fault == Some(PlantedFault::TurboLeveltime) {
-            0
-        } else {
-            self.gametic
-        };
-        let mut sim = self
-            .config
-            .level_at(
-                &self.data,
-                m.clone(),
-                map,
-                (self.skill, self.parameters),
-                start,
-                gametic,
-            )
-            .map_err(|error| SessionWitness::Admission { map, error })?;
-        let mut display = self.display.clone();
-        display
-            .begin_next_level_carried(level.clone(), &sim, change, deltaviewheight)
-            .map_err(SessionWitness::Display)?;
+        let (mut sim, display) = self.load_level(map, start, change, deltaviewheight)?;
         let none = TicCommand::default();
         let cmds = [cmd, none, none, none];
         if paused {
@@ -1276,6 +1272,49 @@ impl Session {
                 Err(w)
             }
         }
+    }
+
+    /// `G_DoLoadLevel` of `map` (g_game.c:445-497), on the side: the level built with `start`
+    /// and the display begun on it, none of its tics run.
+    fn load_level(
+        &self,
+        map: u8,
+        start: LevelStart,
+        change: LevelChange,
+        deltaviewheight: i32,
+    ) -> Result<(Simulation, Display), SessionWitness> {
+        // S_Start's music lookup comes first in P_SetupLevel (p_setup.c:607), before the map's
+        // lumps are read (p_setup.c:618-650).
+        let music = self.data.level_music(map);
+        if sound::music_lookup_fails(&self.sound, music) {
+            return Err(self.music_missing(music));
+        }
+        let (m, level) = self
+            .data
+            .map(map)
+            .map_err(|error| SessionWitness::Map { map, error })?;
+        // `levelstarttic = gametic` (g_game.c:470): this tic's `gametic`.
+        let gametic = if self.fault == Some(PlantedFault::TurboLeveltime) {
+            0
+        } else {
+            self.gametic
+        };
+        let sim = self
+            .config
+            .level_at(
+                &self.data,
+                m.clone(),
+                map,
+                (self.skill, self.parameters),
+                start,
+                gametic,
+            )
+            .map_err(|error| SessionWitness::Admission { map, error })?;
+        let mut display = self.display.clone();
+        display
+            .begin_next_level_carried(level.clone(), &sim, change, deltaviewheight)
+            .map_err(SessionWitness::Display)?;
+        Ok((sim, display))
     }
 
     /// The draws of an intermission tic through the display and its frame; commits the display
@@ -1337,15 +1376,9 @@ impl Session {
         })
     }
 
-    /// `G_DoCompleted` and the first intermission tic.
-    fn completion_tic(
-        &mut self,
-        cmd: TicCommand,
-        exit: LevelExit,
-    ) -> Result<TicReport, SessionWitness> {
-        if self.map == 8 && self.fault != Some(PlantedFault::VictoryAsIntermission) {
-            return Err(SessionWitness::NotYet(NotYet::Victory));
-        }
+    /// `G_PlayerFinishLevel` (g_game.c:779-792) on the level's player: the finished level's
+    /// totals and the carried player.
+    fn finish_level(&self) -> Result<(LevelFinish, CarriedPlayer), SessionWitness> {
         let finish = self
             .level
             .level_finish()
@@ -1366,6 +1399,65 @@ impl Session {
             viewheight: view.viewheight,
             deltaviewheight: view.deltaviewheight,
         };
+        Ok((finish, carried))
+    }
+
+    /// `G_DoCompleted` and the first intermission tic.
+    fn completion_tic(
+        &mut self,
+        cmd: TicCommand,
+        exit: LevelExit,
+    ) -> Result<TicReport, SessionWitness> {
+        if self.map == 8 && self.fault != Some(PlantedFault::VictoryAsIntermission) {
+            return Err(SessionWitness::NotYet(NotYet::Victory));
+        }
+        let Completed {
+            carried,
+            wminfo,
+            display,
+            mut wi,
+            mut rng,
+            pre,
+            secretexit,
+            didsecret,
+        } = self.do_completed(exit)?;
+        // WI_Ticker's S_ChangeMusic(mus_inter) (wi_stuff.c:1512-1514), after WI_Start's
+        // WI_loadData.
+        if sound::music_lookup_fails(&self.sound, Music::Inter) {
+            return Err(self.music_missing(Music::Inter));
+        }
+        let mut latches = carried.latches;
+        let before = wi;
+        let out = wi.ticker(&wminfo, cmd.buttons, &mut latches, &mut rng);
+        self.release_animation_seven(&before, &mut wi, &wminfo);
+        let mut sound = self.sound.clone();
+        let ts = sound::intermission_tic(&mut sound, &out.starts, out.sound_index, &self.level)
+            .map_err(SessionWitness::Sound)?;
+        let r = self.present_intermission(
+            display,
+            sound,
+            &mut wi,
+            &wminfo,
+            rng.indices()[1],
+            pre + out.draws,
+            TicKind::Completion,
+            ts,
+            out.starts,
+        )?;
+        self.wi = wi;
+        self.wminfo = wminfo;
+        self.secretexit = secretexit;
+        self.didsecret = didsecret;
+        self.carried = Some(CarriedPlayer { latches, ..carried });
+        self.apply_world_done(out.world_done);
+        Ok(r)
+    }
+
+    /// `G_DoCompleted` for a map other than 8 (g_game.c:1020-1140), on the side: the player
+    /// finished, `didsecret`, `wminfo`, `gamestate = GS_INTERMISSION` and `WI_Start` with its
+    /// `M_Random` draws (`pre`).
+    fn do_completed(&self, exit: LevelExit) -> Result<Completed, SessionWitness> {
+        let (finish, carried) = self.finish_level()?;
         let secretexit = exit == LevelExit::Secret;
         // Map 9: every player's didsecret (g_game.c:1039-1042), then wminfo's (1064).
         let didsecret = self.didsecret || self.map == 9;
@@ -1398,14 +1490,11 @@ impl Session {
                 stime: i32::try_from(finish.level_time).unwrap_or(i32::MAX),
             },
         };
-        // WI_Start's WI_loadData (inside G_DoCompleted) stops before WI_Ticker's music lookup.
+        // WI_Start's WI_loadData (inside G_DoCompleted).
         let mut display = self.display.clone();
         display
             .begin_intermission_of(wminfo.epsd)
             .map_err(SessionWitness::Display)?;
-        if sound::music_lookup_fails(&self.sound, Music::Inter) {
-            return Err(self.music_missing(Music::Inter));
-        }
         let mut wi = self.wi;
         let mut rng = DoomRng::from_indices(0, display.random_index());
         let mut pre = wi.start(&mut wminfo, &mut rng);
@@ -1420,31 +1509,16 @@ impl Session {
                 pre += 1;
             }
         }
-        let mut latches = carried.latches;
-        let before = wi;
-        let out = wi.ticker(&wminfo, cmd.buttons, &mut latches, &mut rng);
-        self.release_animation_seven(&before, &mut wi, &wminfo);
-        let mut sound = self.sound.clone();
-        let ts = sound::intermission_tic(&mut sound, &out.starts, out.sound_index, &self.level)
-            .map_err(SessionWitness::Sound)?;
-        let r = self.present_intermission(
+        Ok(Completed {
+            carried,
+            wminfo,
             display,
-            sound,
-            &mut wi,
-            &wminfo,
-            rng.indices()[1],
-            pre + out.draws,
-            TicKind::Completion,
-            ts,
-            out.starts,
-        )?;
-        self.wi = wi;
-        self.wminfo = wminfo;
-        self.secretexit = secretexit;
-        self.didsecret = didsecret;
-        self.carried = Some(CarriedPlayer { latches, ..carried });
-        self.apply_world_done(out.world_done);
-        Ok(r)
+            wi,
+            rng,
+            pre,
+            secretexit,
+            didsecret,
+        })
     }
 
     /// `G_WorldDone` (g_game.c:1145-1153): `ga_worlddone`, and after a secret exit the console
@@ -1527,6 +1601,13 @@ impl Session {
         cmd: TicCommand,
         paused: bool,
     ) -> Result<TicReport, SessionWitness> {
+        let (map, start, dvh) = self.world_done_start()?;
+        self.load_tic(cmd, map, start, LevelChange::WorldDone, dvh, paused)
+    }
+
+    /// The map `G_DoWorldDone` loads (`wminfo.next + 1`, g_game.c:1175), the carried player's
+    /// start on it and its `deltaviewheight`.
+    fn world_done_start(&self) -> Result<(u8, LevelStart, i32), SessionWitness> {
         let carried = self
             .carried
             .ok_or(SessionWitness::Display(SessionError::WrongGameState(
@@ -1563,7 +1644,7 @@ impl Session {
             ),
             None => (LevelStart::Reborn { p_random }, 0),
         };
-        self.load_tic(cmd, map, start, LevelChange::WorldDone, dvh, paused)
+        Ok((map, start, dvh))
     }
 }
 

@@ -715,6 +715,62 @@ impl ChainSound {
         })
     }
 
+    /// The sound of the `G_Ticker` that reads a demo's end marker, which runs the pending game
+    /// action before it reads the command and ends there (g_game.c:617-667, 1493-1497): with
+    /// `load`, that map's `S_Start` (s_sound.c:202-248: the stops, the music, `gamemap`); without,
+    /// `F_StartFinale`'s `S_ChangeMusic(mus_victor)` (f_finale.c:114), from map 8. No
+    /// `S_UpdateSounds` runs and no buffer is mixed. Returns the stops and the music looked up.
+    /// Transactional.
+    pub fn demo_end(
+        &mut self,
+        load: Option<i32>,
+    ) -> Result<(Vec<ChannelStop>, Option<Music>), ChainRefusal> {
+        let call = if load.is_some() {
+            ChainCall::Load
+        } else {
+            ChainCall::Finale
+        };
+        let wrong = ChainRefusal::WrongState {
+            state: self.state,
+            call,
+        };
+        self.check_no_display(call)?;
+        let tic = self.next_tic()?;
+        let Some(map) = load else {
+            if self.state != ChainState::Level {
+                return Err(wrong);
+            }
+            if self.gamemap() != 8 {
+                let map = self.gamemap();
+                return Err(ChainRefusal::FinaleMap { map });
+            }
+            let music = self.change_music(Music::Victor, tic)?;
+            self.state = ChainState::Finale;
+            self.level_end = tic;
+            return Ok((Vec::new(), music));
+        };
+        match self.state {
+            ChainState::Level if map != self.gamemap() => {
+                let current = self.gamemap();
+                return Err(ChainRefusal::ReloadMap {
+                    current,
+                    requested: map,
+                });
+            }
+            ChainState::Level | ChainState::Intermission => {}
+            ChainState::Finale => return Err(wrong),
+        }
+        let level = Music::level_in(self.music_episode(), map).ok_or(ChainRefusal::Map { map })?;
+        let music = self.change_music(level, tic)?;
+        let stops = self.sound.logic.level_start(tic as i32);
+        self.sound.config.logic.gamemap = map;
+        self.sound.logic.set_gamemap(map);
+        self.state = ChainState::Level;
+        self.level_start = tic;
+        self.level_end = 0;
+        Ok((stops, music))
+    }
+
     /// A melt step (note §1.16.4): in the reference build nothing of the sound code runs during a
     /// melt step, and the buffer due after the melt's tic is mixed after its last step. In
     /// [`ChainMode::RefusesMelt`] (part 1): always [`NotYet::MeltSteps`], with nothing changed,
