@@ -745,6 +745,9 @@ impl ChainSound {
                 return Err(ChainRefusal::FinaleMap { map });
             }
             let music = self.change_music(Music::Victor, tic)?;
+            self.commit_pause(PauseTic::EnterFinale {
+                music: music.is_some(),
+            });
             self.state = ChainState::Finale;
             self.level_end = tic;
             return Ok((Vec::new(), music));
@@ -765,6 +768,8 @@ impl ChainSound {
         let stops = self.sound.logic.level_start(tic as i32);
         self.sound.config.logic.gamemap = map;
         self.sound.logic.set_gamemap(map);
+        // S_Start clears `mus_paused` (s_sound.c:214); no tic, so no toggle.
+        self.commit_pause(PauseTic::Level { load: true });
         self.state = ChainState::Level;
         self.level_start = tic;
         self.level_end = 0;

@@ -778,8 +778,8 @@ impl Session {
         // G_PlayerFinishLevel (g_game.c:779-792) on the player, as for an intermission; on map 8
         // no `wminfo` is written and `WI_Start` does not run (g_game.c:1033-1038).
         let (_, carried) = self.finish_level()?;
-        // F_StartFinale: S_ChangeMusic(mus_victor) (f_finale.c:114) stops the genuine engine when
-        // D_VICTOR is missing (ruling U10 (i)).
+        // F_StartFinale's S_ChangeMusic(mus_victor) (f_finale.c:114) stops the genuine engine when
+        // D_VICTOR is missing (W_GetNumForName's I_Error, w_wad.c:399-409).
         if session_sound::music_lookup_fails(&self.sound, Music::Victor) {
             return Err(self.music_missing(Music::Victor));
         }
