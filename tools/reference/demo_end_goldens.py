@@ -1,38 +1,17 @@
 #!/usr/bin/env python3
-"""The end of a session demo against the genuine engine: the G_Ticker that reads a demo's end marker first runs the
-reborn and the pending game action (g_game.c:611-650) and only then reads the command (g_game.c:656-667), where
-G_ReadDemoTiccmd finds DEMOMARKER and G_CheckDemoStatus quits (g_game.c:1493-1497, 1657-1661; the runner's I_Quit
-returns from that G_Ticker, tools/reference/m5c_driver.c:178-182). Session, sound, E2, frame rows and the DSIM49 digests
-of items whose demo ends on each pending action, for the Rust comparison row for row
-(crates/doom-game/tests/episode_demo_end.rs). Expected values come from the genuine linuxdoom-1.10 runner and the
-independent DSIM49 encoder level_snapshot_wire33.py, never from Rust output.
-
-The runner, the runs, the per-level projection and the inputs are episode1_session_goldens.py's (imported read-only,
-its install() run; its tables extended in memory here): every item runs in the strict, overflow and address builds
-(address with ASAN_OPTIONS=detect_leaks=0: leak detection disabled, not LeakSanitizer coverage) with --render none, then
-in the strict build rendered at screen size 10.
-
-Items (ITEMS): an earlier item's script cut so that its last command is the tic named; the marker follows it.
-  ENDEX1, ENDEX2    E1M1's or E2M1's exit tic: G_DoCompleted and WI_Start (the intermission entered, no WI_Ticker,
-                    so no music change; g_game.c:1020-1140)
-  ENDSEC1, ENDSEC2  E1M3's or E2M5's secret exit tic: the same, wminfo.next 8 (g_game.c:1088-1089)
-  ENDM9E1, ENDM9E2  E1M9's or E2M9's exit tic: the same, didsecret set (g_game.c:1039-1042, 1090-1105)
-  ENDVIC1, ENDVIC2  E1M8's exit tic, E2M8's tic of A_BossDeath's G_ExitLevel: G_DoCompleted's ga_victory and
-                    F_StartFinale (g_game.c:1033-1038, 639-641; f_finale.c:96-191), its S_ChangeMusic(mus_victor)
-  ENDWD1, ENDWD2    the intermission's last tic (G_WorldDone, g_game.c:1145-1153): G_DoWorldDone loads E1M2 or E2M2
-                    (g_game.c:1172-1179), its S_Start music and stops (s_sound.c:202-248), none of its tics
-  ENDREB2           the tic after a dead player's use (PST_REBORN, p_user.c:227-228): G_DoReborn's reload of E2M2
-                    (g_game.c:611-614, 924-931)
-The machinery has no Episode 1 death, so the reborn item is Episode 2's only (the reborn reads no episode).
-
-Variant (VARIANTS): demoend, G_Ticker's reborn loop and game-action loop skipped when the next demo byte is the marker
-(the session that stops at the marker); a V row of every item gives its first differing place, which must be in the
-marker tic's rows or the session's Z row.
-
-Outputs (written without --check; --check regenerates and compares, writing nothing):
-  tests/reference/demo_end_session_inputs.txt  DOOM-DEMO-END-SESSION-INPUTS-v1: the generated inputs' digests
-  tests/reference/demo_end_session.txt         DOOM-DEMO-END-SESSION-v1: I, L and V rows (episode1_session_goldens's)
-  tests/reference/demo_end_session/ITEM.session, .sound, .e2, .sb10.frames, .dsim49
+"""The end of a session demo against the genuine engine: the G_Ticker that reads the marker runs the reborn and the
+pending game action first (g_game.c:611-652), then G_CheckDemoStatus quits (g_game.c:656-667, 1493-1497, 1657-1661;
+the runner's I_Quit, tools/reference/m5c_driver.c:178-182). Expected values come from the genuine runner and the
+independent DSIM49 encoder, never from Rust output (compared by crates/doom-game/tests/episode_demo_end.rs).
+Runner, builds (address with ASAN_OPTIONS=detect_leaks=0: leak detection disabled, not LeakSanitizer coverage) and
+inputs are episode1_session_goldens.py's (read-only; tables extended in memory). Each item cuts an earlier script so
+its last command is the tic named: an exit (EX), a secret exit (SEC), the secret map's exit (M9), the victory (VIC,
+g_game.c:1033-1038; f_finale.c:114), the intermission's last tic (WD, g_game.c:1172-1179; s_sound.c:202-248), the same
+paused (PWD, g_game.c:494, 735-737; s_sound.c:214), a reborn (REB2, g_game.c:924-931; no Episode 1 death room exists)
+and a ready chainsaw's sfx_sawup at the load (SAW1, p_pspr.c:145-146: refused by the Rust session; its address build's
+declared report at st_stuff.c:1292 is allowed). Variant demoend skips both loops when the next demo byte is the marker;
+each V row must be in the marker tic's rows or the session's Z row. Outputs (--check compares, writing nothing):
+tests/reference/demo_end_session_inputs.txt, demo_end_session.txt and demo_end_session/ITEM.*.
 
     demo_end_goldens.py [--check] [--work DIR] [--cc CC] [--jobs N]
     demo_end_goldens.py --inputs DIR     check the generated inputs against their digests and write them under DIR
@@ -83,6 +62,9 @@ ITEMS = {
     'ENDVIC2': I2('boss', 8, cut(E2('BOSSE2M8'), 133), 'ends on the tic of A_BossDeath\'s exit: the victory and D_VICTOR at the marker'),
     'ENDWD2': I2('epi', 1, cut(E2('CHAIN2'), 129), 'ends on the intermission\'s last tic: E2M2 loaded at the marker'),
     'ENDREB2': I2('m7rbn', 1, cut(E2('REBORN2'), 325), 'ends on the tic after a dead player\'s use: E2M2 reloaded at the marker'),
+    'ENDPWD1': I1('e1pse', 1, cut(M7.PAUSE_LINES, 139), 'ends paused on the intermission\'s last tic', pauses=[20, 36, 105, 107, 128]),
+    'ENDPWD2': I2('m7pse', 1, cut(M7.PAUSE_LINES, 139), 'ends paused on the intermission\'s last tic', pauses=[20, 36, 105, 107, 128]),
+    'ENDSAW1': I1('e1saw', 1, cut(E1.CHAIN, 129), 'ends on the intermission\'s last tic with a ready chainsaw: sfx_sawup at the load'),
 }
 GROUPS = sorted({it['group'] for it in ITEMS.values()})
 SKIP = ('while (gameaction != ga_nothing) \n', 'while (gameaction != ga_nothing && !(demoplayback && *demo_p == 0x80)) \n')
@@ -97,6 +79,13 @@ def install():
     E1.install()
     WAD.ITEMS.update(ITEMS); M7.ITEMS.update(ITEMS); E1.ITEMS.update(ITEMS)
     E1.RENDER.update({n: [10] for n in ITEMS})
+    E1.ROOMS['e1saw'] = {'E1M1': saw_room, 'E1M2': WAD.start_room}
+
+
+def saw_room():
+    p = WAD.epi_map('e1m1')
+    p.thing(64, 0, WAD.E, W.CHAINSAW)
+    return p
 
 
 def inputs_of():
@@ -117,6 +106,11 @@ def record(name, bins, inputs, work):
     episode = ITEMS[name].get('episode', 2)
     ok = lambda f: f != f'{name}: a level of another episode'
     rec = E1.record(name, bins, inputs, work)
+    if name == 'ENDSAW1':  # the address build stops at ST_Start's declared report in the marker's load
+        r = M7G.run(bins['address'], name, inputs, work, '_address')
+        _rest, allowed, problems = G6.bounds_check(r['stderr'], rec['strict']['stderr'])
+        address = f'{name}: the address run '
+        ok = lambda f, ok=ok: ok(f) and not (allowed == 1 and not problems and f.startswith(address))
     rec['fails'] = [f for f in rec['fails'] if ok(f)]
     if any(v['episode'] != episode for v in rec['levels']): rec['fails'].append(f'{name}: a level not of episode {episode}')
     return rec
@@ -161,6 +155,7 @@ def main():
         tic = recs[x[1]]['tics']
         if not (x[4].startswith('Z:') or x[4].endswith(f':{tic}')): fails.append(f'variant {x[0]}: {x[1]} differs before the marker tic {tic}')
     files = E1.files_of(recs)
+    files.update({f'{n}.sb10.pause': recs[n]['rendered'][10]['m6b'] for n in ('ENDPWD1', 'ENDPWD2')})
     shutil.rmtree(work / 'runs', ignore_errors=True)
     if fails: print('\n'.join(['FAILURES:'] + fails)); return 1
     head = E1.index_text(recs, variants, []).split('\n', 2)
