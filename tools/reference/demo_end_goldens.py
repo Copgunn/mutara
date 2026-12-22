@@ -109,8 +109,10 @@ def record(name, bins, inputs, work):
     if name == 'ENDSAW1':  # the address build stops at ST_Start's declared report in the marker's load
         r = M7G.run(bins['address'], name, inputs, work, '_address')
         _rest, allowed, problems = G6.bounds_check(r['stderr'], rec['strict']['stderr'])
-        address = f'{name}: the address run '
-        ok = lambda f, ok=ok: ok(f) and not (allowed == 1 and not problems and f.startswith(address))
+        s, address = rec['strict'], f'{name}: the address run '
+        stop = (r['code'] and allowed == 1 and not problems and r['digests'] == s['digests'] and not r['later']
+                and all(s[k][:len(r[k])] == r[k] for k in ('sound', 'session', 'm6b')))  # equal up to the stop
+        ok = lambda f, ok=ok: ok(f) and not (stop and f.startswith(address))
     rec['fails'] = [f for f in rec['fails'] if ok(f)]
     if any(v['episode'] != episode for v in rec['levels']): rec['fails'].append(f'{name}: a level not of episode {episode}')
     return rec

@@ -43,9 +43,9 @@ original updates its row in the register (this index and the pages under
 
 ## Totals
 
-Updated on 2026-12-22 (America/Los_Angeles; fold step 2 added two rows; certificate audit 1 added one row, M6b phase 1 ten, M6b phase 2 seven, M7a phase 1 forty-four, wire 30 seven, wire 31 ten and wire 32 eight, below; the Episode 2 session pull request added no row and changed three statuses).
+Updated on 2026-12-22 (America/Los_Angeles; fold step 2 added three rows; certificate audit 1 added one row, M6b phase 1 ten, M6b phase 2 seven, M7a phase 1 forty-four, wire 30 seven, wire 31 ten and wire 32 eight, below; the Episode 2 session pull request added no row and changed three statuses).
 
-- **Rows: 597**, of which 588 are on the 54 C-file pages and 9 are on the [64-bit build only](quirks/64-bit-only.md) page.
+- **Rows: 598**, of which 589 are on the 54 C-file pages and 9 are on the [64-bit build only](quirks/64-bit-only.md) page.
 - How the number came about: the sweep wrote 890 raw entries; the merge made 443 rows; the first assembly (commit 2c2ee84) joined 23 pairs into 420 rows; the revision after the independent review and the owner's rulings joined 10 more (listed below), split 10 of the 11 mixed-status rows into 23 rows by status (one row per status; the 11th, Q-p_setup-536, became a row of the 64-bit page), moved 3 rows to the 64-bit page and added 6 rows there: 420 - 10 + 13 + 6 = 429. The later 2026-11-22 splits and additions raised it to 474, the M6a pull request to 486, M6a part 2 to 489 and then, by splitting seven rows by status, to 496, and wire 27 to 500 (below).
 - Added on 2026-11-22 (America/Los_Angeles) at the owner's ruling: one row, Q-g_game-779 (the stale `attacker` pointer across a level exit; status not reproduced (declared)), one more row on the C-file pages (included in the counts here).
 - Added on 2026-11-22 (America/Los_Angeles) by the M6a pull request (#65, the "U8" quirk list of the playable level chain): 11 new rows on the C-file pages (Q-g_game-611, Q-g_game-779-2, Q-g_game-1033, Q-g_game-1039, Q-wi_stuff-749, Q-wi_stuff-1338, Q-wi_stuff-1413, Q-p_pspr-145, Q-s_sound-209, Q-p_user-227 and Q-f_finale-207, which opens the f_finale.c page) and one row split by status (Q-g_game-472, below): 12 more rows, 474 + 12 = 486. Four existing rows changed status because the session now runs what they describe: Q-wi_stuff-588, Q-wi_stuff-1482 and Q-g_game-660 (from not yet ported to reproduced) and, by the split, Q-g_game-472 (reproduced in the session, still refused in the single-level configurations). The carried status-bar face of the session (U8's extra item 13) is already covered by Q-st_stuff-384a and Q-st_stuff-384b, whose statuses were not re-examined here. The twelve U8 quirks, each with its status, are listed in [COMPATIBILITY](COMPATIBILITY.md#episode-1-as-one-session-m6a).
@@ -79,25 +79,25 @@ Updated on 2026-12-22 (America/Los_Angeles; fold step 2 added two rows; certific
 - Corrected on 2026-12-16 (America/Los_Angeles) by wire 32 step 9 (the documents; draft PR #103), no row added or removed and no count changed: Q-p_mobj-273's effect text said a Cacodemon fighting a Cyberdemon hovers near its knees "(run, FLTLEDGE)", but no item ran a target taller than the floater (every genuine target was 56 high). The effect is now read from the formula and the status says "by reading" inside the reproduced status, as the register's rows that were read and not run do; the 369 reproduced rows stay 369.
 - Updated on 2026-12-17 (America/Los_Angeles) by the M7a session pull request (step 9, the real-map sessions; draft PR #104), no row added and no status changed: Q-p_maputl-544a now names a real-map witness in the genuine engine, a generated E2M1 recording on which the genuine engine crashes in `PIT_AddThingIntercepts` during the tic the episode session refuses with the intercept witness.
 - Updated on 2026-12-17 (America/Los_Angeles) by the M7a session pull request (the Episode 2 session and `doom-play --episode 2`; draft PR #104; evidence in [M7A_SESSION](validation/M7A_SESSION.md)), no row added or removed (586 on the C-file pages). Status changed from not yet ported to reproduced: Q-wi_stuff-568 (the nine `ANIM_LEVEL` entries and the held entry 7; hack7 caught), Q-g_game-494 (the load clears the pause: PAUSE2) and Q-g_game-458b (the sky by mode in the session). Q-d_main-998 stays not yet ported; its text now says what `doom-play`'s own `--map` does with a value that has no map number. Updated, no status changed: Q-wi_stuff-469 (the session refuses the splat that does not fit), Q-wi_stuff-588 and Q-wi_stuff-1480 (Episode 2's animations and PAUSE2), Q-g_game-458a, Q-g_game-1033a (E2M8 to the finale) and Q-g_game-1039 (E2M9 back to E2M6), Q-f_finale-207a, Q-f_finale-314a, Q-f_finale-321a, Q-f_finale-714a (Episode 2's art, `VICTORY2` in both modes), Q-f_finale-274a and Q-f_finale-274b (also `SFLR6_1`), Q-p_switch-113a, Q-p_switch-113b, Q-p_switch-113c and Q-p_switch-224a (the launch line in retail), Q-p_enemy-1682 (the exit to the finale). Status counts, recounted from the rows: reproduced 369 + 3 = 372, not yet ported 51 - 3 = 48, not reproduced (declared) 57 unchanged.
-- Added on 2026-12-22 (America/Los_Angeles) by fold step 2 (Episode 1 on the episode session; draft PR #111): one quirk in two rows by status, Q-g_game-617a (a demo's last tic is followed by the pending reborn or game action before the marker is read; reproduced in the episode session's `Session::end_demo`, which only the comparison harnesses run) and Q-g_game-617b (the Episode 1 configurations before it end at the marker; not yet ported): 595 + 2 = 597, 586 + 2 = 588 on the C-file pages; reproduced 372 + 1 = 373, not yet ported 48 + 1 = 49.
+- Added on 2026-12-22 (America/Los_Angeles) by fold step 2 (Episode 1 on the episode session; draft PR #111): one quirk in three rows by status, Q-g_game-617a (a demo's last tic is followed by the pending reborn or game action before the marker is read; reproduced in the episode session's `Session::end_demo`, which only the comparison harnesses run) and Q-g_game-617b (the session configurations before it end at the marker; not yet ported) and Q-g_game-617c (a load at the end that starts a sound; refused): 595 + 3 = 598, 586 + 3 = 589 on the C-file pages; reproduced 372 + 1 = 373, refused 107 + 1 = 108, not yet ported 48 + 1 = 49.
 - Corrected on 2026-11-25 (America/Los_Angeles) by the M6a part 2 closeout, with no row added or removed: the status table below said 287 reproduced and 50 not yet ported where the rows give 288 and 49. The row is Q-i_video-641a: commit `77a0b6b9` (2026-11-24) changed its status from not yet ported to reproduced (the fresh-segment case) and left the table as it was, and the follow-up's Q-f_finale-274b then raised the stale 49 to 50. The rows were right and the index wrong. The total under the per-file table said 491 where its lines sum to 493 (the follow-up's two f_finale.c rows had not been added to it). The nine rows that still called pull request #80 unmerged with the hand test pending now say it merged on 2026-11-25 after the hand test of 2026-11-24; no status changed.
 - The separate lists: [recorded in only one place and in no note](quirks/only-one-place.md) (12 whole or partial rows and a list of readings); [not traced to a C line](quirks/not-traced.md) (none left); [dropped, and why](quirks/dropped.md) (54 entries); [where the documents disagree](quirks/disagreements.md) (76 entries, 7 marked policy claim); [the 64-bit build only](quirks/64-bit-only.md) (9 rows).
 
 The 2026-11-22 follow-up split 24 more rows into 48 and classified 48 rows from the Rust code and existing tests. A separate refusal row records the historical endpoint policy for a stalled trace. A further audit split 19 remaining mixed-status rows into 38, distinguished the R4 flagged-column contract from a refusal, and settled the two 64-bit harness-exposure unknowns by reading the builders. The status counts below describe the current register.
 
-### Status of the 588 rows on the C-file pages
+### Status of the 589 rows on the C-file pages
 
 Each row carries one status. The 64-bit page records whether the reference harness is affected.
 
 | Status | Rows |
 | --- | ---: |
 | reproduced | 373 |
-| refused | 107 |
+| refused | 108 |
 | not yet ported | 49 |
 | not reproduced (declared …) | 57 |
 | comment only | 1 |
 | not determined (the row says what is observed) | 1 |
-| Total | 588 |
+| Total | 589 |
 
 ## Rows by C file
 
@@ -110,7 +110,7 @@ One page per C file (a header counts as its own file); each page carries its own
 | [doomdef.h](quirks/doomdef.h.md) | 1 |
 | [f_finale.c](quirks/f_finale.c.md) | 10 |
 | [f_wipe.c](quirks/f_wipe.c.md) | 4 |
-| [g_game.c](quirks/g_game.c.md) | 53 |
+| [g_game.c](quirks/g_game.c.md) | 54 |
 | [hu_lib.c](quirks/hu_lib.c.md) | 3 |
 | [hu_stuff.c](quirks/hu_stuff.c.md) | 7 |
 | [i_sound.c](quirks/i_sound.c.md) | 21 |
@@ -160,7 +160,7 @@ One page per C file (a header counts as its own file); each page carries its own
 | [w_wad.c](quirks/w_wad.c.md) | 2 |
 | [wi_stuff.c](quirks/wi_stuff.c.md) | 8 |
 
-| **Total** | **588** |
+| **Total** | **589** |
 
 No page: p_local.h (its two rows were joined into rows of p_map.c and p_maputl.c; see the lists below).
 
