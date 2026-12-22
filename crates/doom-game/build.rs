@@ -146,6 +146,76 @@ const EPISODE_1_KEPT: [&str; 2] = [
     "the_episode_session_equals_every_genuine_stream",
     "a_session_restored_before_every_tic_follows_the_genuine_session",
 ];
+/// The demo's end, after `drive`'s last tic, in the copies over the session that admits Episode 1:
+/// `Session::end_demo` runs what the `G_Ticker` that reads the marker runs before it
+/// (g_game.c:611-667), and its rows are compared: the music (E2), a load's L row, capture 0 and
+/// `S_Start`'s stops (K), then the session's Z row of totals. Made before any other replacement.
+const DEMO_END: (&str, &str, usize) = (
+    "    }\n    // The sound file's Z totals the session counts: the draws by kind and the tics.\n",
+    concat!(
+        "    }\n",
+        r#"    // The demo's end: the G_Ticker that reads the marker runs the pending reborn or game
+    // action first (g_game.c:611-667), and the runner stops inside it.
+    if d.refusal.is_none() && o.until.is_none() {
+        use doom_game::session::demo_end::DemoEndKind as End;
+        let tic = d.tics as i64;
+        match s.end_demo() {
+            Err(e) => d.refusal = Some((d.tics, e.witness)),
+            Ok(r) => {
+                let load = matches!(r.kind, End::WorldDone { .. } | End::Reborn);
+                draws[3] += i64::from(r.wi_draws);
+                counts[0] += i64::from(load);
+                e2.extend(e2_rows(&s, tic, None, &mut music));
+                if load {
+                    d.l_rows += d.judge("session", tic, l_row(&s, &g.session, tic));
+                    let got = digest(&s.level().snapshot());
+                    if g.captures.get(&tic).is_none_or(|c| (c.1, &c.2) != (0, &got)) {
+                        d.differ("capture", tic, format!("the load's capture 0 {got}"));
+                    }
+                }
+                let origin = |o: SoundOrigin| match o {
+                    SoundOrigin::None => "none,-1".to_string(),
+                    SoundOrigin::Actor(a) => {
+                        let who = if Some(a) == listener { "player" } else { "mobj" };
+                        format!("{who},A{}:{}", a.slot(), a.generation())
+                    }
+                    SoundOrigin::Sector(x) => format!("sector,{x}"),
+                    SoundOrigin::Button(b) => format!("button,{b}"),
+                };
+                let k = (r.level_start.iter()).map(|k| {
+                    let (e, p) = (&k.entry, u8::from(k.playing));
+                    let (sfx, o) = (e.sfx.get(), origin(e.origin));
+                    format!("K,{tic},0,{},{sfx},{o},{},level_start,{p}", k.cnum, e.handle)
+                });
+                let k = tag(k.collect(), run.ordinal);
+                let genuine = g.sound.get(&tic).map_or(&[][..], Vec::as_slice);
+                for i in 0..k.len().max(genuine.len()) {
+                    let a = k.get(i).map_or("<none>", String::as_str);
+                    let b = genuine.get(i).map_or("<none>", String::as_str);
+                    match run.row(a, b) {
+                        Ok(()) => d.sound_rows += 1,
+                        Err(e) => d.differ("sound", tic, format!("row {i} ({e}): {b} / {a}")),
+                    }
+                }
+                let text = read(&format!("m7a_session/{}.session", index_row(name)["rows_as"]));
+                let z = text.lines().find(|l| l.starts_with("Z,")).unwrap_or("-");
+                let (e, m) = (s.data().episode(), s.map());
+                let got = format!(
+                    "Z,loads,{},wipes,{},snd_draws,{},st_draws,{},wipe_draws,{},wi_draws,{},\
+                     fin_draws,0,other_draws,0,gamestate,{},episode,{e},map,{m}",
+                    counts[0], counts[1], draws[0], draws[1], draws[2], draws[3], state_of(&s)
+                );
+                if z != got {
+                    d.differ("session", tic, format!("{got} genuine {z}"));
+                }
+            }
+        }
+    }
+"#,
+        "    // The sound file's Z totals the session counts: the draws by kind and the tics.\n"
+    ),
+    1,
+);
 /// The ignore reason of the harness's tests, and the Episode 1 copy's.
 const IGNORED: &str = "#[ignore = \"needs M7A_SESSION_INPUTS (tools/reference/e2_wad.py and \
                        m7a_session_wad.py --out)\"]";
@@ -153,7 +223,8 @@ const EPISODE_1_IGNORED: &str =
     "#[ignore = \"needs EPISODE1_SESSION_INPUTS (episode1_session_goldens.py --inputs DIR)\"]";
 /// (text, replacement, occurrences in the harness) of the Episode 1 copy. The harness's own item
 /// list stays, unread, under another name.
-const EPISODE_1_REPLACEMENTS: [(&str, &str, usize); 20] = [
+const EPISODE_1_REPLACEMENTS: [(&str, &str, usize); 21] = [
+    DEMO_END,
     (
         "const ITEMS: [(&str, &str); 13] = [",
         "const ITEMS: [(&str, &str); 9] = [(\"CHAIN1\", \"e1sky\"), (\"CHAIN1R\", \"e1sky\"), \
@@ -173,7 +244,7 @@ const EPISODE_1_REPLACEMENTS: [(&str, &str, usize); 20] = [
         1,
     ),
     ("\"m7a_session.txt\"", "\"episode1_session.txt\"", 6),
-    ("\"m7a_session/", "\"episode1_session/", 13),
+    ("\"m7a_session/", "\"episode1_session/", 14),
     (".dsim48\"", ".dsim49\"", 1),
     (
         "assert_eq!(s.version(), 48, \"a policy 32 capture\");",
@@ -225,6 +296,62 @@ const EPISODE_1_REPLACEMENTS: [(&str, &str, usize); 20] = [
         1,
     ),
     (IGNORED, EPISODE_1_IGNORED, 18),
+];
+
+/// The ignore reason of the demo-end copy's tests.
+const DEMO_END_IGNORED: &str =
+    "#[ignore = \"needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)\"]";
+/// (text, replacement, occurrences in the harness) of the copy for the demo-end items of
+/// `tools/reference/demo_end_goldens.py`: the Episode 1 copy's replacements with those items,
+/// inputs and goldens, and the data, the session and the intermission's animations on the demo's
+/// episode ([`EPISODE_1_OR_2`]'s). The harness's own item list stays, unread, under another name.
+const DEMO_END_REPLACEMENTS: [(&str, &str, usize); 22] = [
+    DEMO_END,
+    (
+        "const ITEMS: [(&str, &str); 13] = [",
+        "const ITEMS: [(&str, &str); 11] = [(\"ENDEX1\", \"e1sky\"), (\"ENDSEC1\", \"e1sec\"), \
+         (\"ENDM9E1\", \"e1sec\"), (\"ENDVIC1\", \"e1end\"), (\"ENDWD1\", \"e1sky\"), \
+         (\"ENDEX2\", \"epi\"), (\"ENDSEC2\", \"epi\"), (\"ENDM9E2\", \"epi\"), \
+         (\"ENDVIC2\", \"boss\"), (\"ENDWD2\", \"epi\"), (\"ENDREB2\", \"m7rbn\")];\n\
+         const EPISODE_2_ITEMS: [(&str, &str); 13] = [",
+        1,
+    ),
+    (
+        "std::env::var_os(\"M7A_SESSION_INPUTS\").expect(\"M7A_SESSION_INPUTS\")",
+        "std::env::var_os(\"DEMO_END_INPUTS\").expect(\"DEMO_END_INPUTS\")",
+        1,
+    ),
+    EPISODE_1_REPLACEMENTS[3],
+    ("\"m7a_session.txt\"", "\"demo_end_session.txt\"", 6),
+    ("\"m7a_session/", "\"demo_end_session/", 14),
+    EPISODE_1_REPLACEMENTS[6],
+    EPISODE_1_REPLACEMENTS[7],
+    EPISODE_1_REPLACEMENTS[8],
+    EPISODE_1_OR_2[0],
+    EPISODE_1_OR_2[1],
+    (
+        "Session::new_episode(data.clone(), settings, parameters, 2).expect(\"starts\");\n    \
+         assert_eq!(s.configuration(), Configuration::EpisodeSession);",
+        "Session::new_episode_bite_on_shadowed_body(data.clone(), settings, parameters, \
+         data.episode())\
+         .expect(\"starts\");\n    \
+         assert_eq!(s.configuration(), Configuration::EpisodeSessionBiteOnShadowedBody);",
+        1,
+    ),
+    REPLACEMENTS[1],
+    REPLACEMENTS[2],
+    REPLACEMENTS[3],
+    EPISODE_1_OR_2[3],
+    EPISODE_1_OR_2[4],
+    EPISODE_1_OR_2[5],
+    (".chain([(\"CHAIN2S\", 11)])", "", 1),
+    EPISODE_1_REPLACEMENTS[18],
+    (
+        "eprintln!(\"episode session totals: {total:?}\");",
+        "eprintln!(\"demo-end session totals: {total:?}\");",
+        1,
+    ),
+    (IGNORED, DEMO_END_IGNORED, 18),
 ];
 
 /// The play checks kept in the copy for episodes 1 and 2.
@@ -363,8 +490,8 @@ fn main() {
         Some(&episode_1_dropped),
     );
     fs::write(out_dir.join("episode1_session_genuine.rs"), episode_1).expect("written");
-    let both: Vec<_> = REPLACEMENTS
-        .iter()
+    let both: Vec<_> = std::iter::once(&DEMO_END)
+        .chain(&REPLACEMENTS)
         .chain(&EPISODE_1_OR_2)
         .copied()
         .collect();
@@ -375,4 +502,11 @@ fn main() {
         episode_1_or_2,
     )
     .expect("written");
+    let demo_end = copy(
+        &text,
+        &DEMO_END_REPLACEMENTS,
+        &EPISODE_1_KEPT,
+        Some(&episode_1_dropped),
+    );
+    fs::write(out_dir.join("episode_demo_end.rs"), demo_end).expect("written");
 }
