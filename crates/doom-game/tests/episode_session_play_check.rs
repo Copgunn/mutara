@@ -1,7 +1,8 @@
 //! Recordings of Episode 1 or 2 through the episode session that plays a bite on a shadowed
 //! player body (`Configuration::EpisodeSessionBiteOnShadowedBody`, `DSES` version 6), against the
 //! genuine engine's streams that `tools/local/episode_session_real.py` writes (local only, on the
-//! IWAD in scratch; nothing without `M7A_PLAY_CHECK`). The comparison is `m7a_session.rs`'s,
+//! IWAD in scratch). Without `M7A_PLAY_CHECK`, or with no recording to drive, the tests fail; each
+//! prints a total line of what it compared. The comparison is `m7a_session.rs`'s,
 //! written a second time by `build.rs` as for `wire33_session.rs` and then for the demo's
 //! episode: the demo read by `EpisodeDemo::parse_episode_1_or_2` (`G_InitNew`'s clamps,
 //! g_game.c:1379-1412), the data loaded by `SessionData::load_episode_1_or_2` for that episode

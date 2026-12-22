@@ -39,6 +39,10 @@ must equal it. A Rust refusal before any difference is a typed stop, counted by 
 witness, map, skill and mode; any other difference is a failure. Expected values come from the genuine engine and the
 independent encoder, never from Rust output.
 
+Every batch (a kind in a mode) prints one `compared` line, typed stops counted apart, and fails (COUNT FAIL) on no
+recording or tic compared, a recording short, and, with no typed stop, on tics or (--episode 1) an end row missing; a
+run fails on a missing or disagreeing Rust total line (--episode 1). --summary prints the same lines from the logs.
+
 Kept genuine outputs (scratch only): the projected digests as wire29_genuine.py keeps them, and the rendered streams
 under a key made by its cache_key (--work/session/g/digests and g/rendered), so a genuine run is made once and a pass
 cut short resumes on them; a run that differs on kept outputs is run again in full and that result is reported.
@@ -145,16 +149,64 @@ def goldens(kind, mode, ri, data, extra=(), tag=''):
     return out, name
 
 
-def rust(out):
-    """{line kind: {item: fields}} of the two Rust tests over `out`, and the tail of their error output."""
-    p = subprocess.run([str(CTX['test']), '--ignored', '--exact', *TESTS, '--test-threads', '1', '--nocapture'],
-                       capture_output=True, text=True, env={**os.environ, 'M7A_PLAY_CHECK': str(out)})
+def parse(text):
+    """{line kind: {item: fields}} of the per-recording lines and {total kind: numbers} of the total lines."""
     rows = {}
-    for line in p.stdout.splitlines():
+    for line in text.splitlines():
         line = line[line.find('PLAYCHECK'):]     # one thread: after the harness's "test NAME ... "
         f = line.split(',', 11 if line.startswith('PLAYCHECK,') else 6)
         if f[0] in ('PLAYCHECK', 'PLAYCHECK11'): rows.setdefault(f[0], {})[f[1]] = f[2:]
-    return rows, p.stderr[-400:]
+        elif f[0] in ('PLAYCHECKTOTAL', 'PLAYCHECK11TOTAL'): rows[f[0]] = [int(x) for x in f[1:]]
+    return rows
+
+
+def totals_fault(rows):
+    """What is wrong with the total lines of the episodes 1 and 2 play checks, or None: each must be there and agree
+    with its per-recording lines in recordings and tics."""
+    for kind in ('PLAYCHECK', 'PLAYCHECK11'):
+        total, mine = rows.get(f'{kind}TOTAL'), rows.get(kind, {})
+        if total is None: return f'no {kind}TOTAL line'
+        if total[:2] != [len(mine), sum(int(f[0]) for f in mine.values())]:
+            return f'the {kind}TOTAL line {total} disagrees with the per-recording lines'
+    return None
+
+
+def counted(unit, recs, expected, ends):
+    """The line of what a batch compared, and what fails it; `ends`: whether its runs have end rows (Episode 1)."""
+    got = [r for r in recs if 'tics' in r]
+    stops, full = [r for r in got if 'witness' in r], [r for r in got if 'witness' not in r]
+    total = lambda rs, k: sum(r.get(k, 0) for r in rs)
+    text = (f"compared {unit}: recordings {len(got)} of {expected}, tics {total(full, 'tics')} of "
+            f"{total(full, 'session_tics')}, end rows "
+            + (str(total(got, 'end_rows')) if ends else 'none (Episode 2: the m7a_session target has no end row)')
+            + f"; at a typed stop {len(stops)} recordings, tics {total(stops, 'tics')} of "
+            f"{total(stops, 'session_tics')}")
+    bad = [] if got else ['zero recordings compared']
+    if len(got) < expected: bad.append(f'{len(got)} recordings compared, {expected} expected')
+    if not total(got, 'tics'): bad.append('zero tics compared')
+    bad += [f"{r['name']}: {r['tics']} of {r['session_tics']} tics compared with no typed stop"
+            for r in full if r['tics'] < r['session_tics']]
+    if ends: bad += [f"{r['name']}: no end row compared with no typed stop" for r in full if not r.get('end_rows')]
+    return text, [f'COUNT FAIL {unit}: {b}' for b in bad]
+
+
+def count_selftest():
+    """Made-up records and Rust output: the good ones pass the count checks and each fault fails them."""
+    one = dict(name='x', tics=9, session_tics=9, end_rows=1)
+    out = 'PLAYCHECK,x,9\nPLAYCHECKTOTAL,1,9,1\nPLAYCHECK11,x,9\nPLAYCHECK11TOTAL,1,9'
+    recs = [([], 1), ([one], 2), *(([dict(one, **{k: v})], 1) for k, v in (('tics', 0), ('tics', 8), ('end_rows', 0)))]
+    ok = not counted('t', [one], 1, True)[1] and all(counted('t', r, n, True)[1] for r, n in recs)
+    bad = ('\n'.join(out.split('\n')[1::2]), out.replace('PLAYCHECKTOTAL,1,9,1', ''), out.replace('11TOTAL,1,9', '11TOTAL,1,8'))
+    ok &= totals_fault(parse(out)) is None and all(totals_fault(parse(x)) for x in bad)
+    print(f"selftest {'pass' if ok else 'FAIL'}: the count checks fail on missing or short counts")
+    return ok
+
+
+def rust(out):
+    """parse() of the two Rust tests over `out`, and the tail of their error output."""
+    p = subprocess.run([str(CTX['test']), '--ignored', '--exact', *TESTS, '--test-threads', '1', '--nocapture'],
+                       capture_output=True, text=True, env={**os.environ, 'M7A_PLAY_CHECK': str(out)})
+    return parse(p.stdout), p.stderr[-400:]
 
 
 def once(kind, mode, ri, extra=()):
@@ -185,6 +237,10 @@ def once(kind, mode, ri, extra=()):
                masked10=int(p10[4]), undefined10=int(p10[5]), sound_rows=int(p10[6]), e2_rows=int(p10[7]),
                paused=int(p10[8]), frames11=int(p11[1]), masked11=int(p11[2]), undefined11=int(p11[3]), first=p10[9],
                first11=p11[4])
+    if CTX['a'].episode == 1:     # its target prints total lines; m7a_session, Episode 2's, has none
+        fault = totals_fault(rows)
+        if fault: rec['fail'] = fault
+        else: rec['end_rows'] = rows['PLAYCHECKTOTAL'][2]
     for f in (p10[9], p11[4]):
         m = re.fullmatch(r'refused at (\d+): (.*)', f)
         if m: rec.update(witness=m[2], stop_tic=int(m[1]))
@@ -267,6 +323,12 @@ def summary(work):
         for l in f.read_text().splitlines():
             r = json.loads(l); last[(r['kind'], r['mode'], r['name'])] = r
     recs = list(last.values())
+    bad = [] if recs else ['COUNT FAIL: no records in the logs']
+    for k, m, e in sorted({(r['kind'], r['mode'], r.get('episode', 2)) for r in recs}):
+        mine = [r for r in recs if (r['kind'], r['mode'], r.get('episode', 2)) == (k, m, e)]
+        text, faults = counted(f'{k} {m} e{e}', mine, len(mine), e == 1)
+        print(text); bad += faults
+    for f in bad: print(f)
     unit = lambda r: f"{r['kind']} {r['mode']}" + (f" e{r['episode']}" if r.get('episode', 2) != 2 else '')
     table(recs, 'Kind, mode', unit)
     table(recs, 'Map, mode', lambda r: f"E{r.get('episode', 2)}M{r.get('map', '?')} {r['mode']}")
@@ -291,7 +353,7 @@ def summary(work):
     print(f'\n{len(recs)} runs, {sum(stops.values())} typed stops, {sum("fail" in r for r in recs)} failures, frames not '
           f'compared by digest {sum(und)} in {sum(bool(u) for u in und)} runs, wall '
           f'{sum(r.get("wall", 0) for r in recs):.0f} s summed over runs')
-    return 0
+    return 1 if bad else 0
 
 
 def test_binary(target):
@@ -435,7 +497,7 @@ def main():
     work = PC.work_folder(ER.work_folder(a), MARKER)
     if a.summary: return summary(work)
     if a.iwad_dir is None or not ER.iwad_of(a, 'retail').is_file():
-        print(f'skip: no IWAD copies under {a.iwad_dir} (local-only check)'); return 0
+        print(f'skip: no IWAD copies under {a.iwad_dir} (local-only check): nothing was compared'); return 1
     kinds, modes = a.kind.split(','), list(ER.MODES) if a.mode == 'both' else [a.mode]
     if a.set or a.recording:
         if a.episode != 1 or (a.set and a.recording) or a.kind != 'own': sys.exit('--set and --recording: --episode 1, '
@@ -457,7 +519,8 @@ def main():
           f'demo, own only), kinds {",".join(kinds)}, modes {",".join(modes)}: {len(batches)} batches, '
           f'{sum(len(b[2]) for b in batches)} runs')
     for k, m, idx in batches: print(f'  {k} {m}: {len(idx)} runs')
-    if a.matrix or not runs: return 0
+    if a.matrix: return 0
+    if not batches: print('COUNT FAIL: zero recordings selected, nothing was compared'); return 1
     jobs = max(1, min(a.jobs, ER.JOBS_CAP))
     lock = (work / 'lock').open('w')
     try: fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
@@ -470,6 +533,7 @@ def main():
     print(f'Rust side: cargo test --release -p doom-game --test {target}')
     GEN.sources_sha()   # before the pool forks: every worker keys on the same content of the keyed set
     fails, t0 = [], time.monotonic()
+    if a.selftest and not count_selftest(): fails.append('count selftest')
     for kind, mode, idx in batches:
         ER.guard(a, work)
         log, recs, t1 = (work / 'logs' / f'session_{kind}_{mode}_e{a.episode}.jsonl').open('a'), [], time.monotonic()
@@ -484,6 +548,8 @@ def main():
               + f"; compared runs that read kept genuine output {sum(read_kept(r) for r in recs)}"
               + f'; wall {time.monotonic() - t1:.1f} s at {jobs} jobs', flush=True)
         fails += [line(r) for r in recs if 'fail' in r]
+        text, faults = counted(f'{kind} {mode}', recs, len(idx), a.episode == 1)
+        print(text, flush=True); fails += faults
     print(f'all batches: wall {time.monotonic() - t0:.1f} s at {jobs} jobs')
     if a.selftest:
         GEN.CACHE.update(on=not a.no_cache, read=True)

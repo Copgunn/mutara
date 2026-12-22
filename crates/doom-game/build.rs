@@ -431,6 +431,42 @@ const EPISODE_1_OR_2: [(&str, &str, usize); 6] = [
     ("wi.anims[..9]", "wi.anims[..usize::from(nanims)]", 2),
 ];
 
+/// (text, replacement, occurrences) of the copy for episodes 1 and 2 only, made last: its play
+/// checks fail when they were given no recording, count the end rows equal and print a total line.
+const PLAY_CHECK_COUNTS: [(&str, &str, usize); 5] = [
+    (
+        "    if play_check().is_none() {\n        eprintln!(\"M7A_PLAY_CHECK is not set: no recordings to check\");\n        return;\n    }\n",
+        "    assert!(play_check().is_some(), \"nothing was compared: M7A_PLAY_CHECK is not set; run \
+         tools/local/episode_session_real.py, which sets it to each recording's play-check directory\");\n    \
+         let mut total = [0_usize; 3];\n",
+        2,
+    ),
+    (
+        "        failed += usize::from(!diff.is_empty());\n    }\n    assert_eq!(failed, 0, \"recordings differing from the genuine engine\");",
+        "        failed += usize::from(!diff.is_empty());\n        \
+         total = [total[0] + 1, total[1] + d.tics, total[2] + d.end_rows];\n    }\n    \
+         println!(\"PLAYCHECKTOTAL,{},{},{}\", total[0], total[1], total[2]);\n    \
+         assert!(total[0] > 0, \"nothing was compared: no recording in the play-check directory\");\n    \
+         assert_eq!(failed, 0, \"recordings differing from the genuine engine\");",
+        1,
+    ),
+    (
+        "        failed += usize::from(!diff.is_empty());\n    }\n    assert_eq!(failed, 0, \"recordings differing at screen size 11\");",
+        "        failed += usize::from(!diff.is_empty());\n        \
+         total = [total[0] + 1, total[1] + d.tics, 0];\n    }\n    \
+         println!(\"PLAYCHECK11TOTAL,{},{}\", total[0], total[1]);\n    \
+         assert!(total[0] > 0, \"nothing was compared: no recording with frames at screen size 11\");\n    \
+         assert_eq!(failed, 0, \"recordings differing at screen size 11\");",
+        1,
+    ),
+    (
+        "    z_totals: usize,\n",
+        "    z_totals: usize,\n    end_rows: usize,\n",
+        1,
+    ),
+    ("d.judge(\"end\",", "d.end_rows += d.judge(\"end\",", 1),
+];
+
 /// One copy of the harness text: every replacement made exactly as often as stated, the tests in
 /// `kept` kept and every other one compiled out; with `dropped`, every test must be named in
 /// `kept` or `dropped` once, else every kept test must have been found.
@@ -532,6 +568,7 @@ fn main() {
     let both: Vec<_> = std::iter::once(&DEMO_END)
         .chain(&REPLACEMENTS)
         .chain(&EPISODE_1_OR_2)
+        .chain(&PLAY_CHECK_COUNTS)
         .copied()
         .collect();
     let dropped = dropped_but(&EPISODE_1_OR_2_KEPT);
