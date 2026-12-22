@@ -33,7 +33,9 @@ tests of crates/doom-game/tests/m7a_session.rs (release, one thread), play_check
 play_check_recordings_at_screen_size_11_equal_the_genuine_engine, drive the episode session over it and print the counts
 compared equal and the first difference by tic. A frame with columns of undefined reads (the runner's U rows) is
 compared by its digest with those columns zeroed; one the runner excludes whole or refuses, or whose switch parity the
-port does not know, in every field but its digest; both are counted. A Rust refusal before any difference is a typed stop, counted by its
+port does not know, in every field but its digest; both are counted. For --episode 1 the runner also writes what the
+demo's end left (tools/reference/demo_end_state.py: paused, mus_paused, didsecret, secretexit) and the Rust side's end
+must equal it. A Rust refusal before any difference is a typed stop, counted by its
 witness, map, skill and mode; any other difference is a failure. Expected values come from the genuine engine and the
 independent encoder, never from Rust output.
 
@@ -49,7 +51,7 @@ floor on /mnt/c and the job cap are episode_real.py's; --work must also be empty
 (IWAD-derived digests stay there); the printed lines and --summary hold counts only (a FAIL line names the stream and tic of the first difference, no row values). --selftest, on the first run of
 the selection in `own`: a changed command, an extra genuine P_Random draw, a changed frame (its pixel digest) at each
 screen size, a changed masked digest on the first masked frame of the run (when it has one, at that frame's tic) and
-a changed sound row, each at tic K, must each be the first difference, at K, and not a typed refusal (with --set or
+a changed sound row, each at tic K, and for --episode 1 a changed end row at the demo's end, must each be the first difference, at K, and not a typed refusal (with --set or
 --recording on the first run of the set in its kind). --summary also counts the freed-read stops by their kind, the
 run's kind, the map, the skill and the mode.
 
@@ -301,7 +303,7 @@ def test_binary(target):
 
 
 def selftest(mode, ri, run_kind='own'):
-    """Five faults on run `ri` in `run_kind`, each at tic K: the first difference must be at K."""
+    """The faults of the module text on run `ri` in `run_kind`: the first difference must be at each one's tic."""
     data = demo_of(run_kind, mode, ri)
     out, name = goldens(run_kind, mode, ri, data)
     k = min(200, (len(data) - 14) // 8)
@@ -334,11 +336,16 @@ def selftest(mode, ri, run_kind='own'):
         f = rows[i].split(','); f[2] = str(int(f[2]) + 1); rows[i] = ','.join(f)
         p.write_text('\n'.join(rows) + '\n')
 
+    def end(d):
+        p = d / f'{m}.e2'; t = p.read_text(); i = t.index('\nX,'); j = t.index('\n', i + 1)
+        p.write_text(t[:j - 1] + str(1 - int(t[j - 1])) + t[j:])
+
     ok, kk = True, masked_tic(f'{m}.sb10.frames')
     faults = [('a changed command', command, 'PLAYCHECK', k), ('a changed sound row', sound, 'PLAYCHECK', k),
               ('a changed frame at screen size 10', frame(f'{m}.sb10.frames'), 'PLAYCHECK', k),
               ('a changed frame at screen size 11', frame(f'{m}.sb11.frames'), 'PLAYCHECK11', k),
               ('an extra genuine P_Random draw', None, 'PLAYCHECK', k)]
+    if data[2] == 1: faults.append(('a changed end row', end, 'PLAYCHECK', (len(data) - 14) // 4))
     if kk is None: print('selftest note: no masked frame in this run, so no masked digest to change')
     else: faults.append(('a changed masked digest of the first masked frame at screen size 10',
                          frame(f'{m}.sb10.frames', kk, 3), 'PLAYCHECK', kk))
@@ -359,7 +366,7 @@ def selftest(mode, ri, run_kind='own'):
 def episode_goldens():
     """m7a_play_check.goldens for the recordings of any episode (in memory, its file unchanged; each replacement must
     occur exactly once): an E1M recording name admitted, and the I and L rows' episode and the count line's map name
-    the header's (data[2]) where they say 2."""
+    the header's (data[2]) where they say 2; and the runner's demo-end row."""
     src = inspect.getsource(PC.goldens)
     edits = [("f'I,{name},{mode},{skill},2,{map_number},", "f'I,{name},{mode},{skill},{data[2]},{map_number},"),
              ("f'L,{name},{i},2,{v[2]}", "f'L,{name},{i},{data[2]},{v[2]}"),
@@ -368,6 +375,11 @@ def episode_goldens():
         raise SystemExit('m7a_play_check.goldens or NAME changed: a replacement does not occur exactly once')
     PC.NAME = re.compile(PC.NAME.pattern.replace('E2M', 'E[12]M'))
     exec(EGEN._patched(src, edits), PC.__dict__)
+    GEN.KEYED = None               # reopened for the module below, as m7a_play_check.py does
+    import demo_end_state
+    demo_end_state.install()       # the X row of the E2 stream: what the demo's end left
+    GEN.KEYED = frozenset(GEN.READ | GEN.module_files())
+    GEN.sources_sha.cache_clear()
 
 
 def chain_runs(a, work, modes, only):
