@@ -6,16 +6,18 @@ independent DSIM49 encoder, never from Rust output (compared by crates/doom-game
 Runner, builds (address with ASAN_OPTIONS=detect_leaks=0: leak detection disabled, not LeakSanitizer coverage) and
 inputs are episode1_session_goldens.py's (read-only; tables extended in memory). Each item cuts an earlier script so
 its last command is the tic named: an exit (EX), a secret exit (SEC), the secret map's exit (M9), the victory (VIC,
-g_game.c:1033-1038; f_finale.c:114), the intermission's last tic (WD, g_game.c:1172-1179; s_sound.c:202-248), the same
-paused (PWD, g_game.c:494, 735-737; s_sound.c:214), the same after the secret map (WS, didsecret kept), a reborn (REB,
-g_game.c:924-931), a reborn on the tic of an exit (RBX, g_game.c:611-617: the dead body slides over the W1 exit line in
-P_RunThinkers, after P_DeathThink took the use, p_user.c:227-228), the same on a W1 secret exit (RBS, p_spec.c:760-763;
-g_game.c:1009-1018: the lost exit's secretexit stays set), the load after an exit by a dead player (DED,
-g_game.c:477-480; p_mobj.c:659-660) and a ready chainsaw's sfx_sawup at the load (SAW1, p_pspr.c:145-146: refused by the
-Rust session; its address build's declared report at st_stuff.c:1292 is allowed). PAU ends paused in a level with nothing
-pending, so `paused` and `mus_paused` stay set. Variant demoend skips both loops when the next demo byte is the marker
-(on every item but PAU, whose loops do nothing); each V row must be in the marker tic's rows or the session's Z row. Each E2 stream ends
-with demo_end_state.py's X row: paused, mus_paused, didsecret and secretexit after the marker's action. Outputs (--check
+g_game.c:1033-1038; f_finale.c:114), the same by a W1 secret exit (VCS, g_game.c:1009-1018: secretexit stays set), the
+intermission's last tic (WD, g_game.c:1172-1179; s_sound.c:202-248), the same paused (PWD, g_game.c:494, 735-737;
+s_sound.c:214), the same after the secret map (WS, didsecret kept), a reborn (REB, g_game.c:924-931), a reborn on the
+tic of an exit (RBX, g_game.c:611-617: the dead body slides over the W1 exit line in P_RunThinkers, after P_DeathThink
+took the use, p_user.c:227-228), the same on a W1 secret exit (RBS, p_spec.c:760-763; g_game.c:1009-1018: the lost
+exit's secretexit stays set), the load after an exit by a dead player (DED, g_game.c:477-480; p_mobj.c:659-660) and a
+ready chainsaw's sfx_sawup at the load (SAW1, p_pspr.c:145-146: refused by the Rust session; its address build's
+declared report at st_stuff.c:1292 is allowed, its streams a part of the strict run's). Nothing is pending in PAU,
+paused in a level (`paused` and `mus_paused` stay set), and INT, in a running intermission. Variant demoend skips both
+loops when the next demo byte is the marker (on every item but PAU and INT, whose loops do nothing); each V row must be
+in the marker tic's rows or the session's Z row. Each E2 stream ends with demo_end_state.py's X row: paused,
+mus_paused, didsecret and secretexit after the marker's action. Outputs (--check
 compares, writing nothing): tests/reference/demo_end_session_inputs.txt, demo_end_session.txt and demo_end_session/ITEM.*.
 
     demo_end_goldens.py [--check] [--work DIR] [--cc CC] [--jobs N]
@@ -60,6 +62,8 @@ ITEMS = {
     'ENDSEC1': I1('e1sec', 3, cut(E1.SECRET, 71), 'ends on E1M3\'s secret exit tic: the intermission to E1M9 entered at the marker'),
     'ENDM9E1': I1('e1sec', 3, cut(E1.SECRET, 206), 'ends on E1M9\'s exit tic: didsecret and the intermission entered at the marker'),
     'ENDVIC1': I1('e1end', 8, cut(E1.BOSS, 72), 'ends on E1M8\'s exit tic: the victory, F_StartFinale and D_VICTOR at the marker'),
+    'ENDVCS1': I1('e1vcs', 8, cut(E1.BOSS, 72), 'ends on the tic of a secret exit of E1M8: the victory at the marker, secretexit kept'),
+    'ENDINT1': I1('e1sky', 1, cut(E1.CHAIN, 100), 'ends in E1M1\'s running intermission with nothing pending: nothing runs'),
     'ENDWD1': I1('e1sky', 1, cut(E1.CHAIN, 129), 'ends on the intermission\'s last tic: E1M2 loaded at the marker'),
     'ENDEX2': I2('epi', 1, cut(E2('CHAIN2'), 72), 'ends on E2M1\'s exit tic: G_DoCompleted and WI_Start run at the marker'),
     'ENDSEC2': I2('epi', 5, cut(E2('SECRET2'), 71), 'ends on E2M5\'s secret exit tic: the intermission to E2M9 entered at the marker'),
@@ -80,11 +84,12 @@ ITEMS = {
     'ENDPAU1': I1('e1pse', 1, cut(M7.PAUSE_LINES, 30), 'ends paused in E1M1 with nothing pending: the pause and the music\'s stay', pauses=[20]),
     'ENDSAW1': I1('e1saw', 1, cut(E1.CHAIN, 129), 'ends on the intermission\'s last tic with a ready chainsaw: sfx_sawup at the load'),
 }
+IDLE = ('ENDPAU1', 'ENDINT1')   # nothing pending at the marker
 GROUPS = sorted({it['group'] for it in ITEMS.values()})
 SKIP = ('while (gameaction != ga_nothing) \n', 'while (gameaction != ga_nothing && !(demoplayback && *demo_p == 0x80)) \n')
 REBORN = ('\tif (playeringame[i] && players[i].playerstate == PST_REBORN) \n',
           '\tif (playeringame[i] && players[i].playerstate == PST_REBORN && !(demoplayback && *demo_p == 0x80)) \n')
-VARIANTS = {'demoend': ({'g_game.c': [SKIP, REBORN]}, [n for n in ITEMS if n != 'ENDPAU1'],
+VARIANTS = {'demoend': ({'g_game.c': [SKIP, REBORN]}, [n for n in ITEMS if n not in IDLE],
                         'g_game.c:611-617: no reborn and no game action in the G_Ticker that reads the marker')}
 
 
@@ -96,12 +101,12 @@ def install():
     E1.ROOMS['e1saw'] = {'E1M1': saw_room, 'E1M2': WAD.start_room}
     E1.ROOMS['e1rbn'] = {'E1M1': E1.epi('e1m1'), 'E1M2': M7.death_hall}
     E1.ROOMS['e1rbx'] = {'E1M3': E1.epi('e1m3', exit_special=51), 'E1M4': E1.epi('e1m4'), 'E1M9': W.rbx}
-    E1.ROOMS['e1rbs'] = {'E1M1': secret_rbx}
+    E1.ROOMS['e1rbs'] = {'E1M1': lambda: secret(W.rbx())}
+    E1.ROOMS['e1vcs'] = {'E1M8': lambda: secret(WAD.epi_map('e1m8'))}
 
 
-def secret_rbx():
-    """m6a_wad.rbx with its W1 exit line (52) made the W1 secret exit (124, p_spec.c:760-763)."""
-    p = W.rbx()
+def secret(p):
+    """The room `p` with its W1 exit line (52) made the W1 secret exit (124, p_spec.c:760-763)."""
     p.specials = [(front, back, at, 124, tag) for front, back, at, _exit, tag in p.specials]
     return p
 
@@ -135,7 +140,7 @@ def record(name, bins, inputs, work):
         _rest, allowed, problems = G6.bounds_check(r['stderr'], rec['strict']['stderr'])
         s, address = rec['strict'], f'{name}: the address run '
         stop = (r['code'] and allowed == 1 and not problems and r['digests'] == s['digests'] and not r['later']
-                and all(s[k][:len(r[k])] == r[k] for k in ('sound', 'session', 'm6b')))  # equal up to the stop
+                and all(r[k] and s[k].startswith(r[k]) for k in ('sound', 'session', 'm6b', 'e2')))  # equal up to the stop
         ok = lambda f, ok=ok: ok(f) and not (stop and f.startswith(address))
     rec['fails'] = [f for f in rec['fails'] if ok(f)]
     if any(v['episode'] != episode for v in rec['levels']): rec['fails'].append(f'{name}: a level not of episode {episode}')
