@@ -510,6 +510,7 @@ def main():
     only = {x.upper() for x in a.only.split(',')} if a.only else None
     runs = hand_runs(a, a.recording) if a.recording else ER.runs_of(a, work) if not a.set else [
         dict(name=c[0], map=c[1], mode=m) for m in modes for c in EGEN.SR.CHAINS if not only or c[0] in only]
+    if only and only - {r['name'].upper() for r in runs}: sys.exit(f"--only: no recording named {sorted(only - {r['name'].upper() for r in runs})}")
     CTX['span'] = 50 if a.episode == 2 else 100
     if len(runs) > CTX['span']: sys.exit(f'{len(runs)} runs: at most {CTX["span"]} in one pass')
     batches = [(k, m, [i for i, r in enumerate(runs) if r.get('mode') in (None, m)

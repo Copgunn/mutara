@@ -433,7 +433,8 @@ const EPISODE_1_OR_2: [(&str, &str, usize); 6] = [
 
 /// (text, replacement, occurrences) of the copy for episodes 1 and 2 only, made last: its play
 /// checks fail when they were given no recording, count the end rows equal and print a total line.
-const PLAY_CHECK_COUNTS: [(&str, &str, usize); 5] = [
+const PLAY_CHECK_COUNTS: [(&str, &str, usize); 6] = [
+    ("; nothing without it\"]", "; fails without it\"]", 3),
     (
         "    if play_check().is_none() {\n        eprintln!(\"M7A_PLAY_CHECK is not set: no recordings to check\");\n        return;\n    }\n",
         "    assert!(play_check().is_some(), \"nothing was compared: M7A_PLAY_CHECK is not set; run \
