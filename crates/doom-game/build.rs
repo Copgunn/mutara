@@ -18,7 +18,9 @@
 //!
 //! It writes the shadowed-body copy once more for the test target `episode_session_play_check`,
 //! with the item's data and session on the demo's episode, 1 or 2 ([`EPISODE_1_OR_2`]), and only
-//! the two local play checks kept as tests.
+//! the two local play checks kept as tests; and a fourth time for `episode_demo_end`, over the
+//! items of `tools/reference/demo_end_goldens.py`. The Episode 1, play-check and demo-end copies
+//! also run the demo's end after the last tic ([`DEMO_END`]).
 use std::{env, fs, path::PathBuf};
 
 /// The harness's tests kept: its comparisons with the genuine engine, the app recording and
@@ -159,6 +161,10 @@ const DEMO_END: (&str, &str, usize) = (
     if d.refusal.is_none() && o.until.is_none() {
         use doom_game::session::demo_end::DemoEndKind as End;
         let tic = d.tics as i64;
+        if o.restore {
+            s = round_trip(&s, &data);
+            d.restores += 1;
+        }
         match s.end_demo() {
             Err(e) => d.refusal = Some((d.tics, e.witness)),
             Ok(r) => {
@@ -173,19 +179,16 @@ const DEMO_END: (&str, &str, usize) = (
                         d.differ("capture", tic, format!("the load's capture 0 {got}"));
                     }
                 }
-                let origin = |o: SoundOrigin| match o {
-                    SoundOrigin::None => "none,-1".to_string(),
-                    SoundOrigin::Actor(a) => {
-                        let who = if Some(a) == listener { "player" } else { "mobj" };
-                        format!("{who},A{}:{}", a.slot(), a.generation())
-                    }
-                    SoundOrigin::Sector(x) => format!("sector,{x}"),
-                    SoundOrigin::Button(b) => format!("button,{b}"),
-                };
                 let k = (r.level_start.iter()).map(|k| {
                     let (e, p) = (&k.entry, u8::from(k.playing));
-                    let (sfx, o) = (e.sfx.get(), origin(e.origin));
-                    format!("K,{tic},0,{},{sfx},{o},{},level_start,{p}", k.cnum, e.handle)
+                    let o = match e.origin {
+                        SoundOrigin::None => "none,-1".to_string(),
+                        SoundOrigin::Actor(a) if Some(a) == listener => format!("player,A{}:{}", a.slot(), a.generation()),
+                        SoundOrigin::Actor(a) => format!("mobj,A{}:{}", a.slot(), a.generation()),
+                        SoundOrigin::Sector(x) => format!("sector,{x}"),
+                        SoundOrigin::Button(b) => format!("button,{b}"),
+                    };
+                    format!("K,{tic},0,{},{},{o},{},level_start,{p}", k.cnum, e.sfx.get(), e.handle)
                 });
                 let k = tag(k.collect(), run.ordinal);
                 let genuine = g.sound.get(&tic).map_or(&[][..], Vec::as_slice);
@@ -198,15 +201,22 @@ const DEMO_END: (&str, &str, usize) = (
                     }
                 }
                 let text = read(&format!("m7a_session/{}.session", index_row(name)["rows_as"]));
-                let z = text.lines().find(|l| l.starts_with("Z,")).unwrap_or("-");
-                let (e, m) = (s.data().episode(), s.map());
+                let (z, e, m) = (text.lines().find(|l| l.starts_with("Z,")), s.data().episode(), s.map());
                 let got = format!(
                     "Z,loads,{},wipes,{},snd_draws,{},st_draws,{},wipe_draws,{},wi_draws,{},\
                      fin_draws,0,other_draws,0,gamestate,{},episode,{e},map,{m}",
                     counts[0], counts[1], draws[0], draws[1], draws[2], draws[3], state_of(&s)
                 );
-                if z != got {
-                    d.differ("session", tic, format!("{got} genuine {z}"));
+                if z != Some(got.as_str()) {
+                    d.differ("session", tic, format!("{got} genuine {z:?}"));
+                }
+                if let Some((_, mp)) = &g.pause {
+                    let z = read(&format!("m7a_session/{name}.sb{sb}.pause"));
+                    let held = !z.lines().any(|l| l.ends_with(",paused_at_end,0"));
+                    let calls = s.sound().music_calls().len();
+                    if (s.paused(), calls) != (held, mp.get(&tic).map_or(0, Vec::len)) {
+                        d.differ("pause", tic, format!("paused {}, {calls} calls", s.paused()));
+                    }
                 }
             }
         }
@@ -244,7 +254,7 @@ const EPISODE_1_REPLACEMENTS: [(&str, &str, usize); 21] = [
         1,
     ),
     ("\"m7a_session.txt\"", "\"episode1_session.txt\"", 6),
-    ("\"m7a_session/", "\"episode1_session/", 14),
+    ("\"m7a_session/", "\"episode1_session/", 15),
     (".dsim48\"", ".dsim49\"", 1),
     (
         "assert_eq!(s.version(), 48, \"a policy 32 capture\");",
@@ -305,14 +315,20 @@ const DEMO_END_IGNORED: &str =
 /// `tools/reference/demo_end_goldens.py`: the Episode 1 copy's replacements with those items,
 /// inputs and goldens, and the data, the session and the intermission's animations on the demo's
 /// episode ([`EPISODE_1_OR_2`]'s). The harness's own item list stays, unread, under another name.
-const DEMO_END_REPLACEMENTS: [(&str, &str, usize); 22] = [
+const DEMO_END_REPLACEMENTS: [(&str, &str, usize); 23] = [
     DEMO_END,
     (
+        "const CLAMPS: [(&str, &str); 3] = [",
+        "const CLAMPS: [(&str, &str); 4] = [(\"ENDSAW1\", \"e1saw\"),",
+        1,
+    ),
+    (
         "const ITEMS: [(&str, &str); 13] = [",
-        "const ITEMS: [(&str, &str); 11] = [(\"ENDEX1\", \"e1sky\"), (\"ENDSEC1\", \"e1sec\"), \
+        "const ITEMS: [(&str, &str); 13] = [(\"ENDEX1\", \"e1sky\"), (\"ENDSEC1\", \"e1sec\"), \
          (\"ENDM9E1\", \"e1sec\"), (\"ENDVIC1\", \"e1end\"), (\"ENDWD1\", \"e1sky\"), \
          (\"ENDEX2\", \"epi\"), (\"ENDSEC2\", \"epi\"), (\"ENDM9E2\", \"epi\"), \
-         (\"ENDVIC2\", \"boss\"), (\"ENDWD2\", \"epi\"), (\"ENDREB2\", \"m7rbn\")];\n\
+         (\"ENDVIC2\", \"boss\"), (\"ENDWD2\", \"epi\"), (\"ENDREB2\", \"m7rbn\"), \
+         (\"ENDPWD1\", \"e1pse\"), (\"ENDPWD2\", \"m7pse\")];\n\
          const EPISODE_2_ITEMS: [(&str, &str); 13] = [",
         1,
     ),
@@ -323,7 +339,7 @@ const DEMO_END_REPLACEMENTS: [(&str, &str, usize); 22] = [
     ),
     EPISODE_1_REPLACEMENTS[3],
     ("\"m7a_session.txt\"", "\"demo_end_session.txt\"", 6),
-    ("\"m7a_session/", "\"demo_end_session/", 14),
+    ("\"m7a_session/", "\"demo_end_session/", 15),
     EPISODE_1_REPLACEMENTS[6],
     EPISODE_1_REPLACEMENTS[7],
     EPISODE_1_REPLACEMENTS[8],

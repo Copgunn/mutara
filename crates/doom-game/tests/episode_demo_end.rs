@@ -1,21 +1,12 @@
-//! The end of a session demo in the episode session that admits Episode 1
-//! (`Configuration::EpisodeSessionBiteOnShadowedBody`) against the genuine linuxdoom-1.10 engine:
-//! the items of `tools/reference/demo_end_goldens.py` (`tests/reference/demo_end_session.txt` and
-//! `tests/reference/demo_end_session/`, from the genuine engine and the independent DSIM49
-//! encoder; no Rust output feeds an expectation), each ending on a tic after which a game action
-//! or a reborn is pending: an exit, a secret exit, the secret map's exit and the victory in both
-//! episodes, the intermission's end in both, and a reborn in Episode 2. The `G_Ticker` that reads
-//! the marker runs that action before it reads the command (g_game.c:611-667), and
-//! `Session::end_demo` follows it.
-//!
-//! The comparison is the Episode 2 session harness of `m7a_session.rs`, written once more by
-//! `build.rs` with the demo's end after the last tic: every item at every tic and at its end, each
-//! stream against its golden, and every item saved as `DSES` 6 and restored before every tic and
-//! melt step. This file adds the planted fault of the session that stops at the marker, caught
-//! where the altered genuine engine `demoend` first differs, and the end's own contract.
-//!
-//! The inputs are generated, never committed: `python3 tools/reference/demo_end_goldens.py
-//! --inputs DIR`, then `DEMO_END_INPUTS=DIR`. Every test here is ignored without it.
+//! The end of a session demo in `Configuration::EpisodeSessionBiteOnShadowedBody` against the
+//! genuine linuxdoom-1.10 engine: the items of `tools/reference/demo_end_goldens.py` (genuine
+//! engine and independent DSIM49 encoder; no Rust output feeds an expectation), each ending with
+//! a game action or a reborn pending, which the `G_Ticker` that reads the marker runs first
+//! (g_game.c:611-667) and `Session::end_demo` follows. The comparison is the harness of
+//! `m7a_session.rs`, copied by `build.rs` with the demo's end after the last tic; this file adds
+//! the planted fault, the end's contract and the refused load sound. The inputs are generated,
+//! never committed (`demo_end_goldens.py --inputs DIR`, then `DEMO_END_INPUTS=DIR`); every test
+//! here is ignored without them.
 #![allow(
     dead_code,
     unused_imports,
@@ -58,77 +49,94 @@ fn the_planted_fault_is_caught_at_the_variants_places() {
     }
 }
 
-/// `Session::end_demo` (Rust-only): what each item's end ran, and the end ends the session: a
-/// later tic, a melt step, a second end and a save are refused; a configuration before the
-/// episode session refuses the end with nothing changed.
+/// The session after every command of `name`'s demo, each melt stepped through.
+fn played(name: &str) -> (Session, u64) {
+    let (data, cmds, settings, parameters) = item(name, 10, &Inputs::default()).expect("data");
+    let episode = data.episode();
+    let mut s = Session::new_episode_bite_on_shadowed_body(data, settings, parameters, episode)
+        .expect("starts");
+    let mut picture = Frame::new();
+    for &cmd in &cmds {
+        s.tic_finale_and_melt(cmd).expect("a tic");
+        while s.melt_in_progress() {
+            s.melt_step(&mut picture).expect("a melt step");
+        }
+    }
+    (s, cmds.len() as u64)
+}
+
+/// `Session::end_demo` (Rust-only): what each item's end ran, `WI_Start`'s draws on the display's
+/// index (wi_stuff.c:514-528), `paused` and `mus_paused` cleared by a load (g_game.c:494;
+/// s_sound.c:214), and the end ends the session: a later tic, a melt step, a second end and a
+/// save are refused. The older episode session refuses the end with nothing changed.
 #[test]
 #[ignore = "needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)"]
 fn the_demo_end_runs_the_pending_action_and_ends_the_session() {
+    let (wd, level) = (DemoEndKind::WorldDone { map: 2 }, GameState::Level);
     let kinds = [
-        (
-            "ENDEX1",
-            DemoEndKind::Completion,
-            GameState::Intermission,
-            10,
-        ),
-        (
-            "ENDEX2",
-            DemoEndKind::Completion,
-            GameState::Intermission,
-            0,
-        ),
-        ("ENDVIC2", DemoEndKind::Victory, GameState::Finale, 0),
-        (
-            "ENDWD1",
-            DemoEndKind::WorldDone { map: 2 },
-            GameState::Level,
-            0,
-        ),
-        ("ENDREB2", DemoEndKind::Reborn, GameState::Level, 0),
+        ("ENDEX1", DemoEndKind::Completion, GameState::Intermission),
+        ("ENDEX2", DemoEndKind::Completion, GameState::Intermission),
+        ("ENDVIC2", DemoEndKind::Victory, GameState::Finale),
+        ("ENDWD1", wd, level),
+        ("ENDPWD1", wd, level),
+        ("ENDREB2", DemoEndKind::Reborn, level),
     ];
-    for (name, kind, state, wi_draws) in kinds {
-        let (data, cmds, settings, parameters) = item(name, 10, &Inputs::default()).expect("data");
-        let episode = data.episode();
-        let mut s = Session::new_episode_bite_on_shadowed_body(data, settings, parameters, episode)
-            .expect("starts");
-        let mut picture = Frame::new();
-        for &cmd in &cmds {
-            s.tic_finale_and_melt(cmd).expect("a tic");
-            while s.melt_in_progress() {
-                s.melt_step(&mut picture).expect("a melt step");
-            }
-        }
+    for (name, kind, state) in kinds {
+        let (mut s, tics) = played(name);
+        assert_eq!(s.paused(), name == "ENDPWD1", "{name}");
+        let index = s.display().random_index();
         let r = s.end_demo().expect("the end");
+        let wi = if name == "ENDEX1" { 10 } else { 0 };
+        assert_eq!((r.tic, r.kind, r.wi_draws), (tics, kind, wi), "{name}");
+        assert_eq!(s.display().random_index(), index.wrapping_add(wi as u8));
         assert_eq!(
-            (r.tic, r.kind, r.wi_draws),
-            (cmds.len() as u64, kind, wi_draws),
+            (s.gamestate(), s.gameaction(), s.gametic()),
+            (state, 0, tics)
+        );
+        let display = s.display().pause_fields().is_some_and(|p| p.paused);
+        let music = s.sound().pause_fields().is_some_and(|p| p.mus_paused);
+        assert_eq!(
+            (s.paused(), display, music),
+            (false, false, false),
             "{name}"
         );
-        assert_eq!((s.gamestate(), s.gameaction()), (state, 0), "{name}");
-        assert_eq!(s.gametic(), cmds.len() as u64, "{name}: no tic ran");
         let ended = |e: Refusal| e.witness;
         assert_eq!(s.end_demo().map_err(ended), Err(SessionWitness::Ended));
         let tic = s.tic_finale_and_melt(TicCommand::default()).map_err(ended);
         assert_eq!(tic.err(), Some(SessionWitness::Ended), "{name}");
-        let step = s.melt_step(&mut picture).map_err(ended);
+        let step = s.melt_step(&mut Frame::new()).map_err(ended);
         assert_eq!(step.err(), Some(SessionWitness::Ended), "{name}");
         let save = s.save_v6().err();
-        assert!(
-            matches!(save, Some(DsesError::NotSaveable)),
-            "{name}: {save:?}"
-        );
+        assert!(matches!(save, Some(DsesError::NotSaveable)), "{name}");
     }
-    let (_, _, settings, parameters) = item("ENDEX1", 10, &Inputs::default()).expect("data");
-    let (files, lmp) = files("ENDEX1", &Inputs::default());
+    let (_, _, settings, parameters) = item("ENDEX2", 10, &Inputs::default()).expect("data");
+    let (files, lmp) = files("ENDEX2", &Inputs::default());
     let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
-    let lumps = [("ENDEX1.lmp", lmp.as_slice())];
+    let lumps = [("ENDEX2.lmp", lmp.as_slice())];
     let setting = ModeSetting::Force(SessionMode::Registered);
-    let data = Arc::new(SessionData::load_with(&refs, &lumps, setting).expect("data"));
-    let mut s = Session::new_finale_and_melt_wire29(data, settings, parameters).expect("starts");
-    let before = s.gametic();
+    let data = Arc::new(SessionData::load_episode(&refs, &lumps, setting, 2).expect("data"));
+    let mut s = Session::new_episode(data, settings, parameters, 2).expect("starts");
     let e = s.end_demo().expect_err("another configuration");
-    let w = SessionWitness::Configuration(Configuration::FinaleAndMeltWire29);
-    assert_eq!((e.witness, s.ended(), s.gametic()), (w, None, before));
+    let w = SessionWitness::Configuration(Configuration::EpisodeSession);
+    assert_eq!((e.witness, s.ended(), s.gametic()), (w, None, 0));
+}
+
+/// ENDSAW1: the load at its demo's end brings up a ready chainsaw, whose `sfx_sawup` the genuine
+/// engine starts in `P_SetupLevel` (p_pspr.c:145-146). The session equals every genuine stream to
+/// the marker and refuses the end there with `DemoEndLoadSound`, with nothing changed (the same
+/// `DSES` 6 bytes) and the session not ended.
+#[test]
+#[ignore = "needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)"]
+fn a_demo_end_load_that_starts_a_sound_is_refused_with_nothing_changed() {
+    let d = drive("ENDSAW1", &Opts::default());
+    assert_eq!(d.first, BTreeMap::new());
+    assert_eq!(d.refusal, Some((129, SessionWitness::DemoEndLoadSound)));
+    let (mut s, tics) = played("ENDSAW1");
+    let before = s.save_v6().expect("saveable").encode();
+    let e = s.end_demo().expect_err("refused");
+    assert_eq!((e.tic, e.witness), (tics, SessionWitness::DemoEndLoadSound));
+    assert_eq!(s.save_v6().expect("saveable").encode(), before);
+    assert_eq!(s.ended(), None);
 }
 
 /// A refusal value of the session.
