@@ -139,5 +139,67 @@ fn a_demo_end_load_that_starts_a_sound_is_refused_with_nothing_changed() {
     assert_eq!(s.ended(), None);
 }
 
+/// One more command of a played session, each melt stepped through (`BT_ATTACK` held on even
+/// tics, the intermission's accelerate, wi_stuff.c).
+fn more(s: &mut Session, tic: u64) {
+    let buttons = u8::from(tic % 2 == 0);
+    s.tic_finale_and_melt(TicCommand {
+        buttons,
+        ..TicCommand::default()
+    })
+    .expect("a tic");
+    while s.melt_in_progress() {
+        s.melt_step(&mut Frame::new()).expect("a melt step");
+    }
+}
+
+/// Pins `secretexit` after the end (g_game.c:1000, written only by an exit): a normal exit's
+/// `false` stands after the victory (`pending_action`'s victory arm) and after a world-done load
+/// (`load_at_end`'s exit rewrite).
+#[test]
+#[ignore = "needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)"]
+fn a_normal_exit_leaves_secretexit_false_after_the_end() {
+    for name in ["ENDVIC2", "ENDWD1"] {
+        let (mut s, _) = played(name);
+        s.end_demo().expect("the end");
+        assert!(!s.secretexit(), "{name}");
+    }
+}
+
+/// Pins `pending_action`'s world-done guard: a demo that ends in the intermission before its
+/// last tic has nothing pending (g_game.c:611-652 runs a pending action only), and a world-done
+/// load comes only with `ga_worlddone` (8).
+#[test]
+#[ignore = "needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)"]
+fn the_end_in_a_running_intermission_runs_nothing() {
+    let (mut s, tics) = played("ENDEX1");
+    more(&mut s, 1);
+    assert_eq!(
+        (s.gamestate(), s.gameaction()),
+        (GameState::Intermission, 0)
+    );
+    assert_eq!(s.end_demo().expect("the end").kind, DemoEndKind::Nothing);
+    assert_eq!(s.gametic(), tics + 1);
+}
+
+/// Pins `didsecret` across a world-done load (`load_at_end`'s reborn guard; g_game.c:815 clears
+/// it only in `G_PlayerReborn`): the end after the secret map's intermission keeps it.
+#[test]
+#[ignore = "needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)"]
+fn a_world_done_end_keeps_didsecret() {
+    let (mut s, _) = played("ENDM9E1");
+    for t in 0..2000 {
+        if s.gameaction() == 8 {
+            break;
+        }
+        more(&mut s, t);
+    }
+    assert_eq!(s.gameaction(), 8);
+    assert!(s.didsecret());
+    let kind = s.end_demo().expect("the end").kind;
+    assert!(matches!(kind, DemoEndKind::WorldDone { .. }));
+    assert!(s.didsecret());
+}
+
 /// A refusal value of the session.
 type Refusal = doom_game::session::Refusal;
