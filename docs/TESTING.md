@@ -3849,6 +3849,68 @@ cargo +nightly fuzz run TARGET CORPUS --sanitizer none -- -max_total_time=601 -m
 ```
 
 - `MAX` is 131072 for `wire33_dsim49` and 300000 for `wire33_dses6`. `CORPUS` is a fresh copy of `SEEDS/TARGET`.
+- Added 2026-12-22: `wire33_dses6` takes Episode 2 seeds only; the `DSES` 6 reader's target for both episodes is `episode_dses6`, [below](#episode-1-on-the-episode-session-fold-step-2).
+
+### Episode 1 on the episode session (fold step 2)
+
+Episode 1 in `doom-play` runs on the episode session that plays wire 33's rules (`DSES` 6, [format](STATE_FORMAT.md#session-format-of-the-shadowed-bite-session-dses-6)),
+with Episode 2's mode probe and admission. The tests and tools below prove it ([compatibility](COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player)).
+Counts and figures belong in the step's record, not here.
+
+- **Rust-only tests, in plain `cargo test`** (the committed synthetic Episode 1 WADs and demos; expectations are the genuine engine's, read from
+  `tests/reference/m6a_state.txt` and `m6a_results.json`): `crates/doom-game/tests/episode1_session.rs` (the loader `SessionData::load_episode_1_or_2`,
+  the retail `SKY3` refusal, the demo reader's clamps, every item saved as `DSES` 6 and restored before every tic, the finale tics, the tenth animation),
+  `crates/doom-game/tests/episode_dses6_fuzz_seeds.rs` (writes nothing unless asked) and the unit tests of `crates/doom-play/src/episode1_session_tests.rs`
+  (every flag reaches the session; the recording keeps its bytes and name). Command:
+  `cargo test -p doom-game --test episode1_session` and `cargo test -p doom-play episode1_session_tests`.
+- **Against the genuine engine (CI, "M6a genuine session" job and the stable and minimum-Rust jobs).** `tools/reference/episode1_session_goldens.py` runs nine
+  Episode 1 items in the genuine Episode 2 runner (strict, overflow and address builds; address with leak detection **disabled**, `detect_leaks=0`),
+  with planted-fault variants and the retail data variant `nosky3`, which stops the genuine engine at its first load (quirk Q-g_game-458).
+  `crates/doom-game/tests/episode1_session_genuine.rs` is a `build.rs` copy of the M7a session harness for Episode 1, as `wire33_session.rs` is for
+  Episode 2 (the harness text is not edited; its body moves into a shared source when the older copy goes). The two build commands and the Rust run:
+
+```sh
+python3 tools/reference/episode1_session_goldens.py --work DIR --check --selftest      # CI: regenerates and compares; no IWAD
+python3 tools/reference/episode1_session_goldens.py --inputs DIR                       # the inputs of the Rust run
+EPISODE1_SESSION_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test episode1_session_genuine -- --ignored
+python3 tools/reference/stale_spechit_goldens.py --work DIR --check --selftest         # the stale spechit item against the genuine engine
+python3 tools/reference/stale_spechit_goldens.py --out DIR                             # its inputs
+STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --test stale_spechit -- --ignored
+```
+
+- **The stale `spechit` item** (`STALESPC`, `crates/doom-sim/tests/stale_spechit.rs`): the episode session's constructor with episode 1 must equal the genuine
+  DSIM49 goldens at every capture, and wire 29's constructor must equal the genuine DSIM45 goldens up to the wake, differ there and equal the planted `staleuse`
+  build at every capture. A third test, which runs without inputs, holds the golden to the scenario's facts. The Rust runs read the generated inputs by digest.
+- **Real maps, local only.** `episode_real.py --episode 1 --policy 33` plays the recordings under the session's policy at the simulation level
+  (the example's `--policy 33`, the capture digests taken with policy 32's two values put back, so the genuine DSIM48 digests are the expectation); logs are
+  `<kind>_<mode>_e1_p33.jsonl`. `episode_session_real.py --episode 1` plays the 61 recordings through the session (`crates/doom-game/tests/episode_session_play_check.rs`,
+  the two play checks of `m7a_session.rs`, written a second time by `build.rs`), with two more sets in kind `own`, each run in its own mode: `--set chains`
+  (the nine chains of M6a, spliced in each mode and kept as inputs, the demo's SHA-256 logged) and `--recording FILE ..` (hand recordings, each in the
+  mode its file name carries; a name without a mode token takes `--untokened-mode`, and the owner's ruling is that such a recording is replayed in both).
+  The work folder, the lock, the 20 GB floor and the job cap are `episode_real.py`'s; `--selftest` as for the Episode 2 runs.
+
+```sh
+cargo build --release -p doom-sim --example episode_real
+python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --episode 1 --policy 33 --mode retail --kind own,skill4,both --jobs 2   # the pre-check
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work DIR --episode 1 --mode retail --kind own --matrix              # the matrix, nothing run
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work DIR --episode 1 --mode both --kind own --jobs 2 --selftest
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work DIR --episode 1 --set chains --mode both
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work DIR --episode 1 --recording FILE.lmp .. [--untokened-mode MODE]
+python3 tools/local/episode_session_real.py --work DIR --summary
+```
+
+- **Fuzz.** The target `episode_dses6` is the `DSES` 6 reader's target for **both** episodes: an accepted state is an Episode 1 or 2 state, its display re-encoded
+  as `DDSP` 6 decodes by the reader that admits both and by the Episode 2 reader exactly when the episode is 2, and the version 2 to 5 readers refuse it.
+  The older target `wire33_dses6` is unchanged (it asserts episode 2) and is fed Episode 2 seeds only (`wire33_session`'s `write_dses_6_fuzz_seeds`). Seeds
+  for `episode_dses6`: `wire33_session`'s Episode 2 seeds, plus the Episode 1 states of the ignored test `write_episode_1_dses_6_fuzz_seeds`. Seeds and
+  corpora stay outside the repository; a campaign runs on a copy. Leak detection is on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset. `MAX` is 300000.
+
+```sh
+EPISODE_DSES6_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test episode_dses6_fuzz_seeds -- --ignored --exact write_episode_1_dses_6_fuzz_seeds
+cargo +nightly fuzz build --sanitizer address episode_dses6
+cargo +nightly fuzz run episode_dses6 SEEDS/episode_dses6 --sanitizer address -- -runs=0 -max_len=300000                                  # seed replay; add SEEDS/wire33_dses6's Episode 2 seeds to it first
+cargo +nightly fuzz run episode_dses6 CORPUS --sanitizer address -- -max_total_time=601 -max_len=300000 -seed=1 -timeout=20 -rss_limit_mb=2048
+```
 
 ### The nine maps of Episode 2
 
