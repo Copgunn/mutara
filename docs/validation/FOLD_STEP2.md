@@ -1,0 +1,169 @@
+# Fold step 2 evidence record (Episode 1 on the episode session)
+
+Observed results of step 2 of [the fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile), recorded from 2026-12-22 and
+2026-12-23 (America/Los_Angeles) on branch `feat/fold-step2`, draft [PR #111](https://github.com/Copgunn/mutara/pull/111). Every real-map run below was made
+at head `f086ddac`, on scratch copies of the IWAD. Only counts, pass/fail facts, digests and map names from the commercial IWAD appear here; the owner's
+recordings are his and are not committed.
+
+## 1. What step 2 is
+
+Episode 1 moves onto the existing episode session and wire 33's rules. There is **no new wire, configuration or `DSES` version**. The plan is
+[FOLD_INVESTIGATION §14](../FOLD_INVESTIGATION.md#14-the-plan-for-step-2); the owner's rulings are in
+[§14.5](../FOLD_INVESTIGATION.md#145-the-owners-rulings-on-step-1s-four-questions-2026-12-19),
+[§14.6](../FOLD_INVESTIGATION.md#146-the-owners-rulings-on-step-2s-decisions-ad1-to-ad14-2026-12-20),
+[§14.7](../FOLD_INVESTIGATION.md#147-the-owners-rulings-on-ad15-and-ad16-2026-12-22) and
+[§14.8](../FOLD_INVESTIGATION.md#148-the-owners-rulings-on-ad17-ad18-and-ad20-2026-12-22). What is admitted is in
+[COMPATIBILITY](../COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player), the commands in
+[TESTING](../TESTING.md#episode-1-on-the-episode-session-fold-step-2). The synthetic items and their planted faults are CI evidence and are described there.
+
+## 2. The real-map matrix
+
+`tools/local/episode_session_real.py --episode 1` plays 61 recordings through the session, in nine kinds and both game modes, against the genuine engine.
+
+| Unit | Kind | Mode | Jobs | Measured time (driver, s) | Lowest available memory (MB) | Recordings | Tics compared | End rows | Typed stops | Paused frames | Kept genuine output read |
+| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | `own` | retail | 2 | 6,825 | not sampled | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 2 | `own` | registered | 2 | 7,417 | not sampled | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 3 | `skill4` | retail | 2 | 6,844 | not sampled | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 4 | `skill4` | registered | 2 | 5,847 | not sampled | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 5 | `both` | retail | 2 | 5,285 | not sampled | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 6 | `both` | registered | 2 | 5,265 | not sampled | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 7 | `respawn` | retail | 2 | 5,129 | not sampled | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 8 | `respawn` | registered | 2 | 5,277 | not sampled | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 9 | `fast` | retail | 2 | 5,317 | not sampled | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 10 | `fast` | registered | 5 | 3,194 | 10,555 | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 11 | `pause` | retail | 5 | 3,400 | 10,535 | 61 of 61 | 209,900 of 209,900 | 61 | 0 | 13,067 | 0 |
+| 12 | `pause` | registered | 5 | 3,647 | 10,539 | 61 of 61 | 209,900 of 209,900 | 61 | 0 | 13,067 | 0 |
+| 13 | `skill2` | retail | 5 | 3,794 | 10,522 | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 14 | `skill2` | registered | 5 | 3,693 | 10,507 | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 15 | `skill1` | retail | 5 | 2,742 | 10,540 | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 16 | `skill1` | registered | 5 | 3,031 | 10,520 | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 17 | `skill0` | retail | 5 | 2,589 | 10,517 | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+| 18 | `skill0` | registered | 5 | 2,627 | 10,546 | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 0 | 0 |
+
+Totals: 18 units, 1,098 runs, 3,569,128 tics, 1,098 end rows, 0 typed stops; summed measured time 81,923 s.
+
+- **Scripts.** Units 1 to 9 ran the matrix script at 2 jobs (2026-12-22 18:31 to 2026-12-23 09:18); it did not sample memory. Units 10 to 18 ran from a scratch copy
+  of the matrix script that changes only the job count (to 5, passed to the tool as `--jobs`; the committed cap in `tools/local/episode_real.py` was not edited),
+  and that also samples available memory every 30 s (2026-12-23 09:23 to 17:22). The owner allowed 5 jobs on 2026-12-23.
+- **Measured time** is the script's wall clock for the unit. It includes building the test binary and, on unit 1, the self-test. It is not a performance measurement.
+- **Every unit** held 61 of 61 recordings, equal tics, 61 end rows, no typed stop and no compared run that read kept genuine output (the work folder was empty at
+  the start of unit 1). Each `pause` unit is 209,900 tics with 13,067 paused frames compared. Only the pause placement read kept `own` output, in 122 runs
+  (decision AD10, counted apart).
+- **Unit 1's self-test:** 8 `selftest pass` lines: the count checks, and a changed command, sound row, frame at size 10, frame at size 11, extra `P_Random` draw at
+  tic 200, changed end row at tic 882 and changed masked digest at tic 227, each found as the first difference at its tic.
+- **The held-merge check of decision AD15 compared nothing.** For the `skill2` units (13 and 14) the kept genuine output was set aside first, so both ran fresh
+  (`stored`, 0 kept reads). The merge afterwards found no held file with a fresh twin: "0 identical to the fresh run, 0 differ" (2,199 and 2,382 files put
+  back). What stands is that the units ran fresh. As a separate cross-check from the logs, the 45 skill 2 recordings have equal counts (tics, session rows,
+  captures, frames at both sizes, masked frames, sound rows, E2 rows, maps, levels) in the `own` and `skill2` kinds, 45 of 45 in each mode.
+- **After the hard restarts** ([§7](#7-the-freezes-of-2026-12-23)) the matrix was verified again from its logs twice on 2026-12-23: the tool's `--summary` on a
+  copy of the logs (exit 0; 1,098 runs, 0 typed stops, 0 failures), and a count of the 18 logs and unit outputs made apart from the tool (18 units, 1,098 runs,
+  3,569,128 tics, 1,098 end rows, one header per log, every record at head `f086ddac`). **No matrix unit was run again because of a freeze.**
+
+## 3. The nine chains
+
+The nine chains of [M6A](M6A.md#52-chain-ch2-rebuilt), spliced in each game mode, 97,718 tics in each: 18 runs, **2 jobs**. The 154 runs of this section and the
+next are one plan, run by a scratch driver (not committed): one tool invocation per run with `--jobs 1`, two at a time, each in an empty work folder, so its
+genuine side is run fresh. After a run its output and record log are flushed to disk, then one result line with their SHA-256 digests is appended and flushed.
+After a restart a run is kept only if that line is complete and passes and both files match their digests; anything else is run again. Available memory is sampled
+every 30 s; the driver stops below 3 GB, below 20 GB free on `C:`, on a changed tree or head and at the first failed run. The first chain run and the first
+hand-recording run carry `--selftest`.
+
+@@CHAINS@@
+
+## 4. The hand recordings
+
+The records name 86 Episode 1 hand-played sessions ([M5c](M5C.md#hand-played-checks) 12, [M5d](M5D.md#hand-played-checks) 44, [M6a](M6A.md) 16,
+[wire 28](WIRE28.md) 8, [wire 29](WIRE29.md) 6). **83 files were found, 285,888 tics.** The three not found are the sound-run demos of M5d's A9 retest (2,843,
+2,362 and 2,379 tics). By the owner's [ruling 2 of 2026-12-19](../FOLD_INVESTIGATION.md#145-the-owners-rulings-on-step-1s-four-questions-2026-12-19) they are
+lost: they matched the original when they were made, under their wire, are cited at tag `wires-1-33`, and could not be replayed under the vanilla profile.
+
+Each recording is replayed in the mode its name carries (27 retail, 3 registered). The 53 whose names carry no mode (134,961 tics) are replayed in both
+registered and retail (decision AD11). That is 83 runs and 53 more; with the 18 chain runs, 154. Before the run the staged copies were checked against their
+recorded digests: 136 of 136 run inputs equal their recorded SHA-256 and tic count. Jobs and resumption are as in [§3](#3-the-nine-chains), **2 jobs**.
+
+@@HAND@@
+
+## 5. The end of a demo
+
+The first try of matrix unit 1 (2026-12-22, before the fix) ran 61 runs, 59 equal, 2 failed at the demo's end on E1M8 (`E1M8_M8WALK` at tic 5,813 and
+`E1M8_M8WALK3` at 5,505): the genuine stream had one more music row, `D_VICTOR`, at the last tic. In the `G_Ticker` call that reads the end marker the original
+first runs the pending game action (g_game.c:617-641, 666-667, 1493-1496). The session now does the same (decision AD16; support in
+[COMPATIBILITY](../COMPATIBILITY.md#the-end-of-a-demo)).
+
+- **Every harness at tag `wires-1-33` had the same gap:** the replays and every harness before this one stop at the end of the commands, and the tag's tree does
+  too. `doom-play` is not affected: it plays no demos and nothing it ships ends one.
+- **22 genuine demo-end items** ([TESTING](../TESTING.md#the-end-of-a-session-demo-fold-step-2)), each equal to the Rust session on every stream. 20 have something
+  pending, and the planted fault (the pending action skipped) is caught at each end; the other two (nothing pending) have no fault variant.
+- The state after the end (`paused`, the music pause, `didsecret`, `secretexit`) is compared with the genuine engine on 21 of the 22 items, on the 9 Episode 1
+  session items and on every Episode 1 recording. The genuine address builds ran with leak detection **disabled**.
+- **A typed limit (decision AD17):** at a demo's end, a level load that would start a sound (a carried chainsaw's `sfx_sawup`) is refused, not followed. The one
+  item that is not compared on state, `ENDSAW1`, shows the original starting the sound and the session refusing with nothing changed. A recording that ended that
+  way would be counted as a typed stop.
+- **A limit of the data:** no item leaves `paused` and the music pause different, so the comparisons alone could not catch the two being swapped. The self-test
+  flips each of them separately.
+
+## 6. Mutation testing
+
+**CI's mutants run cannot see the demo-end tests** (they are ignored without generated inputs), so its misses were judged locally, each applied alone with the
+genuine comparisons on.
+
+| CI run | Head | Planned | Unviable | Tested | Caught | Missed | Timeouts | Local judgement of the misses |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| 51011844311 | `49245876` | 71 | 18 | 53 | 42 | 11 | 0 | 8 caught by existing tests, 2 killed by new tests, 1 argued equivalent |
+| 51160646749 | `ded7a612` | 122 | 37 | 85 | 53 | 32 | 0 | 27 caught by existing tests, 5 killed by the new tests of `82bd5231` |
+| 51217957377 | `f086ddac` | 122 | 37 | 85 | 57 | 28 | 0 | 28 of 28 caught by existing tests, 0 equivalent, 0 new tests |
+
+One mutant of the last run (`finale_melt.rs:275`, a deleted match arm) also hangs one test; it fails 16 others. CI on `f086ddac` is run 51204639522, green, ten jobs.
+
+## 7. The freezes of 2026-12-23
+
+The chains were started three times at 5 jobs. Each time the owner's laptop froze and had to be hard-restarted. Windows' System log shows **four** unclean starts that
+day (Kernel-Power 41, bug check code 0, no hardware-error event, no dump), at about 18:26, 18:35, 18:49 and 18:56.
+
+| Start | What happened | What is counted |
+| --- | --- | --- |
+| 17:24:00 | The nine registered chains came out equal (9 of 9, 97,718 of 97,718 tics, 9 end rows), then retail CH1, then the freeze | Nothing |
+| 18:30:58 | Froze within about four minutes | Nothing compared |
+| 18:40:55 | 11,261 MB available at the start, lowest sample 10,908 MB; last file write 18:43:59, during the first five registered chains | Nothing compared |
+
+No run of this work was going at the fourth unclean start (between 18:49 and 18:56). Memory was not falling before a freeze (samples taken inside WSL; the nine
+5-job matrix units never went below 10,507 MB). **The cause is not known.** Run again because of the freezes: all 18 chain runs (the first start's ten finished
+comparisons were thrown away, because after a hard power-off a file can look complete and not be). No matrix unit, and no hand recording had started. The owner
+then ruled that the chains and hand recordings run at 2 jobs and can resume ([§3](#3-the-nine-chains)).
+
+## 8. Not run, and limits
+
+- The three missing M5d demos ([§4](#4-the-hand-recordings)) were not replayed.
+- The 83 files were matched to the records' sessions by [§14.4](../FOLD_INVESTIGATION.md#144-what-the-owner-does-between-units)'s means: only some by a digest,
+  others by name and tic count or by map, skill and tic count.
+- Units 1 to 9 have no memory samples. No time here is a performance measurement.
+- `wire33_dses6` had no new campaign: it asserts Episode 2, is unchanged and is fed Episode 2 seeds only (decision AD14).
+- The demo-end limits of [§5](#5-the-end-of-a-demo), and the address builds' disabled leak detection.
+- When this record was first written the Windows build and the owner's hand test of Episode 1 had not been made.
+
+## 9. The README's tic figures after the fold
+
+An index written on 2026-12-23; the counting rules before it are [M6A §14.2](M6A.md#142-the-readmes-evidence-figures-summed-from-the-records),
+[wire 29 §8](WIRE29.md#8-real-maps-and-the-session) and [M7a session §8.2](M7A_SESSION.md#82-the-readmes-tic-figures-summed-again-with-episode-2-2026-12-18), and the
+figures as they stood are [§8.4 there](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18). The sums hold only if every chain and hand run passes.
+
+**AD21 (recommended, for the owner to overrule).** Figure 1 (distinct recordings, 701,535) and the hand-played session count are not raised: these are the same
+Episode 1 recordings, already counted once under the old wires. "Tics in all" gains one new addend: the comparisons made again after the fold through the one
+episode session, in one game mode, with the `pause` replays not counted. **It is the same games proven a second time, not new games.**
+
+The addend as recommended: the matrix's 8 kinds other than `pause`, 8 x 196,833 = 1,574,664; the chains, 97,718; the hand recordings, 285,888; in all
+**1,958,270**. "Tics in all" goes from 2,794,262 ([M7a session §8.4](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18)) to
+2,794,262 + 1,958,270 = **4,752,532**.
+
+@@SUMS@@
+
+**What the new addend repeats inside itself.** It counts runs, not distinct commands. 45 of the 61 recordings were made at skill 2, so their `skill2` run has the
+same bytes as their `own` run (138,593 tics, from the matrix logs). And the first leg of most chains repeats a scripted run: M6A §14.2 left out 47,942 tics of the
+chains for that (its figure, not checked again here). Without both repeats the addend would be about 1,771,735 and the total about 4,565,997.
+
+**The alternatives:** (b) leave every figure as it is and state the second proof in words only; (c) count both modes and the `pause` replays too;
+(d) take out the repeats above, and say "more than 4,500,000".
+
+**The three lost demos.** The owner's ruling 2 of 2026-12-19 makes the README's hand-played count 90 (93 less 3), with 373,432 tics (381,016 less 7,584). Figure 1
+and the totals above still hold their 7,584 tics, as compared when they were made. Without them figure 1 would be 693,951, below 700,000.
