@@ -265,6 +265,9 @@ pub(crate) struct Session {
     pub(crate) episode: u8,
     /// A planted fault of an episode display (evidence self-tests only, [`episode::EpisodeFault`]).
     pub(crate) episode_fault: Option<episode::EpisodeFault>,
+    /// An episode display that admits Episode 1 ([`Display::new_session_pause_episode_1_or_2`]):
+    /// it saves `DDSP` version 6 whatever its episode.
+    pub(crate) episode_1_or_2: bool,
 }
 
 impl Session {
@@ -284,7 +287,14 @@ impl Session {
             pause: None,
             episode: 1,
             episode_fault: None,
+            episode_1_or_2: false,
         }
+    }
+
+    /// Whether this is an episode display, which saves `DDSP` version 6 only: one of an episode
+    /// other than 1, or one that admits Episode 1.
+    pub(crate) fn episode_display(&self) -> bool {
+        self.episode != 1 || self.episode_1_or_2
     }
 }
 
@@ -781,6 +791,7 @@ impl Display {
             pause,
             episode: own.episode,
             episode_fault: None,
+            episode_1_or_2: own.episode_1_or_2,
         };
         match (&state.scene, level) {
             (Scene::Level(render), Some((lvl, sim))) => {

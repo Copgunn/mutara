@@ -3849,6 +3849,126 @@ cargo +nightly fuzz run TARGET CORPUS --sanitizer none -- -max_total_time=601 -m
 ```
 
 - `MAX` is 131072 for `wire33_dsim49` and 300000 for `wire33_dses6`. `CORPUS` is a fresh copy of `SEEDS/TARGET`.
+- Added 2026-12-22: `wire33_dses6` takes Episode 2 seeds only; the `DSES` 6 reader's target for both episodes is `episode_dses6`, [below](#episode-1-on-the-episode-session-fold-step-2).
+
+### Episode 1 on the episode session (fold step 2)
+
+Episode 1 in `doom-play` runs on the episode session that plays wire 33's rules (`DSES` 6, [format](STATE_FORMAT.md#session-format-of-the-shadowed-bite-session-dses-6)),
+with Episode 2's mode probe and admission. The tests and tools below prove it ([compatibility](COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player)).
+Counts and figures belong in the step's record, not here.
+
+- **Rust-only tests, in plain `cargo test`** (the committed synthetic Episode 1 WADs and demos; expectations are the genuine engine's, read from
+  `tests/reference/m6a_state.txt` and `m6a_results.json`): `crates/doom-game/tests/episode1_session.rs` (the loader `SessionData::load_episode_1_or_2`,
+  the retail `SKY3` refusal, the demo reader's clamps, every item saved as `DSES` 6 and restored before every tic, the finale tics, the tenth animation),
+  `crates/doom-game/tests/episode_dses6_fuzz_seeds.rs` (writes nothing unless asked) and the unit tests of `crates/doom-play/src/episode1_session_tests.rs`
+  (every flag reaches the session; the recording keeps its bytes and name). Command:
+  `cargo test -p doom-game --test episode1_session` and `cargo test -p doom-play episode1_session_tests`.
+- **Against the genuine engine (CI, "M6a genuine session" job and the stable and minimum-Rust jobs).** `tools/reference/episode1_session_goldens.py` runs nine
+  Episode 1 items in the genuine Episode 2 runner (strict, overflow and address builds; address with leak detection **disabled**, `detect_leaks=0`),
+  with planted-fault variants and the retail data variant `nosky3`, which stops the genuine engine at its first load (quirk Q-g_game-458).
+  `crates/doom-game/tests/episode1_session_genuine.rs` is a `build.rs` copy of the M7a session harness for Episode 1, as `wire33_session.rs` is for
+  Episode 2 (the harness text is not edited; its body moves into a shared source when the older copy goes). The two build commands and the Rust run:
+
+```sh
+python3 tools/reference/episode1_session_goldens.py --work DIR --check --selftest      # CI: regenerates and compares; no IWAD
+python3 tools/reference/episode1_session_goldens.py --inputs DIR                       # the inputs of the Rust run
+EPISODE1_SESSION_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test episode1_session_genuine -- --ignored
+python3 tools/reference/stale_spechit_goldens.py --work DIR --check --selftest         # the stale spechit item against the genuine engine
+python3 tools/reference/stale_spechit_goldens.py --out DIR                             # its inputs
+STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --test stale_spechit -- --ignored
+```
+
+- **The stale `spechit` item** (`STALESPC`, `crates/doom-sim/tests/stale_spechit.rs`): the episode session's constructor with episode 1 must equal the genuine
+  DSIM49 goldens at every capture, and wire 29's constructor must equal the genuine DSIM45 goldens up to the wake, differ there and equal the planted `staleuse`
+  build at every capture. A third test, which runs without inputs, holds the golden to the scenario's facts. The Rust runs read the generated inputs by digest.
+- **Real maps, local only.** `episode_real.py --episode 1 --policy 33` plays the recordings under the session's policy at the simulation level
+  (the example's `--policy 33`, the capture digests taken with policy 32's two values put back, so the genuine DSIM48 digests are the expectation); logs are
+  `<kind>_<mode>_e1_p33.jsonl`. `episode_session_real.py --episode 1` plays the 61 recordings through the session (`crates/doom-game/tests/episode_session_play_check.rs`,
+  the two play checks of `m7a_session.rs`, written a second time by `build.rs`), with two more sets in kind `own`, each run in its own mode: `--set chains`
+  (the nine chains of M6a, spliced in each mode and kept as inputs, the demo's SHA-256 logged) and `--recording FILE ..` (hand recordings, each in the
+  mode its file name carries; a name without a mode token takes `--untokened-mode`, and the owner's ruling is that such a recording is replayed in both).
+  What a run proves it compared is [below](#what-a-play-check-pass-counts). The work folder, the lock, the 20 GB floor and the job cap are `episode_real.py`'s; `--selftest` as for the Episode 2 runs.
+- **One run at a time, resumable (added 2026-12-23).** For the chains and hand recordings a run is one call with one `--only CHn` (with `--set chains`) or one
+  `--recording FILE`, `--jobs 1` and a work folder of its own, so a hard restart loses only the runs in progress ([record §3](validation/FOLD_STEP2.md#3-the-nine-chains)).
+
+```sh
+cargo build --release -p doom-sim --example episode_real
+python3 tools/local/episode_real.py --iwad-dir IWADDIR --work DIR --episode 1 --policy 33 --mode retail --kind own,skill4,both --jobs 2   # the pre-check
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work DIR --episode 1 --mode retail --kind own --matrix              # the matrix, nothing run
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work DIR --episode 1 --mode both --kind own --jobs 2 --selftest
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work DIR --episode 1 --set chains --mode both
+python3 tools/local/episode_session_real.py --iwad-dir IWADDIR --work DIR --episode 1 --recording FILE.lmp .. [--untokened-mode MODE]
+python3 tools/local/episode_session_real.py --work DIR --summary
+```
+
+- **Fuzz.** The target `episode_dses6` is the `DSES` 6 reader's target for **both** episodes: an accepted state is an Episode 1 or 2 state, its display re-encoded
+  as `DDSP` 6 decodes by the reader that admits both and by the Episode 2 reader exactly when the episode is 2, and the version 2 to 5 readers refuse it.
+  The older target `wire33_dses6` is unchanged (it asserts episode 2) and is fed Episode 2 seeds only (`wire33_session`'s `write_dses_6_fuzz_seeds`). Seeds
+  for `episode_dses6`: `wire33_session`'s Episode 2 seeds, plus the Episode 1 states of the ignored test `write_episode_1_dses_6_fuzz_seeds`. Seeds and
+  corpora stay outside the repository; a campaign runs on a copy. Leak detection is on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset. `MAX` is 300000.
+
+```sh
+EPISODE_DSES6_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test episode_dses6_fuzz_seeds -- --ignored --exact write_episode_1_dses_6_fuzz_seeds
+cargo +nightly fuzz build --sanitizer address episode_dses6
+cargo +nightly fuzz run episode_dses6 SEEDS/episode_dses6 --sanitizer address -- -runs=0 -max_len=300000                                  # seed replay; add SEEDS/wire33_dses6's Episode 2 seeds to it first
+cargo +nightly fuzz run episode_dses6 CORPUS --sanitizer address -- -max_total_time=601 -max_len=300000 -seed=1 -timeout=20 -rss_limit_mb=2048
+```
+
+#### What a play-check pass counts
+
+- The tool sets `M7A_PLAY_CHECK` to each recording's play-check directory, the genuine streams to compare with. Without it, or
+  with no recording in the directory, the two tests of `episode_session_play_check` **fail**: `nothing was compared`.
+- Each test prints a total: `PLAYCHECKTOTAL,recordings,tics,end rows` and, at screen size 11, `PLAYCHECK11TOTAL,recordings,tics`.
+- The tool prints one `compared` line per batch (a kind in a mode): recordings compared of those in the batch, tics of their
+  session tics, end rows, and apart from them the recordings that ended at a typed stop with their tics. A `typed stop` line
+  follows for each of those: recording, stop, tic of session tics.
+- Each batch's log starts with a header record: the recordings expected (with their session tics, but not for `pause`), the
+  repository head, whether the tree was dirty, the start time and `--expect-stops`. Each run record carries the head.
+- A `COUNT FAIL` line and a non-zero exit follow when a batch compared no recording or no tic, or fewer recordings than it
+  holds; when the recordings at a typed stop are not `--expect-stops N` (default 0, the same for every batch of the call); when
+  a `pause` run has no insertion or no paused frame; or when a recording with no typed stop compared fewer tics than it has
+  or, on Episode 1, no end row. A run fails when a total line is missing or disagrees with its per-recording lines.
+- The tool stops before running anything on a selected recording that no batch holds (the IWAD's second demo is left out of
+  kinds other than `own` unless `--only` names it), a requested batch with no recording, an unknown `--only` name or `--maps`
+  map, and `--maps` with `--set` or `--recording`. Missing IWAD copies also exit non-zero.
+- `--summary` reads every log in the work folder, per kind, mode and episode. It expects the recordings named by all of that
+  unit's headers, takes each recording's latest record, and applies the count checks above with the latest header's
+  `--expect-stops`. It exits 1 on those, on any failed run in the logs (even one a later run of the same recording passed),
+  on a record whose session tics differ from the header's, on a unit with no header and on records of more than one head or
+  dirty state. It cannot see a batch that never started.
+- `--episode 2` runs the frozen `m7a_session` target, which prints no total line and has no end row; the `compared` line says so.
+- `--selftest` also shows the count checks failing on made-up short counts, missing lines, logs, stops and selections, and
+  on Episode 1 a changed end row. A pass without a count is not evidence.
+
+### The end of a session demo (fold step 2)
+
+The `G_Ticker` that reads a demo's end marker first runs what is pending ([compatibility](COMPATIBILITY.md#the-end-of-a-demo)).
+
+- `tools/reference/demo_end_goldens.py` cuts twenty-two demos so that each ends where something is pending (or, for two, with
+  nothing pending: paused in a level, or in a running intermission) and runs them in the genuine Episode 2 runner, in the
+  strict, overflow and address builds, with the DSIM49 captures from the independent encoder. Its planted fault is the variant
+  `demoend`, a genuine engine that skips the pending action when the next demo byte is the marker; every item but those two
+  (`ENDPAU1`, `ENDINT1`) must differ there. `--check` regenerates and compares without writing; `--inputs DIR` writes the inputs of the Rust run. `--work` must lie outside the repository.
+- `tools/reference/demo_end_state.py` makes the runner write one row after the marker's action: `paused`, `mus_paused`,
+  `didsecret` and `secretexit`. The Rust state after the end must equal it (on all but `ENDSAW1`, whose end is refused). The E2
+  stream with that row is `DOOM-E2-RUNNER-v2`; the other tools' runner keeps v1.
+- The address builds run with `ASAN_OPTIONS=detect_leaks=0`: leak detection is disabled, so this is not LeakSanitizer coverage.
+- On `ENDSAW1` (a ready chainsaw at the load) the address build stops at its declared report at `st_stuff.c:1292`, inside the
+  marker's load; the generator accepts that run only if that report is the only difference in its error output, its
+  state captures equal the strict run's, and its session, sound, E2 and pause streams are each not empty and a beginning of
+  the strict run's.
+- The Rust side is the target `episode_demo_end` (`build.rs`'s copy of the session harness with the demo's end added), with
+  `DEMO_END_INPUTS`; its tests are ignored without it. CI runs `--check` in the "M6a genuine session" job and the Rust target in
+  the stable and minimum-Rust jobs.
+- Tests written for mutation survivors are in `crates/doom-game/tests/episode_demo_end.rs`,
+  `crates/doom-sound/tests/chain_demo_end.rs` and `crates/doom-game/tests/episode_session_survivors.rs`; the last two run in
+  plain `cargo test`.
+
+```sh
+python3 tools/reference/demo_end_goldens.py --work DIR --check                        # CI: regenerates and compares; no IWAD
+python3 tools/reference/demo_end_goldens.py --inputs DIR                              # the inputs of the Rust run
+DEMO_END_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test episode_demo_end -- --ignored
+```
 
 ### The nine maps of Episode 2
 
@@ -4000,7 +4120,8 @@ second demo) as sessions started on their maps, in both game modes. The kinds ar
 (pauses inserted at seeded level tics); the second demo is played in `own` only. Per run it writes the play check's
 goldens, with frames at screen sizes 10 and 11, and runs the play-check test and
 `play_check_recordings_at_screen_size_11_equal_the_genuine_engine` over them. A Rust refusal before any difference is a
-typed stop, counted; any other difference fails the run.
+typed stop, counted; any other difference fails the run. Each batch prints what it
+[compared](#what-a-play-check-pass-counts) and fails on a short count.
 
 ```sh
 # the run matrix with counts, nothing run
@@ -4285,15 +4406,17 @@ is in the record. "Counted" is the part of "Tested" that enters the total.
 | M7a session | the local pass of the 164 misses with the genuine comparisons | 2026-12-17 | 164 | 0 | 164 | 138 | 26 | 0 | 0 |
 | [Wire 33](validation/WIRE33.md#8-mutation-testing) | CI, `93247f7b`, the pull request's diff | 2026-12-18 | 177 | 29 | 148 | 119 | 29 | 0 | 148 |
 | Wire 33 | the local pass of the 29 misses with the genuine comparisons | 2026-12-18 | 29 | 0 | 29 | 22 | 7 | 0 | 0 |
-| **Total counted** | | | **18,733** | **995** | **17,738** | | | | **17,738** |
+| [Fold step 2](validation/FOLD_STEP2.md#6-mutation-testing) | CI, `f086ddac`, the pull request's diff | 2026-12-22 | 122 | 37 | 85 | 57 | 28 | 0 | 85 |
+| Fold step 2 | the local pass of the 28 misses with the genuine comparisons | 2026-12-22 | 28 | 0 | 28 | 28 | 0 | 0 | 0 |
+| **Total counted** | | | **18,855** | **1,032** | **17,823** | | | | **17,823** |
 
-The total row sums the counted rows only: 18,733 generated, 995 unviable, **17,738 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
-(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425, wire 33 148.
+The total row sums the counted rows only: 18,855 generated, 1,032 unviable, **17,823 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
+(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425, wire 33 148, fold step 2 85 (its earlier two runs on the same diff are left out).
 
 **What the total is and is not.** It is a floor from the records, not a census. Left out although tested: M4a's run 2 where it reaches past run 1, the
 test-harness mutants of M5d's first local run, wire 27's scope 3 and the two CI runs of M5d whose counts were never read. In the other direction,
 `--in-diff` can pick up an unchanged line beside a changed one, so a later pull request may have tested a few mutants that an earlier one already had; the
-records do not say how many. The README therefore says "more than 17,000", which leaves 738 for that. No two records gave figures that contradict each other.
+records do not say how many. The README therefore says "more than 17,000", which leaves 823 for that. No two records gave figures that contradict each other.
 
 ## Whole-level simulation-only timing
 
@@ -4345,7 +4468,7 @@ CARGO_TARGET_DIR=~/scratch/m4p/target cargo +1.85.0 build -p doom-sim --examples
 
 **`ir`** (CI-safe, no IWAD, needs `valgrind`). Runs nine fixed workloads under
 `valgrind --tool=callgrind --toggle-collect` on `Simulation::advance` and compares them with
-`tests/reference/m7a_ir_baseline_cgu1.json`: instructions inside `advance` outside libc and ld.so, plus the
+`tests/reference/fold_ir_baseline_cgu1.json` (the fold's baseline, below): instructions inside `advance` outside libc and ld.so, plus the
 `malloc`, `realloc` and `memcpy` call counts (total `advance` instructions are printed for information).
 A final-state digest or outcome that differs from the baseline also fails, so a behaviour change is caught. A gated
 count that falls to 0 from a nonzero baseline fails too (a renamed glibc symbol would otherwise stop the guard).
@@ -4377,11 +4500,26 @@ nine can be recorded at step 2's first commit; four run synthetic rooms of older
 an open question for the owner ([plan and observations](FOLD_INVESTIGATION.md#141-the-instruction-count-baseline-which-step-1-could-not-record)).
 Until then the gate checks against `m7a_ir_baseline_cgu1.json` as above.
 
+**2026-12-19, fold step 2's first commit.** The gate's baseline is now `tests/reference/fold_ir_baseline_cgu1.json`,
+by the owner's ruling 1 of [FOLD_INVESTIGATION §14.5](FOLD_INVESTIGATION.md#145-the-owners-rulings-on-step-1s-four-questions-2026-12-19)
+(option (a) of §14.1). `player_level_advance` gained `--policy 33`, which builds the level with the episode session's
+wire 33 constructor and changes nothing else, and the five workloads of that example run under it, named `SYNCHAOS`,
+`SCALE2`, `MTELE1`, `TFRAG1` and `BVB1`. Their entries were recorded at that commit, whose simulation code is the tag's,
+with `ir --update-baseline --from tests/reference/m7a_ir_baseline_cgu1.json --only SYNCHAOS --only SCALE2 --only MTELE1
+--only TFRAG1 --only BVB1`. The four `M4a_*` workloads, which run synthetic rooms of older policies, keep their entries
+copied unchanged from `m7a_ir_baseline_cgu1.json` until fold step 4 removes their code. All five ran every command of
+their demo under wire 33 (none refused). `m7a_ir_baseline_cgu1.json` stays unchanged as the earlier baseline; the tool
+no longer reads it by default. The run was alone on an otherwise idle machine (12:21 PST, load average 0.56), built in
+`~/scratch/fold/ir-target` with Rust 1.85.0 and one codegen unit; `ir --check` against the new file then passed with all
+nine equal or within the threshold. Every later commit of the fold is gated against this file.
+
 ```sh
 export CARGO_TARGET_DIR=~/scratch/ir/target
 python3 -I tools/bench_advance.py ir --check                  # fail above the threshold (default 3%)
 python3 -I tools/bench_advance.py ir --update-baseline        # rewrite the baseline after a reviewed change
-python3 -I tools/bench_advance.py ir --only TFRAG1_wire24     # one workload; --jobs N, --keep, --json-out PATH
+python3 -I tools/bench_advance.py ir --update-baseline --only TFRAG1   # rewrite only this entry; the rest are copied
+                                                              # unchanged from the baseline, or from --from PATH
+python3 -I tools/bench_advance.py ir --only TFRAG1            # one workload; --jobs N, --keep, --json-out PATH
 ```
 
 CI runs `ir --check` in the Linux job **Simulation instruction counts** (`simulation-ir`): it installs the

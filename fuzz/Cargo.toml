@@ -612,3 +612,10 @@ path = "fuzz_targets/wire33_dses6.rs"
 test = false
 doc = false
 bench = false
+
+[[bin]]
+name = "episode_dses6"
+path = "fuzz_targets/episode_dses6.rs"
+test = false
+doc = false
+bench = false
