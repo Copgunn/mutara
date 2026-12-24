@@ -69,7 +69,16 @@ After a restart a run is kept only if that line is complete and passes and both 
 every 30 s; the driver stops below 3 GB, below 20 GB free on `C:`, on a changed tree or head and at the first failed run. The first chain run and the first
 hand-recording run carry `--selftest`.
 
-@@CHAINS@@
+| Mode | Chains | Tics compared | End rows | Typed stops | Summed run time (s) | Lowest available memory (MB) |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| registered | 9 of 9 | 97,718 of 97,718 | 9 | 0 | 6,681 | 10,707 |
+| retail | 9 of 9 | 97,718 of 97,718 | 9 | 0 | 6,119 | 10,683 |
+
+Every one equal at both screen sizes, with no kept genuine output read. The self-test on the first run printed 8 `selftest pass` lines. "Summed run time" adds
+each run's own measured time (build of the genuine side included); with two running at once it is about twice the wall clock, and it is not a performance
+measurement. The driver ran from 19:03:06 to 22:13:44 and from 22:14:47 to 23:24:30 on 2026-12-23 (15,621 s for all 154 runs); the stop between is in
+[§4](#4-the-hand-recordings). Across the whole run the lowest sample of available memory inside WSL was 10,683 MB and of free memory on the Windows host 5,332 MB.
+**The laptop did not freeze during it**, so nothing was resumed after a restart.
 
 ## 4. The hand recordings
 
@@ -82,7 +91,22 @@ Each recording is replayed in the mode its name carries (27 retail, 3 registered
 registered and retail (decision AD11). That is 83 runs and 53 more; with the 18 chain runs, 154. Before the run the staged copies were checked against their
 recorded digests: 136 of 136 run inputs equal their recorded SHA-256 and tic count. Jobs and resumption are as in [§3](#3-the-nine-chains), **2 jobs**.
 
-@@HAND@@
+| Group | Mode | Recordings | Tics compared | End rows | Typed stops | Summed run time (s) | Lowest available memory (MB) |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Mode in the name | retail | 27 of 27 | 142,741 of 142,741 | 27 | 0 | 5,971 | 10,718 |
+| Mode in the name | registered | 3 of 3 | 8,185 of 8,185 | 3 | 0 | 192 | 10,975 |
+| No mode in the name | registered | 53 of 53 | 134,961 of 134,961 | 53 | 0 | 6,163 | 10,843 |
+| No mode in the name | retail | 53 of 53 | 134,961 of 134,961 | 53 | 0 | 5,950 | 10,808 |
+
+In all 136 of 136 runs equal, 420,848 tics, 136 end rows, no typed stop; the self-test on the first run printed 8 `selftest pass` lines. With the chains: 154 of
+154 runs, 616,284 tics, 154 end rows.
+
+**One recording was replayed one command short (decision AD22, for the owner).** `E1M8-skill2-registered-20261125-050239` (4,843 commands) is the registered
+finale recording of [M6A](M6A.md): on its last command the genuine engine itself stops with `W_GetNumForName: HELP2 not found!` (f_finale.c:714-720; the owner's
+registered IWAD has no `HELP2`). The tool needs the genuine side to reach the demo's end, so the full file failed on the genuine side at 22:12:39 (0 of 1
+recordings, nothing compared with Rust) and the driver stopped, 86 runs done. It was resumed with those 86 kept and this recording as a scratch copy holding its
+first 4,842 commands: 4,842 of 4,842 tics equal, 1 end row. That is why the 83 files' 285,888 tics show as 285,887 here. The stop on the last command is not
+shown again by this run; it is M6A's observation at the tag, and the synthetic `HELP2` item in CI. No other run was run twice.
 
 ## 5. The end of a demo
 
@@ -118,7 +142,7 @@ One mutant of the last run (`finale_melt.rs:275`, a deleted match arm) also hang
 
 ## 7. The freezes of 2026-12-23
 
-The chains were started three times at 5 jobs. Each time the owner's laptop froze and had to be hard-restarted. Windows' System log shows **four** unclean starts that
+The chains were started three times at 5 jobs. Each time the owner's laptop froze and had to be hard-restarted (the owner reported two freezes). Windows' System log shows **four** unclean starts that
 day (Kernel-Power 41, bug check code 0, no hardware-error event, no dump), at about 18:26, 18:35, 18:49 and 18:56.
 
 | Start | What happened | What is counted |
@@ -146,24 +170,29 @@ then ruled that the chains and hand recordings run at 2 jobs and can resume ([§
 
 An index written on 2026-12-23; the counting rules before it are [M6A §14.2](M6A.md#142-the-readmes-evidence-figures-summed-from-the-records),
 [wire 29 §8](WIRE29.md#8-real-maps-and-the-session) and [M7a session §8.2](M7A_SESSION.md#82-the-readmes-tic-figures-summed-again-with-episode-2-2026-12-18), and the
-figures as they stood are [§8.4 there](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18). The sums hold only if every chain and hand run passes.
+figures as they stood are [§8.4 there](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18). Every chain and hand run passed ([§3](#3-the-nine-chains), [§4](#4-the-hand-recordings)).
 
-**AD21 (recommended, for the owner to overrule).** Figure 1 (distinct recordings, 701,535) and the hand-played session count are not raised: these are the same
-Episode 1 recordings, already counted once under the old wires. "Tics in all" gains one new addend: the comparisons made again after the fold through the one
-episode session, in one game mode, with the `pause` replays not counted. **It is the same games proven a second time, not new games.**
+**AD21 (as the README now stands, for the owner to overrule).** Figure 1 (distinct recordings, 701,535) and the hand-played tics are not raised: these are the
+same Episode 1 recordings, already counted once under the old wires. "Tics in all" gains one new addend: the comparisons made again after the fold through the one
+episode session, in one game mode, with the `pause` replays not counted and the repeats inside the new runs taken out. The README's line says Episode 1 is
+counted twice. **It is the same games proven a second time, not new games.**
 
-The addend as recommended: the matrix's 8 kinds other than `pause`, 8 x 196,833 = 1,574,664; the chains, 97,718; the hand recordings, 285,888; in all
-**1,958,270**. "Tics in all" goes from 2,794,262 ([M7a session §8.4](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18)) to
-2,794,262 + 1,958,270 = **4,752,532**.
+| Part of the addend | Tics |
+| --- | ---: |
+| The matrix's 8 kinds other than `pause`, 8 x 196,833 | 1,574,664 |
+| The nine chains, one mode | 97,718 |
+| The 83 hand recordings, once each (one a command short) | 285,887 |
+| Counting runs | 1,958,269 |
+| Less the `skill2` runs of the 45 recordings made at skill 2 (same bytes as their `own` run; from the matrix logs) | 138,593 |
+| Less the chains' first legs that repeat a scripted run ([M6A §14.2](M6A.md#142-the-readmes-evidence-figures-summed-from-the-records)'s figure for the same nine chains, not checked again) | 47,942 |
+| **The addend** | **1,771,734** |
 
-@@SUMS@@
+"Tics in all" goes from 2,794,262 ([M7a session §8.4](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18)) to 2,794,262 + 1,771,734 =
+**4,565,996**; the README says "more than 4,500,000".
 
-**What the new addend repeats inside itself.** It counts runs, not distinct commands. 45 of the 61 recordings were made at skill 2, so their `skill2` run has the
-same bytes as their `own` run (138,593 tics, from the matrix logs). And the first leg of most chains repeats a scripted run: M6A §14.2 left out 47,942 tics of the
-chains for that (its figure, not checked again here). Without both repeats the addend would be about 1,771,735 and the total about 4,565,997.
+**The alternatives:** (a) count runs, repeats included: 4,752,531, "more than 4,700,000"; (b) leave every figure as it was and state the second proof in words
+only; (c) count both modes and the `pause` replays too.
 
-**The alternatives:** (b) leave every figure as it is and state the second proof in words only; (c) count both modes and the `pause` replays too;
-(d) take out the repeats above, and say "more than 4,500,000".
-
-**The three lost demos.** The owner's ruling 2 of 2026-12-19 makes the README's hand-played count 90 (93 less 3), with 373,432 tics (381,016 less 7,584). Figure 1
-and the totals above still hold their 7,584 tics, as compared when they were made. Without them figure 1 would be 693,951, below 700,000.
+**The three lost demos.** The owner's ruling 2 of 2026-12-19 makes the README's hand-played count 90 (93 less 3), with 373,432 tics (381,016 less 7,584); the README now says 90 and "over 370,000". Figure 1
+and the totals above still hold their 7,584 tics, as compared when they were made. Without them figure 1 would be 693,951, below the README's "more than
+700,000"; whether that line changes is part of AD21.

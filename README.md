@@ -20,11 +20,11 @@ is built on top of it, and proven behavior is worth building on.
 
 ## Parity evidence
 
-- **93 hand-played sessions** (over 380,000 tics), every one in sync with the original
+- **90 hand-played sessions** (over 370,000 tics), every one in sync with the original
   ([M5c](docs/validation/M5C.md#hand-played-checks), [M5d](docs/validation/M5D.md#hand-played-checks), [M6a](docs/validation/M6A.md#5-after-the-hand-test-gate-2026-11-22-evening), [Episode 2](docs/validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18), [one more on Episode 2](docs/E2M4_REFUSAL_INVESTIGATION.md#2-the-replay), [three on E2M4](docs/validation/WIRE33.md#121-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)).
   So is the original's own [`DEMO1` recording](docs/validation/M4B.md#real-maps-and-demo1).
 - **More than 700,000** real-map tics from distinct recordings across Episodes 1 and 2, each compared with the original and every one equal.
-- **More than 4,700,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
+- **More than 4,500,000** tics in all, counting those same recordings replayed on other skills and with the fast and respawn
   settings (different games that no one played by hand), and in both game modes. Episode 1 is counted twice: it was proven once
   under the per-milestone rules and again, after the fold, through the single session that now plays it. Every one equal.
 - **More than 500** entries in the [quirk register](docs/QUIRKS.md), which catalogues bugs, accidents and surprises in the original
