@@ -3888,6 +3888,8 @@ STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --tes
   (the nine chains of M6a, spliced in each mode and kept as inputs, the demo's SHA-256 logged) and `--recording FILE ..` (hand recordings, each in the
   mode its file name carries; a name without a mode token takes `--untokened-mode`, and the owner's ruling is that such a recording is replayed in both).
   What a run proves it compared is [below](#what-a-play-check-pass-counts). The work folder, the lock, the 20 GB floor and the job cap are `episode_real.py`'s; `--selftest` as for the Episode 2 runs.
+- **One run at a time, resumable (added 2026-12-23).** For the chains and hand recordings a run is one call with one `--only CHn` (with `--set chains`) or one
+  `--recording FILE`, `--jobs 1` and a work folder of its own, so a hard restart loses only the runs in progress ([record §3](validation/FOLD_STEP2.md#3-the-nine-chains)).
 
 ```sh
 cargo build --release -p doom-sim --example episode_real
@@ -4404,15 +4406,17 @@ is in the record. "Counted" is the part of "Tested" that enters the total.
 | M7a session | the local pass of the 164 misses with the genuine comparisons | 2026-12-17 | 164 | 0 | 164 | 138 | 26 | 0 | 0 |
 | [Wire 33](validation/WIRE33.md#8-mutation-testing) | CI, `93247f7b`, the pull request's diff | 2026-12-18 | 177 | 29 | 148 | 119 | 29 | 0 | 148 |
 | Wire 33 | the local pass of the 29 misses with the genuine comparisons | 2026-12-18 | 29 | 0 | 29 | 22 | 7 | 0 | 0 |
-| **Total counted** | | | **18,733** | **995** | **17,738** | | | | **17,738** |
+| [Fold step 2](validation/FOLD_STEP2.md#6-mutation-testing) | CI, `f086ddac`, the pull request's diff | 2026-12-22 | 122 | 37 | 85 | 57 | 28 | 0 | 85 |
+| Fold step 2 | the local pass of the 28 misses with the genuine comparisons | 2026-12-22 | 28 | 0 | 28 | 28 | 0 | 0 | 0 |
+| **Total counted** | | | **18,855** | **1,032** | **17,823** | | | | **17,823** |
 
-The total row sums the counted rows only: 18,733 generated, 995 unviable, **17,738 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
-(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425, wire 33 148.
+The total row sums the counted rows only: 18,855 generated, 1,032 unviable, **17,823 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
+(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425, wire 33 148, fold step 2 85 (its earlier two runs on the same diff are left out).
 
 **What the total is and is not.** It is a floor from the records, not a census. Left out although tested: M4a's run 2 where it reaches past run 1, the
 test-harness mutants of M5d's first local run, wire 27's scope 3 and the two CI runs of M5d whose counts were never read. In the other direction,
 `--in-diff` can pick up an unchanged line beside a changed one, so a later pull request may have tested a few mutants that an earlier one already had; the
-records do not say how many. The README therefore says "more than 17,000", which leaves 738 for that. No two records gave figures that contradict each other.
+records do not say how many. The README therefore says "more than 17,000", which leaves 823 for that. No two records gave figures that contradict each other.
 
 ## Whole-level simulation-only timing
 
