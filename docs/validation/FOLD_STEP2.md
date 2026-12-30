@@ -6,6 +6,9 @@ made at head `f086ddac`, on scratch copies of the IWAD. The owner's hand test an
 were added on 2026-12-29, at head `3d9341f5`, with his rulings of that day; [§11](#11-the-slow-ci-run-the-time-limits-and-the-pin-that-was-not-made-2026-12-29) and the closing of AD23 later that day. Only counts, pass/fail facts, digests and map names from the commercial IWAD appear
 here; the owner's recordings are his and are not committed.
 
+*Added 2026-12-30:* step 2 was merged on 2026-12-29 (pull request #111). [§12](#12-the-review-follow-up-2026-12-29-and-2026-12-30) is a review follow-up made after the merge, with the owner's
+rulings of 2026-12-29 in [FOLD_INVESTIGATION §14.11](../FOLD_INVESTIGATION.md#1411-the-owners-rulings-on-the-review-of-step-2-2026-12-29).
+
 ## 1. What step 2 is
 
 Episode 1 moves onto the existing episode session and wire 33's rules. There is **no new wire, configuration or `DSES` version**. The plan is
@@ -371,8 +374,10 @@ it asserts was matched against `episode_dses6` (line numbers: the old file at `1
 | Its encoding decodes to an equal state and encodes to itself | 46-49 | 52-55 |
 | The version 5, 4, 3 and 2 readers refuse its encoding | 50-53 | 56-59 |
 
-**No property is lost for an Episode 2 state.** The seeds are the two writers' (`wire33_session`'s `write_dses_6_fuzz_seeds`, Episode 2, every seed
-checked to decode by the writer; `episode_dses6_fuzz_seeds`'s, Episode 1), written at the branch's tree. Nightly Rust (`rustc 1.103.0-nightly`,
+**No property is lost for an Episode 2 state.** The seeds are the two writers' (`wire33_session`'s `write_dses_6_fuzz_seeds`, Episode 2; `episode_dses6_fuzz_seeds`'s, Episode 1), written at the
+branch's tree. A replay of a seed the reader refuses also exits 0, so the seeds were counted with a scratch program that calls
+`SessionStateV6::decode` on each file: **90 of the 90 Episode 2 seeds are accepted, each an Episode 2 state, and 119 of the 119 Episode 1 seeds,
+each an Episode 1 state; none is refused.** Nightly Rust (`rustc 1.103.0-nightly`,
 `86e1353db`, 2026-12-29) and `cargo-fuzz 0.13.2` were installed for this. AddressSanitizer, leak detection on (`ASAN_OPTIONS` and `LSAN_OPTIONS` unset).
 
 | Run (seed replay, `-runs=0 -max_len=300000`) | Tree | Seeds | Result |
@@ -394,7 +399,8 @@ seeds are as many, with the same largest size, as [wire 33's record](WIRE33.md#7
 
 `copy()` in `crates/doom-game/build.rs` took `dropped: Option<&[&str]>`, and all four callers passed `Some`. The parameter is now the list, and the
 `None` branch is gone. The four files the script writes, generated at master `13f4957d` and at the branch in two fresh target folders, are **byte for
-byte the same** (`cmp`):
+byte the same** (`cmp`). The script writes the checkout's absolute path into each file (two `#[path]` lines), so the sizes and digests below are
+those of a checkout at `/home/copgunn/src/DOOM`; both sides were generated there.
 
 | Generated file | Bytes | SHA-256, first 16 hex digits, before and after |
 | --- | ---: | --- |
@@ -417,8 +423,10 @@ Both were optional, to be made only if nothing observable changes.
   `level_tic`'s answer was already pinned (`m6a_chain.rs`); `demo_end`'s is pinned by a new test file, `crates/doom-sound/tests/chain_demo_end_refusal_order.rs`
   (maps 10, 0 and -1 from map 1, with nothing changed by the refusal). It passed on master's `chain.rs` before the helper was written, and passes after.
   It is a Rust-only test of a typed refusal: the original never asks for such a load.
+- **Left as they are:** two comments in `crates/doom-game/tests/episode_demo_end.rs` name `load_at_end` for the exit rewrite and the reborn guard,
+  which are now in `commit_load`. It is an existing test and is not edited.
 
 ### 12.4 The Windows time limit
 
-`Stable / windows-latest` goes from 45 to 60 minutes: it ran 38 min 38 s of its 45 on CI run 52694212127 (head `be6c731b`, started 06:23:44 and
-completed 07:02:22 UTC on 2026-12-30). No job is renamed; a comment in the workflow gives the reason.
+`Stable / windows-latest` goes from 45 to 60 minutes: it ran 38 min 38 s of its 45 on CI run 52694212127 (head `be6c731b`, started 22:23:44 and
+completed 23:02:22 on 2026-12-29, America/Los_Angeles). No job is renamed; a comment in the workflow gives the reason.

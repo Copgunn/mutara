@@ -508,7 +508,7 @@ impl ChainSound {
     }
 
     /// `S_Start`'s channel stops in `sound` (s_sound.c:209-211) with `gametic == tic`, then the
-    /// new `gamemap` (g_game.c:1176). Returns the channels stopped, in channel order. The callers
+    /// new `gamemap` (g_game.c:1175). Returns the channels stopped, in channel order. The callers
     /// make their own checks first, each in its own order.
     fn start_level(sound: &mut Sound, map: i32, tic: u64) -> Vec<ChannelStop> {
         let stops = sound.logic.level_start(tic as i32);
@@ -518,7 +518,8 @@ impl ChainSound {
     }
 
     /// The chain's own fields once a load is committed: in the level whose tic 0 is session tic
-    /// `tic`, with `mus_paused` cleared as `S_Start` clears it (s_sound.c:214).
+    /// `tic`, with `mus_paused` cleared as `S_Start` clears it (s_sound.c:214) and then the tic's
+    /// pause toggle, if it has one, applied.
     fn enter_level(&mut self, tic: u64) {
         self.commit_pause(PauseTic::Level { load: true });
         self.state = ChainState::Level;

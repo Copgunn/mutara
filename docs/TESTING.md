@@ -3837,12 +3837,12 @@ SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-game --release --locked 
   workspace forbids `unsafe`, so the sanitizer covers only the readers. `wire33_fuzz_seeds.py` is `wire32_fuzz_seeds.py` with
   the `DSIM` 49 encoder and the two shadow-bite items added (it needs the C build and exits 1 unless every case, a shadowed
   player body among them, has a seed); the ignored test `write_dses_6_fuzz_seeds` saves the new session's states in levels,
-  intermissions, the finale, melts and pauses (Episode 2 `DSES` 6 states, seeds of `episode_dses6`). Seeds and corpora stay
+  intermissions, the finale, melts and pauses (Episode 2 `DSES` 6 states, seeds of `episode_dses6`; its command is with that
+  target's, below). Seeds and corpora stay
   outside the repository; a campaign runs on a copy of the seeds. Leak detection is on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset.
 
 ```sh
 python3 tools/reference/wire33_fuzz_seeds.py SEEDS/wire33_dsim49 WORK_DIR
-M7A_SESSION_INPUTS=DIR WIRE33_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test wire33_session -- --ignored --exact write_dses_6_fuzz_seeds
 cargo +nightly fuzz build --sanitizer address wire33_dsim49
 cargo +nightly fuzz run TARGET SEEDS/TARGET --sanitizer address -- -runs=0 -max_len=MAX   # seed replay
 cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
@@ -3850,8 +3850,8 @@ cargo +nightly fuzz run TARGET CORPUS --sanitizer none -- -max_total_time=601 -m
 ```
 
 - `TARGET` is `wire33_dsim49` and `MAX` is 131072. `CORPUS` is a fresh copy of `SEEDS/TARGET`.
-- The `DSES` 6 reader's target is `episode_dses6`, for both episodes, [below](#episode-1-on-the-episode-session-fold-step-2); the Episode 2 states
-  written by the second command above are among its seeds. The older target for this reader, which asserted Episode 2, was retired on
+- The `DSES` 6 reader's target is `episode_dses6`, for both episodes, [below](#episode-1-on-the-episode-session-fold-step-2), where the command
+  that writes the Episode 2 states is given with its replay. The older target for this reader, which asserted Episode 2, was retired on
   2026-12-29 by the owner's ruling ([FOLD_INVESTIGATION §14.11](FOLD_INVESTIGATION.md#1411-the-owners-rulings-on-the-review-of-step-2-2026-12-29)): the reader admits Episodes 1 and 2 since
   fold step 2. Its recorded campaigns are in [wire 33's record](validation/WIRE33.md#7-fuzzing-the-two-new-readers), and it is in the tree at tag `wires-1-33`.
 
