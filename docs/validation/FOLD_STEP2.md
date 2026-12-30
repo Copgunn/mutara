@@ -3,7 +3,7 @@
 Observed results of step 2 of [the fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile), recorded from 2026-12-22 and
 2026-12-23 (America/Los_Angeles) on branch `feat/fold-step2`, draft [PR #111](https://github.com/Copgunn/mutara/pull/111). Every real-map run of §2 to §4 was
 made at head `f086ddac`, on scratch copies of the IWAD. The owner's hand test and the replay of its recordings ([§10](#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29))
-were added on 2026-12-29, at head `3d9341f5`, with his rulings of that day. Only counts, pass/fail facts, digests and map names from the commercial IWAD appear
+were added on 2026-12-29, at head `3d9341f5`, with his rulings of that day; [§11](#11-the-slow-ci-run-the-time-limits-and-the-pin-that-was-not-made-2026-12-29) and the closing of AD23 later that day. Only counts, pass/fail facts, digests and map names from the commercial IWAD appear
 here; the owner's recordings are his and are not committed.
 
 ## 1. What step 2 is
@@ -13,8 +13,9 @@ Episode 1 moves onto the existing episode session and wire 33's rules. There is 
 [§14.5](../FOLD_INVESTIGATION.md#145-the-owners-rulings-on-step-1s-four-questions-2026-12-19),
 [§14.6](../FOLD_INVESTIGATION.md#146-the-owners-rulings-on-step-2s-decisions-ad1-to-ad14-2026-12-20),
 [§14.7](../FOLD_INVESTIGATION.md#147-the-owners-rulings-on-ad15-and-ad16-2026-12-22),
-[§14.8](../FOLD_INVESTIGATION.md#148-the-owners-rulings-on-ad17-ad18-and-ad20-2026-12-22) and
-[§14.9](../FOLD_INVESTIGATION.md#149-the-owners-rulings-on-ad21-and-ad22-and-on-the-distinct-recording-figure-2026-12-29). What is admitted is in
+[§14.8](../FOLD_INVESTIGATION.md#148-the-owners-rulings-on-ad17-ad18-and-ad20-2026-12-22),
+[§14.9](../FOLD_INVESTIGATION.md#149-the-owners-rulings-on-ad21-and-ad22-and-on-the-distinct-recording-figure-2026-12-29) and
+[§14.10](../FOLD_INVESTIGATION.md#1410-the-owners-rulings-on-ad23-and-ad24-2026-12-29). What is admitted is in
 [COMPATIBILITY](../COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player), the commands in
 [TESTING](../TESTING.md#episode-1-on-the-episode-session-fold-step-2). The synthetic items and their planted faults are CI evidence and are described there.
 
@@ -219,13 +220,31 @@ did: 193 recordings, 701,535 - 7,584 = **693,951** tics, and the README says **"
 ([M5d](M5D.md#hand-played-checks)); they leave the figures because they could not be replayed under the vanilla profile, not because anything differed.
 The older records that quote "more than 700,000" keep their text, with a dated line that points here.
 
-**AD23 (open, for the owner): the hand test's two recordings are not in the README's figures.** The two recordings of
+**AD23, as it was put to the owner on 2026-12-29: the hand test's two recordings are not in the README's figures.** The two recordings of
 [§10](#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29) (76 and 13,887 tics, 13,963 in all) were played by hand and replayed equal on every
 tic. By the rule of [M7a session §8.4](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18), which counts every such recording
 whatever its length, they would make it 92 hand-played sessions with 387,395 tics ("over 380,000"), figure 1 195 recordings with 707,914 tics ("more than
 700,000" again) and 4,572,375 tics in all. The README is left as the owner ruled it on 2026-12-29, before the replay was made: each of its lines is then an
 understatement, and none is wrong. Options: (a) count them, as every hand test before was counted; (b) leave them out. **Recommendation: (a)**, in whichever
 pull request the owner names.
+
+**AD23 ruled, later on 2026-12-29: option (a), in this pull request** ([§14.10](../FOLD_INVESTIGATION.md#1410-the-owners-rulings-on-ad23-and-ad24-2026-12-29)).
+The two recordings are counted, and the README is changed. The "more than 690,000" above was ruled earlier the same day, before the replay was made; it and
+its table are kept as they were written, and this table supersedes their "Now" column.
+
+| Figure | Before the two recordings | Added | Now | The README says |
+| --- | ---: | ---: | ---: | --- |
+| Hand-played sessions | 90 | 2 | 92 | "92 hand-played sessions" |
+| Hand-played session tics | 373,432 | 13,963 | 387,395 | "over 380,000 tics" |
+| Figure 1, distinct recordings | 193 recordings, 693,951 tics | 2 recordings, 13,963 tics | 195 recordings, 707,914 tics | "more than 700,000" |
+| Tics in all | 4,558,412 | 13,963 | 4,572,375 | "more than 4,500,000" |
+
+76 + 13,887 = 13,963; 90 + 2 = 92; 373,432 + 13,963 = 387,395; 693,951 + 13,963 = 707,914; 4,558,412 + 13,963 = 4,572,375, which is also 707,914 + figure 2's
+2,092,727 + the addend's 1,771,734. Each figure on the left was checked again against the tables above and against
+[M7a session §8.4](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18) before it was written. The two recordings count as their
+session tics by [§8.2 there](M7A_SESSION.md#82-the-readmes-tic-figures-summed-again-with-episode-2-2026-12-18), point 4: neither holds a pause command, so every
+session tic was compared ([§10](#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29)). They add nothing to figure 2 or to the addend: neither
+was replayed on another skill, setting or mode. Figure 1 clears 700,000 by 7,914 and the hand-played figure clears 380,000 by 7,395.
 
 ## 10. The owner's hand test and the replay of its recordings (2026-12-29)
 
@@ -267,9 +286,61 @@ Policy 33 is policy 32 with that one rule added, so the refused tic is such a bi
 genuine engine's rows, as [wire 33's hand test](WIRE33.md#121-the-hand-test-and-the-replay-of-its-recordings-2026-12-18) counted them: that the player took the
 sphere and died to a Spectre is the owner's observation, and tic 12,936 is the first tic policy 32 refuses, read from the Rust side. That both engines agree
 through and after it follows from every stream being equal on every tic. Whether these two recordings join the README's figures is decision AD23
-([§9](#9-the-readmes-tic-figures-after-the-fold)).
+([§9](#9-the-readmes-tic-figures-after-the-fold)); the owner ruled later the same day that they do.
 
 **The machine.** This is the first genuine-engine build on the owner's new laptop (a new WSL install; GCC 15.2.0, Rust 1.101.0 for the Rust side; the matrix,
 chains and hand recordings of §2 to §4 ran on the old laptop). The genuine runner built and ran with the committed flags, and no tool was changed. The second
 recording's comparison took 405.6 s by the tool's own line, and its whole call 1,638 s, with the first build of both sides and the self-test; the first
 recording's call took 7 s. Other light commands ran beside them: these are not performance measurements.
+
+## 11. The slow CI run, the time limits and the pin that was not made (2026-12-29)
+
+**What happened.** CI run 52664514339 on head `c7f93162` (seven documents changed since `3d9341f5`, no code) passed nine of ten jobs; `Stable / macos-latest` was
+cancelled at its 90-minute limit on both attempts, with no step failed. The last green run, 51542685417 on `3d9341f5`, took macOS 79 minutes. Between the two,
+`rustup` moved the jobs' stable Rust from 1.100.1 to 1.101.0; the runner images are the same versions in both. Times are seconds from the job logs; "test
+results" sums the times of the 195 `test result` lines of `cargo test --workspace`, whose order and counts are the same in both runs.
+
+| Job | Whole job, green run | Whole job, slow run | Its limit then | Workspace test step | Test results |
+| --- | ---: | ---: | ---: | --- | --- |
+| `Stable / macos-latest` | 4,748 | cancelled at 5,400, twice | 5,400 | 2,328, then 3,071 and 2,996 | 1,715, then 2,339 and 2,321 (x1.36, x1.35) |
+| `Stable / ubuntu-latest` | 1,714 | 3,094 | 3,600 | 490, then 944 | 411, then 825 (x2.01) |
+| `Stable / windows-latest` | 1,863 | 2,154 | 2,700 | 961, then 1,112 | 735, then 850 (x1.16) |
+| `Minimum Rust / 1.85.0` | 1,267 | 868 | 1,800 | 920, then 627 | 723, then 464 (x0.64) |
+
+**Where the time went**, from the two runs' logs compared step by step and test binary by test binary:
+
+- **Ubuntu was slower at every step after the first minute, Rust or not.** The format and Clippy steps took the same time (8 and 9 s, 41 and 41 s). After them,
+  steps that run no Rust slowed as the tests did: the original-C reference suite 272 to 513 s, a Python-only encoder check (`m3h8_snapshot_goldens.py`) 28 to
+  53 s, the Python-only documentation check 6 to 11 s. Of the 61 test binaries of 1 s or more, 60 were slower by more than 10%, the twelve largest differences
+  by x1.9 to x2.3. No crate or test stands out: the largest, doom-sim's unit tests (44.8 to 92.4 s), is 12% of the difference.
+- **Windows the same, less so** (the documentation check 14 to 17 s). **The 1.85.0 job, whose compiler did not change, was faster** at every step of 5 s or more
+  (x0.65 to x0.9): two runs of one compiler on two runners differ by this much.
+- **macOS cannot be separated this way:** almost every step of that job runs Rust. Attempt 1 was slower from its first steps (Clippy 206 to 346 s); attempt 2
+  was not (207 s), yet its debug test results were 2,321 s. The binaries that carry the difference are not the same in the two attempts: doom-sim's unit tests
+  took 147 s in the green run, 190 s in attempt 1 and 356 s in attempt 2, on one compiler.
+
+**The same machine, 1.100.1 against 1.101.0** (2026-12-29, 22:04 to 22:15; the owner's new laptop, WSL, the repository on ext4 at `~/src/DOOM`; test binaries
+built beforehand, 1.101.0's in `~/scratch/fold-pin/target-1101`; `cargo test --workspace --locked` once on each, **each run alone with nothing else running**;
+Rust 1.100.1 was installed with `rustup` for this). 1.100.1: the 195 results' times sum to 305.07 s, wall time 307.0 s. 1.101.0: 303.01 s and 304.8 s. Each
+2,560 passed, 0 failed, 144 ignored. Of the 54 binaries of 1 s or more, one differs by more than 10% (3.02 and 3.86 s). **The compiler made no difference to
+the tests' time on this machine.** Not measured: a Mac, the release tests, compile times, more than one run of each.
+
+**What this shows.** The logs do not show that Rust 1.101.0 slowed anything. On Ubuntu and Windows the whole job was slower, in Python and C as much as in Rust:
+a slower runner, not a slower compiler. Why the runners were slow is not known, and on macOS the logs neither show nor exclude the compiler.
+
+**The owner's rulings on AD24** ([§14.10](../FOLD_INVESTIGATION.md#1410-the-owners-rulings-on-ad23-and-ad24-2026-12-29); three in the day, the last stands):
+
+- **The fix is two raised limits, so that a slow runner cannot fail a run:** `Stable / macos-latest` from 90 to 120 minutes and `Stable / ubuntu-latest` by the
+  same proportion, from 60 to 80. Windows (45) and every other job keep theirs; no job is renamed. This is the only change to a file that is not a document.
+- **Stable Rust is not pinned.** A pin to 1.100.1 was written (`rust-toolchain.toml`, the three workflows, an install step in three jobs) and then taken out
+  whole. Eleven scripts of the Stable jobs' `Headless debug/release equality` step ask for `cargo +stable` by name. Changing them made `evidence_storage.py
+  verify-git` fail at the first, `check_chaingunner_attacks.py`: it holds every `tools/reference` file of its baseline commit to its bytes. The scripts
+  were restored, and so was a like edit to the verifier's own `rustfmt` call: the guard is unchanged. With the scripts as they are the pin cannot be made from the workflow and the toolchain file alone, which was the owner's
+  condition for keeping it. It is a follow-up in the [roadmap](../ROADMAP.md#open-follow-ups-and-plans-from-earlier-milestones).
+
+**Local checks of the pushed tree** (the same machine): on Rust 1.101.0, which CI's Stable jobs install, fmt and the fuzz workspace's fmt, clippy `-D warnings`,
+rustdoc `-D warnings`, `evidence_storage.py verify-git`, the tag check (prints nothing), `check_docs.py`, and the workspace tests of the timing above; the
+workspace tests on 1.100.1 too. No Rust source, test, tool or fixture differs from `c7f93162`.
+
+**Not run.** The instruction-count gate by hand: Valgrind is not on the new laptop, and the gate builds with Rust 1.85.0; CI's job runs it. A mutants run: no
+Rust source changed. The CI run on the pushed head is in pull request #111's description, not here: this record is in the push it tests.

@@ -878,7 +878,14 @@ The entries marked merged below are done; they keep their place here because thi
   no Episode 1 map is affected. Wire 25 is part of the M5c pull request.
 - **CI follow-up (owner ruling, 2026-11-18): split or trim the `Stable / macos-latest` job.** It took 38 to 50 minutes on the
   M5c heads; its limit was raised from 60 to 90 minutes in M5c as a stopgap. A later milestone splits the job or trims what
-  it repeats, without dropping a validation step or changing a required check's name.
+  it repeats, without dropping a validation step or changing a required check's name. *2026-12-29:* the limit is 120 minutes,
+  and Ubuntu's 80 (were 90 and 60), by the owner's ruling on AD24 in fold step 2; the item stands.
+- **CI follow-ups (owner's rulings on AD24, 2026-12-29).** *Find what slowed the tests in CI run 52664514339, the first on Rust
+  1.101.0:* the logs and a same-machine timing do not show the compiler to be the cause; the slow Ubuntu job was slower in its
+  Python and C steps too ([record](validation/FOLD_STEP2.md#11-the-slow-ci-run-the-time-limits-and-the-pin-that-was-not-made-2026-12-29)).
+  *Pin CI's stable Rust:* not done in fold step 2. Eleven `tools/reference/check_*.py` scripts ask for `cargo +stable` by name and
+  the migration check (`evidence_storage.py verify-git`) protects their bytes, so the Stable jobs cannot be pinned from the
+  workflow and `rust-toolchain.toml` alone; it needs the owner's ruling on those scripts first.
 - Multiplayer and deathmatch, after their source/game-context dependencies can be
   independently validated. They are original behaviour, so not optional; no milestone is named
   for them yet ([checklist](#vanilla-completeness-checklist)). Later experiments follow the same

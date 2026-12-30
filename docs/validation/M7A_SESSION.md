@@ -410,7 +410,7 @@ They add no addend to figure 2 (none was replayed on another skill, setting or m
 **Figure 1 clears 700,000 by only 1,535 session tics.** Counted as level captures (§8.3's 679,521 + 18,923) it would be 698,444, below 700,000: the README's figure rests on the session-tic rule of §8.2 point 4, as in §8.3.
 The hand-played figure clears 380,000 by 1,016. With the third recording alone (the one that shows the bite) the figures would be 91 sessions, 368,627 hand-played tics and 689,146 for figure 1, and the README would keep "more than 680,000".
 
-*Added 2026-12-29:* the README's figures have changed since this section. The three lost M5d demos (7,584 tics) left the hand-played line on 2026-12-23 (90 sessions, "over 370,000") and figure 1 on 2026-12-29 by the owner's ruling (693,951 tics, "more than 690,000"), and "tics in all" gained fold step 2's second proof of Episode 1 ("more than 4,500,000"): [the step 2 record §9](FOLD_STEP2.md#9-the-readmes-tic-figures-after-the-fold). Nothing above is changed.
+*Added 2026-12-29:* the README's figures have changed since this section. The three lost M5d demos (7,584 tics) left the hand-played line on 2026-12-23 (90 sessions, "over 370,000") and figure 1 on 2026-12-29 by the owner's ruling (693,951 tics, "more than 690,000"), and "tics in all" gained fold step 2's second proof of Episode 1 ("more than 4,500,000"): [the step 2 record §9](FOLD_STEP2.md#9-the-readmes-tic-figures-after-the-fold). Nothing above is changed. *Added later on 2026-12-29:* by the owner's ruling on AD23 the two recordings of fold step 2's hand test are counted by this section's rule: 92 sessions, "over 380,000", and figure 1 is "more than 700,000" again (707,914), in the same §9.
 
 ## 9. Not run, and limits
 
