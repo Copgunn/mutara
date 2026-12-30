@@ -507,6 +507,25 @@ impl ChainSound {
         self.updates += 1;
     }
 
+    /// `S_Start`'s channel stops in `sound` (s_sound.c:209-211) with `gametic == tic`, then the
+    /// new `gamemap` (g_game.c:1176). Returns the channels stopped, in channel order. The callers
+    /// make their own checks first, each in its own order.
+    fn start_level(sound: &mut Sound, map: i32, tic: u64) -> Vec<ChannelStop> {
+        let stops = sound.logic.level_start(tic as i32);
+        sound.config.logic.gamemap = map;
+        sound.logic.set_gamemap(map);
+        stops
+    }
+
+    /// The chain's own fields once a load is committed: in the level whose tic 0 is session tic
+    /// `tic`, with `mus_paused` cleared as `S_Start` clears it (s_sound.c:214).
+    fn enter_level(&mut self, tic: u64) {
+        self.commit_pause(PauseTic::Level { load: true });
+        self.state = ChainState::Level;
+        self.level_start = tic;
+        self.level_end = 0;
+    }
+
     /// The next session tic, or the tic limit.
     fn next_tic(&self) -> Result<u64, ChainRefusal> {
         self.sound
@@ -577,19 +596,13 @@ impl ChainSound {
             }
         }
         let mut sound = self.sound.clone();
-        // S_Start (s_sound.c:209-211) with gametic == tic, then gamemap (g_game.c:1176).
-        let stops = sound.logic.level_start(tic as i32);
-        sound.config.logic.gamemap = load.map;
-        sound.logic.set_gamemap(load.map);
+        let stops = Self::start_level(&mut sound, load.map, tic);
         let mut all = Vec::with_capacity(load.records.len() + records.len());
         all.extend_from_slice(load.records);
         all.extend_from_slice(records);
         let (t, owed) = self.run_tic(&mut sound, &all, rndindex, listener, positions)?;
         self.commit(sound, owed);
-        self.commit_pause(PauseTic::Level { load: true });
-        self.state = ChainState::Level;
-        self.level_start = tic;
-        self.level_end = 0;
+        self.enter_level(tic);
         Ok(ChainTic {
             sound: t,
             level_start: stops,
@@ -765,14 +778,9 @@ impl ChainSound {
         }
         let level = Music::level_in(self.music_episode(), map).ok_or(ChainRefusal::Map { map })?;
         let music = self.change_music(level, tic)?;
-        let stops = self.sound.logic.level_start(tic as i32);
-        self.sound.config.logic.gamemap = map;
-        self.sound.logic.set_gamemap(map);
+        let stops = Self::start_level(&mut self.sound, map, tic);
         // S_Start clears `mus_paused` (s_sound.c:214); no tic, so no toggle.
-        self.commit_pause(PauseTic::Level { load: true });
-        self.state = ChainState::Level;
-        self.level_start = tic;
-        self.level_end = 0;
+        self.enter_level(tic);
         Ok((stops, music))
     }
 

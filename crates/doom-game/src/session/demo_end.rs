@@ -6,7 +6,7 @@
 use super::finale_melt::Configuration;
 use super::{Completed, Refusal, Session, SessionWitness};
 use doom_render::{GameState, LevelChange};
-use doom_sim::{LevelExit, LevelStart, StartKind};
+use doom_sim::{LevelExit, LevelStart};
 use doom_sound::logic::ChannelStop;
 
 /// What the end of a demo ran.
@@ -149,21 +149,9 @@ impl Session {
         let (stops, _) = sound
             .demo_end(Some(i32::from(map)))
             .map_err(|e| SessionWitness::Sound(e.into()))?;
-        if let Some(e) = self.level.level_exit_request() {
-            // `secretexit` is written only by an exit (g_game.c:1002-1018) and no load clears it.
-            // After an intermission this is the value the completion already stored; for a reborn
-            // that beat a same-tic exit it is the lost exit's.
-            self.secretexit = e == LevelExit::Secret;
-        }
-        if start.kind() == StartKind::Reborn {
-            // G_PlayerReborn's memset (g_game.c:815), also for a player dead at the exit
-            // (g_game.c:477-480; p_mobj.c:659-660).
-            self.didsecret = false;
-        }
+        let left = self.level.level_exit_request();
         (self.level, self.display, self.sound) = (sim, display, sound);
-        self.map = map;
-        self.carried = None;
-        self.world_done = false;
+        self.commit_load(left, map, start.kind());
         // G_DoLoadLevel clears `paused` (g_game.c:494).
         self.paused = false;
         Ok(stops)
