@@ -45,12 +45,11 @@
 //! restore with [`Session::restore_v2`]. Every refusal is typed and leaves the session as before,
 //! except the rule-2 display refusal above.
 use super::finale;
-use super::intermission::Latches;
 use super::sound::{self as session_sound, Music};
 use super::{
     BT_SPECIAL, CarriedPlayer, PlantedFault, Reader, Refusal, Session, SessionData,
     SessionSettings, SessionWitness, StartError, TicKind, TicReport, command_domain,
-    command_domain_wire29, dead_latches,
+    command_domain_wire29,
 };
 use doom_map::Map;
 use doom_render::{Display, FinaleView, Frame, GameMode, GameState, SessionError};
@@ -107,7 +106,8 @@ pub enum Configuration {
     /// (captures DSIM49), which also plays a Demon's or Spectre's bite on a player body that
     /// carries the partial-invisibility sphere's `MF_SHADOW` (p_enemy.c:935-948,
     /// p_inter.c:300-305), where `PlayerMonstersEpisode2V3` refuses the tic
-    /// ([`Session::new_episode_bite_on_shadowed_body`], `DSES` version 6 in [`super::state_v6`]).
+    /// ([`Session::new_episode_bite_on_shadowed_body`], `DSES` version 6 in [`super::state_v6`]),
+    /// and which also runs Episode 1 ([`SessionData::load_episode_1_or_2`]).
     EpisodeSessionBiteOnShadowedBody,
 }
 
@@ -124,12 +124,26 @@ impl Configuration {
         }
     }
 
-    /// `gameepisode` of this configuration's maps: 2 for the two episode sessions, 1 otherwise.
-    pub(crate) fn episode(self) -> u8 {
-        match self {
-            Self::EpisodeSession | Self::EpisodeSessionBiteOnShadowedBody => 2,
-            _ => 1,
+    /// Whether a session of this configuration runs over `data`: Episode 2's data for
+    /// [`Self::EpisodeSession`]; Episode 2's, or Episode 1's of
+    /// [`SessionData::load_episode_1_or_2`], for [`Self::EpisodeSessionBiteOnShadowedBody`];
+    /// Episode 1's for every other configuration.
+    pub(crate) fn admits(self, data: &SessionData) -> bool {
+        match (self, data.episode()) {
+            (Self::EpisodeSession, e) => e == 2,
+            (Self::EpisodeSessionBiteOnShadowedBody, 2) => true,
+            (Self::EpisodeSessionBiteOnShadowedBody, e) => e == 1 && data.episode_1_or_2,
+            (_, e) => e == 1,
         }
+    }
+
+    /// Whether this is one of the two episode sessions, whose demo carries the episode byte and
+    /// whose state holds the episode (`DSES` versions 5 and 6).
+    pub(crate) fn episode_session(self) -> bool {
+        matches!(
+            self,
+            Self::EpisodeSession | Self::EpisodeSessionBiteOnShadowedBody
+        )
     }
 
     /// Whether the session runs `G_Ticker`'s special buttons and the pause.
@@ -258,15 +272,20 @@ impl Configuration {
             Self::FinaleAndMeltWire29 => {
                 Display::new_session_pause(data.res.clone(), level, cfg, mode)
             }
-            Self::EpisodeSession | Self::EpisodeSessionBiteOnShadowedBody => {
-                Display::new_session_pause_episode(
-                    data.res.clone(),
-                    level,
-                    cfg,
-                    mode,
-                    data.episode.number(),
-                )
-            }
+            Self::EpisodeSession => Display::new_session_pause_episode(
+                data.res.clone(),
+                level,
+                cfg,
+                mode,
+                data.episode.number(),
+            ),
+            Self::EpisodeSessionBiteOnShadowedBody => Display::new_session_pause_episode_1_or_2(
+                data.res.clone(),
+                level,
+                cfg,
+                mode,
+                data.episode.number(),
+            ),
             _ => Display::new_session_with(data.res.clone(), level, cfg, self.display_config(mode)),
         }
     }
@@ -458,7 +477,14 @@ impl Session {
     }
 
     /// [`Session::new_episode`] in [`Configuration::EpisodeSessionBiteOnShadowedBody`]: the same
-    /// game over `PlayerMonstersEpisode2V4`, saved as `DSES` version 6.
+    /// game over `PlayerMonstersEpisode2V4`, saved as `DSES` version 6, of Episode 2 over
+    /// [`SessionData::load_episode`]'s data or of episode 1 or 2 over
+    /// [`SessionData::load_episode_1_or_2`]'s (other data is [`StartError::Domain`]). Episode 1
+    /// runs every episode-dependent part from its episode: maps `E1M1` to `E1M9` and their music
+    /// (s_sound.c:235-236), the E1M8 victory and its finale (g_game.c:1033-1038, `A_BossDeath`'s
+    /// Barons of Hell, p_enemy.c:1609-1756; f_finale.c:116-120), E1M3's secret exit to E1M9 and
+    /// E1M9's return to E1M4 (g_game.c:1087-1099), its par times (g_game.c:978-984, 1119) and the
+    /// intermission of `wbs->epsd` 0 (wi_stuff.c:1548-1620).
     pub fn new_episode_bite_on_shadowed_body(
         data: Arc<SessionData>,
         settings: SessionSettings,
@@ -721,46 +747,8 @@ impl Session {
     /// f_finale.c:96-191) and the first `F_Ticker` (g_game.c:740-742): finale tic 1. Everything
     /// on the side, committed at the end; every refusal leaves the session as before.
     fn victory_tic(&mut self, exit: LevelExit) -> Result<FinaleMeltTicReport, SessionWitness> {
-        // G_PlayerFinishLevel (g_game.c:779-792) on the player, as for an intermission; on map 8
-        // no `wminfo` is written and `WI_Start` does not run (g_game.c:1033-1038).
-        let finish = self
-            .level
-            .level_finish()
-            .map_err(|e| SessionWitness::Simulation(e.into()))?;
-        let view = self.display.level_view().ok_or(SessionWitness::Display(
-            SessionError::WrongGameState(GameState::Level),
-        ))?;
-        let latches = match finish.carried {
-            Some(c) => Latches {
-                attackdown: c.attack_down,
-                usedown: c.use_down,
-            },
-            None => dead_latches(&self.level)?,
-        };
-        let carried = CarriedPlayer {
-            start: finish.carried,
-            latches,
-            viewheight: view.viewheight,
-            deltaviewheight: view.deltaviewheight,
-        };
-        // F_StartFinale: S_ChangeMusic(mus_victor) (f_finale.c:114) stops the genuine engine when
-        // D_VICTOR is missing (ruling U10 (i)).
-        if session_sound::music_lookup_fails(&self.sound, Music::Victor) {
-            return Err(self.music_missing(Music::Victor));
-        }
-        let mut display = self.display.clone();
-        display.begin_finale().map_err(SessionWitness::Display)?;
+        let (carried, display, mut view) = self.start_finale()?;
         let entered = display.clone();
-        // `gameepisode` (f_finale.c:116-137): Episode 1's finale in the Episode 1
-        // configurations, the episode's in an episode session.
-        let episode = i32::from(self.data.episode());
-        let mut view = match self.config {
-            Configuration::EpisodeSession | Configuration::EpisodeSessionBiteOnShadowedBody => {
-                finale::start_episode(episode)
-            }
-            _ => finale::start(episode),
-        }
-        .map_err(SessionWitness::Finale)?;
         if self.fault != Some(PlantedFault::FinaleLate) {
             // On the victory tic stage 1 cannot begin (finalecount becomes 1).
             finale::tick_text(&mut view, finale_text(&display)).map_err(SessionWitness::Finale)?;
@@ -779,6 +767,35 @@ impl Session {
         self.secretexit = exit == LevelExit::Secret;
         self.carried = Some(carried);
         r
+    }
+
+    /// `G_DoCompleted` on map 8 (g_game.c:1020-1038) and `F_StartFinale` (f_finale.c:96-191)
+    /// before its `F_Ticker`, on the side: the carried player, the display in the finale and the
+    /// finale's start (stage 0, count 0).
+    pub(super) fn start_finale(
+        &self,
+    ) -> Result<(CarriedPlayer, Display, FinaleView), SessionWitness> {
+        // G_PlayerFinishLevel (g_game.c:779-792) on the player, as for an intermission; on map 8
+        // no `wminfo` is written and `WI_Start` does not run (g_game.c:1033-1038).
+        let (_, carried) = self.finish_level()?;
+        // F_StartFinale's S_ChangeMusic(mus_victor) (f_finale.c:114) stops the genuine engine when
+        // D_VICTOR is missing (W_GetNumForName's I_Error, w_wad.c:399-409).
+        if session_sound::music_lookup_fails(&self.sound, Music::Victor) {
+            return Err(self.music_missing(Music::Victor));
+        }
+        let mut display = self.display.clone();
+        display.begin_finale().map_err(SessionWitness::Display)?;
+        // `gameepisode` (f_finale.c:116-137): Episode 1's finale in the Episode 1
+        // configurations, the episode's in an episode session.
+        let episode = i32::from(self.data.episode());
+        let view = match self.config {
+            Configuration::EpisodeSession | Configuration::EpisodeSessionBiteOnShadowedBody => {
+                finale::start_episode(episode)
+            }
+            _ => finale::start(episode),
+        }
+        .map_err(SessionWitness::Finale)?;
+        Ok((carried, display, view))
     }
 
     /// A finale tic after the first: one `F_Ticker` (f_finale.c:207-249), its forced wipe at

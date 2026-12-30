@@ -217,7 +217,7 @@ impl Display {
     /// [`Self::session_state_v5`] with the reason for a refusal named. An episode display
     /// ([`Self::new_session_pause_episode`]) saves `DDSP` version 6 only.
     pub fn session_state_v5_checked(&self) -> Result<SessionDisplayStateV5, SessionStateRefusal> {
-        if self.session.as_deref().is_some_and(|s| s.episode != 1) {
+        if self.session.as_deref().is_some_and(|s| s.episode_display()) {
             return Err(SessionStateRefusal::EpisodeSavesVersion6);
         }
         self.pause_state()
@@ -250,7 +250,9 @@ impl Display {
         state: SessionDisplayStateV5,
         level: Option<(Arc<Level>, &Simulation)>,
     ) -> Result<(), SessionRestoreError> {
-        if self.pause_part().is_none() || self.session.as_deref().is_some_and(|s| s.episode != 1) {
+        if self.pause_part().is_none()
+            || self.session.as_deref().is_some_and(|s| s.episode_display())
+        {
             return Err(SessionRestoreError::WrongConfig);
         }
         let pause = state.pause;

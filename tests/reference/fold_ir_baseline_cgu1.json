@@ -1,0 +1,220 @@
+{
+ "schema": "DOOM-IR-BASELINE-CGU1-v1",
+ "rustc": "1.85.0 (4d91de4e4 2025-02-17)",
+ "codegen_units": 1,
+ "valgrind": "valgrind-3.26.0",
+ "threshold_percent": 3.0,
+ "metrics": "Ir inside Simulation::advance (toggle-collect) outside libc, ld.so, libm, libgcc_s and unknown objects; malloc, realloc and memcpy call counts from callers outside those; ir_advance_total and free_calls are information only",
+ "workloads": {
+  "SYNCHAOS": {
+   "description": "events",
+   "kind": "level_advance",
+   "command": [
+    "player_level_advance",
+    "--wad",
+    "tests/reference/m3h9c_synthetic.wad",
+    "--map",
+    "E1M1",
+    "--demo",
+    "tests/reference/m3h9c_scripts/SYNCHAOS.lmp",
+    "--policy",
+    "33"
+   ],
+   "outcome": {
+    "admitted": 5000,
+    "refused_at": null,
+    "final_sha_stripped": "617f36658371c292297afd9ce2453e9683f03deda49370d2bf16de28339eb13a"
+   },
+   "ir_advance_excl_libc": 1525299225,
+   "ir_advance_total": 1589111634,
+   "malloc_calls": 42164,
+   "realloc_calls": 9378,
+   "memcpy_calls": 1739795,
+   "free_calls": 47165
+  },
+  "SCALE2": {
+   "description": "pickups, decorations, barrels",
+   "kind": "level_advance",
+   "command": [
+    "player_level_advance",
+    "--wad",
+    "tests/reference/m4a_wads/scale.wad",
+    "--map",
+    "E1M1",
+    "--demo",
+    "tests/reference/m4a_scripts/SCALE2.lmp",
+    "--policy",
+    "33"
+   ],
+   "outcome": {
+    "admitted": 600,
+    "refused_at": null,
+    "final_sha_stripped": "295fb0f84c61a37ba8614fb401f247e7a58c7fd4aee75dbf45203bb9f8e77527"
+   },
+   "ir_advance_excl_libc": 340813792,
+   "ir_advance_total": 356743814,
+   "malloc_calls": 27525,
+   "realloc_calls": 9533,
+   "memcpy_calls": 393950,
+   "free_calls": 28126
+  },
+  "MTELE1": {
+   "description": "two Demons",
+   "kind": "level_advance",
+   "command": [
+    "player_level_advance",
+    "--wad",
+    "tests/reference/m4b_wads/montele.wad",
+    "--map",
+    "E1M1",
+    "--demo",
+    "tests/reference/m4b_scripts/MTELE1.lmp",
+    "--policy",
+    "33"
+   ],
+   "outcome": {
+    "admitted": 160,
+    "refused_at": null,
+    "final_sha_stripped": "c5ca5e8549c362471ebf351488262c9ef22a24e1617119d4b7ba603bd9a92d6c"
+   },
+   "ir_advance_excl_libc": 5160320,
+   "ir_advance_total": 5603490,
+   "malloc_calls": 3487,
+   "realloc_calls": 523,
+   "memcpy_calls": 8560,
+   "free_calls": 3648
+  },
+  "TFRAG1": {
+   "description": "one Demon",
+   "kind": "level_advance",
+   "command": [
+    "player_level_advance",
+    "--wad",
+    "tests/reference/m4b_wads/tfrag.wad",
+    "--map",
+    "E1M1",
+    "--demo",
+    "tests/reference/m4b_scripts/TFRAG1.lmp",
+    "--policy",
+    "33"
+   ],
+   "outcome": {
+    "admitted": 282,
+    "refused_at": null,
+    "final_sha_stripped": "53951ef81eb3acbbdd0604e73a0eb48500d80553ef623fd9d93294fa864796f1"
+   },
+   "ir_advance_excl_libc": 9247645,
+   "ir_advance_total": 10095145,
+   "malloc_calls": 4799,
+   "realloc_calls": 734,
+   "memcpy_calls": 14185,
+   "free_calls": 5082
+  },
+  "BVB1": {
+   "description": "Barons, infighting",
+   "kind": "level_advance",
+   "command": [
+    "player_level_advance",
+    "--wad",
+    "tests/reference/m4b_wads/bvb.wad",
+    "--map",
+    "E1M1",
+    "--demo",
+    "tests/reference/m4b_scripts/BVB1.lmp",
+    "--policy",
+    "33"
+   ],
+   "outcome": {
+    "admitted": 735,
+    "refused_at": null,
+    "final_sha_stripped": "e1f7d8c02b93e331149de3c55c1a06a6156459dad365fb89384c814378b894e5"
+   },
+   "ir_advance_excl_libc": 18479102,
+   "ir_advance_total": 20494101,
+   "malloc_calls": 7636,
+   "realloc_calls": 606,
+   "memcpy_calls": 34082,
+   "free_calls": 8372
+  },
+  "M4a_dense64_lift": {
+   "description": "check_things",
+   "kind": "m4a_measure",
+   "command": [
+    "player_barrels",
+    "--measure",
+    "dense64_lift",
+    "advance"
+   ],
+   "outcome": {
+    "calls": 1200,
+    "digest": "775002081fb13dd7"
+   },
+   "ir_advance_excl_libc": 1423993848,
+   "ir_advance_total": 1587251532,
+   "malloc_calls": 351226,
+   "realloc_calls": 323313,
+   "memcpy_calls": 1322866,
+   "free_calls": 218534
+  },
+  "M4a_dense64_fight": {
+   "description": "events, decorations",
+   "kind": "m4a_measure",
+   "command": [
+    "player_barrels",
+    "--measure",
+    "dense64_fight",
+    "advance"
+   ],
+   "outcome": {
+    "calls": 1200,
+    "digest": "0e71b9055c322104"
+   },
+   "ir_advance_excl_libc": 938996184,
+   "ir_advance_total": 991668879,
+   "malloc_calls": 415934,
+   "realloc_calls": 154671,
+   "memcpy_calls": 1389175,
+   "free_calls": 178531
+  },
+  "M4a_gallery_patrol": {
+   "description": "decorations, weapon state",
+   "kind": "m4a_measure",
+   "command": [
+    "player_e1m1",
+    "--measure",
+    "gallery_patrol",
+    "advance"
+   ],
+   "outcome": {
+    "calls": 1200,
+    "digest": "8d93b11841b30c12"
+   },
+   "ir_advance_excl_libc": 147906721,
+   "ir_advance_total": 161133803,
+   "malloc_calls": 231303,
+   "realloc_calls": 81328,
+   "memcpy_calls": 254100,
+   "free_calls": 99811
+  },
+  "M4a_corpse_continuation": {
+   "description": "older Demon profile",
+   "kind": "m4a_measure",
+   "command": [
+    "player_demon_melee",
+    "--measure",
+    "corpse_continuation",
+    "advance"
+   ],
+   "outcome": {
+    "calls": 100,
+    "digest": "8895f91dc8652aec"
+   },
+   "ir_advance_excl_libc": 3460725,
+   "ir_advance_total": 3895504,
+   "malloc_calls": 3736,
+   "realloc_calls": 242,
+   "memcpy_calls": 8343,
+   "free_calls": 4136
+  }
+ }
+}

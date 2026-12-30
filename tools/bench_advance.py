@@ -21,8 +21,12 @@ timing  Local, needs an IWAD copy.  Runs `player_level_advance --policy episode1
         rotated order, N repetitions, behind an idle gate; every final digest and
         admitted-tic count must equal the recorded one.
 ir      CI-safe, no IWAD.  Callgrind instruction counts for a fixed workload set,
-        compared with tests/reference/m7a_ir_baseline_cgu1.json (one codegen unit, J22;
-        m4p_ir_baseline.json is the 16-unit baseline it replaced, kept as history).
+        compared with tests/reference/fold_ir_baseline_cgu1.json (one codegen unit, J22):
+        the five player_level_advance workloads under --policy 33, the other four as
+        m7a_ir_baseline_cgu1.json recorded them.  m7a_ir_baseline_cgu1.json and the
+        16-unit m4p_ir_baseline.json are earlier baselines, kept as history.
+        --update-baseline --only NAME rewrites only the named entries, copying every
+        other entry unchanged from --from (default: the baseline file itself).
 
 Commands and the meaning of the metrics: docs/TESTING.md (benchmarks) and
 docs/M4P_REFERENCE_INVESTIGATION.md (P6, P7); J22 is in docs/M7A_REFERENCE_INVESTIGATION.md.
@@ -48,7 +52,7 @@ import time
 REPO = os.path.dirname(os.path.dirname(os.path.realpath(__file__)))
 REF = os.path.join(REPO, "tests", "reference")
 REAL_RESULTS = os.path.join(REF, "m4b_real_results.json")
-BASELINE = os.path.join(REF, "m7a_ir_baseline_cgu1.json")
+BASELINE = os.path.join(REF, "fold_ir_baseline_cgu1.json")
 SCHEMA = "DOOM-IR-BASELINE-CGU1-v1"
 CODEGEN_UNITS = 1  # decision J22: the gate's build, so that code placement is not measured
 UNITS_ENV = "CARGO_PROFILE_RELEASE_CODEGEN_UNITS=1"
@@ -437,16 +441,16 @@ def workloads(examples):
         return cmd + (["--policy", policy] if policy else [])
 
     items = [
-        ("SYNCHAOS_wire22", "older wire 22, events", "level_advance",
-         level(f"{ref}/m3h9c_synthetic.wad", f"{ref}/m3h9c_scripts/SYNCHAOS.lmp", None)),
-        ("SCALE2_episode1v2", "pickups, decorations, barrels", "level_advance",
-         level(f"{ref}/m4a_wads/scale.wad", f"{ref}/m4a_scripts/SCALE2.lmp", "episode1v2")),
-        ("MTELE1_wire24", "two Demons", "level_advance",
-         level(f"{ref}/m4b_wads/montele.wad", f"{ref}/m4b_scripts/MTELE1.lmp", "episode1v2")),
-        ("TFRAG1_wire24", "one Demon", "level_advance",
-         level(f"{ref}/m4b_wads/tfrag.wad", f"{ref}/m4b_scripts/TFRAG1.lmp", "episode1v2")),
-        ("BVB1_wire24", "Barons, infighting", "level_advance",
-         level(f"{ref}/m4b_wads/bvb.wad", f"{ref}/m4b_scripts/BVB1.lmp", "episode1v2")),
+        ("SYNCHAOS", "events", "level_advance",
+         level(f"{ref}/m3h9c_synthetic.wad", f"{ref}/m3h9c_scripts/SYNCHAOS.lmp", "33")),
+        ("SCALE2", "pickups, decorations, barrels", "level_advance",
+         level(f"{ref}/m4a_wads/scale.wad", f"{ref}/m4a_scripts/SCALE2.lmp", "33")),
+        ("MTELE1", "two Demons", "level_advance",
+         level(f"{ref}/m4b_wads/montele.wad", f"{ref}/m4b_scripts/MTELE1.lmp", "33")),
+        ("TFRAG1", "one Demon", "level_advance",
+         level(f"{ref}/m4b_wads/tfrag.wad", f"{ref}/m4b_scripts/TFRAG1.lmp", "33")),
+        ("BVB1", "Barons, infighting", "level_advance",
+         level(f"{ref}/m4b_wads/bvb.wad", f"{ref}/m4b_scripts/BVB1.lmp", "33")),
     ]
     for example, label, why in [
         ("player_barrels", "dense64_lift", "check_things"),
@@ -603,7 +607,17 @@ def ir_mode(args):
         if not os.path.isfile(w[3][0]):
             die(f"example not built: {w[3][0]} ({UNITS_ENV} cargo +1.85.0 build -p doom-sim --examples --release --locked)")
     rustc = rustc_of_binary(os.path.join(examples, "player_level_advance"))
-    baseline = json.load(open(args.baseline)) if os.path.isfile(args.baseline) else None
+    if args.from_baseline and not (args.update_baseline and args.only):
+        die("--from is only for --update-baseline with --only")
+    # A partial rewrite takes every entry it does not measure, and the header, from --from
+    # (default: the baseline file itself); the checks below then apply to that file.
+    source = args.from_baseline if args.from_baseline else args.baseline
+    if args.update_baseline and args.only and not os.path.isfile(source):
+        die(f"--update-baseline --only needs an existing baseline to copy the other entries from: {source}")
+    if args.update_baseline and args.only:
+        baseline = json.load(open(source))
+    else:
+        baseline = json.load(open(args.baseline)) if os.path.isfile(args.baseline) else None
     # Also on --update-baseline: rewriting the baseline from another toolchain's build
     # (for example the stable build in ./target) would silently move every count.
     if baseline and baseline.get("rustc") != rustc and not args.allow_toolchain_mismatch:
@@ -613,9 +627,10 @@ def ir_mode(args):
     # it is never checked against a baseline and never recorded as one.
     split = split_crates(examples)
     if split or (baseline and baseline.get("codegen_units") != CODEGEN_UNITS):
+        checked = source if args.update_baseline and args.only else args.baseline
         what = (f"{len(split)} crate(s) in more than one codegen unit (for example {next(iter(split))}: "
                 f"{next(iter(split.values()))} units)" if split
-                else f"the baseline {os.path.basename(args.baseline)} was not recorded with one codegen unit")
+                else f"the baseline {os.path.basename(checked)} was not recorded with one codegen unit")
         if args.check or args.update_baseline or not args.allow_codegen_units_mismatch:
             die(f"{what}: the gate only checks and records builds made with {UNITS_ENV} in a target "
                 "directory that held no other build (decision J22); --allow-codegen-units-mismatch "
@@ -635,9 +650,9 @@ def ir_mode(args):
     if args.json_out:
         with open(args.json_out, "w") as handle:
             json.dump({"rustc": rustc, "workloads": measured}, handle, indent=1)
+    if args.update_baseline and args.only:
+        return merge_baseline(args, baseline, source, measured, examples)
     if args.update_baseline:
-        if args.only:
-            die("--update-baseline needs the full workload set (no --only)")
         document = {
             "schema": SCHEMA,
             "rustc": rustc,
@@ -673,6 +688,36 @@ def ir_mode(args):
     return 1 if failures and args.check else 0
 
 
+def merge_baseline(args, base, source, measured, examples):
+    """Write --baseline as `base` (read from `source`) with only the measured entries replaced.
+
+    The header and every entry not measured are copied unchanged, so each is written back as
+    the same bytes; entries follow the workload set's order. An entry of `source` that is not
+    in the workload set is left out and listed; a workload that is neither measured nor in
+    `source` is refused, so the written file always holds the whole set."""
+    now_valgrind = run_text(["valgrind", "--version"])
+    if base.get("valgrind") != now_valgrind:
+        die(f"valgrind is {now_valgrind}, {os.path.basename(source)} was recorded with "
+            f"{base.get('valgrind')}: entries of one baseline are measured with one valgrind")
+    order = [w[0] for w in workloads(examples)]
+    missing = [name for name in order if name not in measured and name not in base["workloads"]]
+    if missing:
+        die(f"not measured and not in {os.path.basename(source)}: {', '.join(missing)} (add --only NAME)")
+    entries = {name: measured[name] if name in measured else base["workloads"][name] for name in order}
+    document = {key: value for key, value in base.items() if key != "workloads"}
+    document["workloads"] = entries
+    with open(args.baseline, "w") as handle:
+        json.dump(document, handle, indent=1)
+        handle.write("\n")
+    for name in base["workloads"]:
+        if name not in entries:
+            print(f"left out (not in the workload set): {name}")
+    for name in order:
+        print(f"{name}: {'measured' if name in measured else 'copied from ' + os.path.basename(source)}")
+    print(f"baseline written: {os.path.relpath(args.baseline, REPO)}")
+    return 0
+
+
 # ---------------------------------------------------------------- command line
 
 
@@ -699,7 +744,11 @@ def main():
     i.add_argument("--baseline", default=BASELINE)
     i.add_argument("--threshold", type=float, default=3.0, help="percent increase that fails (default 3)")
     i.add_argument("--check", action="store_true", help="exit non-zero on a regression or an outcome change")
-    i.add_argument("--update-baseline", action="store_true")
+    i.add_argument("--update-baseline", action="store_true",
+                   help="rewrite the baseline; with --only, rewrite only those entries (see --from)")
+    i.add_argument("--from", dest="from_baseline",
+                   help="with --update-baseline --only: the baseline the other entries and the header are "
+                        "copied from (default: --baseline itself)")
     i.add_argument("--allow-toolchain-mismatch", action="store_true")
     i.add_argument("--allow-codegen-units-mismatch", action="store_true",
                    help="print the counts of a build not made with one codegen unit; never with --check or --update-baseline")

@@ -430,7 +430,7 @@ impl Display {
             .session
             .as_deref()
             .ok_or(SessionStateRefusal::NotSession)?;
-        if s.episode != 1 {
+        if s.episode_display() {
             return Err(SessionStateRefusal::EpisodeSavesVersion6);
         }
         if s.config != SessionConfig::RefusesFinaleAndMelt {
@@ -450,7 +450,7 @@ impl Display {
             SessionConfig::RefusesFinaleAndMelt => {
                 Err(SessionStateRefusal::RefusesFinaleAndMeltSavesVersion3)
             }
-            SessionConfig::FinaleAndMelt { .. } if s.episode != 1 => {
+            SessionConfig::FinaleAndMelt { .. } if s.episode_display() => {
                 Err(SessionStateRefusal::EpisodeSavesVersion6)
             }
             SessionConfig::FinaleAndMelt { .. } if s.pause.is_some() => {

@@ -541,8 +541,11 @@ impl GameData {
 
     /// [`Self::load_episode_session`] in the episode session that plays a bite on a shadowed
     /// player body ([`crate::session::Session::new_episode_bite_on_shadowed_body`]): the same
-    /// app, recorder and file names, the levels over `PlayerMonstersEpisode2V4`. What doom-play
-    /// plays on Episode 2.
+    /// app and recorder, the levels over `PlayerMonstersEpisode2V4`, for episode 1 or 2
+    /// ([`SessionData::load_episode_1_or_2`]). Episode 1's demo, written with the episode byte 1,
+    /// has the bytes of [`Self::load_wire29_session`]'s (doom-sim's `write_demo_episode`) and its
+    /// file name the same `E1M<map>-skill<n>-<mode>-<time>.lmp`
+    /// ([`crate::session::demo::session_mode_name`]). What doom-play plays.
     pub fn load_episode_session_bite_on_shadowed_body(
         wads: &[&[u8]],
         setting: ModeSetting,
@@ -551,7 +554,7 @@ impl GameData {
         skill: u8,
         parameters: GameParameters,
     ) -> Result<Self, LoadError> {
-        let data = SessionData::load_episode(wads, &[], setting, episode);
+        let data = SessionData::load_episode_1_or_2(wads, &[], setting, episode);
         let config = Configuration::EpisodeSessionBiteOnShadowedBody;
         Self::with_data(data, map, skill, config, parameters)
     }
@@ -632,7 +635,7 @@ impl GameData {
     /// demo writer in the wire 28 configuration ([`Recorder::new_v3`]), by the earlier one
     /// otherwise.
     fn recorder(&self, cap: usize) -> Recorder {
-        if self.session.is_some() && self.config.episode() == 2 {
+        if self.session.is_some() && self.config.episode_session() {
             let e = self.episode();
             Recorder::new_episode(e, self.map, self.skill, self.parameters, cap)
         } else if self.original_pause() {

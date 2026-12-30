@@ -2830,6 +2830,13 @@ reader refuses 5 and every earlier version, and each configuration saves only it
 The frozen configuration (`Configuration::EpisodeSession`, `DSES` 5) stays constructible with its tests and goldens. Byte table and rules:
 `crates/doom-game/src/session/state_v6.rs`; the readers are fuzzed ([TESTING](TESTING.md#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine)).
 
+**Episode 1 in `DSES` 6 (added 2026-12-22, fold step 2, draft PR #111).** The sentence above holds for Episode 2. The same version now also saves and restores Episode 1, with these differences from `DSES` 5 (the byte layout is unchanged):
+
+- **The episode byte** at offset 14 is 1 or 2 (`DSES` 5: 2 only; anything else is `DsesError::Value("episode")`), and equals the level capture's `level.episode` and the display's.
+- **Two `DDSP` 6 readers.** The Episode-2-only reader (`SessionDisplayStateV6::decode`, `check`) stays, and `DSES` 5, the tests and the older fuzz target use it. A second reader that admits the episode byte 1 or 2 (`decode_episode_1_or_2`, `check_episode_1_or_2`, `crates/doom-render/src/d_display/episode.rs`) is used inside `DSES` 6 only. The `DDSP` 6 bytes are the same for both; only the episodes accepted differ. One refusal changed with it: an Episode 2 `DSES` 6 state whose `DDSP` episode byte is 1 was refused as `DsesError::Display` (`Invalid("episode")`); it is now `DsesError::Inconsistent("the display's episode")`, since the display decodes and then disagrees with the state's episode.
+- **Episode 1's rules are `DSES` 5's generic ones, with Episode 1's tables.** The finale's `finalecount` and the tic of stage 1 follow Episode 1's text, 440 * 3 + 250 = 1570 (f_finale.c:117-120, 241; `STAGE_THRESHOLD` in `crates/doom-game/src/session/finale.rs`), and `wminfo` and the intermission follow `wbs->epsd` 0 (g_game.c:978-984, 1084-1119; wi_stuff.c:1548-1620). The rule that the tenth animation slot stays as a fresh process has it is **Episode 2's only** (`NUMANIMS[1]` is 9, `NUMANIMS[0]` is 10, wi_stuff.c:263-268): an Episode 1 state's first intermission writes the tenth slot.
+- **A restore needs data of `SessionData::load_episode_1_or_2`** for an Episode 1 state (`Configuration::admits`). The shadowed-bite session refuses Episode 1 data from the older `SessionData::load` (`StartError::Domain` at start, `DsesError::Inconsistent("the session data's episode")` at restore); `SessionData::load_episode` still loads Episode 2 only. Retail Episode 1 data without `SKY3` is refused at load, where the genuine engine stops ([quirk Q-g_game-458](quirks/g_game.c.md)).
+
 ## Sound session state (`DSND` version 1, M5c)
 
 Not a DSIM version and not a change to `DRST` or `DDSP`. `DSND` is the saved state of one sound session

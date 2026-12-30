@@ -170,8 +170,9 @@ pub struct EpisodeDemo {
 pub enum EpisodeDemoError {
     /// doom-sim's reader refused the bytes.
     Demo(DemoError),
-    /// The clamped episode is one the episode session does not play (it plays Episode 2 only):
-    /// the original plays it, the port refuses instead.
+    /// The clamped episode is one the episode session does not play (Episode 2 only, or for
+    /// [`EpisodeDemo::parse_episode_1_or_2`] Episodes 1 and 2): the original plays it, the port
+    /// refuses instead.
     Episode(u8),
 }
 
@@ -181,13 +182,30 @@ impl EpisodeDemo {
     /// episode other than 2 refused ([`EpisodeDemoError::Episode`]). A header episode byte 0 is
     /// episode 1 after the clamp and refused as such.
     pub fn parse(bytes: &[u8], mode: SessionMode) -> Result<Self, EpisodeDemoError> {
+        Self::parse_admitting(bytes, mode, &[2])
+    }
+
+    /// [`Self::parse`] for the episode session that admits Episode 1
+    /// ([`Session::new_episode_bite_on_shadowed_body`]): after `G_InitNew`'s clamps
+    /// (g_game.c:1379-1412: a skill above 4 is 4, an episode byte 0 is episode 1, above 3 in
+    /// registered 3 and above 4 in retail 4, a map byte 0 is map 1 and above 9 map 9), an episode
+    /// other than 1 or 2 is refused ([`EpisodeDemoError::Episode`]).
+    pub fn parse_episode_1_or_2(bytes: &[u8], mode: SessionMode) -> Result<Self, EpisodeDemoError> {
+        Self::parse_admitting(bytes, mode, &[1, 2])
+    }
+
+    fn parse_admitting(
+        bytes: &[u8],
+        mode: SessionMode,
+        episodes: &[u8],
+    ) -> Result<Self, EpisodeDemoError> {
         let (h, demo) = parse_demo_episode(bytes).map_err(EpisodeDemoError::Demo)?;
         let mode = match mode {
             SessionMode::Registered => doom_sim::GameMode::Registered,
             SessionMode::Retail => doom_sim::GameMode::Retail,
         };
         let start = h.start(mode);
-        if start.episode != 2 {
+        if !episodes.contains(&start.episode) {
             return Err(EpisodeDemoError::Episode(start.episode));
         }
         Ok(Self {

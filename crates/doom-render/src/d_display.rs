@@ -373,8 +373,9 @@ impl Display {
         self.bg_defined.fill(false);
         if let Some(s) = &mut self.session {
             let (pause, episode) = (s.pause.map(session::pause::Pause::fresh), s.episode);
+            let episode_1_or_2 = s.episode_1_or_2;
             **s = session::Session::fresh(s.config);
-            (s.pause, s.episode) = (pause, episode);
+            (s.pause, s.episode, s.episode_1_or_2) = (pause, episode, episode_1_or_2);
         }
         Ok(())
     }

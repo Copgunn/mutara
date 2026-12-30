@@ -125,6 +125,15 @@ impl Layout {
         }
     }
 
+    /// The episodes an episode session's layout admits: 2 for version 5; 1 and 2 for version 6,
+    /// whose configuration admits Episode 1 ([`Configuration::admits`]).
+    fn admitted_episodes(self) -> &'static [u8] {
+        match self {
+            Self::V6 { .. } => &doom_render::d_display::session::episode::DISPLAY_EPISODES_1_OR_2,
+            _ => &[2],
+        }
+    }
+
     /// `gameepisode` of the layout's sessions.
     pub(super) fn episode(self) -> u8 {
         self.episode_session().unwrap_or(1)
@@ -439,9 +448,10 @@ impl SessionStateV2 {
         } else {
             None
         };
+        let admitted = layout.admitted_episodes();
         if let Layout::V5 { episode: e } | Layout::V6 { episode: e } = &mut layout {
             let episode = r.u8()?;
-            if episode != 2 {
+            if !admitted.contains(&episode) {
                 return Err(DsesError::Value("episode"));
             }
             *e = episode;
@@ -486,8 +496,14 @@ impl SessionStateV2 {
                     Layout::V5 { episode } | Layout::V6 { episode }
                         if kind == super::state_v5::DISPLAY_DDSP6 =>
                     {
-                        let d =
-                            SessionDisplayStateV6::decode(r.blob()?).map_err(DsesError::Display)?;
+                        let bytes = r.blob()?;
+                        let d = match layout {
+                            Layout::V6 { .. } => {
+                                SessionDisplayStateV6::decode_episode_1_or_2(bytes)
+                            }
+                            _ => SessionDisplayStateV6::decode(bytes),
+                        }
+                        .map_err(DsesError::Display)?;
                         if d.episode != episode {
                             return Err(DsesError::Inconsistent("the display's episode"));
                         }
@@ -605,15 +621,18 @@ impl SessionStateV2 {
             return Err(DsesError::Inconsistent("version 4 fields"));
         }
         if let Some(episode) = layout.episode_session() {
-            value(episode == 2, "episode")?;
+            value(layout.admitted_episodes().contains(&episode), "episode")?;
             rule(
                 level.field("level.episode") == Some(&[episode][..]),
                 "the level capture's episode",
             )?;
             // Episode 2's map has nine animations (`NUMANIMS[1]`, wi_stuff.c:263-268): no tic of
-            // the session writes the tenth slot. An intermission's rule covers it there.
+            // the session writes the tenth slot. An intermission's rule covers it there. Episode
+            // 1's has ten (`NUMANIMS[0]`), so its first intermission writes the tenth.
             rule(
-                self.gamestate == GameState::Intermission || self.wi.tenth_anim_fresh(),
+                episode != 2
+                    || self.gamestate == GameState::Intermission
+                    || self.wi.tenth_anim_fresh(),
                 "the tenth animation",
             )?;
         }
@@ -1036,7 +1055,7 @@ impl Session {
         if data.mode != state.mode {
             return Err(DsesError::Mode);
         }
-        if data.episode() != layout.episode() {
+        if data.episode() != layout.episode() || !layout.config().admits(&data) {
             return Err(DsesError::Inconsistent("the session data's episode"));
         }
         if level.snapshot().canonical_bytes() != state.level {

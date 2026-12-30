@@ -8,9 +8,11 @@
 //!
 //! **`DDSP` version 6** is version 5's layout ([`SessionDisplayStateV5::encode`]) with the version
 //! 6 and one byte inserted at offset 17, after version 5's fields: u8 the episode, which must be
-//! 2. The HUD's stored message is read from [`crate::hu_stuff::ALL_MESSAGES_EPISODE2`]. Rules:
-//! version 5's. Versions 1 to 5 keep their bytes and readers; each refuses version 6, and this
-//! reader refuses them.
+//! 2, or 1 or 2 for an episode display that admits Episode 1
+//! ([`Display::new_session_pause_episode_1_or_2`], read by
+//! [`SessionDisplayStateV6::decode_episode_1_or_2`]). The HUD's stored message is read from
+//! [`crate::hu_stuff::ALL_MESSAGES_EPISODE2`]. Rules: version 5's. Versions 1 to 5 keep their
+//! bytes and readers; each refuses version 6, and this reader refuses them.
 use super::SessionRestoreError;
 use super::finale_melt::{SessionDisplayStateV4, SessionStateRefusal};
 use super::pause::{PauseFields, SessionDisplayStateV5, VERSION_PAUSE};
@@ -25,6 +27,8 @@ use std::sync::Arc;
 pub const VERSION_EPISODES: u32 = 6;
 /// The episode an episode display admits.
 pub const DISPLAY_EPISODE: u8 = 2;
+/// The episodes an episode display made by [`Display::new_session_pause_episode_1_or_2`] admits.
+pub const DISPLAY_EPISODES_1_OR_2: [u8; 2] = [1, 2];
 /// Where the episode byte is.
 const AT: usize = 17;
 
@@ -72,6 +76,28 @@ impl Display {
         Ok(d)
     }
 
+    /// [`Self::new_session_pause_episode`] for episode 1 or 2 ([`DISPLAY_EPISODES_1_OR_2`]; another
+    /// is refused as [`ResourceError::SkyEpisode`]): an episode display in every respect, Episode
+    /// 1's included, which saves `DDSP` version 6 with its episode and restores only a version 6
+    /// state of it. Episode 1's intermission graphics are `wbs->epsd` 0's (wi_stuff.c:1548-1620)
+    /// and its finale `E1TEXT` on `FLOOR4_8` (f_finale.c:117-120).
+    pub fn new_session_pause_episode_1_or_2(
+        res: Arc<Resources>,
+        level: Arc<Level>,
+        cfg: DisplayConfig,
+        mode: GameMode,
+        episode: u8,
+    ) -> Result<Self, ResourceError> {
+        if !DISPLAY_EPISODES_1_OR_2.contains(&episode) {
+            return Err(ResourceError::SkyEpisode(episode));
+        }
+        let mut d = Self::new_session_pause(res, level, cfg, mode)?;
+        if let Some(s) = d.session.as_deref_mut() {
+            (s.episode, s.episode_1_or_2) = (episode, true);
+        }
+        Ok(d)
+    }
+
     /// The episode of a session display (None for a display that is not one).
     pub fn session_episode(&self) -> Option<u8> {
         self.session.as_deref().map(|s| s.episode)
@@ -103,7 +129,7 @@ impl Display {
     /// Plants a fault ([`EpisodeFault`]); ignored by a display that is not an episode display.
     #[doc(hidden)]
     pub fn plant_episode_fault(&mut self, fault: EpisodeFault) {
-        if let Some(s) = self.session.as_deref_mut().filter(|s| s.episode != 1) {
+        if let Some(s) = self.session.as_deref_mut().filter(|s| s.episode_display()) {
             s.episode_fault = Some(fault);
         }
     }
@@ -111,10 +137,12 @@ impl Display {
     /// The saveable state of an episode display (`DDSP` version 6), with the reason for a
     /// refusal named.
     pub fn session_state_v6_checked(&self) -> Result<SessionDisplayStateV6, SessionStateRefusal> {
-        let episode = self
-            .session_episode()
+        let s = self
+            .session
+            .as_deref()
             .ok_or(SessionStateRefusal::NotSession)?;
-        if episode == 1 {
+        let episode = s.episode;
+        if !s.episode_display() {
             return Err(SessionStateRefusal::NotEpisodeDisplay);
         }
         if self
@@ -144,7 +172,11 @@ impl Display {
         if self.pause_part().is_none() || self.session_episode() != Some(state.episode) {
             return Err(SessionRestoreError::WrongConfig);
         }
-        state.check()?;
+        if self.session.as_deref().is_some_and(|s| s.episode_1_or_2) {
+            state.check_episode_1_or_2()?;
+        } else {
+            state.check()?;
+        }
         self.restore_v4_with(state.display, level, Some(state.pause))
     }
 }
@@ -152,7 +184,17 @@ impl Display {
 impl SessionDisplayStateV6 {
     /// The checks that need no simulation: the episode, then version 5's.
     pub fn check(&self) -> Result<(), SessionRestoreError> {
-        if self.episode != DISPLAY_EPISODE {
+        self.check_with(&[DISPLAY_EPISODE])
+    }
+
+    /// [`Self::check`] of a state of an episode display that admits Episode 1: the episode 1 or 2
+    /// ([`DISPLAY_EPISODES_1_OR_2`]), then version 5's.
+    pub fn check_episode_1_or_2(&self) -> Result<(), SessionRestoreError> {
+        self.check_with(&DISPLAY_EPISODES_1_OR_2)
+    }
+
+    fn check_with(&self, episodes: &[u8]) -> Result<(), SessionRestoreError> {
+        if !episodes.contains(&self.episode) {
             return Err(SessionRestoreError::Display(DisplayRestoreError::Value(
                 "episode",
             )));
@@ -172,6 +214,16 @@ impl SessionDisplayStateV6 {
     /// and the Episode 2 message table. Every other version is refused as `Version`; the rules
     /// across fields are [`Self::check`]'s.
     pub fn decode(bytes: &[u8]) -> Result<Self, StateDecodeError> {
+        Self::decode_with(bytes, &[DISPLAY_EPISODE])
+    }
+
+    /// [`Self::decode`] of a state of an episode display that admits Episode 1: the episode byte
+    /// 1 or 2 ([`DISPLAY_EPISODES_1_OR_2`]).
+    pub fn decode_episode_1_or_2(bytes: &[u8]) -> Result<Self, StateDecodeError> {
+        Self::decode_with(bytes, &DISPLAY_EPISODES_1_OR_2)
+    }
+
+    fn decode_with(bytes: &[u8], episodes: &[u8]) -> Result<Self, StateDecodeError> {
         if bytes.get(..4).ok_or(StateDecodeError::Truncated)? != MAGIC {
             return Err(StateDecodeError::Magic);
         }
@@ -181,7 +233,7 @@ impl SessionDisplayStateV6 {
             return Err(StateDecodeError::Version(version));
         }
         let episode = *bytes.get(AT).ok_or(StateDecodeError::Truncated)?;
-        if episode != DISPLAY_EPISODE {
+        if !episodes.contains(&episode) {
             return Err(StateDecodeError::Invalid("episode"));
         }
         let mut v5 = bytes.to_vec();
