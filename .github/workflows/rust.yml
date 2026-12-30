@@ -108,7 +108,8 @@ jobs:
     # Fold step 2: a run whose runners were slow at every step, Rust or not, took Ubuntu to
     # 52 of its 60 minutes and cancelled macOS at 90 twice. The owner raised macOS to 120 and
     # Ubuntu by the same proportion to 80, so that a slow runner does not fail a run.
-    timeout-minutes: ${{ matrix.os == 'windows-latest' && 45 || matrix.os == 'macos-latest' && 120 || 80 }}
+    # Windows took 38 min 38 s of its 45 on run 52694212127; the owner raised it to 60.
+    timeout-minutes: ${{ matrix.os == 'windows-latest' && 60 || matrix.os == 'macos-latest' && 120 || 80 }}
     needs: changes
     # Run even if the classification failed: an empty output means a full run.
     if: ${{ !cancelled() }}
