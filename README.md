@@ -94,6 +94,7 @@ Everything the original does is planned, bar a few DOS-era and X11 pieces. The r
 ## For developers, contributing and license
 
 - Docs start at the [index](docs/README.md). Contributors read [CONTRIBUTING.md](CONTRIBUTING.md); AI agents read [AGENTS.md](AGENTS.md).
+- Setting up a machine, from a fresh install to a passing test run: [setup](docs/SETUP.md).
 - The tests need no game files: `cargo test --workspace --locked` ([testing](docs/TESTING.md)).
 - The Rust workspace is GPL-2.0-only ([license](LICENSE.TXT)). id Software's source, history and attribution are preserved ([original README](README.TXT)).
 - Game data is never distributed ([assets](docs/ASSETS.md)).
