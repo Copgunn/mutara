@@ -470,13 +470,13 @@ const PLAY_CHECK_COUNTS: [(&str, &str, usize); 6] = [
 ];
 
 /// One copy of the harness text: every replacement made exactly as often as stated, the tests in
-/// `kept` kept and every other one compiled out; with `dropped`, every test must be named in
-/// `kept` or `dropped` once, else every kept test must have been found.
+/// `kept` kept and every other one compiled out; every test must be named in `kept` or `dropped`
+/// once.
 fn copy(
     text: &str,
     replacements: &[(&str, &str, usize)],
     kept: &[&str],
-    dropped: Option<&[&str]>,
+    dropped: &[&str],
 ) -> String {
     let mut text = text.to_owned();
     for (old, new, count) in replacements {
@@ -499,7 +499,7 @@ fn copy(
             "#[test]\n"
         } else {
             assert!(
-                dropped.is_none_or(|d| d.contains(&name)),
+                dropped.contains(&name),
                 "the harness's test {name} is not named"
             );
             "#[cfg(any())]\n"
@@ -508,14 +508,11 @@ fn copy(
         seen.push(name.to_owned());
     }
     seen.sort_unstable();
-    let mut named: Vec<String> = (kept.iter().chain(dropped.unwrap_or(&[])))
+    let mut named: Vec<String> = (kept.iter().chain(dropped))
         .map(|s| (*s).to_owned())
         .collect();
     named.sort_unstable();
-    match dropped {
-        Some(_) => assert_eq!(seen, named, "every named test once"),
-        None => assert!(named.iter().all(|k| seen.contains(k)), "every kept test"),
-    }
+    assert_eq!(seen, named, "every named test once");
     out
 }
 
@@ -546,7 +543,7 @@ fn main() {
     assert_eq!(text.matches(mods).count(), 1, "the harness's submodules");
     text = text.replace(mods, &with_paths);
     let out_dir = PathBuf::from(env::var_os("OUT_DIR").expect("OUT_DIR"));
-    let shadowed = copy(&text, &REPLACEMENTS, &KEPT, Some(&DROPPED));
+    let shadowed = copy(&text, &REPLACEMENTS, &KEPT, &DROPPED);
     fs::write(
         out_dir.join("m7a_session_bite_on_shadowed_body.rs"),
         shadowed,
@@ -564,7 +561,7 @@ fn main() {
         &text,
         &EPISODE_1_REPLACEMENTS,
         &EPISODE_1_KEPT,
-        Some(&episode_1_dropped),
+        &episode_1_dropped,
     );
     fs::write(out_dir.join("episode1_session_genuine.rs"), episode_1).expect("written");
     let both: Vec<_> = std::iter::once(&DEMO_END)
@@ -574,7 +571,7 @@ fn main() {
         .copied()
         .collect();
     let dropped = dropped_but(&EPISODE_1_OR_2_KEPT);
-    let episode_1_or_2 = copy(&text, &both, &EPISODE_1_OR_2_KEPT, Some(&dropped));
+    let episode_1_or_2 = copy(&text, &both, &EPISODE_1_OR_2_KEPT, &dropped);
     fs::write(
         out_dir.join("m7a_session_episode_1_or_2.rs"),
         episode_1_or_2,
@@ -584,7 +581,7 @@ fn main() {
         &text,
         &DEMO_END_REPLACEMENTS,
         &EPISODE_1_KEPT,
-        Some(&episode_1_dropped),
+        &episode_1_dropped,
     );
     fs::write(out_dir.join("episode_demo_end.rs"), demo_end).expect("written");
 }

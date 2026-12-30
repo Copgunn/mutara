@@ -3832,24 +3832,28 @@ SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-game --release --locked 
   `python3 tools/media/wire33_readme_visual.py --work DIR [--cargo-target DIR] [--check] [--selftest]`. A local check: it runs cargo.
 - CI runs both beside the M7a session steps, in the Stable jobs and the Minimum Rust job.
 - **Fuzz** (`wire33_dsim49`: the `DSIM` 49 reader, which the `DSIM` 48 and 47 readers must refuse on what it accepts;
-  `wire33_dses6`: the `DSES` 6 reader, with the `wire32_dsim48` and `m7a_session_dses5` properties for the new versions). The
+  `episode_dses6`: the `DSES` 6 reader, with the `wire32_dsim48` and `m7a_session_dses5` properties for the new versions; its
+  commands are [below](#episode-1-on-the-episode-session-fold-step-2)). The
   workspace forbids `unsafe`, so the sanitizer covers only the readers. `wire33_fuzz_seeds.py` is `wire32_fuzz_seeds.py` with
   the `DSIM` 49 encoder and the two shadow-bite items added (it needs the C build and exits 1 unless every case, a shadowed
   player body among them, has a seed); the ignored test `write_dses_6_fuzz_seeds` saves the new session's states in levels,
-  intermissions, the finale, melts and pauses. Seeds and corpora stay outside the repository; a campaign runs on a copy of
-  the seeds. Leak detection is on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset.
+  intermissions, the finale, melts and pauses (Episode 2 `DSES` 6 states, seeds of `episode_dses6`; its command is with that
+  target's, below). Seeds and corpora stay
+  outside the repository; a campaign runs on a copy of the seeds. Leak detection is on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset.
 
 ```sh
 python3 tools/reference/wire33_fuzz_seeds.py SEEDS/wire33_dsim49 WORK_DIR
-M7A_SESSION_INPUTS=DIR WIRE33_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test wire33_session -- --ignored --exact write_dses_6_fuzz_seeds
-cargo +nightly fuzz build --sanitizer address wire33_dsim49 && cargo +nightly fuzz build --sanitizer address wire33_dses6
+cargo +nightly fuzz build --sanitizer address wire33_dsim49
 cargo +nightly fuzz run TARGET SEEDS/TARGET --sanitizer address -- -runs=0 -max_len=MAX   # seed replay
 cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
 cargo +nightly fuzz run TARGET CORPUS --sanitizer none -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
 ```
 
-- `MAX` is 131072 for `wire33_dsim49` and 300000 for `wire33_dses6`. `CORPUS` is a fresh copy of `SEEDS/TARGET`.
-- Added 2026-12-22: `wire33_dses6` takes Episode 2 seeds only; the `DSES` 6 reader's target for both episodes is `episode_dses6`, [below](#episode-1-on-the-episode-session-fold-step-2).
+- `TARGET` is `wire33_dsim49` and `MAX` is 131072. `CORPUS` is a fresh copy of `SEEDS/TARGET`.
+- The `DSES` 6 reader's target is `episode_dses6`, for both episodes, [below](#episode-1-on-the-episode-session-fold-step-2), where the command
+  that writes the Episode 2 states is given with its replay. The older target for this reader, which asserted Episode 2, was retired on
+  2026-12-29 by the owner's ruling ([FOLD_INVESTIGATION §14.11](FOLD_INVESTIGATION.md#1411-the-owners-rulings-on-the-review-of-step-2-2026-12-29)): the reader admits Episodes 1 and 2 since
+  fold step 2. Its recorded campaigns are in [wire 33's record](validation/WIRE33.md#7-fuzzing-the-two-new-readers), and it is in the tree at tag `wires-1-33`.
 
 ### Episode 1 on the episode session (fold step 2)
 
@@ -3890,6 +3894,9 @@ STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --tes
   What a run proves it compared is [below](#what-a-play-check-pass-counts). The work folder, the lock, the 20 GB floor and the job cap are `episode_real.py`'s; `--selftest` as for the Episode 2 runs.
 - **One run at a time, resumable (added 2026-12-23).** For the chains and hand recordings a run is one call with one `--only CHn` (with `--set chains`) or one
   `--recording FILE`, `--jobs 1` and a work folder of its own, so a hard restart loses only the runs in progress ([record §3](validation/FOLD_STEP2.md#3-the-nine-chains)).
+  How many such calls run at once: 2 on the old laptop, by the owner's ruling after its freezes. *Added 2026-12-30 (the owner's ruling):* that rule
+  does not bind the new laptop. The runs still to do that day went 12 at once there; available memory was watched (`free`'s "available", not
+  "used"), and under 2 GB the pass was to stop, drop to 6 and say so ([record §12.5](validation/FOLD_STEP2.md#125-the-gates-and-the-proof-runs-2026-12-30)).
 
 ```sh
 cargo build --release -p doom-sim --example episode_real
@@ -3903,14 +3910,17 @@ python3 tools/local/episode_session_real.py --work DIR --summary
 
 - **Fuzz.** The target `episode_dses6` is the `DSES` 6 reader's target for **both** episodes: an accepted state is an Episode 1 or 2 state, its display re-encoded
   as `DDSP` 6 decodes by the reader that admits both and by the Episode 2 reader exactly when the episode is 2, and the version 2 to 5 readers refuse it.
-  The older target `wire33_dses6` is unchanged (it asserts episode 2) and is fed Episode 2 seeds only (`wire33_session`'s `write_dses_6_fuzz_seeds`). Seeds
-  for `episode_dses6`: `wire33_session`'s Episode 2 seeds, plus the Episode 1 states of the ignored test `write_episode_1_dses_6_fuzz_seeds`. Seeds and
+  It is the reader's only target: the older one, which asserted episode 2, was retired on 2026-12-29 ([FOLD_INVESTIGATION §14.11](FOLD_INVESTIGATION.md#1411-the-owners-rulings-on-the-review-of-step-2-2026-12-29)).
+  Seeds: the Episode 2 states of `wire33_session`'s ignored test `write_dses_6_fuzz_seeds`, and the Episode 1 states of the ignored test
+  `write_episode_1_dses_6_fuzz_seeds`. The first writer puts its seeds in one folder of its own under the directory it is given, named after the
+  retired target (the test is not edited), so it is given `SEEDS/episode2` and that folder is passed as `SEEDS/episode2/*`. Seeds and
   corpora stay outside the repository; a campaign runs on a copy. Leak detection is on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset. `MAX` is 300000.
 
 ```sh
-EPISODE_DSES6_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test episode_dses6_fuzz_seeds -- --ignored --exact write_episode_1_dses_6_fuzz_seeds
+M7A_SESSION_INPUTS=DIR WIRE33_FUZZ_SEEDS=SEEDS/episode2 cargo test --release -p doom-game --locked --test wire33_session -- --ignored --exact write_dses_6_fuzz_seeds   # Episode 2 seeds
+EPISODE_DSES6_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test episode_dses6_fuzz_seeds -- --ignored --exact write_episode_1_dses_6_fuzz_seeds   # Episode 1 seeds
 cargo +nightly fuzz build --sanitizer address episode_dses6
-cargo +nightly fuzz run episode_dses6 SEEDS/episode_dses6 --sanitizer address -- -runs=0 -max_len=300000                                  # seed replay; add SEEDS/wire33_dses6's Episode 2 seeds to it first
+cargo +nightly fuzz run episode_dses6 SEEDS/episode_dses6 SEEDS/episode2/* --sanitizer address -- -runs=0 -max_len=300000                 # seed replay, both episodes
 cargo +nightly fuzz run episode_dses6 CORPUS --sanitizer address -- -max_total_time=601 -max_len=300000 -seed=1 -timeout=20 -rss_limit_mb=2048
 ```
 

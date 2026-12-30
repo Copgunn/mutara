@@ -6,6 +6,9 @@ made at head `f086ddac`, on scratch copies of the IWAD. The owner's hand test an
 were added on 2026-12-29, at head `3d9341f5`, with his rulings of that day; [§11](#11-the-slow-ci-run-the-time-limits-and-the-pin-that-was-not-made-2026-12-29) and the closing of AD23 later that day. Only counts, pass/fail facts, digests and map names from the commercial IWAD appear
 here; the owner's recordings are his and are not committed.
 
+*Added 2026-12-30:* step 2 was merged on 2026-12-29 (pull request #111). [§12](#12-the-review-follow-up-2026-12-29-and-2026-12-30) is a review follow-up made after the merge, with the owner's
+rulings of 2026-12-29 in [FOLD_INVESTIGATION §14.11](../FOLD_INVESTIGATION.md#1411-the-owners-rulings-on-the-review-of-step-2-2026-12-29).
+
 ## 1. What step 2 is
 
 Episode 1 moves onto the existing episode session and wire 33's rules. There is **no new wire, configuration or `DSES` version**. The plan is
@@ -72,6 +75,8 @@ After a restart a run is kept only if that line is complete and passes and both 
 every 30 s; the driver stops below 3 GB, below 20 GB free on `C:`, on a changed tree or head and at the first failed run. The first chain run and the first
 hand-recording run carry `--selftest`.
 
+*Added 2026-12-30 (the owner's ruling):* the 2-job rule for the chains and hand recordings was made for the old laptop's freezes and does not bind the new laptop. The runs still to do that day went 12 at once there, with available memory watched (`free`'s "available", not "used"): under 2 GB the pass was to stop, drop to 6 jobs and say so ([§12.5](#125-the-gates-and-the-proof-runs-2026-12-30)).
+
 | Mode | Chains | Tics compared | End rows | Typed stops | Summed run time (s) | Lowest available memory (MB) |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: |
 | registered | 9 of 9 | 97,718 of 97,718 | 9 | 0 | 6,681 | 10,707 |
@@ -93,6 +98,7 @@ lost: they matched the original when they were made, under their wire, are cited
 Each recording is replayed in the mode its name carries (27 retail, 3 registered). The 53 whose names carry no mode (134,961 tics) are replayed in both
 registered and retail (decision AD11). That is 83 runs and 53 more; with the 18 chain runs, 154. Before the run the staged copies were checked against their
 recorded digests: 136 of 136 run inputs equal their recorded SHA-256 and tic count. Jobs and resumption are as in [§3](#3-the-nine-chains), **2 jobs**.
+*Added 2026-12-30:* the 2-job rule no longer binds on the new laptop, by the owner's ruling of that day ([§3](#3-the-nine-chains), [§12.5](#125-the-gates-and-the-proof-runs-2026-12-30)).
 
 | Group | Mode | Recordings | Tics compared | End rows | Typed stops | Summed run time (s) | Lowest available memory (MB) |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
@@ -164,6 +170,8 @@ No run of this work was going at the fourth unclean start (between 18:49 and 18:
 comparisons were thrown away, because after a hard power-off a file can look complete and not be). No matrix unit, and no hand recording had started. The owner
 then ruled that the chains and hand recordings run at 2 jobs and can resume ([§3](#3-the-nine-chains)).
 
+*Added 2026-12-30 (the owner's ruling):* the 2-job rule for the chains and hand recordings was made for the old laptop's freezes and does not bind the new laptop. The runs still to do that day went 12 at once there, with available memory watched (`free`'s "available", not "used"): under 2 GB the pass was to stop, drop to 6 jobs and say so ([§12.5](#125-the-gates-and-the-proof-runs-2026-12-30)).
+
 ## 8. Not run, and limits
 
 - The three missing M5d demos ([§4](#4-the-hand-recordings)) were not replayed.
@@ -171,6 +179,7 @@ then ruled that the chains and hand recordings run at 2 jobs and can resume ([§
   others by name and tic count or by map, skill and tic count.
 - Units 1 to 9 have no memory samples. No time here is a performance measurement.
 - `wire33_dses6` had no new campaign: it asserts Episode 2, is unchanged and is fed Episode 2 seeds only (decision AD14).
+  *Added 2026-12-29:* the target was retired on this date ([§12](#12-the-review-follow-up-2026-12-29-and-2026-12-30)).
 - The demo-end limits of [§5](#5-the-end-of-a-demo), and the address builds' disabled leak detection.
 - The Windows build of `3d9341f5` and the owner's hand test of Episode 1 are in [§10](#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29),
   with the limits of its replay. The hand test is one map, one skill and one game mode.
@@ -344,3 +353,201 @@ workspace tests on 1.100.1 too. No Rust source, test, tool or fixture differs fr
 
 **Not run.** The instruction-count gate by hand: Valgrind is not on the new laptop, and the gate builds with Rust 1.85.0; CI's job runs it. A mutants run: no
 Rust source changed. The CI run on the pushed head is in pull request #111's description, not here: this record is in the push it tests.
+
+## 12. The review follow-up (2026-12-29 and 2026-12-30)
+
+Five items from a review of step 2's code, by the owner's rulings of 2026-12-29
+([FOLD_INVESTIGATION §14.11](../FOLD_INVESTIGATION.md#1411-the-owners-rulings-on-the-review-of-step-2-2026-12-29)), on branch `fix/fold-step2-review`, cut
+from master at `13f4957d` (step 2 merged, pull request #111). **It is not a fold step.** Everything here was run on the owner's new laptop (WSL, the
+repository on ext4 at `~/src/DOOM`, scratch under `~/scratch/fold-review`), from 2026-12-29 23:30 on.
+
+### 12.1 The fuzz target `wire33_dses6`, retired
+
+`fuzz/fuzz_targets/wire33_dses6.rs` is deleted whole, with its entry in `fuzz/Cargo.toml`; no other target is edited. Before it went, every property
+it asserts was matched against `episode_dses6` (line numbers: the old file at `13f4957d`, and `fuzz/fuzz_targets/episode_dses6.rs`, which is unchanged):
+
+| Property of an accepted state | `wire33_dses6` | `episode_dses6`, for an Episode 2 state |
+| --- | --- | --- |
+| `SessionStateV6::decode` on arbitrary bytes does not panic; a refused input ends the run | 20-22 | 21-23, the same call |
+| It passes `check` | 23 | 24 |
+| Its episode is 2 | 24 | 25: the episode is 1 or 2. Nothing is lost for an Episode 2 state; that no Episode 1 state is accepted is the claim step 2 made false |
+| Its level decodes as a `DSIM` 49 capture | 25-26 | 26-27 |
+| The level's `level.episode` is the state's episode | 27 | 28 |
+| The level's skill byte is the settings' | 28-31 | 29-32 |
+| The level's parameters are the state's | 32-36 | 33-37 |
+| Its display, re-encoded as `DDSP` 6, decodes to the same display by the Episode 2 reader | 37-45 | 38-51: `decode(..).ok()` must equal `Some(display)` exactly when the episode is 2, which is the old assertion; the reader for both episodes is asserted as well |
+| Its encoding decodes to an equal state and encodes to itself | 46-49 | 52-55 |
+| The version 5, 4, 3 and 2 readers refuse its encoding | 50-53 | 56-59 |
+
+**No property is lost for an Episode 2 state.** The seeds are the two writers' (`wire33_session`'s `write_dses_6_fuzz_seeds`, Episode 2; `episode_dses6_fuzz_seeds`'s, Episode 1), written at the
+branch's tree. A replay of a seed the reader refuses also exits 0, so the seeds were counted with a scratch program that calls
+`SessionStateV6::decode` on each file: **90 of the 90 Episode 2 seeds are accepted, each an Episode 2 state, and 119 of the 119 Episode 1 seeds,
+each an Episode 1 state; none is refused.** Nightly Rust (`rustc 1.103.0-nightly`,
+`86e1353db`, 2026-12-29) and `cargo-fuzz 0.13.2` were installed for this. AddressSanitizer, leak detection on (`ASAN_OPTIONS` and `LSAN_OPTIONS` unset).
+
+| Run (seed replay, `-runs=0 -max_len=300000`) | Tree | Seeds | Result |
+| --- | --- | --- | --- |
+| `wire33_dses6` on the Episode 2 seeds | master `13f4957d`, a scratch checkout | 90 files, the largest 205,913 bytes | 91 runs, exit 0 |
+| `wire33_dses6` on the Episode 1 seeds | master `13f4957d`, a scratch checkout | 119 files, the largest 213,981 bytes | **panics at `wire33_dses6.rs:24`**, `left: 1`, `right: 2`; `cargo-fuzz` exit 1 |
+| `episode_dses6` on the Episode 2 seeds | the branch | the same 90 files | 91 runs, exit 0 |
+| `episode_dses6` on the Episode 1 seeds | the branch | the same 119 files | 120 runs, exit 0 |
+| `episode_dses6` on both folders in one call, as [TESTING](../TESTING.md#episode-1-on-the-episode-session-fold-step-2) gives the command | the branch | 209 files | 210 runs, exit 0 |
+
+The second row is the false crash the review named: nothing is wrong with the reader, which admits Episode 1 by design since step 2. The 90 Episode 2
+seeds are as many, with the same largest size, as [wire 33's record](WIRE33.md#7-fuzzing-the-two-new-readers) names for the old target.
+
+- **Seed replay only.** No coverage-guided campaign was run for this follow-up; the reader and `episode_dses6` are unchanged.
+- **Left as it is:** the seed writer in `crates/doom-game/tests/wire33_session.rs` still names the retired file in its comment and writes into a folder
+  named after it. It is an existing test and is not edited.
+
+### 12.2 The build script's dead branch
+
+`copy()` in `crates/doom-game/build.rs` took `dropped: Option<&[&str]>`, and all four callers passed `Some`. The parameter is now the list, and the
+`None` branch is gone. The four files the script writes, generated at master `13f4957d` and at the branch in two fresh target folders, are **byte for
+byte the same** (`cmp`). The script writes the checkout's absolute path into each file (two `#[path]` lines), so the sizes and digests below are
+those of a checkout at `/home/copgunn/src/DOOM`; both sides were generated there.
+
+| Generated file | Bytes | SHA-256, first 16 hex digits, before and after |
+| --- | ---: | --- |
+| `m7a_session_bite_on_shadowed_body.rs` | 121,687 | `71f33b9b89244689` |
+| `episode1_session_genuine.rs` | 126,039 | `e0f7f358bc7687b3` |
+| `m7a_session_episode_1_or_2.rs` | 127,124 | `513c25afe4e80cf9` |
+| `episode_demo_end.rs` | 126,216 | `2e113be81b310e3c` |
+
+### 12.3 The two shared helpers
+
+Both were optional, to be made only if nothing observable changes.
+
+- **`Session::load_tic` and `Session::load_at_end` share their commit** (`Session::commit_load` in `crates/doom-game/src/session/mod.rs`): `secretexit`
+  from the exit the replaced level had requested, `didsecret` cleared on a reborn start, the map, the carried player and `world_done`. Every statement
+  is an assignment that cannot fail, and each caller makes the same ones as before. `load_at_end` still clears `paused` itself.
+- **`ChainSound::level_tic` and `ChainSound::demo_end` share only what cannot refuse** (`crates/doom-sound/src/chain.rs`): `S_Start`'s channel stops with
+  the new `gamemap` (`start_level`), and the chain's own fields once the load is committed (`enter_level`). **The checks before them are not shared, and
+  stay in each caller in its own order.** From a level, asked for another map that has no level music, `level_tic` names the map
+  (`ChainRefusal::Map`) and `demo_end` names the reload (`ChainRefusal::ReloadMap`): one helper for the checks would change one of the two.
+  `level_tic`'s answer was already pinned (`m6a_chain.rs`); `demo_end`'s is pinned by a new test file, `crates/doom-sound/tests/chain_demo_end_refusal_order.rs`
+  (maps 10, 0 and -1 from map 1, with nothing changed by the refusal). It passed on master's `chain.rs` before the helper was written, and passes after.
+  With `demo_end`'s two checks swapped in a scratch checkout it fails, reporting the map where the reload is expected; the older `chain_demo_end.rs`
+  still passes there.
+  It is a Rust-only test of a typed refusal: the original never asks for such a load.
+- **Left as they are:** two comments in `crates/doom-game/tests/episode_demo_end.rs` name `load_at_end` for the exit rewrite and the reborn guard,
+  which are now in `commit_load`. It is an existing test and is not edited.
+
+### 12.4 The Windows time limit
+
+`Stable / windows-latest` goes from 45 to 60 minutes: it ran 38 min 38 s of its 45 on CI run 52694212127 (head `be6c731b`, started 22:23:44 and
+completed 23:02:22 on 2026-12-29, America/Los_Angeles). No job is renamed; a comment in the workflow gives the reason.
+
+### 12.5 The gates and the proof runs (2026-12-30)
+
+The runs below were made at head `f175e5e5`, the last commit that changes a file under `crates/` (a comment), with a clean tree, between 2026-12-29
+23:53 and 2026-12-30 01:28. Two things were done earlier and are marked in the table: the generated files were compared at 23:37, on the working tree
+before the branch's first commit, and the states at master were written at 23:47. Rust 1.101.0 unless said; GCC 15.2.0 for the genuine engine. The machine: the owner's new laptop, an Intel Core Ultra 9 290HX
+Plus with 24 logical processors, WSL with 15,704 MB of memory. Every build and run was on ext4: the repository and its `target` at `~/src/DOOM`,
+work folders under `~/scratch/fold-review`. **Every expected value is the genuine engine's or the independent encoder's, never Rust output.**
+
+**The gates.** Format and the fuzz workspace's format; build; Clippy over the workspace and all targets with warnings denied; the debug workspace
+tests on stable, 2,561 passed, 0 failed, 144 ignored (master's 2,560 and the new test), and the same counts on Rust 1.85.0; the release simulation and
+type tests, 1,677 passed, 0 failed, 76 ignored; warnings-denied rustdoc; `check_docs.py`; `evidence_storage.py verify-git`; the tag check
+(`git diff --no-renames --diff-filter=MT --name-only wires-1-33 HEAD -- tests/reference`), which prints nothing; and all 84 fuzz targets built with
+AddressSanitizer. In release with generated inputs: `episode_demo_end` 9 passed, `wire33_session` 10, `episode1_session_genuine` 5, none failed.
+
+**Before and after.** A saved state or a generated file is Rust's own output: comparing it with itself before and after shows that nothing changed,
+and is never used as an expected value.
+
+| What | Before, at master `13f4957d` | After | Result |
+| --- | --- | --- | --- |
+| The four generated harness files ([§12.2](#122-the-build-scripts-dead-branch)); compared at 23:37, and the files built at `f175e5e5` are the same bytes | 501,066 bytes | the same | byte for byte equal |
+| `DSES` 6 states saved by the Episode 2 seed writer along six items (levels, intermissions, the finale, melts, pauses); master's written at 23:47 | 90 files, 9,685,495 bytes | the same | byte for byte equal (`diff -r`) |
+| `DSES` 6 states saved by the Episode 1 seed writer along five items | 119 files, 16,875,616 bytes | the same | byte for byte equal (`diff -r`) |
+| The 22 demo-end items against the genuine engine, on one set of generated inputs | 9 tests passed | 9 tests passed | equal on every stream, both times |
+| Instruction counts of the gate's nine workloads | not measured at master; the committed baseline stands in | measured | five equal to the count, four within the threshold (below) |
+
+**What covers the changed code.** The saved states are samples (every 100 or 150 tics, at each change of game state and at each melt) along items
+that make carried and reborn loads through `load_tic` and `level_tic`; they are not a state at every load. The load at a demo's end (`load_at_end`,
+`demo_end`) ends the session, which cannot then be saved. It is covered by the demo-end items: ten end in a load that is compared, and `ENDSAW1`'s
+is refused. Every real-map run below compares its end row, but few end with a load: **11 of the unit's 61 runs and 4 of the 156 chain and
+recording runs, all of them reborns; no real-map run ends with a load after an intermission** (counted from the genuine side's level lists).
+
+**The 22 demo-end items.** `demo_end_goldens.py --work DIR --check` regenerated them from the genuine engine: `demo_end_session.txt`,
+`demo_end_session_inputs.txt` and 113 files match, 22 items and 20 planted-fault rows. Then `--inputs DIR` and the Rust target: 9 passed, 0 failed.
+The genuine address builds ran with leak detection **disabled**, as in CI.
+
+**One real-map matrix unit, at 12 and at 24 jobs** (the owner's ruling of 2026-12-30: not at 5, and no comparison with the old laptop). Kind `own`,
+retail, the 61 Episode 1 recordings, with `--selftest`, each time in a work folder of its own that started empty, so the genuine side ran fresh.
+
+| Jobs | Started | Measured time, whole call (s) | The tool's own batch time (s) | Sum of the 61 runs' own times (s) | Longest single run (s) | Recordings | Tics compared | End rows | Typed stops | Lowest available memory (MB) | Highest 1-minute load sample | Kept genuine output read |
+| ---: | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 12 | 00:08:15 | 481 | 447.2 | 4,461 | 291.7 | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 13,521 | 11.96 | 0 |
+| 24 | 00:17:58 | 430 | 396.5 | 6,260 | 320.4 | 61 of 61 | 196,833 of 196,833 | 61 | 0 | 12,913 | 23.03 | 0 |
+
+- **Each ran alone.** No other build, test or fuzz run of this work was going; the script found no `cargo`, `rustc`, `cc1` or `python3` process at
+  either start, and the 1-minute load average was 0.70 and 0.55. What else the Windows host was doing was not observed.
+- **What the times hold.** "Whole call" is the script's wall clock: the genuine runner built afresh, the 61 runs, and the self-test. The 12-job
+  call also compiled the Rust test target (its file is stamped three seconds after the start; the library was already built); the 24-job call
+  found it built. "Batch time" is the tool's `all batches: wall` line, the 61 runs alone. Memory and load were sampled every 10 s.
+  These are times of the harness on this machine, not of the game.
+- **Each printed** `compared own retail: recordings 61 of 61, tics 196833 of 196833, end rows 61; at a typed stop 0 recordings`, `0 failures`, and 8
+  `selftest pass` lines: the count checks, and a changed command, sound row, frame at size 10, frame at size 11 and extra genuine `P_Random` draw at
+  tic 200, a changed end row at tic 882 and a changed masked digest at tic 227, each found as the first difference at its tic.
+- **The job cap.** The committed tool clamps `--jobs` to 5 (`JOBS_CAP` in `tools/local/episode_real.py`). For these two runs a scratch wrapper, not
+  committed, set the cap to the job count for its own process and printed a `TRIAL` line. **No committed file was edited, and the committed cap is
+  still 5.** These two runs are not the job-cap trial that [TESTING](../TESTING.md#the-nine-maps-of-episode-2) describes (a warm folder, `--measure`,
+  A-B-A order): each started from an empty folder and was run once.
+- **Against the old laptop's log of the same unit** ([§2](#2-the-real-map-matrix), unit 1, head `f086ddac`): the same 61 runs, and every field of
+  every run's record is equal at both job counts but the two that must differ, the head and the run's time: 30 fields (tics, session rows, captures,
+  frames and masked frames at both sizes, sound rows, E2 rows, levels, end rows and the rest).
+
+**The nine chains in both modes and the hand recordings.** The plan of [§3](#3-the-nine-chains) and [§4](#4-the-hand-recordings) again: 18 chain runs
+and 136 hand-recording runs, one tool call per run with `--jobs 1` in an empty work folder of its own, by a scratch driver that keeps a run only if
+its result line is complete and passes and its files match their digests. The 83 recordings were copied from the owner's rescue of the old laptop's
+folders; before the run all 83 copies equalled the old inventory's SHA-256 and tic count. They are his, were only read, and are not committed.
+
+| Group | Mode | Runs | Tics compared | End rows | Typed stops | Runs at once | Summed run time (s) |
+| --- | --- | ---: | ---: | ---: | ---: | --- | ---: |
+| Chains | registered | 9 of 9 | 97,718 of 97,718 | 9 | 0 | 2 | 2,151 |
+| Chains | retail | 9 of 9 | 97,718 of 97,718 | 9 | 0 | CH1 to CH4 at 2, CH5 to CH9 at 12 | 2,428 |
+| Recordings, mode in the name | retail | 27 of 27 | 142,741 of 142,741 | 27 | 0 | 12 | 2,417 |
+| Recordings, mode in the name | registered | 3 of 3 | 8,185 of 8,185 | 3 | 0 | 12 | 80 |
+| Recordings, no mode in the name | registered | 53 of 53 | 134,961 of 134,961 | 53 | 0 | 12 | 2,646 |
+| Recordings, no mode in the name | retail | 53 of 53 | 134,961 of 134,961 | 53 | 0 | 12 | 2,353 |
+| The hand test of 2026-12-29 ([§10](#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29)) | retail | 2 of 2 | 13,963 of 13,963 | 2 | 0 | 2 | 350 |
+
+**154 of 154 runs equal, 616,284 tics, 154 end rows, no typed stop; with the two recordings of the hand test, 156 runs, 630,247 tics, 156 end rows.**
+The totals of the 154 are those of [§3](#3-the-nine-chains) and [§4](#4-the-hand-recordings).
+
+- **Each run printed its `compared` line**: `recordings 1 of 1`, its tics of its tics, `end rows 1; at a typed stop 0 recordings`, and `0 failures`.
+  Each run's log has a header at head `f175e5e5` with a clean tree and one record, equal at both screen sizes, with no kept genuine output read.
+- **The self-test** ran on the first chain run and on the first hand-recording run: 8 `selftest pass` lines each.
+- **Two job counts, by the owner's ruling during the run.** The driver started at 00:26:22 with two runs at once, the rule of [§7](#7-the-freezes-of-2026-12-23).
+  The owner then ruled that the 2-job rule does not bind this machine. When the driver was stopped it had 13 runs done (132,701 tics; his ruling
+  speaks of 12, and a thirteenth ended at 00:51:22, before the stop). The 13 were kept, and the two runs then in progress were run again. **The other 141 runs (483,583 tics) ran 12 at once, from 00:54:25 to 01:10:45: 980 s by
+  the driver's clock.** Their own times sum to 9,219 s; the longest took 647.2 s.
+- **Memory.** Available memory (`MemAvailable`, `free`'s "available") was sampled every 5 s during the 12-job pass. **The lowest sample was 12,847 MB;
+  the 2 GB stop was never reached, so nothing dropped to 6 jobs.**
+- **The registered finale recording** was again compared on its first 4,842 commands (decision AD22).
+- **The two recordings of the hand test** were run after the 154, both at once. A first call on copies with a changed file name stopped before
+  running anything (the tool takes the game mode from the name); they were then run under their own names, and those runs are the ones counted.
+- **Both game modes read the same IWAD content**, the owner's retail `DOOM.WAD`, copied to scratch under the two file names the tool asks for. No
+  registered IWAD is on this laptop.
+
+**The instruction-count gate, as an early warning** (2026-12-30 00:25:42 to 00:26:11, alone, 30 s after the 24-job unit ended; Valgrind 3.26.0, Rust
+1.85.0, one codegen unit, a fresh target folder at `~/scratch/fold-review/ir-target`): `tools/bench_advance.py ir --check` exited 0 at the 3.0%
+threshold. The five workloads recorded under the session's policy (`SYNCHAOS`, `SCALE2`, `MTELE1`, `TFRAG1`, `BVB1`) equal the committed baseline to
+the count, in instructions and in `malloc`, `realloc` and `memcpy` calls. The four `M4a_*` workloads stand 0.55%, 0.93%, 0.83% and 0.55% above it,
+with their call counts unchanged. **The Valgrind version is not the cause:** the baseline file records Valgrind 3.26.0 and Rust 1.85.0, the versions
+used here. The four differences are older than this branch: the old laptop's kept checks of step 2 hold the same four counts to the instruction, and
+the four entries were copied from the earlier baseline when this one was recorded ([TESTING](../TESTING.md#advance-benchmarks-m4p)). CI's Valgrind
+version was not read. **The baseline was not touched.** The gate measures `doom-sim`'s examples, and this branch changes no file under
+`crates/doom-sim`, so it could not have moved. These are instruction counts of the gate's build, not speed.
+
+### 12.6 Not run, and limits
+
+- **No coverage-guided fuzz campaign and no mutants run** were made locally.
+- **The other original-C generators and independent encoders with `--check`, and the asserted examples in debug and release, were not run
+  locally.** Of the generators only `demo_end_goldens.py --check` was. They are left to CI on the pushed head.
+- **Only one matrix unit** of the eighteen was run (`own`, retail), twice. The other kinds and the registered mode of the matrix were not run again.
+- **Nothing was run on Windows or macOS** locally. The CI run on the pushed head is in the pull request, not here: this record is in the push it tests.
+- **The owner's own use of the laptop** during the two timed units is not known; only what ran inside WSL was checked.
+- **The 2-job pass was stopped by hand**, so it has no whole-pass time: its 13 runs' own times sum to 2,855 s.
+- The limits of [§8](#8-not-run-and-limits) stand: the three lost M5d demos, and the registered finale recording one command short.

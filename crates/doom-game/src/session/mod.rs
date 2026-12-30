@@ -1254,17 +1254,7 @@ impl Session {
         let old = std::mem::replace(&mut self.level, sim);
         match self.present_level(cmd, Some(map), Some(display), kind, paused) {
             Ok(r) => {
-                if let Some(e) = old.level_exit_request() {
-                    // A reborn that beat a same-tic exit: the exit's `secretexit` stands.
-                    self.secretexit = e == LevelExit::Secret;
-                }
-                if start.kind() == StartKind::Reborn {
-                    // G_PlayerReborn's memset (g_game.c:815).
-                    self.didsecret = false;
-                }
-                self.map = map;
-                self.carried = None;
-                self.world_done = false;
+                self.commit_load(old.level_exit_request(), map, start.kind());
                 Ok(r)
             }
             Err(w) => {
@@ -1272,6 +1262,25 @@ impl Session {
                 Err(w)
             }
         }
+    }
+
+    /// What a committed load of `map` leaves in the session's own fields; `left` is the exit
+    /// the level it replaces had requested.
+    fn commit_load(&mut self, left: Option<LevelExit>, map: u8, start: StartKind) {
+        if let Some(e) = left {
+            // `secretexit` is written only by an exit (g_game.c:1002-1018) and no load clears it:
+            // after an intermission this is the value the completion already stored, and a
+            // reborn that beat a same-tic exit keeps the lost exit's.
+            self.secretexit = e == LevelExit::Secret;
+        }
+        if start == StartKind::Reborn {
+            // G_PlayerReborn's memset (g_game.c:815), also for a player dead at the exit
+            // (g_game.c:477-480; p_mobj.c:659-660).
+            self.didsecret = false;
+        }
+        self.map = map;
+        self.carried = None;
+        self.world_done = false;
     }
 
     /// `G_DoLoadLevel` of `map` (g_game.c:445-497), on the side: the level built with `start`
