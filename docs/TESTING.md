@@ -3895,8 +3895,8 @@ STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --tes
 - **One run at a time, resumable (added 2026-12-23).** For the chains and hand recordings a run is one call with one `--only CHn` (with `--set chains`) or one
   `--recording FILE`, `--jobs 1` and a work folder of its own, so a hard restart loses only the runs in progress ([record §3](validation/FOLD_STEP2.md#3-the-nine-chains)).
   How many such calls run at once: 2 on the old laptop, by the owner's ruling after its freezes. *Added 2026-12-30 (the owner's ruling):* that rule
-  does not bind the new laptop, where they run 12 at once; available memory is watched (`free`'s "available", not "used"), and under 2 GB the pass
-  stops, drops to 6 and says so ([record §12.5](validation/FOLD_STEP2.md#125-the-gates-and-the-proof-runs-2026-12-30)).
+  does not bind the new laptop. The runs still to do that day went 12 at once there; available memory was watched (`free`'s "available", not
+  "used"), and under 2 GB the pass was to stop, drop to 6 and say so ([record §12.5](validation/FOLD_STEP2.md#125-the-gates-and-the-proof-runs-2026-12-30)).
 
 ```sh
 cargo build --release -p doom-sim --example episode_real

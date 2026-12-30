@@ -232,8 +232,8 @@ pub enum LineSpecialStop {
   reference jobs while the owner is using the machine; no limit when the owner says it is
   idle (halve and re-run on an OOM kill). Owner's ruling of 2026-12-30: the 2-job rule for
   the chains and hand recordings was made for the old laptop's freezes and does not bind
-  the new laptop. There they run at 12 jobs, watching `free`'s "available" memory, not
-  "used": below 2 GB, stop, drop to 6 jobs and say so.
+  the new laptop. That day's remaining runs went 12 at once, watching `free`'s "available"
+  memory, not "used": below 2 GB, stop, drop to 6 jobs and say so.
 - Waiting on a process: wait on its PID (`wait PID`, or
   `while kill -0 PID 2>/dev/null; do sleep N; done`), never `pgrep -f PATTERN`, which
   matches its own command line and never exits. Every wait loop must have a timeout. An
