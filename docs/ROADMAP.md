@@ -891,6 +891,7 @@ The entries marked merged below are done; they keep their place here because thi
   independently validated. They are original behaviour, so not optional; no milestone is named
   for them yet ([checklist](#vanilla-completeness-checklist)). Later experiments follow the same
   validation rule.
+- **A guide for modders and for people building on the engine** is planned after full Doom 1 (the owner's word of 2026-12-30; no milestone is named for it yet).
 
 The established historical labels are retained; this order expresses dependencies,
 not old document append order. Current exclusions remain in [COMPATIBILITY](COMPATIBILITY.md#deferred-systems).

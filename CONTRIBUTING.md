@@ -11,6 +11,8 @@ maintenance under human direction and oversight. Automated checks enforce
 human-defined requirements; owner review and merge authorization are separate
 steps. This does not mean every line has been manually reviewed. AI-generated
 changes can be wrong, and passing tests does not guarantee correctness.
+A contributor is responsible for everything they submit, however it was produced,
+and it must meet the same [evidence rules](#evidence-and-reporting).
 
 ## A useful contribution
 
