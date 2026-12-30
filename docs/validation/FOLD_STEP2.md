@@ -1,9 +1,10 @@
 # Fold step 2 evidence record (Episode 1 on the episode session)
 
 Observed results of step 2 of [the fold into one vanilla profile](../ROADMAP.md#the-fold-into-one-vanilla-profile), recorded from 2026-12-22 and
-2026-12-23 (America/Los_Angeles) on branch `feat/fold-step2`, draft [PR #111](https://github.com/Copgunn/mutara/pull/111). Every real-map run below was made
-at head `f086ddac`, on scratch copies of the IWAD. Only counts, pass/fail facts, digests and map names from the commercial IWAD appear here; the owner's
-recordings are his and are not committed.
+2026-12-23 (America/Los_Angeles) on branch `feat/fold-step2`, draft [PR #111](https://github.com/Copgunn/mutara/pull/111). Every real-map run of §2 to §4 was
+made at head `f086ddac`, on scratch copies of the IWAD. The owner's hand test and the replay of its recordings ([§10](#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29))
+were added on 2026-12-29, at head `3d9341f5`, with his rulings of that day. Only counts, pass/fail facts, digests and map names from the commercial IWAD appear
+here; the owner's recordings are his and are not committed.
 
 ## 1. What step 2 is
 
@@ -11,8 +12,9 @@ Episode 1 moves onto the existing episode session and wire 33's rules. There is 
 [FOLD_INVESTIGATION §14](../FOLD_INVESTIGATION.md#14-the-plan-for-step-2); the owner's rulings are in
 [§14.5](../FOLD_INVESTIGATION.md#145-the-owners-rulings-on-step-1s-four-questions-2026-12-19),
 [§14.6](../FOLD_INVESTIGATION.md#146-the-owners-rulings-on-step-2s-decisions-ad1-to-ad14-2026-12-20),
-[§14.7](../FOLD_INVESTIGATION.md#147-the-owners-rulings-on-ad15-and-ad16-2026-12-22) and
-[§14.8](../FOLD_INVESTIGATION.md#148-the-owners-rulings-on-ad17-ad18-and-ad20-2026-12-22). What is admitted is in
+[§14.7](../FOLD_INVESTIGATION.md#147-the-owners-rulings-on-ad15-and-ad16-2026-12-22),
+[§14.8](../FOLD_INVESTIGATION.md#148-the-owners-rulings-on-ad17-ad18-and-ad20-2026-12-22) and
+[§14.9](../FOLD_INVESTIGATION.md#149-the-owners-rulings-on-ad21-and-ad22-and-on-the-distinct-recording-figure-2026-12-29). What is admitted is in
 [COMPATIBILITY](../COMPATIBILITY.md#wire-33-a-bite-on-a-shadowed-player), the commands in
 [TESTING](../TESTING.md#episode-1-on-the-episode-session-fold-step-2). The synthetic items and their planted faults are CI evidence and are described there.
 
@@ -101,12 +103,14 @@ recorded digests: 136 of 136 run inputs equal their recorded SHA-256 and tic cou
 In all 136 of 136 runs equal, 420,848 tics, 136 end rows, no typed stop; the self-test on the first run printed 8 `selftest pass` lines. With the chains: 154 of
 154 runs, 616,284 tics, 154 end rows.
 
-**One recording was replayed one command short (decision AD22, for the owner).** `E1M8-skill2-registered-20261125-050239` (4,843 commands) is the registered
+**One recording was replayed one command short (decision AD22, accepted by the owner on 2026-12-29).** `E1M8-skill2-registered-20261125-050239` (4,843 commands) is the registered
 finale recording of [M6A](M6A.md): on its last command the genuine engine itself stops with `W_GetNumForName: HELP2 not found!` (f_finale.c:714-720; the owner's
 registered IWAD has no `HELP2`). The tool needs the genuine side to reach the demo's end, so the full file failed on the genuine side at 22:12:39 (0 of 1
 recordings, nothing compared with Rust) and the driver stopped, 86 runs done. It was resumed with those 86 kept and this recording as a scratch copy holding its
 first 4,842 commands: 4,842 of 4,842 tics equal, 1 end row. That is why the 83 files' 285,888 tics show as 285,887 here. The stop on the last command is not
 shown again by this run; it is M6A's observation at the tag, and the synthetic `HELP2` item in CI. No other run was run twice.
+**The ruling:** the recording is compared on its first 4,842 commands, because the genuine engine itself stops on the last one. Teaching the tool a declared
+genuine stop, so that the whole file can be given to it, is a later pull request ([roadmap](../ROADMAP.md#the-fold-into-one-vanilla-profile)).
 
 ## 5. The end of a demo
 
@@ -137,8 +141,11 @@ genuine comparisons on.
 | 51011844311 | `49245876` | 71 | 18 | 53 | 42 | 11 | 0 | 8 caught by existing tests, 2 killed by new tests, 1 argued equivalent |
 | 51160646749 | `ded7a612` | 122 | 37 | 85 | 53 | 32 | 0 | 27 caught by existing tests, 5 killed by the new tests of `82bd5231` |
 | 51217957377 | `f086ddac` | 122 | 37 | 85 | 57 | 28 | 0 | 28 of 28 caught by existing tests, 0 equivalent, 0 new tests |
+| 51555964877 | `3d9341f5` | 122 | 37 | 85 | 57 | 28 | 0 | Not judged again: the same 28 misses as run 51217957377, each judged caught locally on `f086ddac` with the genuine comparisons on |
 
-One mutant of the last run (`finale_melt.rs:275`, a deleted match arm) also hangs one test; it fails 16 others. CI on `f086ddac` is run 51204639522, green, ten jobs.
+One mutant of run 51217957377 (`finale_melt.rs:275`, a deleted match arm) also hangs one test; it fails 16 others. CI on `f086ddac` is run 51204639522, green, ten jobs.
+Run 51555964877 (2026-12-24) is on the four documentation commits after `f086ddac`: no file outside the documents differs between the two heads, and the
+two runs' summaries (the counts and the caught, missed and unviable lists) are the same line for line. CI on `3d9341f5` is run 51542685417, green, ten jobs.
 
 ## 7. The freezes of 2026-12-23
 
@@ -164,7 +171,9 @@ then ruled that the chains and hand recordings run at 2 jobs and can resume ([§
 - Units 1 to 9 have no memory samples. No time here is a performance measurement.
 - `wire33_dses6` had no new campaign: it asserts Episode 2, is unchanged and is fed Episode 2 seeds only (decision AD14).
 - The demo-end limits of [§5](#5-the-end-of-a-demo), and the address builds' disabled leak detection.
-- When this record was first written the Windows build and the owner's hand test of Episode 1 had not been made.
+- The Windows build of `3d9341f5` and the owner's hand test of Episode 1 are in [§10](#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29),
+  with the limits of its replay. The hand test is one map, one skill and one game mode.
+- The registered finale recording is compared one command short ([§4](#4-the-hand-recordings), decision AD22); the tool cannot yet be told of a genuine stop.
 
 ## 9. The README's tic figures after the fold
 
@@ -172,10 +181,10 @@ An index written on 2026-12-23; the counting rules before it are [M6A §14.2](M6
 [wire 29 §8](WIRE29.md#8-real-maps-and-the-session) and [M7a session §8.2](M7A_SESSION.md#82-the-readmes-tic-figures-summed-again-with-episode-2-2026-12-18), and the
 figures as they stood are [§8.4 there](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18). Every chain and hand run passed ([§3](#3-the-nine-chains), [§4](#4-the-hand-recordings)).
 
-**AD21 (as the README now stands, for the owner to overrule).** Figure 1 (distinct recordings, 701,535) and the hand-played tics are not raised: these are the
-same Episode 1 recordings, already counted once under the old wires. "Tics in all" gains one new addend: the comparisons made again after the fold through the one
-episode session, in one game mode, with the `pause` replays not counted and the repeats inside the new runs taken out. The README's line says Episode 1 is
-counted twice. **It is the same games proven a second time, not new games.**
+**AD21 (accepted by the owner on 2026-12-29, as pushed).** Figure 1 and the hand-played tics are not raised by the second proof: these are the same Episode 1 recordings,
+already counted once under the old wires. "Tics in all" gains one new addend: the comparisons made again after the fold through the one episode session, in one
+game mode, with the `pause` replays not counted and the repeats inside the new runs taken out (they stay uncounted, by the same ruling). The README's line says
+Episode 1 is counted twice. **It is the same games proven a second time, not new games.**
 
 | Part of the addend | Tics |
 | --- | ---: |
@@ -190,9 +199,77 @@ counted twice. **It is the same games proven a second time, not new games.**
 "Tics in all" goes from 2,794,262 ([M7a session §8.4](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18)) to 2,794,262 + 1,771,734 =
 **4,565,996**; the README says "more than 4,500,000".
 
-**The alternatives:** (a) count runs, repeats included: 4,752,531, "more than 4,700,000"; (b) leave every figure as it was and state the second proof in words
-only; (c) count both modes and the `pause` replays too.
+**The alternatives that were put to the owner, and not taken:** (a) count runs, repeats included: 4,752,531, "more than 4,700,000"; (b) leave every figure as it
+was and state the second proof in words only; (c) count both modes and the `pause` replays too.
 
-**The three lost demos.** The owner's ruling 2 of 2026-12-19 makes the README's hand-played count 90 (93 less 3), with 373,432 tics (381,016 less 7,584); the README now says 90 and "over 370,000". Figure 1
-and the totals above still hold their 7,584 tics, as compared when they were made. Without them figure 1 would be 693,951, below the README's "more than
-700,000"; whether that line changes is part of AD21.
+**The three lost demos, and figure 1 (the owner's ruling of 2026-12-29).** The owner's ruling 2 of 2026-12-19 made the README's hand-played count 90 (93 less 3),
+with 373,432 tics (381,016 less 7,584; 2,843 + 2,362 + 2,379 = 7,584); the README says 90 and "over 370,000". Until 2026-12-29 figure 1, the distinct
+recordings, still held those 7,584 tics: 196 recordings, 701,535 tics, "more than 700,000". By the ruling of 2026-12-29 it drops them as the hand-played line
+did: 193 recordings, 701,535 - 7,584 = **693,951** tics, and the README says **"more than 690,000"**.
+
+| Figure | Until 2026-12-29 | Less the three lost demos | Now | The README says |
+| --- | ---: | ---: | ---: | --- |
+| Hand-played sessions | 90 | already taken out | 90 | "90 hand-played sessions" |
+| Hand-played session tics | 373,432 | already taken out | 373,432 | "over 370,000 tics" |
+| Figure 1, distinct recordings | 196 recordings, 701,535 tics | 3 recordings, 7,584 tics | 193 recordings, 693,951 tics | "more than 690,000" |
+| Tics in all | 4,565,996 | 7,584 | 4,558,412 | "more than 4,500,000" |
+
+"Tics in all" holds figure 1, so with the same three demos left out it is 4,565,996 - 7,584 = 4,558,412 (693,951 + figure 2's 2,092,727 + the addend's
+1,771,734). The README's "more than 4,500,000" is true of both sums. The three demos were compared and equal when they were made
+([M5d](M5D.md#hand-played-checks)); they leave the figures because they could not be replayed under the vanilla profile, not because anything differed.
+The older records that quote "more than 700,000" keep their text, with a dated line that points here.
+
+**AD23 (open, for the owner): the hand test's two recordings are not in the README's figures.** The two recordings of
+[§10](#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29) (76 and 13,887 tics, 13,963 in all) were played by hand and replayed equal on every
+tic. By the rule of [M7a session §8.4](M7A_SESSION.md#84-the-readmes-tic-figures-with-the-wire-33-hand-test-2026-12-18), which counts every such recording
+whatever its length, they would make it 92 hand-played sessions with 387,395 tics ("over 380,000"), figure 1 195 recordings with 707,914 tics ("more than
+700,000" again) and 4,572,375 tics in all. The README is left as the owner ruled it on 2026-12-29, before the replay was made: each of its lines is then an
+understatement, and none is wrong. Options: (a) count them, as every hand test before was counted; (b) leave them out. **Recommendation: (a)**, in whichever
+pull request the owner names.
+
+## 10. The owner's hand test and the replay of its recordings (2026-12-29)
+
+**The Windows build.** Artifact run 51542750733 built `doom-play-windows-x86_64` from head `3d9341f5`. The `doom-play.exe` the owner ran is byte for byte the
+one in that artifact (compared on 2026-12-29).
+
+**The hand test** (the owner, 2026-12-29, on his new laptop; that build; his retail `DOOM.WAD`; modern bindings, fullscreen; E1M3 on Ultra-Violence, skill 3).
+His observations, not tests: he picked up the partial-invisibility sphere and let a Spectre bite him to death while it was active. **The game kept running and
+TIC REFUSED never appeared. Passed.** Before the fold, `doom-play`'s Episode 1 ran on wire 29 and stopped at that bite.
+
+**His recordings against the genuine engine** (local only, 2026-12-29, 17:52 to 18:19 America/Los_Angeles; `tools/local/episode_session_real.py --episode 1
+--mode retail --recording FILE --jobs 1` at head `3d9341f5` with a clean tree, each recording in a call and an empty work folder of its own, so its genuine
+side was run fresh). His sessions folder held two recordings of that sitting, both named E1M3, skill 3, retail; both were replayed, each in retail, the mode
+its name carries, on a scratch copy of his retail `DOOM.WAD` that is byte for byte the file in his IWAD folder. The recordings were copied to scratch (the
+copies' SHA-256 digests equal the originals'), only read, and **are not committed**. Session tics are 0-based.
+
+| Recording (UTC stamp) | Mode | Tics compared | End rows | Typed stops | Session rows | Captures | Frames at size 10 (masked) | Frames at size 11 (masked) | Sound rows | E2 rows | Kept genuine output read | Result |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | --- |
+| E1M3 `011052` | retail | 76 of 76 | 1 | 0 | 152 | 77 | 76 (0) | 76 (0) | 76 | 2 | 0 | equal |
+| E1M3 `011111` | retail | 13,887 of 13,887 | 1 | 0 | 27,774 | 13,888 | 13,887 (59) | 13,887 (68) | 18,163 | 2 | 0 | equal |
+| Sum | | 13,963 of 13,963 | 2 | 0 | 27,926 | 13,965 | 13,963 (59) | 13,963 (68) | 18,239 | 4 | 0 | |
+
+**Recordings 2 of 2, tics 13,963 of 13,963, end rows 2, typed stops 0.** Each call printed its own `compared` line (`recordings 1 of 1`, its tics, `end rows 1;
+at a typed stop 0 recordings`), and `--summary` on each work folder reports 1 run, 0 typed stops, 0 failures. Every stream was compared on every tic: the
+session rows, the level captures, the sound rows, the E2 rows, the frames at both screen sizes (0 frames left uncompared by digest) and the row for what the
+demo's end left. Neither recording holds a pause command (0 paused frames). Each is one level from a new game, with no reborn, intermission or exit. The
+second recording is the session of the hand test; the first, 76 tics, was started 19 seconds before it.
+
+**The self-test**, on the second recording, printed 8 `selftest pass` lines: the count checks, and a changed command, sound row, frame at size 10, frame at
+size 11 and extra genuine `P_Random` draw at tic 200, a changed end row at tic 13,887 and a changed masked digest at tic 390, each found as the first
+difference at its tic.
+
+**That the bite on the shadowed player is in the recording** was checked on the Rust side only, with the committed example `episode_real` at the simulation
+level (retail, one level, an empty load schedule). Under policy 32, which refuses a Demon's or Spectre's bite on a player holding partial invisibility, the
+second recording ends `refused` at session tic 12,936 with `PlayerBody(Invariant)`; under policy 33, the session's, it plays to the end marker at 13,887.
+Policy 33 is policy 32 with that one rule added, so the refused tic is such a bite. The first recording reaches its marker at 76 under both.
+
+**Limits of this replay.** One map, one skill, retail only, without `-fast` or `-respawn`; no exit, intermission or reborn. The bites were not counted from the
+genuine engine's rows, as [wire 33's hand test](WIRE33.md#121-the-hand-test-and-the-replay-of-its-recordings-2026-12-18) counted them: that the player took the
+sphere and died to a Spectre is the owner's observation, and tic 12,936 is the first tic policy 32 refuses, read from the Rust side. That both engines agree
+through and after it follows from every stream being equal on every tic. Whether these two recordings join the README's figures is decision AD23
+([§9](#9-the-readmes-tic-figures-after-the-fold)).
+
+**The machine.** This is the first genuine-engine build on the owner's new laptop (a new WSL install; GCC 15.2.0, Rust 1.101.0 for the Rust side; the matrix,
+chains and hand recordings of §2 to §4 ran on the old laptop). The genuine runner built and ran with the committed flags, and no tool was changed. The second
+recording's comparison took 405.6 s by the tool's own line, and its whole call 1,638 s, with the first build of both sides and the self-test; the first
+recording's call took 7 s. Other light commands ran beside them: these are not performance measurements.

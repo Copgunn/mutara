@@ -4411,7 +4411,7 @@ is in the record. "Counted" is the part of "Tested" that enters the total.
 | **Total counted** | | | **18,855** | **1,032** | **17,823** | | | | **17,823** |
 
 The total row sums the counted rows only: 18,855 generated, 1,032 unviable, **17,823 built and tested**. By record: M4a 1,651, M4b 661, M4p 98, M5a 7,877
-(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425, wire 33 148, fold step 2 85 (its earlier two runs on the same diff are left out).
+(the whole new `doom-render` crate), M5b 1,170, M5c 896, M5d 596, M6a part 2 742, wire 27 142, wire 28 222, wire 29 763, wire 30 736, wire 31 720, wire 32 891, the M7a session 425, wire 33 148, fold step 2 85 (its earlier two runs on the same diff, and the run of 2026-12-24 on the same code at `3d9341f5`, are left out).
 
 **What the total is and is not.** It is a floor from the records, not a census. Left out although tested: M4a's run 2 where it reaches past run 1, the
 test-harness mutants of M5d's first local run, wire 27's scope 3 and the two CI runs of M5d whose counts were never read. In the other direction,

@@ -441,12 +441,14 @@ Tag `wires-1-33` (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`, pushed 2026
 | Step | What it does | Ceiling (added lines) | Status |
 | ---: | --- | ---: | --- |
 | 1 | The rule change, the tag, the one line on the records of policies 23 to 32 (18 records), corrections, a manifest of the owner's hand recordings. No engine code | 600 | **Merged** ([PR #110](https://github.com/Copgunn/mutara/pull/110), 2026-12-19) |
-| 2 | Episode 1 moves onto the existing episode session and wire 33's rules, with no new wire, configuration or `DSES` version, proven by the full Episode 1 matrix against the genuine engine ([plan](FOLD_INVESTIGATION.md#14-the-plan-for-step-2), [record](validation/FOLD_STEP2.md)) | 5,000 | **In review** ([draft PR #111](https://github.com/Copgunn/mutara/pull/111)) |
+| 2 | Episode 1 moves onto the existing episode session and wire 33's rules, with no new wire, configuration or `DSES` version, proven by the full Episode 1 matrix against the genuine engine ([plan](FOLD_INVESTIGATION.md#14-the-plan-for-step-2), [record](validation/FOLD_STEP2.md)) | 5,000 | **In review** ([draft PR #111](https://github.com/Copgunn/mutara/pull/111)); the owner's hand test of Episode 1 passed on 2026-12-29 ([record §10](validation/FOLD_STEP2.md#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29)) |
 | 3 | Remove wires 23 to 32, session configurations 1 to 5 and their formats. Every digest equal before and after | 4,000 | Not started |
 | 4 | Remove wires 1 to 22 and the profiles before them, if the owner so rules after the carry-forward census (decision AC7); the second tag comes first | 1,000 | Not decided |
 | 5 | Names and comments to the [comments and names rule](../AGENTS.md#comments-and-names), the limits value (AC11 puts it here, AC14 keeps it out of the fold: for the owner), CI job names together with the ruleset | 2,000 | Not started |
 
 A ceiling decides which pull request something lands in, never whether it lands. No step is merged by an agent.
+
+**Owed after step 2, in a later pull request (the owner's ruling on AD22, 2026-12-29):** `tools/local/episode_session_real.py` is taught a declared genuine stop, so that a recording on which the genuine engine itself stops can be given to it whole. Until then the registered finale recording, where the original stops on the last command for lack of `HELP2`, is compared on its first 4,842 commands ([record §4](validation/FOLD_STEP2.md#4-the-hand-recordings)).
 
 ## Open follow-ups and plans from earlier milestones
 
