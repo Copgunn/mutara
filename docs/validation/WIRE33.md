@@ -91,6 +91,8 @@ Commits `1039802c`, `b5925c52` and `dd188bb2`: targets `wire33_dsim49` (the `DSI
 | Coverage-guided campaign, AddressSanitizer, 601 s, `-seed=1 -timeout=20 -rss_limit_mb=2048` | 2,690,888 runs | 781,853 runs |
 | Coverage-guided campaign, no sanitizer, same options | 8,276,010 runs, exit 0 | 2,824,455 runs, exit 0 |
 
+**Added 2026-12-29:** the target `wire33_dses6` was retired on this date by the owner's ruling ([FOLD_INVESTIGATION §14.11](../FOLD_INVESTIGATION.md#1411-the-owners-rulings-on-the-review-of-step-2-2026-12-29)): since fold step 2 the `DSES` 6 reader admits Episodes 1 and 2, and the target asserted Episode 2. The runs in this section stand as they were made. The target is in the tree at tag `wires-1-33`; on master the reader's target is `episode_dses6`.
+
 **No finding:** no error line and no artifact in any campaign. **The two AddressSanitizer campaigns' exit codes were not captured**; their logs end with "Done N runs" and no error line. Leak detection was on in those runs (the default), so they are LeakSanitizer-covered for the readers only, not for the genuine engine.
 **Leak-detection check:** a planted leak (the re-decoded value forgotten, not committed) with leak detection on made both targets exit with libFuzzer status 77 (`cargo-fuzz` exit 1) and write a `leak-` artifact; with `detect_leaks=0` both exited 0. **The first planted leak, a forgotten 64-byte vector, was not detected** (the optimizer removed it), so it proves nothing; the second form was detected. The plant was reverted and the replays passed again.
 

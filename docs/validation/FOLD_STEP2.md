@@ -171,6 +171,7 @@ then ruled that the chains and hand recordings run at 2 jobs and can resume ([§
   others by name and tic count or by map, skill and tic count.
 - Units 1 to 9 have no memory samples. No time here is a performance measurement.
 - `wire33_dses6` had no new campaign: it asserts Episode 2, is unchanged and is fed Episode 2 seeds only (decision AD14).
+  *Added 2026-12-29:* the target was retired on this date ([§12](#12-the-review-follow-up-2026-12-29-and-2026-12-30)).
 - The demo-end limits of [§5](#5-the-end-of-a-demo), and the address builds' disabled leak detection.
 - The Windows build of `3d9341f5` and the owner's hand test of Episode 1 are in [§10](#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29),
   with the limits of its replay. The hand test is one map, one skill and one game mode.
@@ -344,3 +345,80 @@ workspace tests on 1.100.1 too. No Rust source, test, tool or fixture differs fr
 
 **Not run.** The instruction-count gate by hand: Valgrind is not on the new laptop, and the gate builds with Rust 1.85.0; CI's job runs it. A mutants run: no
 Rust source changed. The CI run on the pushed head is in pull request #111's description, not here: this record is in the push it tests.
+
+## 12. The review follow-up (2026-12-29 and 2026-12-30)
+
+Five items from a review of step 2's code, by the owner's rulings of 2026-12-29
+([FOLD_INVESTIGATION §14.11](../FOLD_INVESTIGATION.md#1411-the-owners-rulings-on-the-review-of-step-2-2026-12-29)), on branch `fix/fold-step2-review`, cut
+from master at `13f4957d` (step 2 merged, pull request #111). **It is not a fold step.** Everything here was run on the owner's new laptop (WSL, the
+repository on ext4 at `~/src/DOOM`, scratch under `~/scratch/fold-review`), from 2026-12-29 23:30 on.
+
+### 12.1 The fuzz target `wire33_dses6`, retired
+
+`fuzz/fuzz_targets/wire33_dses6.rs` is deleted whole, with its entry in `fuzz/Cargo.toml`; no other target is edited. Before it went, every property
+it asserts was matched against `episode_dses6` (line numbers: the old file at `13f4957d`, and `fuzz/fuzz_targets/episode_dses6.rs`, which is unchanged):
+
+| Property of an accepted state | `wire33_dses6` | `episode_dses6`, for an Episode 2 state |
+| --- | --- | --- |
+| `SessionStateV6::decode` on arbitrary bytes does not panic; a refused input ends the run | 20-22 | 21-23, the same call |
+| It passes `check` | 23 | 24 |
+| Its episode is 2 | 24 | 25: the episode is 1 or 2. Nothing is lost for an Episode 2 state; that no Episode 1 state is accepted is the claim step 2 made false |
+| Its level decodes as a `DSIM` 49 capture | 25-26 | 26-27 |
+| The level's `level.episode` is the state's episode | 27 | 28 |
+| The level's skill byte is the settings' | 28-31 | 29-32 |
+| The level's parameters are the state's | 32-36 | 33-37 |
+| Its display, re-encoded as `DDSP` 6, decodes to the same display by the Episode 2 reader | 37-45 | 38-51: `decode(..).ok()` must equal `Some(display)` exactly when the episode is 2, which is the old assertion; the reader for both episodes is asserted as well |
+| Its encoding decodes to an equal state and encodes to itself | 46-49 | 52-55 |
+| The version 5, 4, 3 and 2 readers refuse its encoding | 50-53 | 56-59 |
+
+**No property is lost for an Episode 2 state.** The seeds are the two writers' (`wire33_session`'s `write_dses_6_fuzz_seeds`, Episode 2, every seed
+checked to decode by the writer; `episode_dses6_fuzz_seeds`'s, Episode 1), written at the branch's tree. Nightly Rust (`rustc 1.103.0-nightly`,
+`86e1353db`, 2026-12-29) and `cargo-fuzz 0.13.2` were installed for this. AddressSanitizer, leak detection on (`ASAN_OPTIONS` and `LSAN_OPTIONS` unset).
+
+| Run (seed replay, `-runs=0 -max_len=300000`) | Tree | Seeds | Result |
+| --- | --- | --- | --- |
+| `wire33_dses6` on the Episode 2 seeds | master `13f4957d`, a scratch checkout | 90 files, the largest 205,913 bytes | 91 runs, exit 0 |
+| `wire33_dses6` on the Episode 1 seeds | master `13f4957d`, a scratch checkout | 119 files, the largest 213,981 bytes | **panics at `wire33_dses6.rs:24`**, `left: 1`, `right: 2`; `cargo-fuzz` exit 1 |
+| `episode_dses6` on the Episode 2 seeds | the branch | the same 90 files | 91 runs, exit 0 |
+| `episode_dses6` on the Episode 1 seeds | the branch | the same 119 files | 120 runs, exit 0 |
+| `episode_dses6` on both folders in one call, as [TESTING](../TESTING.md#episode-1-on-the-episode-session-fold-step-2) gives the command | the branch | 209 files | 210 runs, exit 0 |
+
+The second row is the false crash the review named: nothing is wrong with the reader, which admits Episode 1 by design since step 2. The 90 Episode 2
+seeds are as many, with the same largest size, as [wire 33's record](WIRE33.md#7-fuzzing-the-two-new-readers) names for the old target.
+
+- **Seed replay only.** No coverage-guided campaign was run for this follow-up; the reader and `episode_dses6` are unchanged.
+- **Left as it is:** the seed writer in `crates/doom-game/tests/wire33_session.rs` still names the retired file in its comment and writes into a folder
+  named after it. It is an existing test and is not edited.
+
+### 12.2 The build script's dead branch
+
+`copy()` in `crates/doom-game/build.rs` took `dropped: Option<&[&str]>`, and all four callers passed `Some`. The parameter is now the list, and the
+`None` branch is gone. The four files the script writes, generated at master `13f4957d` and at the branch in two fresh target folders, are **byte for
+byte the same** (`cmp`):
+
+| Generated file | Bytes | SHA-256, first 16 hex digits, before and after |
+| --- | ---: | --- |
+| `m7a_session_bite_on_shadowed_body.rs` | 121,687 | `71f33b9b89244689` |
+| `episode1_session_genuine.rs` | 126,039 | `e0f7f358bc7687b3` |
+| `m7a_session_episode_1_or_2.rs` | 127,124 | `513c25afe4e80cf9` |
+| `episode_demo_end.rs` | 126,216 | `2e113be81b310e3c` |
+
+### 12.3 The two shared helpers
+
+Both were optional, to be made only if nothing observable changes.
+
+- **`Session::load_tic` and `Session::load_at_end` share their commit** (`Session::commit_load` in `crates/doom-game/src/session/mod.rs`): `secretexit`
+  from the exit the replaced level had requested, `didsecret` cleared on a reborn start, the map, the carried player and `world_done`. Every statement
+  is an assignment that cannot fail, and each caller makes the same ones as before. `load_at_end` still clears `paused` itself.
+- **`ChainSound::level_tic` and `ChainSound::demo_end` share only what cannot refuse** (`crates/doom-sound/src/chain.rs`): `S_Start`'s channel stops with
+  the new `gamemap` (`start_level`), and the chain's own fields once the load is committed (`enter_level`). **The checks before them are not shared, and
+  stay in each caller in its own order.** From a level, asked for another map that has no level music, `level_tic` names the map
+  (`ChainRefusal::Map`) and `demo_end` names the reload (`ChainRefusal::ReloadMap`): one helper for the checks would change one of the two.
+  `level_tic`'s answer was already pinned (`m6a_chain.rs`); `demo_end`'s is pinned by a new test file, `crates/doom-sound/tests/chain_demo_end_refusal_order.rs`
+  (maps 10, 0 and -1 from map 1, with nothing changed by the refusal). It passed on master's `chain.rs` before the helper was written, and passes after.
+  It is a Rust-only test of a typed refusal: the original never asks for such a load.
+
+### 12.4 The Windows time limit
+
+`Stable / windows-latest` goes from 45 to 60 minutes: it ran 38 min 38 s of its 45 on CI run 52694212127 (head `be6c731b`, started 06:23:44 and
+completed 07:02:22 UTC on 2026-12-30). No job is renamed; a comment in the workflow gives the reason.

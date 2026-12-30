@@ -441,7 +441,7 @@ Tag `wires-1-33` (commit `1c9f286ef3e96ed608f38c9387b0ebf1ef7d61a7`, pushed 2026
 | Step | What it does | Ceiling (added lines) | Status |
 | ---: | --- | ---: | --- |
 | 1 | The rule change, the tag, the one line on the records of policies 23 to 32 (18 records), corrections, a manifest of the owner's hand recordings. No engine code | 600 | **Merged** ([PR #110](https://github.com/Copgunn/mutara/pull/110), 2026-12-19) |
-| 2 | Episode 1 moves onto the existing episode session and wire 33's rules, with no new wire, configuration or `DSES` version, proven by the full Episode 1 matrix against the genuine engine ([plan](FOLD_INVESTIGATION.md#14-the-plan-for-step-2), [record](validation/FOLD_STEP2.md)) | 5,000 | **In review** ([draft PR #111](https://github.com/Copgunn/mutara/pull/111)); the owner's hand test of Episode 1 passed on 2026-12-29 ([record §10](validation/FOLD_STEP2.md#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29)) |
+| 2 | Episode 1 moves onto the existing episode session and wire 33's rules, with no new wire, configuration or `DSES` version, proven by the full Episode 1 matrix against the genuine engine ([plan](FOLD_INVESTIGATION.md#14-the-plan-for-step-2), [record](validation/FOLD_STEP2.md)) | 5,000 | **Merged** ([PR #111](https://github.com/Copgunn/mutara/pull/111), 2026-12-29); the owner's hand test of Episode 1 passed on 2026-12-29 ([record §10](validation/FOLD_STEP2.md#10-the-owners-hand-test-and-the-replay-of-its-recordings-2026-12-29)). A review follow-up, which is not a fold step, is in [record §12](validation/FOLD_STEP2.md#12-the-review-follow-up-2026-12-29-and-2026-12-30) |
 | 3 | Remove wires 23 to 32, session configurations 1 to 5 and their formats. Every digest equal before and after | 4,000 | Not started |
 | 4 | Remove wires 1 to 22 and the profiles before them, if the owner so rules after the carry-forward census (decision AC7); the second tag comes first | 1,000 | Not decided |
 | 5 | Names and comments to the [comments and names rule](../AGENTS.md#comments-and-names), the limits value (AC11 puts it here, AC14 keeps it out of the fold: for the owner), CI job names together with the ruleset | 2,000 | Not started |
@@ -879,7 +879,8 @@ The entries marked merged below are done; they keep their place here because thi
 - **CI follow-up (owner ruling, 2026-11-18): split or trim the `Stable / macos-latest` job.** It took 38 to 50 minutes on the
   M5c heads; its limit was raised from 60 to 90 minutes in M5c as a stopgap. A later milestone splits the job or trims what
   it repeats, without dropping a validation step or changing a required check's name. *2026-12-29:* the limit is 120 minutes,
-  and Ubuntu's 80 (were 90 and 60), by the owner's ruling on AD24 in fold step 2; the item stands.
+  and Ubuntu's 80 (were 90 and 60), by the owner's ruling on AD24 in fold step 2; the item stands. Windows' limit is 60 (was 45) by
+  his ruling of the same day on the review of step 2 ([FOLD_INVESTIGATION §14.11](FOLD_INVESTIGATION.md#1411-the-owners-rulings-on-the-review-of-step-2-2026-12-29)).
 - **CI follow-ups (owner's rulings on AD24, 2026-12-29).** *Find what slowed the tests in CI run 52664514339, the first on Rust
   1.101.0:* the logs and a same-machine timing do not show the compiler to be the cause; the slow Ubuntu job was slower in its
   Python and C steps too ([record](validation/FOLD_STEP2.md#11-the-slow-ci-run-the-time-limits-and-the-pin-that-was-not-made-2026-12-29)).
