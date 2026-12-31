@@ -9,7 +9,7 @@
 
 use doom_render::{GameMode, Level, LumpDirectory, Resources};
 use doom_sim::{
-    MapContextOptions, PlayerSlot, Simulation, Skill, TicCommand, WeaponInventory,
+    GameParameters, LevelStart, MapContextOptions, Simulation, Skill, TicCommand,
     demo::parse_demo_episode1_v2,
 };
 use std::collections::BTreeMap;
@@ -137,17 +137,19 @@ pub fn load(item: &Item) -> Run {
         3 => Skill::Hard,
         _ => Skill::Nightmare,
     };
-    let mut sim = Simulation::original_player_episode1_v2_map(
+    let sim = Simulation::original_player_episode2_v4_level_at(
         map,
+        episode,
         map_number,
         skill,
+        GameParameters::default(),
+        res.textures.iter().map(|t| (t.name, t.height)).collect(),
+        doom_sim::GameMode::Registered,
         MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
     )
     .unwrap_or_else(|e| panic!("{}: admission: {e:?}", item.lump));
-    sim.spawn_map_things().expect("THINGs");
-    sim.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
-        .expect("weapons");
-    sim.spawn_level_specials().expect("specials");
     Run {
         sim,
         commands: demo.commands,

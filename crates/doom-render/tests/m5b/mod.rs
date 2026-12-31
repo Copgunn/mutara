@@ -7,7 +7,7 @@ use crate::common::{self, reference};
 use doom_render::hu_stuff::Message;
 use doom_render::{GameMode, Level, LumpDirectory, Resources};
 use doom_sim::demo::parse_demo_episode1_v2;
-use doom_sim::{MapContextOptions, PlayerSlot, Simulation, Skill, TicCommand, WeaponInventory};
+use doom_sim::{GameParameters, LevelStart, MapContextOptions, Simulation, Skill, TicCommand};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -147,17 +147,19 @@ pub fn load(item: &Item) -> (Arc<Resources>, Arc<Level>, Simulation, Vec<TicComm
     let level = Level::load(&res, &map, lmp[2]).expect("level");
     let (header, demo) = parse_demo_episode1_v2(&lmp, map_number).expect("demo");
     let skill = [Skill::Baby, Skill::Easy, Skill::Medium, Skill::Hard][usize::from(header.skill)];
-    let mut sim = Simulation::original_player_episode1_v2_map(
+    let sim = Simulation::original_player_episode2_v4_level_at(
         map,
+        lmp[2],
         map_number,
         skill,
+        GameParameters::default(),
+        res.textures.iter().map(|t| (t.name, t.height)).collect(),
+        doom_sim::GameMode::Registered,
         MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
     )
     .expect("admission");
-    sim.spawn_map_things().expect("THINGs");
-    sim.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
-        .expect("weapons");
-    sim.spawn_level_specials().expect("specials");
     (Arc::new(res), Arc::new(level), sim, demo.commands)
 }
 

@@ -47,7 +47,7 @@ recording from its script and compares bytes and manifest digests (no IWAD; CI).
 to start with less than --min-free-gb free on /mnt/c (WSL: the Windows drive that holds the virtual disk; where there
 is no /mnt/c, as in CI, it says so and checks no floor) and prints the work folder's size. --work must lie outside
 the repository, /mnt and the IWAD folder and contain neither, and one process at a time holds it (a lock file). The
-replay job cap is 5 (--jobs is clamped to it); --cap-trial lifts it for one measured pass
+replay job cap is 12 (--jobs is clamped to it); --cap-trial lifts it for one measured pass
 and marks the pass TRIAL; --measure (implied by --cap-trial) samples the process tree every 0.5 s and prints the wall
 time, the peak of the summed Pss (Rss where Pss is unreadable), the largest single VmHWM, the lowest MemAvailable and
 the swap used.
@@ -75,7 +75,7 @@ MANIFEST = ROOT / 'tests/reference/episode2_real_runs.json'
 KINDS = {'own': (None, 0, 0), 'skill0': (0, 0, 0), 'skill1': (1, 0, 0), 'skill2': (2, 0, 0), 'skill4': (4, 0, 0),
          'respawn': (None, 1, 0), 'fast': (None, 0, 1), 'both': (None, 1, 1)}
 MODES = ('registered', 'retail')
-JOBS_CAP = 5
+JOBS_CAP = 12
 # The synthetic items and what each must give: its level-tic captures (the level_tics of its I row in
 # tests/reference/e2_genuine.txt, checked against that row on every run) and the levels it plays (CHAIN2 E2M1 then E2M2;
 # SECRET2 E2M5, E2M9, E2M6, E2M7), every one to the end marker at the row's session tics.

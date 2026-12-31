@@ -13,11 +13,11 @@ inserted at seeded level tics of the run's `own` session, read from its genuine 
 map; --matrix prints the run matrix with counts and runs nothing.
 
 --episode 1: the 61 Episode 1 recordings of episode_real.py --episode 1 (tests/reference/m4b_real_results.json) in the
-same kinds, through the episode session of DSES 6 (Configuration::EpisodeSessionBiteOnShadowedBody), which plays
-episodes 1 and 2; the Rust side is crates/doom-game/tests/episode_session_play_check.rs (the same two play checks over
-that session on the demo's episode, read by EpisodeDemo::parse_episode_1_or_2). Two more sets, kind `own` only, each
-run in its own mode and logged as session_chain_<mode>_e1.jsonl and session_hand_<mode>_e1.jsonl:
-  --set chains   the nine chains of M6a (tools/local/m6a_session_real.py CHAINS, CH1 to CH9: a map's walk to its
+same kinds. Both episodes run through the episode session of DSES 6 (Configuration::EpisodeSessionBiteOnShadowedBody),
+which plays episodes 1 and 2; the Rust side is crates/doom-game/tests/episode_session_play_check.rs (two play checks
+over that session on the demo's episode, read by EpisodeDemo::parse_episode_1_or_2). Two more sets, kind `own` only,
+each run in its own mode and logged as session_chain_<mode>_e<episode>.jsonl and session_hand_<mode>_e<episode>.jsonl:
+  --set chains   (--episode 1) the nine chains of M6a (tools/local/m6a_session_real.py CHAINS, CH1 to CH9: a map's walk to its
                  exit, the intermission, the next map's walk), each spliced in each mode by its build_chain with the M6a
                  runner as it built them, kept as --work/chains/<mode>/CH<n>.lmp and reused (the record's
                  chain_demo says built or kept, with the demo's SHA-256);
@@ -29,11 +29,11 @@ Per run, the comparison core of tools/local/m7a_play_check.py (imported, never e
 Episode 2 runner with the slot observer, every level projected by the independent DSIM48 encoder, and the runner
 rendered at screen size 10 for the session, sound, E2, frame and pause streams), here also the runner rendered at screen
 size 11 (its session, sound and E2 streams must equal size 10's; its frame and pause streams are size 11's), written as one play-check directory; then two ignored
-tests of crates/doom-game/tests/m7a_session.rs (release, one thread), play_check_recordings_equal_the_genuine_engine and
+tests of crates/doom-game/tests/episode_session_play_check.rs (release, one thread), play_check_recordings_equal_the_genuine_engine and
 play_check_recordings_at_screen_size_11_equal_the_genuine_engine, drive the episode session over it and print the counts
 compared equal and the first difference by tic. A frame with columns of undefined reads (the runner's U rows) is
 compared by its digest with those columns zeroed; one the runner excludes whole or refuses, or whose switch parity the
-port does not know, in every field but its digest; both are counted. For --episode 1 the runner also writes what the
+port does not know, in every field but its digest; both are counted. The runner also writes what the
 demo's end left (tools/reference/demo_end_state.py: paused, mus_paused, didsecret, secretexit) and the Rust side's end
 must equal it. A Rust refusal before any difference is a typed stop, counted by its
 witness, map, skill and mode; any other difference is a failure. Expected values come from the genuine engine and the
@@ -41,8 +41,8 @@ independent encoder, never from Rust output.
 
 Every batch (a kind in a mode) logs a header (its recordings, the head), prints one `compared` line and one per typed
 stop, and fails (COUNT FAIL) on no recording or tic compared, a recording short, typed stops other than --expect-stops
-(default 0), a `pause` run with no insertion or paused frame, and, with no typed stop, on tics or (--episode 1) an end
-row missing; a run fails on a missing or disagreeing Rust total line (--episode 1). --summary checks the logs the same
+(default 0), a `pause` run with no insertion or paused frame, and, with no typed stop, on tics or an end
+row missing; a run fails on a missing or disagreeing Rust total line. --summary checks the logs the same
 way and also fails on any failed run, a unit with no header and records of more than one head.
 
 Kept genuine outputs (scratch only): the projected digests as wire29_genuine.py keeps them, and the rendered streams
@@ -57,7 +57,7 @@ floor on /mnt/c and the job cap are episode_real.py's; --work must also be empty
 (IWAD-derived digests stay there); the printed lines and --summary hold counts only (a FAIL line names the stream and tic of the first difference, no row values). --selftest, on the first run of
 the selection in `own`: a changed command, an extra genuine P_Random draw, a changed frame (its pixel digest) at each
 screen size, a changed masked digest on the first masked frame of the run (when it has one, at that frame's tic) and
-a changed sound row, each at tic K, and for --episode 1 a changed end row at the demo's end (a run that
+a changed sound row, each at tic K, and a changed end row at the demo's end (a run that
 ends at a typed stop never reaches it), must each be the first difference, at its tic, and not a typed refusal (with --set or
 --recording on the first run of the set in its kind). --summary also counts the freed-read stops by their kind, the
 run's kind, the map, the skill and the mode.
@@ -65,7 +65,7 @@ run's kind, the map, the skill and the mode.
     episode_session_real.py --iwad-dir DIR --work DIR [--episode 1|2] [--mode both] [--kind own,pause] [--only NAME,..]
                             [--maps 1,2] [--jobs N] [--cc CC] [--no-cache] [--selftest] [--keep] [--matrix]
     episode_session_real.py --iwad-dir DIR --work DIR --episode 1 --set chains [--mode both] [--only CH1,..] [...]
-    episode_session_real.py --iwad-dir DIR --work DIR --episode 1 --recording FILE .. [--untokened-mode MODE] [...]
+    episode_session_real.py --iwad-dir DIR --work DIR --episode 1|2 --recording FILE .. [--untokened-mode MODE] [...]
     episode_session_real.py --work DIR --summary
 """
 import argparse, concurrent.futures as cf, fcntl, functools, gzip, hashlib, inspect, json, multiprocessing as mp, os, \
@@ -113,7 +113,7 @@ PC.rendered = rendered             # in memory: m7a_play_check.goldens looks it 
 
 
 def number(kind, mode, ri):
-    """The run's item number: Episode 2's 100 per kind and 50 per mode, twice that for Episode 1's sets."""
+    """The run's item number: Episode 2's 100 per kind and 50 per mode, twice that for Episode 1."""
     span = CTX['span']
     return 2 * span * (KINDS + SETS).index(kind) + span * ER.MODES.index(mode) + ri
 
@@ -175,13 +175,13 @@ def totals_fault(rows):
 
 def counted(unit, recs, expected, ends, expect_stops=0):
     """The lines of what a batch compared (one, then one per typed stop), and what fails it; `ends`: whether its runs
-    have end rows (Episode 1)."""
+    have end rows."""
     got = [r for r in recs if 'tics' in r]
     stops, full = [r for r in got if 'witness' in r], [r for r in got if 'witness' not in r]
     total = lambda rs, k: sum(r.get(k, 0) for r in rs)
     text = (f"compared {unit}: recordings {len(got)} of {expected}, tics {total(full, 'tics')} of "
             f"{total(full, 'session_tics')}, end rows "
-            + (str(total(got, 'end_rows')) if ends else 'none (Episode 2: the m7a_session target has no end row)')
+            + (str(total(got, 'end_rows')) if ends else 'none')
             + f"; at a typed stop {len(stops)} recordings, tics {total(stops, 'tics')} of "
             f"{total(stops, 'session_tics')}")
     text += ''.join(f"\n  typed stop {unit}: {r['name']} {ER.stop_name(r['witness'])} at tic {r['stop_tic']} of "
@@ -212,7 +212,7 @@ def log_faults(entries):
         name, hs = f'{u[0]} {u[1]} e{u[2]}', heads.get(u, [])
         mine = [r for k, r in last.items() if k[:3] == u]
         want = {n: t for h in hs for n, t in h['runs'].items()}
-        text, faults = counted(name, mine, len(want) if hs else len(mine), u[2] == 1, hs[-1]['expect_stops'] if hs else 0)
+        text, faults = counted(name, mine, len(want) if hs else len(mine), True, hs[-1]['expect_stops'] if hs else 0)
         if not hs: faults.append(f'COUNT FAIL {name}: no header in the log')
         seen = sorted({f"{r.get('head')}{' dirty' if r.get('dirty') else ''}" for r in mine})
         if len(seen) > 1: faults.append(f"COUNT FAIL {name}: records of more than one head: {', '.join(seen)}")
@@ -294,10 +294,9 @@ def once(kind, mode, ri, extra=()):
                masked10=int(p10[4]), undefined10=int(p10[5]), sound_rows=int(p10[6]), e2_rows=int(p10[7]),
                paused=int(p10[8]), frames11=int(p11[1]), masked11=int(p11[2]), undefined11=int(p11[3]), first=p10[9],
                first11=p11[4])
-    if CTX['a'].episode == 1:     # its target prints total lines; m7a_session, Episode 2's, has none
-        fault = totals_fault(rows)
-        if fault: rec['fail'] = fault
-        else: rec['end_rows'] = rows['PLAYCHECKTOTAL'][2]
+    fault = totals_fault(rows)
+    if fault: rec['fail'] = fault
+    else: rec['end_rows'] = rows['PLAYCHECKTOTAL'][2]
     for f in (p10[9], p11[4]):
         m = re.fullmatch(r'refused at (\d+): (.*)', f)
         if m: rec.update(witness=m[2], stop_tic=int(m[1]))
@@ -465,7 +464,7 @@ def selftest(mode, ri, run_kind='own'):
               ('a changed frame at screen size 10', frame(f'{m}.sb10.frames'), 'PLAYCHECK', k),
               ('a changed frame at screen size 11', frame(f'{m}.sb11.frames'), 'PLAYCHECK11', k),
               ('an extra genuine P_Random draw', None, 'PLAYCHECK', k)]
-    if data[2] == 1: faults.append(('a changed end row', end, 'PLAYCHECK', (len(data) - 14) // 4))
+    faults.append(('a changed end row', end, 'PLAYCHECK', (len(data) - 14) // 4))
     if kk is None: print('selftest note: no masked frame in this run, so no masked digest to change')
     else: faults.append(('a changed masked digest of the first masked frame at screen size 10',
                          frame(f'{m}.sb10.frames', kk, 3), 'PLAYCHECK', kk))
@@ -558,13 +557,13 @@ def main():
         print(f'skip: no IWAD copies under {a.iwad_dir} (local-only check): nothing was compared'); return 1
     kinds, modes = a.kind.split(','), list(ER.MODES) if a.mode == 'both' else [a.mode]
     if a.set or a.recording:
-        if a.episode != 1 or (a.set and a.recording) or a.kind != 'own': sys.exit('--set and --recording: --episode 1, '
-                                                                                  'kind own, one of the two')
+        if (a.set and (a.episode != 1 or a.recording)) or a.kind != 'own':
+            sys.exit('--set and --recording: kind own, one of the two; --set chains: --episode 1')
         kinds = ['chain' if a.set else 'hand']
     elif any(k not in KINDS for k in kinds): sys.exit(f'--kind: one of {", ".join(KINDS)}')
     if any(m not in ER.MODES for m in modes): sys.exit('--mode: registered, retail or both')
     for d in (work / 'logs', work / 'session'): d.mkdir(parents=True, exist_ok=True)
-    if a.episode == 1: episode_goldens()
+    episode_goldens()
     only = {x.upper() for x in a.only.split(',')} if a.only else None
     if a.maps and (a.set or a.recording): sys.exit('--maps: not with --set or --recording')
     runs = hand_runs(a, a.recording) if a.recording else ER.runs_of(a, work) if not a.set else [
@@ -586,7 +585,7 @@ def main():
     except BlockingIOError: sys.exit(f'another process is using {work}')
     ER.guard(a, work)
     if a.set: runs = chain_runs(a, work, modes, only)     # in the order of the matrix above
-    target = 'm7a_session' if a.episode == 2 else 'episode_session_play_check'
+    target = 'episode_session_play_check'
     CTX.update(a=a, work=work, runs=runs, binary=EGEN.build(work / 'runner', a.cc), test=test_binary(target),
                iwad={m: ER.iwad_of(a, m) for m in ER.MODES}, head=repo_head())
     print(f'Rust side: cargo test --release -p doom-game --test {target}')
@@ -610,7 +609,7 @@ def main():
               + f"; compared runs that read kept genuine output {sum(read_kept(r) for r in recs)}"
               + f'; wall {time.monotonic() - t1:.1f} s at {jobs} jobs', flush=True)
         fails += [line(r) for r in recs if 'fail' in r]
-        text, faults = counted(f'{kind} {mode}', recs, len(idx), a.episode == 1, a.expect_stops)
+        text, faults = counted(f'{kind} {mode}', recs, len(idx), True, a.expect_stops)
         print(text, flush=True); fails += faults
     print(f'all batches: wall {time.monotonic() - t0:.1f} s at {jobs} jobs')
     if a.selftest:

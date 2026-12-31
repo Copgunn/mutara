@@ -6,7 +6,7 @@ use crate::{
     Detail, FrameContext, GameMode, Level, LumpDirectory, RenderConfig, Resources, p_spec, r_bsp,
     r_main, r_plane, r_segs, r_things, sector_views,
 };
-use doom_sim::{MapContextOptions, PlayerSlot, Simulation, Skill, WeaponInventory};
+use doom_sim::{GameParameters, LevelStart, MapContextOptions, PlayerSlot, Simulation, Skill};
 use std::path::Path;
 
 /// Runs `f` on a fresh frame context at `screenblocks` (high detail), the framebuffer
@@ -45,17 +45,19 @@ pub(crate) fn with_room<R>(
     edit(&mut res);
     let map = doom_map::Map::from_wad(&wad, "E1M1", doom_map::MapLimits::default()).expect("map");
     let level = Level::load(&res, &map, 1).expect("level");
-    let mut sim = Simulation::original_player_episode1_v2_map(
+    let sim = Simulation::original_player_episode2_v4_level_at(
         map,
         1,
+        1,
         Skill::Medium,
+        GameParameters::default(),
+        res.textures.iter().map(|t| (t.name, t.height)).collect(),
+        doom_sim::GameMode::Registered,
         MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
     )
     .expect("admission");
-    sim.spawn_map_things().expect("THINGs");
-    sim.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
-        .expect("weapons");
-    sim.spawn_level_specials().expect("specials");
     let view = r_main::ViewSize::new(RenderConfig {
         screenblocks,
         detail: Detail::High,

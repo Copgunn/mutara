@@ -329,7 +329,7 @@ building the window library, and the simulation cannot reach presentation or pla
   is `DDSP` (which embeds `DRST`); the app itself does not save or load games, and the app's pause, end
   and refusal state is not saved ([STATE_FORMAT](STATE_FORMAT.md#display-state-ddsp-version-1-m5b)).
 - **Harnesses.** The genuine status bar, HUD and input path are compiled whole into separate runners
-  (`tools/reference/m5b_*`), and `tools/reference/m5b_session.py` replays headless app sessions through them.
+  (`tools/reference/m5b_*`), and `tools/reference/single_level_app_state.py` replays headless app sessions through them.
   See [support](COMPATIBILITY.md#playable-build-m5b), the [evidence](validation/M5B.md) and the
   [commands](TESTING.md#m5b-playable-status-bar-hud-input-and-the-app).
 

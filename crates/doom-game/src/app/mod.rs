@@ -15,14 +15,15 @@
 //! [`SessionConfig::unrecorded_full_turning`] (S3 (ii)) the built command itself is executed and
 //! nothing is recorded or written; every screen then carries [`UNRECORDED_LABEL`].
 //!
-//! Sound (M5c, decision T15): game data loaded with [`GameData::load_with_sound`] runs wire 25 and
-//! a fresh process's sound session in every session and restart, with the display under
+//! A single level: game data loaded with [`GameData::load`] or [`GameData::load_with_sound`] plays
+//! one level of Episode 1 in the vanilla profile, the policy doom-play's session plays, for the
+//! tests, examples and tools that compare one level. With [`GameData::load_with_sound`] every
+//! session and restart also runs a fresh process's sound session, with the display under
 //! doom-render's `RandomContract::WithSound` (the order within a tic is in [`FrameSource`]'s
 //! documentation). The mixed buffers leave through [`Host::audio`]'s [`AudioSink`], which also
 //! hears the app's pause, resume and session starts; a sound refusal ends the session through the
-//! same typed refusal path as every other ([`Witness::Sound`]). [`GameData::load`] keeps M5b's
-//! configuration exactly (wire 24, no sound, the sound-free, wipe-free contract) for the frozen
-//! M5b tests, examples and tools.
+//! same typed refusal path as every other ([`Witness::Sound`]). [`GameData::load`] runs
+//! no sound session, with the display under the sound-free, wipe-free contract.
 //!
 //! The M6a session (owner's rulings U2, U4–U7): game data loaded with [`GameData::load_session`]
 //! makes every session of the app (and every restart, a new game) a [`crate::session::Session`]
@@ -88,7 +89,7 @@ use doom_render::{
     SCREENWIDTH,
 };
 use doom_sim::{
-    MapContextOptions, PlayerSlot, SimError, Simulation, Skill, TicCommand, WeaponInventory,
+    LevelStart, LevelStartError, MapContextOptions, SimError, Simulation, Skill, TicCommand,
 };
 use doom_sound::detector::LayoutDetector;
 use doom_sound::lumps::{SoundCaps, SoundLoadError, SoundSet};
@@ -253,8 +254,8 @@ pub fn replay(
 
 /// [`replay`] of commands as they are, `angle_turn` at full resolution: the commands an
 /// unrecorded session executed ([`SessionConfig::unrecorded_full_turning`]) or the commands the
-/// injection evidence feeds (`tools/reference/m5b_inject.py`). A command outside the data's wire
-/// (wire 24, or wire 25 for data loaded with sound) is refused by the simulation's own preflight.
+/// injection evidence feeds (`tools/reference/single_level_app_state.py`). A command outside the
+/// data's policy is refused by the simulation's own preflight.
 pub fn replay_full_resolution(
     data: &GameData,
     screenblocks: u8,
@@ -390,6 +391,8 @@ pub enum LoadError {
     Registry(doom_sim::OriginalRegistryError),
     /// The simulation refused the map's set-up.
     Admission(SimError),
+    /// The simulation refused the level's start.
+    LevelStart(LevelStartError),
     /// [`GameData::load_session`]: the session data could not be loaded.
     Session(crate::session::DataError),
     /// [`GameData::load_session`]: the session cannot start (before tic 0; nothing ran).
@@ -417,6 +420,7 @@ impl fmt::Display for LoadError {
             Self::Resources(e) => write!(f, "the graphics could not be loaded: {e:?}"),
             Self::Registry(e) => write!(f, "the simulation does not admit this map: {e:?}"),
             Self::Admission(e) => write!(f, "the simulation does not admit this map: {e:?}"),
+            Self::LevelStart(e) => write!(f, "the simulation does not admit this map: {e:?}"),
             Self::SoundData(e) => write!(f, "the sound data could not be loaded: {e:?}"),
             Self::SoundSession(e) => write!(f, "the sound session refused the data: {e:?}"),
             Self::Session(e) => write!(f, "the game data could not be loaded: {e:?}"),
@@ -669,21 +673,17 @@ impl GameData {
     }
 
     /// Loads `E1M<map>` at `skill` from `wads` (the IWAD first, then extra WADs; later files
-    /// take precedence, as `W_AddFile` order does) in game `mode`, in M5b's configuration: wire
-    /// 24, no sound, doom-render's sound-free, wipe-free contract (decision S15). Kept exactly for
-    /// the frozen M5b tests, examples and tools; the playable build's default is
-    /// [`Self::load_with_sound`] (decision T15).
+    /// take precedence, as `W_AddFile` order does) in game `mode`: a new game in the vanilla
+    /// profile, without a sound session, under doom-render's sound-free, wipe-free contract.
     pub fn load(wads: &[&[u8]], mode: GameMode, map: u8, skill: u8) -> Result<Self, LoadError> {
         Self::load_inner(wads, mode, map, skill, false)
     }
 
-    /// [`Self::load`] with sound (M5c, decision T15, the playable build's default): the
-    /// simulation runs wire 25 (`original_player_episode1_v3_map`, canonical sound records), the
-    /// sound data is loaded from the same lump directory (`I_InitSound`, i_sound.c:796-813), and
-    /// every session runs a fresh process's sound session (volume 8, 3 channels, decisions T9,
-    /// T15) with the display under `RandomContract::WithSound`. The `--no-sound` and `--volume`
-    /// of decision T9 need nothing from here: the session always runs (so the face stays the
-    /// genuine one) and the gain or the silence belongs to the host's [`AudioSink`].
+    /// [`Self::load`] with sound: the sound data is loaded from the same lump directory
+    /// (`I_InitSound`, i_sound.c:796-813), and every session runs a fresh process's sound session
+    /// (volume 8, 3 channels) with the display under `RandomContract::WithSound`. A gain or a
+    /// silence belongs to the host's [`AudioSink`]: the session always runs, so the face stays
+    /// the genuine one.
     pub fn load_with_sound(
         wads: &[&[u8]],
         mode: GameMode,
@@ -735,6 +735,14 @@ impl GameData {
         let res = Resources::load(dir, mode).map_err(LoadError::Resources)?;
         // numtextures (r_data.c:480), for the layout detector of decision T12.
         let textures = u32::try_from(res.textures.len()).unwrap_or(u32::MAX);
+        // Each texture's name and its height, `textureheight` (r_data.c:488, 530-533, 556), which
+        // a floor raised by its lines' bottom textures reads (`raiseToTexture`, p_floor.c:372-401).
+        let heights = res.textures.iter().map(|t| (t.name, t.height)).collect();
+        let game_mode = match mode {
+            GameMode::Shareware => doom_sim::GameMode::Shareware,
+            GameMode::Registered => doom_sim::GameMode::Registered,
+            GameMode::Retail => doom_sim::GameMode::Retail,
+        };
         let assets = FrameAssets::load(res, &map_data).map_err(LoadError::Resources)?;
         let sound = match set {
             Some(set) => Some(
@@ -743,28 +751,25 @@ impl GameData {
             ),
             None => None,
         };
-        // The M4b/M5a run set-up (player_level_run --policy episode1v2), under wire 25 with sound.
-        let mut start = if with_sound {
-            Simulation::original_player_episode1_v3_map(
-                map_data,
-                map,
-                skill_value,
-                MapContextOptions::default(),
-            )
-        } else {
-            Simulation::original_player_episode1_v2_map(
-                map_data,
-                map,
-                skill_value,
-                MapContextOptions::default(),
-            )
-        }
-        .map_err(LoadError::Registry)?;
-        start.spawn_map_things().map_err(LoadError::Admission)?;
-        start
-            .initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
-            .map_err(LoadError::Admission)?;
-        start.spawn_level_specials().map_err(LoadError::Admission)?;
+        // The level of a new game, its things, psprites and specials spawned as `P_SetupLevel`
+        // does (P_LoadThings and P_SpawnSpecials, p_setup.c:664, 682).
+        let start = Simulation::original_player_episode2_v4_level_at(
+            map_data,
+            1,
+            map,
+            skill_value,
+            GameParameters::default(),
+            heights,
+            game_mode,
+            MapContextOptions::default(),
+            LevelStart::NewGame,
+            0,
+        )
+        .map_err(|e| match e {
+            LevelStartError::Registry(e) => LoadError::Registry(e),
+            LevelStartError::Setup(e) => LoadError::Admission(e),
+            e => LoadError::LevelStart(e),
+        })?;
         Ok(Self {
             assets,
             sound,

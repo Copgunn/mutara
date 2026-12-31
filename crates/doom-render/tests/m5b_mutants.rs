@@ -22,8 +22,8 @@ use doom_render::{
     Resources, StateDecodeError,
 };
 use doom_sim::{
-    DamageRequest, MapContextOptions, PickupMessage, PlayerSlot, Simulation, Skill, TicCommand,
-    WeaponInventory,
+    DamageRequest, GameParameters, LevelStart, MapContextOptions, PickupMessage, PlayerSlot,
+    Simulation, Skill, TicCommand,
 };
 use m5b::{Item, items, load};
 use std::sync::Arc;
@@ -84,17 +84,19 @@ fn load_edited(it: &Item, edit: &dyn Fn(&str) -> Option<(usize, i16)>) -> Loaded
     let level = Level::load(&res, &map, lmp[2]).expect("level");
     let (header, demo) = doom_sim::demo::parse_demo_episode1_v2(&lmp, map_number).expect("demo");
     let skill = [Skill::Baby, Skill::Easy, Skill::Medium, Skill::Hard][usize::from(header.skill)];
-    let mut sim = Simulation::original_player_episode1_v2_map(
+    let sim = Simulation::original_player_episode2_v4_level_at(
         map,
+        lmp[2],
         map_number,
         skill,
+        GameParameters::default(),
+        res.textures.iter().map(|t| (t.name, t.height)).collect(),
+        doom_sim::GameMode::Registered,
         MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
     )
     .expect("admission");
-    sim.spawn_map_things().expect("THINGs");
-    sim.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
-        .expect("weapons");
-    sim.spawn_level_specials().expect("specials");
     (Arc::new(res), Arc::new(level), sim, demo.commands)
 }
 
