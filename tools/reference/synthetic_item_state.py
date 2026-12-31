@@ -23,10 +23,10 @@ The genuine side must be that of the committed results: every column of m5c_wire
 `wire25` parts of m5c_t4_results.json but `c_sequence_sha256`, a digest of DSIM41 projections. TRUNC's WAD and script must
 be what m5c_t4.py generates. Nothing is written under the repository.
 
---selftest, on BARON1: that tool's planted faults in the sound records and the frame layout, and here one bit of a field of
-each state group, a capture with another version word, one texture height on each side, and a sector's light and a plat in
-a genuine dump; on SNDBTN1 the plat's active slot in the genuine dumps: each must be the first difference, at its tic and
-field.
+--selftest, on BARON1: that tool's planted faults in the genuine sound rows (projected over DSIM49 here too), in the
+port's sound records and in the frame layout, and here one bit of a field of each state group, a capture with another
+version word, one texture height on each side, and a sector's light and a plat in a genuine dump; on SNDBTN1 the plat's
+active slot in the genuine dumps: each must be the first difference, at its tic and field.
 
 Usage: synthetic_item_state.py --binary SOUND_RECORDS_RUN [--check] [--selftest] [--only LUMP,..] [--work DIR] [--jobs N] [--cc CC]
 """
@@ -78,7 +78,7 @@ def genuine(item, bins, w):
     K.S.slots = None
     if movers(cdir):
         I1.RUN.work, I1.RUN.set, lump = w, 'mechanisms', item['lmp'].stem.upper()
-        r = I1.run(bins['e2'], SimpleNamespace(id=lump, wads=[item['wad']], lmp=item['lmp'], lump=lump), 'e2')
+        r = I1.run(bins['e2'], SimpleNamespace(id=lump, wads=[item['wad']], lmp=item['lmp'], lump=lump, mode='registered'), 'e2')
         own = {n: W.sha((cdir / n).read_bytes()) for n in L.m3h9c_dump.snapshot_names(str(cdir))}
         slots = I1.slots(r['w30'])
         if r['code'] or r['later'] or dict(zip(r['names'], r['digests'])) != own or len(slots) != len(own):
@@ -144,6 +144,13 @@ def selftest(cdir, rdir, mapdata, skill, number, text):
     return out
 
 
+def project(directory, mapdata, skill, number, sounds):
+    """level_snapshot_m5c.project with the DSIM49 encoder: the planted sound rows of the imported self-test go through it."""
+    p = K.S.Projector(mapdata, skill, number, sounds)
+    for dump, following in K.S.snapshots(directory): yield dump.tic, p.step(dump, following)[0]
+
+
+W.S = SimpleNamespace(**dict(vars(W.S), project=project))
 W.selftest_item, W.genuine = selftest, genuine
 
 
