@@ -190,7 +190,7 @@ fn load(item: &Item, k: usize, start: LevelStart) -> Result<Simulation, LevelSta
         m.expect("map"),
         1,
         level.map,
-        SKILLS[usize::from(h.skill.min(4))], // g_game.c:1379-1380
+        SKILLS[usize::from(h.start(GameMode::Registered).skill)],
         h.parameters,
         textures(&item.wads, file),
         GameMode::Registered,
@@ -379,6 +379,10 @@ fn the_golden_pins_every_refusal_and_every_variant() {
     );
     let hex = |d: &str| d.len() == 64 && d.bytes().all(|b| b.is_ascii_hexdigit());
     assert!(g.items.iter().all(|i| i.captures().all(|d| hex(d))));
+    // CLAMP5's skill byte is 5, played as Nightmare (g_game.c:1379-1380): BITS4's captures.
+    let [clamped, plain] = ["nightmare/CLAMP5", "nightmare/BITS4"].map(|n| g.item(n));
+    assert_eq!((file(&clamped.demo)[1], file(&plain.demo)[1]), (5, 4));
+    assert!(clamped.captures().eq(plain.captures()));
     assert_eq!(g.variants.len(), 64);
     for v in &g.variants {
         let name = (v.name.as_str(), v.item.as_str());
