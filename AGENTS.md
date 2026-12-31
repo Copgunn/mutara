@@ -89,8 +89,10 @@ Records and investigation notes keep the line numbers of the tree they were writ
 - **Existing tests.** A pull request does not edit an existing test; new behaviour gets
   new tests. A fold step, and only a fold step, may do two things to an existing test
   file: delete it whole, when the code it tests is removed; or change the constructor it
-  calls and nothing else. Step 5 may also rename, in a test, a type or function that it
-  renames in the code, and nothing else. The pull request's description names every such
+  calls and nothing else. *Added 2026-12-30 (owner's ruling AE7):* set-up calls that the
+  new constructor itself makes are part of the constructor, so taking exactly those calls
+  out of the caller counts as changing the constructor it calls. Step 5 may also rename,
+  in a test, a type or function that it renames in the code, and nothing else. The pull request's description names every such
   file. A fold step may not change an assertion, an expected value or an input, and may
   not remove, skip or weaken single tests inside a file it keeps. A comparison that is to
   read a different golden file is a new test; the old one goes whole with its reader.
