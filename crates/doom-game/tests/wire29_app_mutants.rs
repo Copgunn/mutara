@@ -55,7 +55,8 @@ fn data() -> GameData {
     .map(|w| std::fs::read(dir.join(w)).expect("WAD"))
     .collect();
     let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
-    GameData::load_wire29_session(&refs, ModeSetting::Probe, 1, 4, BOTH).expect("skill 4")
+    GameData::load_episode_session_bite_on_shadowed_body(&refs, ModeSetting::Probe, 1, 1, 4, BOTH)
+        .expect("skill 4")
 }
 
 /// Runs slots (35 a second) until the session has run `tics` tics.

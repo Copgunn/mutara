@@ -6,7 +6,7 @@ volley and the E2M8 boss death that ends the level.
 
 Two of wire 32's synthetic genuine-engine items (tools/reference/wire32_wad.py's CYBVOLL and tools/reference/e2_wad.py's
 BOSSE2M8, with the shared synthetic WADs and our own generated art; no IWAD), played by the Rust simulation under the
-Episode 2 monster policy and drawn by the Rust display at screen size 10 (the doom-render example wire32_frames, a
+vanilla profile and drawn by the Rust display at screen size 10 (the doom-render example wire32_frames, a
 release build). Panels: the frame, a readout (the player's and the Cyberdemon's health, the Cyberdemon's state name, the
 exit request) and the pixels that changed since the previous tic (red). Every 2nd tic at real speed.
 
@@ -79,7 +79,7 @@ def main():
         pal_bytes = V.playpal({'wads': [inputs / w if not w.startswith('tests/') else ROOT / w for w in wads]})
         out_frames = []
         for t in range(first, last + 1, EVERY):
-            _, pal_no, face, health, exited, cyber_health, cyber_state = ro[t]
+            _, pal_no, face, health, exited, cyber_health, cyber_state, _rng = ro[t]
             pal_no, face = int(pal_no), int(face)
             cur, prev = pics[t], pics[t - 1]
             n = sum(x != y for x, y in zip(cur, prev))

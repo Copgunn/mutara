@@ -5,8 +5,8 @@
 
 The synthetic genuine-engine item SHADBITE (tools/reference/shadow_bite_wad.py with e2_wad.py's WADs and our own generated
 art; no IWAD): the player takes the partial-invisibility sphere and a Demon bites him; each A_FaceTarget draws the random
-number generator twice for a shadowed target (p_enemy.c:794-795). Played by the Rust simulation under policy 33 and drawn
-by the Rust display at screen size 10 (the doom-render example wire32_frames with --policy 33, a release build). Panels: the
+number generator twice for a shadowed target (p_enemy.c:794-795). Played by the Rust simulation under the vanilla profile and drawn
+by the Rust display at screen size 10 (the doom-render example wire32_frames, a release build). Panels: the
 frame, a readout that sets the original's recorded numbers (the M rows of tests/reference/shadow_bite_state.txt: the
 player's health and the random index before and after each entry into a melee state) beside Rust's, and the pixels that
 changed since the previous tic (red). Every 2nd tic at real speed.
@@ -69,7 +69,7 @@ def main():
     meta, wads, dump = WAD.ITEMS[ITEM], WAD.wads(ITEM), work / f'dump_{ITEM}'
     shutil.rmtree(dump, ignore_errors=True)
     p = subprocess.run([str(target / 'release/examples/wire32_frames'), '--lmp', ITEM, '--map', str(meta['map']),
-                        '--skill', str(meta['skill']), '--mode', meta['mode'], '--wads', ','.join(wads), '--policy', '33',
+                        '--skill', str(meta['skill']), '--mode', meta['mode'], '--wads', ','.join(wads),
                         '--out', str(dump)], cwd=ROOT, env=env, capture_output=True, text=True)
     if p.returncode:
         sys.exit(f'{ITEM}: the Rust frames failed:\n{p.stdout[-1500:]}{p.stderr[-1500:]}')

@@ -154,8 +154,15 @@ pub(crate) fn app<H: Host>(host: &mut H) -> App {
         .map(|w| std::fs::read(dir.join(w)).expect("WAD"))
         .collect();
     let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
-    let data = GameData::load_finale_and_melt_session(&refs, ModeSetting::Probe, 1, 2)
-        .expect("session data");
+    let data = GameData::load_episode_session_bite_on_shadowed_body(
+        &refs,
+        ModeSetting::Probe,
+        1,
+        1,
+        2,
+        doom_game::app::GameParameters::default(),
+    )
+    .expect("session data");
     let mut app = App::new(data, SessionConfig::default(), host);
     app.update(0, host);
     app

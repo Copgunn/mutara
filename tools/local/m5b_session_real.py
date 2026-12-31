@@ -11,6 +11,10 @@ index, the messages and the masked game dump (the independent DSIM40 encoder). W
 equal the one the genuine input driver records from the app's events (the driver's header is E1M1 at skill 2; for any
 other map and skill only the commands are compared).
 
+It projects the genuine state in DSIM40, and the app's single level now plays the vanilla profile, whose dumps are
+DSIM49: the comparison stops at the version word. It passes in a checkout of the tag wires-1-33; on this tree,
+tools/reference/single_level_app_state.py makes the same comparison on the synthetic sessions in DSIM49.
+
 Nothing is committed: everything stays in --work. The output is counts and pass/fail facts only (no IWAD content).
 
     python3 tools/local/m5b_session_real.py --iwad PATH (--lmp SESSION.lmp | --script FILE) [--wad PATH]...

@@ -209,8 +209,9 @@ fn load(item: &Item) -> (Display, Simulation, Vec<TicCommand>) {
     ];
     let textures = res.textures.iter().map(|t| (t.name, t.height)).collect();
     let sim_mode = [doom_sim::GameMode::Registered, doom_sim::GameMode::Retail];
-    let sim = Simulation::original_player_episode2_v2_level_at(
+    let sim = Simulation::original_player_episode2_v4_level_at(
         map,
+        2,
         item.map,
         skills[item.skill],
         h.parameters,

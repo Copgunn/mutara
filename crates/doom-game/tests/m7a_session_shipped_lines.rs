@@ -67,7 +67,7 @@ fn map(things: &[[i16; 5]], sectors: &[(usize, [i16; 2])]) -> doom_map::Map {
 fn sim(things: &[[i16; 5]], sectors: &[(usize, [i16; 2])]) -> Simulation {
     let lmp = reference("m4a_scripts/PLATS1.lmp");
     let (h, _) = doom_sim::demo::parse_demo_episode1_v4(&lmp, 1).expect("PLATS1");
-    Simulation::original_player_episode2_v3_level_at(
+    Simulation::original_player_episode2_v4_level_at(
         map(things, sectors),
         2,
         1,

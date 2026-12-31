@@ -1,20 +1,17 @@
 //! Frames of a synthetic Episode 2 monster item as the Rust display draws them: the item's demo
-//! is played through the Episode 2 monster policy (`Simulation::original_player_episode2_v3_level_at`)
+//! is played through the vanilla profile (`Simulation::original_player_episode2_v4_level_at`)
 //! and each tic is observed and drawn at screen size 10 by [`Display`], over the item's own WADs
 //! (our generated maps and graphics; no IWAD). It writes the 64,000 palette indices of each frame
 //! to `DIR/frame_NNNNN.raw` and a line per tic to `DIR/readout.txt`:
-//! `tic palette face health exit cyber_health cyber_state` (`exit` is 1 once the level's exit
-//! has been requested; the last two are the health and state name of the Cyberdemon in the
-//! lowest occupied slot, -1 and `-` when there is none).
+//! `tic palette face health exit cyber_health cyber_state rng` (`exit` is 1 once the level's exit
+//! has been requested; the next two are the health and state name of the Cyberdemon in the
+//! lowest occupied slot, -1 and `-` when there is none; `rng` is the gameplay random index after
+//! the tic).
 //!
 //! No genuine-engine frame stream exists for these items, so the frames are not compared with
 //! the original's: this is a picture of the Rust display, not evidence of equality. The sound
 //! draws of the tic are not modelled (the display's default contract), so the status bar's
 //! random-number index is not the original's.
-//!
-//! With `--policy 33` the item is played under policy 33
-//! (`original_player_episode2_v4_level_at`) and each readout line ends with the gameplay random
-//! index (`rng.gameplay`) after the tic; without it the output is unchanged.
 //!
 //! ```sh
 //! WIRE32_INPUTS=DIR cargo run -p doom-render --release --example wire32_frames -- \
@@ -40,7 +37,6 @@ fn usage() -> ! {
 fn main() {
     let (mut lmp, mut map, mut skill, mut mode, mut wads, mut out) =
         (None, None, None, None, None, None);
-    let mut policy33 = false;
     let mut args = std::env::args().skip(1);
     while let Some(a) = args.next() {
         let mut value = || args.next().unwrap_or_else(|| usage());
@@ -51,7 +47,6 @@ fn main() {
             "--mode" => mode = Some(value()),
             "--wads" => wads = Some(value()),
             "--out" => out = Some(PathBuf::from(value())),
-            "--policy" => policy33 = value() == "33",
             _ => usage(),
         }
     }
@@ -102,12 +97,7 @@ fn main() {
         Skill::Nightmare,
     ];
     let textures = res.textures.iter().map(|t| (t.name, t.height)).collect();
-    let start = if policy33 {
-        Simulation::original_player_episode2_v4_level_at
-    } else {
-        Simulation::original_player_episode2_v3_level_at
-    };
-    let mut sim = start(
+    let mut sim = Simulation::original_player_episode2_v4_level_at(
         map,
         2,
         map_no,
@@ -119,7 +109,7 @@ fn main() {
         LevelStart::NewGame,
         0,
     )
-    .expect("the wire 32 level");
+    .expect("the level");
     let mut display = Display::new(
         Arc::new(res),
         Arc::new(level),
@@ -185,10 +175,7 @@ fn main() {
             u8::from(exited)
         )
         .expect("readout");
-        if policy33 {
-            write!(readout, " {}", number("rng.gameplay").unwrap_or(-1)).expect("readout");
-        }
-        readout.push('\n');
+        writeln!(readout, " {}", number("rng.gameplay").unwrap_or(-1)).expect("readout");
     }
     std::fs::write(out.join("readout.txt"), readout).expect("readout.txt");
 }
