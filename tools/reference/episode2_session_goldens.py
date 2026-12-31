@@ -68,12 +68,13 @@ def write_inputs(out):
 
 
 def index_text(recs, variants, tests):
-    """m7a_session_goldens.index_text under this file's name and schema."""
+    """m7a_session_goldens.index_text under this file's name and schema, the columns of a state digest named dsim49_*."""
     head = [f'#schema,{SCHEMA}',
             '#generator,tools/reference/episode2_session_goldens.py: the genuine Episode 2 runner (strict build; overflow and '
-            'address identical) and the independent DSIM49 encoder; never from Rust output',
-            '#places,the dsim48_* columns hold DSIM49 places and digests']
-    return '\n'.join(head) + '\n' + M7G.index_text(recs, variants, tests).split('\n', 2)[2]
+            'address identical) and the independent DSIM49 encoder; never from Rust output']
+    text = M7G.index_text(recs, variants, tests).split('\n', 2)[2]
+    if text.count(',dsim48_') != 3: sys.exit('m7a_session_goldens names its state columns differently')
+    return '\n'.join(head) + '\n' + text.replace(',dsim48_', ',dsim49_')
 
 
 def main():

@@ -1,11 +1,10 @@
 #schema,DOOM-EPISODE2-SESSION-v1
 #generator,tools/reference/episode2_session_goldens.py: the genuine Episode 2 runner (strict build; overflow and address identical) and the independent DSIM49 encoder; never from Rust output
-#places,the dsim48_* columns hold DSIM49 places and digests
 #tics,a session tic is the 0-based index of a G_Ticker; capture j of a level is its state after j level tics
 #digests,as e2_genuine.txt's I rows (dumps: SHA-256 over the dump digests in order); frames: of the golden rows
 #columns,I,item,mode,skill,episode_byte,map_byte,tics,captures,end,dumps_sha256,session_sha256,sound_sha256,m6b_sha256,e2_sha256,frames10_sha256,frames11_sha256,rows_as,e2_pinned
 #columns,L,item,level,episode,map,load_tic,start_gametic,kind,captures,map_sha256,sequence_sha256
-#columns,V,variant,item,stream,place,genuine_row,variant_sha256,dsim48_place,dsim48_variant_sha256,dsim48_seen_sha256
+#columns,V,variant,item,stream,place,genuine_row,variant_sha256,dsim49_place,dsim49_variant_sha256,dsim49_seen_sha256
 #columns,S,selftest,detail,pass
 I,E2START,registered,2,2,1,35,36,complete,954e5828a3edcdb89424d86ce65947a45d14f758198d163e9d6ae2a228edf9f6,12b7322e20d2919a6c63f88955a0f41fac95063aac2e69b4107d39264e3bae3f,9eedc28afa663842bbb4d544eda0dd93ffd098591246e8a9aeabafeecf946d18,4351b4403cacf67ef5ae05a1fe738ad6ccaa3b8a6cba1c359de733e56da25f62,dcfdfb56af7d5ff1e56edc05f0bbeb1f5dd2a92223e0c8d88fc2f8160d36cc87,2d0fcafcca77fd503ee178abe1f811fb1cb81b3f3326af049446b72502d8b163,-,E2START,e2
 L,E2START,0,2,1,0,0,new,36,c412d0c1debf96fa9829f697275cec3d5710821dc71e252a8239c667cca6e69d,ea3d51a1bcdf18585bde622db02b461f0f49e09d17bdcfd602500d4c4905511a
