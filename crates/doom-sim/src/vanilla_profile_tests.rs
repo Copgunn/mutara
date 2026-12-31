@@ -48,6 +48,61 @@ fn wire_33_is_wire_32_plus_the_bite_on_a_shadowed_body() {
     }
 }
 
+/// Each capability predicate holds from the profile that introduced it and for every later
+/// one, and for no earlier one: the vanilla profile has them all, and each older profile
+/// keeps what it had. The first wire of each is the one its doc comment on
+/// `OriginalExecutionProfile` names.
+#[test]
+fn each_capability_predicate_holds_from_its_profile_on() {
+    type Predicate = fn(P) -> bool;
+    let table: [(&str, Predicate, u32); 35] = [
+        ("has_player_body", P::has_player_body, 2),
+        ("has_physical_player", P::has_physical_player, 3),
+        ("has_player_commands", P::has_player_commands, 4),
+        ("has_player_weapons", P::has_player_weapons, 7),
+        ("has_weapon_pack", P::has_weapon_pack, 8),
+        ("has_world_pickups", P::has_world_pickups, 9),
+        ("has_player_armor", P::has_player_armor, 10),
+        ("has_player_bonuses", P::has_player_bonuses, 11),
+        ("has_monsters", P::has_monsters, 12),
+        ("has_imps", P::has_imps, 13),
+        ("has_map_scale", P::has_map_scale, 14),
+        ("has_heights", P::has_heights, 15),
+        ("has_diagonals", P::has_diagonals, 16),
+        ("has_real_map", P::has_real_map, 17),
+        ("has_specials", P::has_specials, 18),
+        ("has_movers", P::has_movers, 19),
+        ("has_e1m1", P::has_e1m1, 20),
+        ("has_barrels", P::has_barrels, 21),
+        ("has_level", P::has_level, 22),
+        ("has_episode1", P::has_episode1, 23),
+        ("has_episode1_v2", P::has_episode1_v2, 24),
+        ("has_teleport", P::has_teleport, 24),
+        ("has_baron", P::has_baron, 24),
+        ("has_boss_death", P::has_boss_death, 24),
+        ("has_hard_skill", P::has_hard_skill, 24),
+        ("has_bite_on_lunging_body", P::has_bite_on_lunging_body, 24),
+        ("has_sound_records", P::has_sound_records, 25),
+        ("has_carried_start", P::has_carried_start, 26),
+        ("has_wrapping_intercept", P::has_wrapping_intercept, 27),
+        ("has_easy_skills", P::has_easy_skills, 28),
+        (
+            "has_monster_escape_witness",
+            P::has_monster_escape_witness,
+            28,
+        ),
+        ("has_nightmare", P::has_nightmare, 29),
+        ("has_lines", P::has_lines, 30),
+        ("has_things", P::has_things, 31),
+        ("has_episode2_monsters", P::has_episode2_monsters, 32),
+    ];
+    for (name, has, first) in table {
+        for p in PROFILES {
+            assert_eq!(has(p), p.wire_id() >= first, "{name} of {p:?}");
+        }
+    }
+}
+
 /// The five terms of the bite's allowed flag set are disjoint: the player's
 /// spawn flags (info.c:1130), `MF_JUSTHIT`, `MF_JUSTATTACKED`, `MF_SHADOW` and
 /// `MF_CORPSE` (p_mobj.h:120-193).

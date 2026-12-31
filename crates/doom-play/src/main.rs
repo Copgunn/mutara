@@ -13,6 +13,8 @@ mod cursor_leave;
 mod episode;
 #[cfg(test)]
 mod episode1_session_tests;
+#[cfg(test)]
+mod held_app_key_tests;
 mod input_log;
 mod keys;
 #[cfg(all(test, unix))]

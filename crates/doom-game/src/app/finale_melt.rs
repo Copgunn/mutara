@@ -455,4 +455,6 @@ impl App {
 }
 
 #[cfg(test)]
+mod load_state_tests;
+#[cfg(test)]
 mod m7a_session_tests;
