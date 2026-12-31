@@ -25,7 +25,23 @@ does or where its source defines no result (the U rows):
     (st_stuff.c:1292), which stop the sanitizer builds only: their captures are a strict prefix, and the strict build,
     which wraps as the original's compiler did, is the claim.
 
+--set mechanisms runs the synthetic mechanism WADs instead: m4a_manifest.json's nine (doors, floors, plats, stairs and
+donuts, exits, weapons, items, Spectres, a large map) and the twenty of m4b_manifest.json and m4b_manifest2.json
+(teleports, telefrags, Barons, A_BossDeath, the skills, special lines crossed at once), an item named WAD/SCRIPT. Their
+own runners (m4a_build.py, m4b_build.py) have no renderer, status bar or music, and their WADs no lumps for them:
+the Episode 2 runner gets those from the resource PWADs of m6b_wad.SHARED, loaded after the item's unchanged WAD
+(without them it ends in I_Error at the first sound lump, i_sound.c:213-214, w_wad.c:405-406). The tool requires that no
+PWAD holds a map and that the texture directory in force holds every texture of the item's WAD at its height; the encoder
+and the port read the item's WAD alone. "The same play" is then the same dump
+files with the same bytes and the same exit code: those runners write no stream, and end at a rebirth (end=reborn),
+where the Episode 2 runner goes on into the reloaded level, which their items gain.
+
 Output (written without --check; --check regenerates and compares, writing nothing):
+  tests/reference/episode1_mechanisms_state.txt  DOOM-EPISODE1-MECHANISMS-STATE-v1, the rows below. Its T rows: the first
+      down step of a blocked raiseToNearestAndChange plat, whose `low` was never written (p_plats.c:73-79, 109, 185-195),
+      a blocked stair step, whose `crush` was never written (p_floor.c:112-123, 484-504, 536-544), and the tic of a
+      ninth spechit entry (p_map.c:242), which the item ends before: the address build stops there on the longer demo
+      the manifest names
   tests/reference/episode1_items_state.txt  DOOM-EPISODE1-ITEMS-STATE-v1. Per item an I row; per level an L row (how it
       starts and ends, from the session rows) and its C rows, 16 captures to a row (episode2_items_state.txt's state
       digest); V rows (a planted fault in the genuine engine: the first differing capture and its digest there, `-` when
@@ -38,11 +54,12 @@ One thing is added to the encoder's captures: at a later level's load, the sound
 
 --selftest: one dump of one item changed in memory changes that capture's digest and no other; one P_Random draw more
 before a session tic makes the "same play" comparison and the digests fail there; every variant must differ where its
-table says so in any run. --emit DIR writes every capture as the encoder's bytes, DIR/<family>/<item>/<level>_<j>.bin.
+table says so in any run (--set mechanisms: TELE1 for CHAIN). --emit DIR writes every capture as the
+encoder's bytes, DIR/<family>/<item>/<level>_<j>.bin.
 
-Usage: episode1_item_goldens.py [--check] [--selftest] [--work DIR] [--cc CC] [--emit DIR] [--only ITEM ...]
+Usage: episode1_item_goldens.py [--set items|mechanisms] [--check] [--selftest] [--work DIR] [--cc CC] [--emit DIR] [--only ITEM ...]
 """
-import argparse, hashlib, multiprocessing, os, shutil, struct, subprocess, sys
+import argparse, contextlib, hashlib, io, json, multiprocessing, os, re, shutil, struct, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
@@ -61,22 +78,26 @@ import m6a_state as ST               # noqa: E402  CHAIN_ITEMS, Shifted, extra_l
 import m6b_build, m6b_goldens, m6b_wad  # noqa: E401,E402
 import e2_build as B                 # noqa: E402  variant
 import e2_goldens as G               # noqa: E402  clean, body, first_diff, ENV, M5C, W27
+import m4a_build, m4a_reference, m4a_wad, m4b_build              # noqa: E401,E402
+import shadow_bite_goldens, wire30_goldens, wire31_goldens, wire32_goldens  # noqa: E401,E402  the variants
 import audit1_cap, overshoot_goldens, overshoot_wad, wire27_wad  # noqa: E401,E402
 import wire28_goldens, wire28_wad, wire29_stale, wire29_wrap     # noqa: E401,E402
 import wire31_carry as CARRY         # noqa: E402  build
 
-OUT, SCHEMA = ROOT / 'tests/reference/episode1_items_state.txt', 'DOOM-EPISODE1-ITEMS-STATE-v1'
+SETS = {'items': (ROOT / 'tests/reference/episode1_items_state.txt', 'DOOM-EPISODE1-ITEMS-STATE-v1'),
+        'mechanisms': (ROOT / 'tests/reference/episode1_mechanisms_state.txt', 'DOOM-EPISODE1-MECHANISMS-STATE-v1')}
 BUILDS = ('strict', 'overflow', 'address')
-STREAMS = {'m6a': ('session', 'sound'), 'm6b': ('session', 'sound', 'm6b'), 'e2': ('session', 'sound', 'm6b', 'e2', 'w30')}
+STREAMS = {'m4a': (), 'm4b': (), 'm6a': ('session', 'sound'), 'm6b': ('session', 'sound', 'm6b'), 'e2': ('session', 'sound', 'm6b', 'e2', 'w30')}
 SITES = ('p_maputl.c:868', 'p_maputl.c:873', 'st_stuff.c:1292')      # the declared stops of the sanitizer builds
 PER_ROW = 16
 SECRET_WAD = 'rbx124.wad'
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
-RUN = SimpleNamespace(work=None, bins=None, emit=None, selftest=False)
+RUN = SimpleNamespace(set='items', work=None, bins=None, emit=None, selftest=False)
 
 
 def items():
     """Every item: id, runner, demo lump, demo file and WADs (repository paths; SECRET_WAD is under --work)."""
+    if RUN.set == 'mechanisms': return mechanisms()
     out, local = [], lambda p: str(Path(p).relative_to(ROOT)) if Path(p).is_absolute() else str(p)
     def add(family, name, runner, lmp, wads, lump=None):
         out.append(SimpleNamespace(id=f'{family}/{name}', family=family, name=name, runner=runner, lump=lump or name, lmp=local(lmp),
@@ -96,6 +117,40 @@ def items():
     return out
 
 
+def mechanisms():
+    """Every script of the mechanism manifests (module documentation), its manifest row with it."""
+    out, shared = [], [str(ROOT / x) for x in m6b_wad.SHARED]
+    if any(re.fullmatch('E.M.', n) for n in ST.extra_lumps(dict(wads=[None, *shared], lmp_path=''))):
+        sys.exit('a map in a resource PWAD')
+    height = dict(struct.iter_unpack('<8sh', E30.texture_heights(shared)))
+    for name, runner in (('m4a_manifest', 'm4a'), ('m4b_manifest', 'm4b'), ('m4b_manifest2', 'm4b')):
+        for w in json.loads((ROOT / f'tests/reference/{name}.json').read_text())['wads']:
+            family = w['name'].lower()
+            own = struct.iter_unpack('<8sh', E30.texture_heights([str(ROOT / w['file'])]))
+            if any(height.get(n) != h for n, h in own): sys.exit(f'{w["file"]}: a texture the resource PWADs change')
+            out += [SimpleNamespace(id=f'{family}/{s["lump"]}', family=family, name=s['lump'], runner=runner, lump=s['lump'],
+                                    lmp=s['lmp'], wads=[w['file']], row=s) for s in w['scripts']]
+    return out
+
+
+# The variants of the Episode 2 generators that change a mechanism item's play where the port has the same fault, and the
+# items each is run on.
+MECHANISM_VARIANTS = {
+    'slot1': ['floors/FLOORS1', 'plats/PLATS1'], 'plat20up': ['plats/PLATS2'], 'ownsec': ['stairs/STAIRS1'],
+    'zbelow': ['stairs/STAIRS1'], 'sawthrust': ['weapons/SAW1', 'sawbite/SAWBITE'], 'headsky': ['weapons/ROCKET1'],
+    'solidpass': ['weapons/ROCKDIE', 'items/TARGET1', 'tfrag/TFRAG1', 'baron/BARON1'], 'cellclip': ['items/ITEMS1'],
+    'packcell': ['items/ITEMS1'], 'faceshadow': ['items/INVIS1', 'spectre/SPECT2', 'infight/BINF1'],
+    'deathturn': ['spectre/SPECTD'], 'airfrict': ['bvb/BVB1'], 'bossnone': ['boss8/BOSS1', 'boss8/BOSS2'],
+    'bosscorpse': ['boss8/BOSS1'], 'bossswap': ['boss8/BOSS1'],
+    'telemom': ['tele/TELE1', 'telemove/TSPLIT', 'slideb/SLIDEB', 'slidec/SLIDEC', 'tele2x/TELE2X', 'skill/SKILL3']}
+
+
+def mechanism_variants():
+    tables = (G.VARIANTS, wire30_goldens.NEW_VARIANTS, wire31_goldens.NEW_VARIANTS, wire32_goldens.NEW_VARIANTS,
+              shadow_bite_goldens.VARIANTS)
+    return {v: (next(t[v][0] for t in tables if v in t), ids, ()) for v, ids in MECHANISM_VARIANTS.items()}
+
+
 def secret_wad(path):
     """rbx.wad with every linedef special 52 of E1M1 made 124 (maplinedef_t, 14 bytes, special at 6; doomdata.h)."""
     b = bytearray((ROOT / 'tests/reference/m6a_wads/rbx.wad').read_bytes())
@@ -112,6 +167,7 @@ def secret_wad(path):
 
 def variants():
     """{variant: ({genuine file: [(old, new)]}, [item ids], the ids on which it equals the genuine run)}."""
+    if RUN.set == 'mechanisms': return mechanism_variants()
     out = {f'baby_{n}': ({'p_inter.c': reps}, [f'baby/{i}' for i in ids], ()) for n, (reps, ids) in wire28_goldens.VARIANTS.items()}
     for n, (reps, ids, _what) in m6b_goldens.VARIANTS.items():      # pause_st and pause_hu change no dump
         if n not in ('pause_st', 'pause_hu'): out[n] = (reps, [f'nightmare/{i}' for i in ids], ())
@@ -135,9 +191,12 @@ def run(binary, it, tag, runner='e2', extra=()):
     out = RUN.work / 'runs' / it.id.replace('/', '_') / tag
     if out.exists(): shutil.rmtree(out)
     (out / 'dumps').mkdir(parents=True)
-    cmd = [str(binary), *[x for w in [*files(it), ROOT / it.lmp] for x in ('--wad', str(w))], '--demo', it.lump,
-           '--game-mode', 'registered', '--out', str(out / 'dumps'), *[x for k, v in G.M5C.RECOMMENDED.items() for x in (k, v)],
-           '--render', 'none', *extra, *[x for s in STREAMS[runner] for x in (f'--{s}-out', str(out / f'{s}.txt'))]]
+    wads = files(it) + [ROOT / w for w in m6b_wad.SHARED if RUN.set == 'mechanisms' and STREAMS[runner]]
+    cmd = [str(binary), *[x for w in [*wads, ROOT / it.lmp] for x in ('--wad', str(w))], '--demo', it.lump,
+           '--out', str(out / 'dumps'), *extra]
+    if STREAMS[runner]:
+        cmd += ['--game-mode', 'registered', *[x for k, v in G.M5C.RECOMMENDED.items() for x in (k, v)],
+                '--render', 'none', *[x for s in STREAMS[runner] for x in (f'--{s}-out', str(out / f'{s}.txt'))]]
     p = subprocess.run(cmd, capture_output=True, text=True, env=G.ENV, timeout=900)
     names = sorted(n for n in os.listdir(out / 'dumps') if n.startswith('tic_'))
     if (out / 'dumps/load.txt').exists(): names.insert(0, 'load.txt')
@@ -149,6 +208,10 @@ def run(binary, it, tag, runner='e2', extra=()):
 
 def same_play(it, own, r):
     """What differs between the item's own runner and the Episode 2 runner (module text), or None."""
+    if ' end=reborn ' in own['stdout']:       # the runner's end: the Episode 2 runner reloads the level at that session tic
+        n = len(own['names'])
+        if [l['tic'] for l in S6.rows(r['session'], 'L')][1:] != [n - 1]: return 'the rebirth'
+        r = dict(r, names=r['names'][:n], digests=r['digests'][:n])
     if own['code'] != r['code']: return f'exit {own["code"]} and {r["code"]}'
     if own['names'] != r['names']: return f'{len(own["names"])} and {len(r["names"])} captures'
     k = G.first_diff(own['digests'], r['digests'])
@@ -296,6 +359,25 @@ def observed(it, s):
     return pins, [f for f in facts if f[1]]
 
 
+def refused(it, s):
+    """The T rows of a mechanism item: the manifest's refusal, its event found again in the strict dumps (a plat turns down
+    at the event and moves down in the next tic), or its overrun probe, run on the address build."""
+    rust, probe = it.row['rust'], it.row.get('overrun_probe')
+    if probe:
+        longer = SimpleNamespace(**{**vars(it), 'lmp': probe['lmp'], 'lump': Path(probe['lmp']).stem})
+        r = run(RUN.bins['address'], longer, 'probe')
+        if not r['code'] or probe['report'] not in r['stderr'] or r['digests'] != s['digests'] \
+                or probe['last_dump'] + 1 != rust['tic']:
+            sys.exit(f'{it.id}: the overrun probe did not stop at {probe["report"]} after the item\'s captures')
+        return [(0, rust['tic'], 'a ninth spechit entry')]
+    if not isinstance(rust, dict) or rust['refuse'] == 'PlayerReborn': return []
+    labels = {x['label']: k for k, x in enumerate(m4a_wad.MAPS[it.family]().sectors)}
+    at = m4a_reference.event_tic(m4a_reference.Dumps(str(s['dumps'])), rust['event'], labels)
+    if at != rust['tic']: sys.exit(f'{it.id}: {rust["event"]} at {at}, not {rust["tic"]}')
+    if ' PL ' in rust['event']: return [(0, at + 1, 'the first down step of a blocked plat')]
+    return [(0, at, 'a blocked stair step')]
+
+
 def record(it):
     """(id, the item's rows, [(selftest, passed)], a line to print)."""
     runs = {b: run(RUN.bins[b], it, b) for b in BUILDS}
@@ -303,6 +385,7 @@ def record(it):
     differs = same_play(it, run(RUN.bins[it.runner], it, 'own', it.runner), s)
     if differs: sys.exit(f'{it.id}: the {it.runner} runner and the Episode 2 runner differ: {differs}')
     ends, lv, pins, facts, tests = stops(it, runs), levels(it, s, emit=RUN.emit), [], [], []
+    if RUN.set == 'mechanisms': pins = refused(it, s)
     if it.family in ('nightmare', 'freed'): pins, facts = observed(it, s)
     if it.id == 'baby/ESCAPE':
         at = wire28_goldens.room_facts([L.Dump(str(s['dumps'] / n)) for n in s['names']])['escape']['tic']
@@ -323,10 +406,11 @@ def record(it):
         k, j = d[0] if d else ('-', '-')
         there = alt[k]['captures'][j:j + 1] if d and k < len(alt) else []        # none: the altered run ended before
         rows.append(f"V,{v},{it.id},{k},{j}," + (there[0] if there else '-'))
-    if RUN.selftest and it.id == 'session/CHAIN':
+    if RUN.selftest and it.id in ('session/CHAIN', 'tele/TELE1'):
         def strength(d): d.players[0]['pw1'] = 1
-        d = differences(lv, levels(it, s, (1, 0, strength)))
-        tests.append((f'strength 1 in the second load of {it.id}: digests changed at (level, capture) {d}', d == [(1, 0)]))
+        k = len(lv) - 1 and 1
+        d = differences(lv, levels(it, s, (k, 0, strength)))
+        tests.append((f'strength 1 in load {k} of {it.id}: digests changed at (level, capture) {d}', d == [(k, 0)]))
         alt = run(RUN.bins['strict'], it, 'draw', extra=['--selftest-extra-draw', '20'])
         d, what = differences(lv, levels(it, alt)), same_play(it, s, alt)
         tests.append((f'one more P_Random draw before session tic 20 of {it.id}: the runs differ at {what}, the digests from '
@@ -341,8 +425,7 @@ def record(it):
 def by_index(i): return record(items()[i])
 
 
-HEAD = [f'#schema,{SCHEMA}',
-        '#generator,tools/reference/episode1_item_goldens.py: the genuine Episode 2 runner (strict build with the slot observer '
+HEAD = ['#generator,tools/reference/episode1_item_goldens.py: the genuine Episode 2 runner (strict build with the slot observer '
         'and the later loads\' dumps), the same play as the item\'s own M6a or M6b runner, and the independent DSIM49 encoder '
         'tools/reference/level_snapshot_wire33.py; never from Rust output',
         '#tics,a session tic is the 0-based index of a G_Ticker; capture j of a level is its state after j session tics from its load',
@@ -356,12 +439,19 @@ HEAD = [f'#schema,{SCHEMA}',
         '#columns,T,item,level,refusal_tic (a session tic),fact', '#columns,O,item,fact,value']
 
 
+MECHANISM_HEAD = [HEAD[0].replace('goldens.py', 'goldens.py --set mechanisms', 1).replace('M6a or M6b', 'M4a or M4b'),
+                  f"#resources,the PWADs the Episode 2 runner loads after the item's WAD: {';'.join(m6b_wad.SHARED)}",
+                  *[h for h in HEAD[1:] if not h.startswith(('#columns,F', '#columns,O'))]]
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
     ap.add_argument('--check', action='store_true'); ap.add_argument('--selftest', action='store_true')
     ap.add_argument('--work', type=Path, default=Path.home() / 'scratch' / 'episode1_items')
     ap.add_argument('--cc', default='cc'); ap.add_argument('--emit', type=Path); ap.add_argument('--only', nargs='+')
+    ap.add_argument('--set', choices=SETS, default='items')
     a = ap.parse_args()
+    RUN.set, (out, schema) = a.set, SETS[a.set]
     RUN.work, RUN.emit, RUN.selftest = a.work.resolve(), a.emit and a.emit.resolve(), a.selftest
     for d in (RUN.work, RUN.emit):
         if d and (d == ROOT or ROOT in d.parents): sys.exit('--work and --emit must lie outside the repository')
@@ -369,12 +459,14 @@ def main():
     secret_wad(RUN.work / SECRET_WAD)
     todo = [i for i, it in enumerate(items()) if not a.only or it.id in a.only]
     RUN.bins = {b: CARRY.build(RUN.work, a.cc, b) for b in BUILDS}
-    RUN.bins['m6a'] = G.W27.build('strict', RUN.work / 'm6a', a.cc)
-    RUN.bins['m6b'] = m6b_build.build('strict', RUN.work / 'm6b', a.cc)
+    own = {'m4a': m4a_build, 'm4b': m4b_build, 'm6a': G.W27, 'm6b': m6b_build}
+    with contextlib.redirect_stdout(io.StringIO()):
+        for name in {it.runner for it in items()}: RUN.bins[name] = own[name].build('strict', RUN.work / name, a.cc)
     wanted = {items()[i].id for i in todo}
-    for v, (reps, ids, _equal) in {**variants(), 'observer': (wire29_stale.OBSERVER, wanted, ())}.items():
+    observer = {'observer': (wire29_stale.OBSERVER, wanted, ())} if a.set == 'items' else {}
+    for v, (reps, ids, _equal) in {**variants(), **observer}.items():
         if wanted & set(ids): RUN.bins[v] = B.variant(v, reps, RUN.work / 'build', a.cc)
-    rows, tests = [f'F,{SECRET_WAD},{sha((RUN.work / SECRET_WAD).read_bytes())}'], []
+    rows, tests = [f'F,{SECRET_WAD},{sha((RUN.work / SECRET_WAD).read_bytes())}'] if a.set == 'items' else [], []
     with ProcessPoolExecutor(2, mp_context=multiprocessing.get_context('fork')) as pool:     # two C runs at a time
         for _id, more, t, line in pool.map(by_index, todo):
             rows += more; tests += t
@@ -382,11 +474,11 @@ def main():
     for what, ok in tests: print(f'selftest {"pass" if ok else "FAIL"}: {what}')
     if a.selftest and not (tests and all(ok for _w, ok in tests)): return 1
     if a.only: return 0
-    text = '\n'.join(HEAD + rows) + '\n'
-    if not a.check: OUT.write_text(text)
-    same = OUT.exists() and OUT.read_text() == text
+    text = '\n'.join([f'#schema,{schema}', *(HEAD if a.set == 'items' else MECHANISM_HEAD), *rows]) + '\n'
+    if not a.check: out.write_text(text)
+    same = out.exists() and out.read_text() == text
     n = sum(int(r.split(',')[11]) for r in rows if r.startswith('L,'))
-    print(f'{OUT.relative_to(ROOT)} {"differs from the regenerated text" if not same else "matches" if a.check else "written"} '
+    print(f'{out.relative_to(ROOT)} {"differs from the regenerated text" if not same else "matches" if a.check else "written"} '
           f'({len(todo)} items, {n} captures)')
     return int(not same)
 
