@@ -41,12 +41,16 @@ and RESOURCE_TEXTURE, each shown to stop by the self-test); the encoder and the 
 files with the same bytes and the same exit code: those runners write no stream and no later load's dump, and end at a
 rebirth (end=reborn), where the Episode 2 runner goes on into the reloaded level, which their items gain.
 
+--set skills runs the sessions on the two easiest skills whose streams are committed: m6a_wad.py's SKILL0 and SKILL1 and
+wire28_fin.py's FIN0 and FIN1 (FINRET's demo to the retail finale, in the retail game mode).
+
 Output (written without --check; --check regenerates and compares, writing nothing):
   tests/reference/episode1_mechanisms_state.txt  DOOM-EPISODE1-MECHANISMS-STATE-v1, the rows below. Its T rows: the first
       down step of a blocked raiseToNearestAndChange plat, whose `low` was never written (p_plats.c:73-79, 109, 185-195),
       a blocked stair step, whose `crush` was never written (p_floor.c:112-123, 484-504, 536-544), and the tic of a
       ninth spechit entry (p_map.c:242), which the item ends before: the address build stops there on the longer demo
       the manifest names
+  tests/reference/episode1_skills_state.txt  DOOM-EPISODE1-SKILLS-STATE-v1, the rows below
   tests/reference/episode1_items_state.txt  DOOM-EPISODE1-ITEMS-STATE-v1. Per item an I row; per level an L row (how it
       starts and ends, from the session rows) and its C rows, 16 captures to a row (episode2_items_state.txt's state
       digest); a D row (the SHA-256 of the item's demo and WADs, and the genuine engine's `gameskill`, which every dump of the
@@ -79,12 +83,12 @@ requires that those four fields are the only difference. Nothing reads the comma
 
 --selftest: one dump of one item changed in memory changes that capture's digest and no other; one P_Random draw more
 before a session tic makes the "same play" comparison and the digests fail there; every variant must differ where its
-table says so in any run (--set mechanisms: TELE1 for CHAIN); without its load records CHAIN's digests change at the
+table says so in any run (--set mechanisms: TELE1 for CHAIN, --set skills: SKILL0); without its load records CHAIN's digests change at the
 captures that hold them and at no other, and the same run with a load's sfx_sawup row made another sound is refused. For
 --set mechanisms, a resource PWAD with a map's marker and one with a texture of an item's WAD made taller are refused.
 --emit DIR writes every capture as the encoder's bytes, DIR/<family>/<item>/<level>_<j>.bin.
 
-Usage: episode1_item_goldens.py [--set items|mechanisms] [--check] [--selftest] [--work DIR] [--cc CC] [--emit DIR] [--only ITEM ...]
+Usage: episode1_item_goldens.py [--set items|mechanisms|skills] [--check] [--selftest] [--work DIR] [--cc CC] [--emit DIR] [--only ITEM ...]
 """
 import argparse, contextlib, hashlib, io, json, multiprocessing, os, re, shutil, struct, subprocess, sys
 from concurrent.futures import ProcessPoolExecutor
@@ -108,15 +112,17 @@ import e2_goldens as G               # noqa: E402  clean, body, first_diff, ENV,
 import m4a_build, m4a_reference, m4a_wad, m4b_build              # noqa: E401,E402
 import shadow_bite_goldens, wire30_goldens, wire31_goldens, wire32_goldens  # noqa: E401,E402  the variants
 import audit1_cap, overshoot_goldens, overshoot_wad, wire27_wad  # noqa: E401,E402
-import wire28_goldens, wire28_wad, wire29_pause, wire29_stale, wire29_wrap  # noqa: E401,E402
+import wire28_fin, wire28_goldens, wire28_wad, wire29_pause, wire29_stale, wire29_wrap  # noqa: E401,E402
 import wire31_carry as CARRY         # noqa: E402  build
 
 SETS = {'items': (ROOT / 'tests/reference/episode1_items_state.txt', 'DOOM-EPISODE1-ITEMS-STATE-v1'),
-        'mechanisms': (ROOT / 'tests/reference/episode1_mechanisms_state.txt', 'DOOM-EPISODE1-MECHANISMS-STATE-v1')}
+        'mechanisms': (ROOT / 'tests/reference/episode1_mechanisms_state.txt', 'DOOM-EPISODE1-MECHANISMS-STATE-v1'),
+        'skills': (ROOT / 'tests/reference/episode1_skills_state.txt', 'DOOM-EPISODE1-SKILLS-STATE-v1')}
 BUILDS = ('strict', 'overflow', 'address')
 STREAMS = {'m4a': (), 'm4b': (), 'm6a': ('session', 'sound'), 'm6b': ('session', 'sound', 'm6b'), 'e2': ('session', 'sound', 'm6b', 'e2', 'w30')}
 SITES = ('p_maputl.c:868', 'p_maputl.c:873', 'st_stuff.c:1292')      # the declared stops of the sanitizer builds
-COMMITTED = {'session': ('m6a_session',), 'nightmare': ('m6b_session', 'wire29_session'), 'pause': ('wire29_session',)}
+COMMITTED = {'session': ('m6a_session',), 'nightmare': ('m6b_session', 'wire29_session'), 'pause': ('wire29_session',),
+             'skills': ('m6a_session', 'wire28_fin/m6a_session')}
 PER_ROW = 16
 SECRET_WAD = 'rbx124.wad'
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
@@ -127,10 +133,15 @@ def items():
     """Every item: id, runner, demo lump, demo file and WADs (repository paths; SECRET_WAD is under --work)."""
     if RUN.set == 'mechanisms': return mechanisms()
     out, local = [], lambda p: str(Path(p).relative_to(ROOT)) if Path(p).is_absolute() else str(p)
-    def add(family, name, runner, lmp, wads, lump=None):
+    def add(family, name, runner, lmp, wads, lump=None, mode='registered'):
         out.append(SimpleNamespace(id=f'{family}/{name}', family=family, name=name, runner=runner, lump=lump or name, lmp=local(lmp),
-                                   wads=[local(w) for w in wads]))
+                                   wads=[local(w) for w in wads], mode=mode))
     chain = {it['name']: it for it in SESSION.items()}
+    if RUN.set == 'skills':
+        for n in ('SKILL0', 'SKILL1'): add('skills', n, 'm6a', chain[n]['lmp'], chain[n]['wads'], mode=chain[n]['mode'])
+        fin = chain['FINRET']
+        for n in wire28_fin.FIN: add('skills', n, 'm6a', f'{wire28_fin.OUT}{n}.lmp', fin['wads'], mode=fin['mode'])
+        return out
     for n in ST.ITEMS: add('session', n, 'm6a', chain[n]['lmp'], chain[n]['wads'])
     add('session', 'PROBE124', 'm6a', chain['PROBE']['lmp'], [SECRET_WAD] + chain['PROBE']['wads'][1:], 'PROBE')
     for family, W in (('intercept', wire27_wad), ('baby', wire28_wad), ('overshoot', overshoot_wad)):
@@ -161,7 +172,7 @@ def mechanisms(more=()):
             own = struct.iter_unpack('<8sh', E30.texture_heights([str(ROOT / w['file'])]))
             if any(height.get(n) != h for n, h in own): sys.exit(f'{w["file"]}: {RESOURCE_TEXTURE}')
             out += [SimpleNamespace(id=f'{family}/{s["lump"]}', family=family, name=s['lump'], runner=runner, lump=s['lump'],
-                                    lmp=s['lmp'], wads=[w['file']], row=s) for s in w['scripts']]
+                                    lmp=s['lmp'], wads=[w['file']], row=s, mode='registered') for s in w['scripts']]
     return out
 
 
@@ -229,6 +240,7 @@ def secret_wad(path):
 def variants():
     """{variant: ({genuine file: [(old, new)]}, [item ids], the ids on which it equals the genuine run)}."""
     if RUN.set == 'mechanisms': return mechanism_variants()
+    if RUN.set == 'skills': return {}
     out = {f'baby_{n}': ({'p_inter.c': reps}, [f'baby/{i}' for i in ids], ()) for n, (reps, ids) in wire28_goldens.VARIANTS.items()}
     for n, (reps, ids, _what) in m6b_goldens.VARIANTS.items():      # pause_st and pause_hu change no dump
         if n not in ('pause_st', 'pause_hu'): out[n] = (reps, [f'nightmare/{i}' for i in ids], ())
@@ -256,7 +268,7 @@ def run(binary, it, tag, runner='e2', extra=()):
     cmd = [str(binary), *[x for w in [*wads, ROOT / it.lmp] for x in ('--wad', str(w))], '--demo', it.lump,
            '--out', str(out / 'dumps'), *extra]
     if STREAMS[runner]:
-        cmd += ['--game-mode', 'registered', *[x for k, v in G.M5C.RECOMMENDED.items() for x in (k, v)],
+        cmd += ['--game-mode', it.mode, *[x for k, v in G.M5C.RECOMMENDED.items() for x in (k, v)],
                 '--render', 'none', *[x for s in STREAMS[runner] for x in (f'--{s}-out', str(out / f'{s}.txt'))]]
     witness = out / 'witness.txt'              # written by the witness build only
     p = subprocess.run(cmd, capture_output=True, text=True, env=dict(G.ENV, WIRE27_WITNESS=str(witness)), timeout=900)
@@ -395,7 +407,7 @@ def levels(it, r, perturb=None, emit=None, add_sound=True, altered=False):
             if held: sounds = wire29_pause.Headed(sounds, held, stream.rows(T)[:saws])
         if perturb and perturb[0] == k: perturb[2](dumps[perturb[1]])
         proj = E.Projector(L.MapData(str(wads[0]), f'E1M{l["map"]}', lumps), min(data[1], 4), l['map'],   # g_game.c:1379-1380
-                           sounds, (kind, p), data[5], data[6], textures, {}, 'registered', episode=1)
+                           sounds, (kind, p), data[5], data[6], textures, {}, it.mode, episode=1)
         caps, maps, waiting, record, held = [], None, [], None, 0
         for j, d in enumerate(dumps):
             proj.slots = {d.h['tic']: marks.pop(0)}     # by dump: a later load's and its first tic's have one session tic
@@ -557,7 +569,7 @@ def record(it):
         rows.append(f"V,{v},{it.id},{k},{j}," + (there[0] if there else '-'))
         if v == 'nocap': facts.append(capped(it, s, altered, j))
     if RUN.selftest and it.id == 'session/CHAIN': tests += sound_selftest(it, s, lv)
-    if RUN.selftest and it.id in ('session/CHAIN', 'tele/TELE1'):
+    if RUN.selftest and it.id in ('session/CHAIN', 'tele/TELE1', 'skills/SKILL0'):
         def strength(d): d.players[0]['pw1'] = 1
         k = len(lv) - 1 and 1
         d = differences(lv, levels(it, s, (k, 0, strength)))
@@ -614,6 +626,8 @@ HEAD = ['#generator,tools/reference/episode1_item_goldens.py: the genuine Episod
 MECHANISM_HEAD = [HEAD[0].replace('goldens.py', 'goldens.py --set mechanisms', 1).replace('M6a or M6b', 'M4a or M4b'),
                   f"#resources,the PWADs the Episode 2 runner loads after the item's WAD: {';'.join(m6b_wad.SHARED)}",
                   *[h for h in HEAD[1:] if not h.startswith(('#items', '#columns,F', '#columns,W', '#columns,O'))]]
+SKILLS_HEAD = [HEAD[0].replace('goldens.py', 'goldens.py --set skills', 1).replace('M6a or M6b', 'M6a'),
+               *[h for h in HEAD[1:] if not h.startswith(('#items', '#columns,F', '#columns,V', '#columns,T', '#columns,W', '#columns,O'))]]
 
 
 def main():
@@ -652,7 +666,7 @@ def main():
     for what, ok in tests: print(f'selftest {"pass" if ok else "FAIL"}: {what}')
     if a.selftest and not (tests and all(ok for _w, ok in tests)): return 1
     if a.only: return 0
-    text = '\n'.join([f'#schema,{schema}', *(HEAD if a.set == 'items' else MECHANISM_HEAD), *rows]) + '\n'
+    text = '\n'.join([f'#schema,{schema}', *{'items': HEAD, 'mechanisms': MECHANISM_HEAD, 'skills': SKILLS_HEAD}[a.set], *rows]) + '\n'
     if not a.check: out.write_text(text)
     same = out.exists() and out.read_text() == text
     n = sum(int(r.split(',')[11]) for r in rows if r.startswith('L,'))
