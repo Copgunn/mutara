@@ -81,7 +81,7 @@ pub(crate) enum WrapClass {
 /// Wire 27's admission of a wrap class for a caller (owner's corrections of
 /// 2026-11-24): only a class that a genuine-compared item takes for that caller
 /// (the `T` rows of tests/reference/wire27_state.txt, which
-/// `wire27_tests::wire27_admits_exactly_the_witnessed_classes` checks this
+/// `intercept_vector_tests::wire27_admits_exactly_the_witnessed_classes` checks this
 /// against). Every other wrap class refuses the tic.
 pub(crate) const fn wire27_admits(caller: InterceptCaller, class: WrapClass) -> bool {
     use InterceptCaller::{AimLine, ShootLine, Slide, Use};

@@ -5,7 +5,7 @@
 //! `episode_load_probe --wad <iwad> [--episode N]` parses `E<N>M1` to `E<N>M9`
 //! with the default map limits and loads each on skills 0 to 4, in the registered
 //! and the retail game mode, through
-//! `Simulation::original_player_episode2_v3_level_at` as a new game of episode
+//! `Simulation::original_player_episode2_v4_level_at` as a new game of episode
 //! `N` (`G_InitNew`, g_game.c:1448), with the IWAD's `TEXTURE1` and `TEXTURE2` as
 //! the texture table (`R_InitTextures`, r_data.c:462-472). It prints
 //! `A,map,skill,mode,loads` or `A,map,skill,mode,refused,<the error's Debug text>`,
@@ -73,7 +73,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             for (number, skill) in SKILLS.into_iter().enumerate() {
                 let result = match &parsed {
                     Err(e) => Err(format!("map {e:?}")),
-                    Ok(m) => Simulation::original_player_episode2_v3_level_at(
+                    Ok(m) => Simulation::original_player_episode2_v4_level_at(
                         m.clone(),
                         episode,
                         map,

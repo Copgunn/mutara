@@ -1,5 +1,5 @@
-//! Wire 27 (`PlayerMonstersEpisode1V5`, DSIM43), step A: unit tests of the
-//! wrapping `P_InterceptVector` (p_maputl.c:231-251) and of DSIM43. Expected
+//! Wire 27, step A: unit tests of the
+//! wrapping `P_InterceptVector` (p_maputl.c:231-251). Expected
 //! values come from the genuine C rows (`tests/reference/m3d3a_fractions.csv`,
 //! the source body of `P_InterceptVector2`, p_sight.c:109-128, whose expression
 //! `P_InterceptVector` shares), from hand computation, or from
@@ -216,158 +216,48 @@ fn base() -> Lumps {
     t.splice(0..0, record(c.position[0], c.position[1], 0, 1, 7));
     l
 }
-fn level(l: &Lumps, v5: bool) -> Simulation {
-    let build = if v5 {
-        Simulation::original_player_episode1_v5_level
-    } else {
-        Simulation::original_player_episode1_v4_level
-    };
-    build(
-        l.map(),
+/// The room under the vanilla profile, its table the textures of its own sidedefs
+/// and of the registered switch list, 128 high.
+fn level(l: &Lumps) -> Simulation {
+    let map = l.map();
+    let mut table: TextureHeights = Vec::new();
+    for name in map.sidedefs().iter().flat_map(|s| s.textures) {
+        if name.as_bytes()[0] != b'-' {
+            table.push((*name.as_bytes(), 128));
+        }
+    }
+    for name in lines::switch_pairs(GameMode::Registered).flatten() {
+        let mut n = [0; 8];
+        n[..name.len()].copy_from_slice(name);
+        table.push((n, 128));
+    }
+    Simulation::original_player_episode2_v4_level_at(
+        map,
+        1,
         1,
         Skill::Medium,
+        GameParameters::default(),
+        table,
+        GameMode::Registered,
         MapContextOptions::default(),
         LevelStart::NewGame,
+        0,
     )
     .unwrap()
 }
-fn command(t: u32) -> [TicCommand; 4] {
-    let mut c = [TicCommand::default(); 4];
-    c[0] = TicCommand {
-        forward: 50,
-        side: if t % 3 == 0 { 24 } else { 0 },
-        angle_turn: if t < 40 { 256 } else { -512 },
-        buttons: [weapons::BT_ATTACK, weapons::BT_USE, 0][(t % 3) as usize],
-    };
-    c
-}
-/// The bytes of `bytes` that differ from `other`'s.
-fn differing(bytes: &[u8], other: &[u8]) -> Vec<usize> {
-    assert_eq!(bytes.len(), other.len());
-    (0..bytes.len())
-        .filter(|i| bytes[*i] != other[*i])
-        .collect()
-}
-
-/// Ruling 2: DSIM43 is DSIM42 field for field. One state, captured under wire 26
-/// and wire 27 after every tic of a run that moves, turns, uses and fires (no
-/// intercept wraps in this room), differs in exactly three bytes: the version
-/// (offset 4: 42, 43), the `profile` value (offset 82: 26, 27) and the context
-/// string's part digit (offset 181: '4', '5'); the paths and lengths around them
-/// are equal, and the events are equal.
-#[test]
-fn dsim43_is_dsim42_but_for_the_three_values_naming_the_wire() {
-    let l = base();
-    let (mut v4, mut v5) = (level(&l, false), level(&l, true));
-    assert!(!v4.world.wrapping_intercept && v5.world.wrapping_intercept);
-    for t in 0..=70 {
-        if t > 0 {
-            v4.advance(command(t)).unwrap();
-            v5.advance(command(t)).unwrap();
-            assert_eq!(v4.events(), v5.events(), "tic {t}");
-        }
-        let (b4, b5) = (
-            v4.snapshot().canonical_bytes(),
-            v5.snapshot().canonical_bytes(),
-        );
-        assert_eq!(differing(&b4, &b5), [4, 82, 181], "tic {t}");
-        assert_eq!(
-            (&b4[..8], &b5[4..8]),
-            (&b"DSIM*\0\0\0"[..], &[43, 0, 0, 0][..])
-        );
-        assert_eq!(&b4[63..82], b"\x07\0\0\0profile\x04\0\0\0\0\0\0\0");
-        assert_eq!(
-            (&b4[82..86], &b5[82..86]),
-            (&[26, 0, 0, 0][..], &[27, 0, 0, 0][..])
-        );
-        assert_eq!(&b4[130..156], b"\x0e\0\0\0context.schema\x1d\0\0\0\0\0\0\0");
-        assert_eq!(&b4[156..185], PLAYER_EPISODE1_V4_CONTEXT_SCHEMA);
-        assert_eq!(&b5[156..185], PLAYER_EPISODE1_V5_CONTEXT_SCHEMA);
-    }
-    let (b4, b5) = (
-        v4.snapshot().canonical_bytes(),
-        v5.snapshot().canonical_bytes(),
-    );
-    let limits = DiagnosticLimits::default();
-    assert_eq!(
-        Diagnostic::decode_episode1_v4(&b4, limits)
-            .unwrap()
-            .version(),
-        42
-    );
-    assert_eq!(
-        Diagnostic::decode_episode1_v5(&b5, limits)
-            .unwrap()
-            .version(),
-        43
-    );
-    assert_eq!(
-        Diagnostic::decode_episode1_v4(&b5, limits).err(),
-        Some(DiagnosticError::Version(43))
-    );
-    assert_eq!(
-        Diagnostic::decode_episode1_v5(&b4, limits).err(),
-        Some(DiagnosticError::Version(42))
-    );
-    // A version that names one wire and a profile (or context) that names the
-    // other is refused.
-    for (mut bytes, at, value, v5_reader) in [
-        (b5.clone(), 82, 26, true),
-        (b4.clone(), 82, 27, false),
-        (b5.clone(), 181, b'4', true),
-        (b4.clone(), 181, b'5', false),
-        (b4.clone(), 4, 43, true),
-        (b5.clone(), 4, 42, false),
-    ] {
-        bytes[at] = value;
-        let decoded = if v5_reader {
-            Diagnostic::decode_episode1_v5(&bytes, limits)
-        } else {
-            Diagnostic::decode_episode1_v4(&bytes, limits)
-        };
-        assert_eq!(decoded.err(), Some(DiagnosticError::Schema), "{at}");
-    }
-}
-
-/// Wire 27's identity and constructor rule: policy 27, its own context string
-/// of wire 26's length, and only the level-start constructors build it.
-#[test]
-fn wire_27_identity_and_constructor() {
-    let v5 = OriginalExecutionProfile::PlayerMonstersEpisode1V5;
-    assert_eq!(v5.wire_id(), 27);
-    assert_eq!(v5.context_schema(), b"PLAYER-MONSTERS-EPISODE1-5-v1");
-    assert_eq!(
-        v5.context_schema().len(),
-        PLAYER_EPISODE1_V4_CONTEXT_SCHEMA.len()
-    );
-    assert_eq!(
-        Simulation::with_original_registry(
-            base().map(),
-            player_map_scale::actor_slots(v5),
-            OriginalExecutionRegistry::new(v5).unwrap(),
-            ActorOptions::default(),
-            MapContextOptions::default(),
-        )
-        .err(),
-        Some(PlayerBodyError::Unsupported.into())
-    );
-    let s = level(&base(), true);
-    assert_eq!(s.snapshot().version(), 43);
-    assert_eq!(s.level_start_kind(), Some(StartKind::NewGame));
-}
 
 /// Ruling 6 and the owner's corrections of 2026-11-24: the four callers with a
-/// genuine wrapping item wrap, and only under wire 27, each in the classes its
+/// genuine wrapping item wrap, each in the classes its
 /// items take. "Wraps that cancel" above is admitted for all four through a
-/// wire-27 world and refused through a wire-26 one; "a wrong intercept" (a wrong
+/// wire-27 world; "a wrong intercept" (a wrong
 /// den) only for the aim and shoot traces (AIMSHOT): the slide and use traces
 /// have no such item and refuse it. The aim and shoot traces against a thing have
 /// none (tests/reference/wire27_results.json) and stay checked under wire 27: both
-/// vectors are refused there under both wires.
+/// vectors are refused there.
 #[test]
 fn every_caller_wraps_under_wire_27_alone() {
     let l = base();
-    let (v4, v5) = (level(&l, false), level(&l, true));
+    let v5 = level(&l);
     let (big, a) = (0x7fff_0000, 1 << 30);
     let cancel = ([0, 0], [a, a - 65536], [1 << 24, 0], [big, big]);
     let wrong = ([0, 0], [a, 0], [1 << 24, 0], [big, big]);
@@ -389,16 +279,13 @@ fn every_caller_wraps_under_wire_27_alone() {
             (cancel, Some(256 << 16)),
             (wrong, den_wrong.then_some(-33_553_408)),
         ] {
-            assert_eq!(at(&v4.world, caller, v), None);
             assert_eq!(at(&v5.world, caller, v), expected, "{caller:?}");
         }
     }
     for thing in [InterceptCaller::AimThing, InterceptCaller::ShootThing] {
         assert!(!wire27_wraps(thing));
-        for world in [&v4.world, &v5.world] {
-            for v in [cancel, wrong] {
-                assert_eq!(at(world, thing, v), None);
-            }
+        for v in [cancel, wrong] {
+            assert_eq!(at(&v5.world, thing, v), None);
         }
     }
 }
@@ -452,25 +339,19 @@ fn stretched() -> Lumps {
 }
 
 /// The E1M8 refusal in a synthetic room: the tic whose pistol shot crosses the
-/// stretched wall is refused under wire 26 with `MapScale(Arithmetic)`, the
-/// state kept, and completes under wire 27, where the wrapped fraction is
+/// stretched wall completes under wire 27, where the wrapped fraction is
 /// negative ("behind source", p_maputl.c:591-592) so the wall is not an
 /// intercept: the shot reaches what lies beyond.
 #[test]
 fn a_wrapping_shot_completes_under_wire_27_where_wire_26_refuses() {
     let l = stretched();
-    let (mut v4, mut v5) = (level(&l, false), level(&l, true));
+    let mut v5 = level(&l);
     let mut fire = [TicCommand::default(); 4];
     fire[0].buttons = weapons::BT_ATTACK;
     // The pistol rises for 18 tics (A_Raise, p_pspr.c:429-434) before it fires.
-    for t in 0..18 {
-        v4.advance(fire).unwrap();
+    for _ in 0..18 {
         v5.advance(fire).unwrap();
-        assert_eq!(v4.events(), v5.events(), "tic {t}");
     }
-    let before = v4.snapshot().canonical_bytes();
-    assert_eq!(v4.advance(fire), Err(MapScaleError::Arithmetic.into()));
-    assert_eq!(v4.snapshot().canonical_bytes(), before);
     v5.advance(fire).unwrap();
     let trace = v5
         .events()
@@ -545,13 +426,9 @@ fn sight_refuses_an_int_min_operand_under_wire_27_alone() {
     // The same vectors through the worlds the sight call site reads
     // (`checked_arithmetic`, and `wrapping_intercept` set by wire 27 alone).
     let l = base();
-    let (v4, v5) = (level(&l, false), level(&l, true));
-    assert!(v4.world.checked_arithmetic && v5.world.checked_arithmetic);
-    for (v, wire26) in [(num, -(1 << 27)), (den, 512)] {
-        assert_eq!(
-            sight(v4.world.wrapping_intercept, v.0, v.1, v.2, v.3),
-            Some(Ok(wire26))
-        );
+    let v5 = level(&l);
+    assert!(v5.world.checked_arithmetic);
+    for v in [num, den] {
         assert_eq!(
             sight(v5.world.wrapping_intercept, v.0, v.1, v.2, v.3),
             Some(Err(AbsMin))
@@ -637,16 +514,16 @@ fn ordinary_sight_values_are_unchanged_under_wire_27() {
 
 /// Ruling 6: a caller that wire 27 keeps checked (the shoot trace against a
 /// thing) still refuses an exactly-`INT_MIN` `FixedDiv` operand (m_fixed.c:62)
-/// under wire 27, as the wrapping callers do, while wire 26 keeps its value; an
+/// under wire 27, as the wrapping callers do; an
 /// ordinary vector (the hand-computed sight vectors of p_sight.c:117-124, the
 /// same expression as p_maputl.c:240-250, here through `P_InterceptVector`'s
-/// callers) gives wire 26's value under both. `num = INT_MIN` and `den = INT_MIN`
+/// callers) gives its checked value. `num = INT_MIN` and `den = INT_MIN`
 /// are the vectors of [`sight_refuses_an_int_min_operand_under_wire_27_alone`],
 /// neither of which wraps.
 #[test]
 fn a_checked_caller_refuses_an_int_min_operand_under_wire_27() {
     let l = base();
-    let (v4, v5) = (level(&l, false), level(&l, true));
+    let v5 = level(&l);
     let o = [0, 0];
     let num = ([1 << 27, 0], [65536, 0], o, [0, 1 << 28]);
     let den = (o, [1 << 27, 0], [1 << 20, 0], [0, -(1 << 28)]);
@@ -655,11 +532,6 @@ fn a_checked_caller_refuses_an_int_min_operand_under_wire_27() {
     for (v, wire26) in [(num, -(1 << 27)), (den, 512)] {
         let at = |w: &StaticWorld, c| policy_intercept(w, c, fx(v.0), fx(v.1), fx(v.2), fx(v.3));
         assert_eq!(checked(v.0, v.1, v.2, v.3), Some(wire26));
-        assert_eq!(at(&v4.world, thing), Some(Fixed::from_bits(wire26)));
-        assert_eq!(
-            at(&v4.world, InterceptCaller::AimThing),
-            at(&v4.world, thing)
-        );
         assert_eq!(at(&v5.world, thing), None);
         assert_eq!(at(&v5.world, InterceptCaller::AimThing), None);
         assert_eq!(at(&v5.world, line), None);
@@ -667,12 +539,10 @@ fn a_checked_caller_refuses_an_int_min_operand_under_wire_27() {
     }
     let v = ordinary;
     let exact = checked(v.0, v.1, v.2, v.3).unwrap();
-    for world in [&v4.world, &v5.world] {
-        assert_eq!(
-            policy_intercept(world, thing, fx(v.0), fx(v.1), fx(v.2), fx(v.3)),
-            Some(Fixed::from_bits(exact))
-        );
-    }
+    assert_eq!(
+        policy_intercept(&v5.world, thing, fx(v.0), fx(v.1), fx(v.2), fx(v.3)),
+        Some(Fixed::from_bits(exact))
+    );
     assert_eq!(reference(v.0, v.1, v.2, v.3), (Ok(exact), false));
 }
 
@@ -760,13 +630,13 @@ fn shot(start: V, fine: usize, dx: i64) -> (V, V, V, V) {
 /// 24,370; SATUR: 1,149,096,960 over 38,768 saturates to MAXINT; SATNEG:
 /// 1,147,048,960 over -38,768 to MININT, m_fixed.c:62-63); the aim, slide and
 /// use traces refuse these classes (no item), the shoot trace against a thing
-/// keeps the checked computation, and wire 26 refuses them all. A saturation
+/// keeps the checked computation. A saturation
 /// whose num is exact ("Saturation of wrapped operands" above) has no item and
 /// is refused for every caller.
 #[test]
 fn a_wrong_num_follows_fixeddiv_for_the_shoot_line_alone() {
     let l = base();
-    let (v4, v5) = (level(&l, false), level(&l, true));
+    let v5 = level(&l);
     let wrong = |max| WrapClass::Saturation {
         den: Operand::Wrong,
         num: Operand::Wrong,
@@ -801,10 +671,6 @@ fn a_wrong_num_follows_fixeddiv_for_the_shoot_line_alone() {
         assert!(at(InterceptCaller::ShootThing).is_err());
         assert_eq!(checked(v.0, v.1, v.2, v.3), None);
         let line = InterceptCaller::ShootLine;
-        assert_eq!(
-            policy_intercept(&v4.world, line, fx(v.0), fx(v.1), fx(v.2), fx(v.3)),
-            None
-        );
         assert_eq!(
             policy_intercept(&v5.world, line, fx(v.0), fx(v.1), fx(v.2), fx(v.3)),
             Some(Fixed::from_bits(frac))

@@ -1,8 +1,8 @@
 //! Rust-only tests of wire 30's doors and plats (`crate::episode2_movers`) on the
-//! M4a plats room (`crate::wire30_tests::level`): sector 1 (floor 48, ceiling
+//! M4a plats room (`crate::plats_room::level`): sector 1 (floor 48, ceiling
 //! 128, tag 1) holds a sleeping zombieman and is named by line 46 (SR 62); the
 //! S1 20 line (front sector with flat `TESTFLR0`) names sector 2 (`NUKAGE1`,
-//! special 7, tag 2). The genuine comparisons are `wire30_genuine_tests`
+//! special 7, tag 2). The genuine comparisons are `episode2_items_genuine_tests`
 //! (CLOSE3, CLOSE75, SW29, PLAT10, PLAT14, PERP87); these pin what no genuine
 //! item reaches.
 use crate::movers::{PlatStatus, PlatType};
@@ -70,10 +70,10 @@ fn line20(s: &Simulation) -> usize {
 /// the zombieman and the blocked step turns it down with count 0
 /// (p_plats.c:73-79); the next tic's down step reads the `low` it never wrote
 /// (p_plats.c:109) and is refused with the `PlatBlocked` witness, the state
-/// before it kept (genuine: P14B, `wire30_genuine_tests`).
+/// before it kept (genuine: P14B, `episode2_items_genuine_tests`).
 #[test]
 fn plat_14_changes_the_flat_at_once_and_a_blocked_rise_refuses_the_tic() {
-    let (mut s, commands) = crate::wire30_tests::level(true);
+    let (mut s, commands) = crate::plats_room::level();
     let line = line20(&s);
     let switch_flat = flat(&s, 9).0;
     assert_ne!(flat(&s, 2).0, switch_flat);
@@ -101,7 +101,7 @@ fn plat_14_changes_the_flat_at_once_and_a_blocked_rise_refuses_the_tic() {
         (65, Fixed::from_map_units(32))
     );
 
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     s.line_specials[46] = 14;
     let down = |s: &Simulation| plats(s).iter().any(|p| p.status == PlatStatus::Down);
     let blocked = until(&mut s, &commands, down).expect("the zombieman blocks it");
@@ -127,9 +127,9 @@ fn plat_14_changes_the_flat_at_once_and_a_blocked_rise_refuses_the_tic() {
 /// alone (the room has 12 sectors).
 #[test]
 fn the_thirty_first_plat_refuses_the_tic() {
-    let (mut clean, commands) = crate::wire30_tests::level(true);
+    let (mut clean, commands) = crate::plats_room::level();
     let tic = press_tic(&mut clean, &commands).expect("the lift starts");
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     s.actors.max_sector_slots = 64;
     s.start_movers(|m| {
         for k in 0..30 {
@@ -173,11 +173,11 @@ fn the_thirty_first_plat_refuses_the_tic() {
 /// becomes 0 and no button starts (62 keeps its special and starts one).
 #[test]
 fn switch_21_starts_the_lift_once_and_clears_its_line() {
-    let (mut sr, commands) = crate::wire30_tests::level(true);
+    let (mut sr, commands) = crate::plats_room::level();
     let tic = press_tic(&mut sr, &commands).expect("62 starts the lift");
     assert_eq!(sr.line_specials[46], 62);
     assert!(sr.buttons.iter().flatten().any(|b| b.line == 46));
-    let (mut s1, _) = crate::wire30_tests::level(true);
+    let (mut s1, _) = crate::plats_room::level();
     s1.line_specials[46] = 21;
     assert_eq!(press_tic(&mut s1, &commands), Ok(tic));
     assert_eq!(s1.line_specials[46], 0);

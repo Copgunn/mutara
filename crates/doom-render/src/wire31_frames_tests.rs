@@ -16,7 +16,7 @@
 //! at the variant's first differing frame with the variant's frame record there.
 //!
 //! **Inputs.** The items' WADs and demos are generated, not committed (as
-//! `doom-sim`'s `wire31_genuine_tests`): `WIRE31_INPUTS` names the directory written by
+//! `doom-sim`'s `episode2_items_genuine_tests`): `WIRE31_INPUTS` names the directory written by
 //! `e2_wad.py --out DIR` and `wire31_wad.py --out DIR`; the tests are `#[ignore]`d without it.
 use crate::{
     Display, DisplayConfig, Frame, GameMode, Level, LumpDirectory, RandomContract, Resources,

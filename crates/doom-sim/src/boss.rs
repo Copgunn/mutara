@@ -265,7 +265,3 @@ fn other_alive<A: ActorAccess>(
                 .is_some_and(|l| l.actor_type == ty && l.health > 0)
     }))
 }
-
-#[cfg(test)]
-#[path = "baron_tests.rs"]
-mod tests;

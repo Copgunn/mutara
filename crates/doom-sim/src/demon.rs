@@ -121,9 +121,8 @@ fn strike_player<A: ActorAccess>(host: &mut LifeHost<'_, A>, id: ActorId) -> Res
     // The five terms are pairwise disjoint bit sets (MT_PLAYER's `MF_SOLID|
     // MF_SHOOTABLE|MF_DROPOFF|MF_PICKUP|MF_NOTDMATCH`, info.c:1130, against
     // `MF_JUSTHIT` 0x40, `MF_JUSTATTACKED` 0x80, `MF_SHADOW` 0x40000 and
-    // `MF_CORPSE` 0x100000, p_mobj.h:120–193; the first four terms checked by
-    // `saw_bite_tests::the_allowed_flag_terms_are_disjoint`, `shadow` against them by
-    // `wire33_tests::the_shadow_term_is_disjoint_from_the_other_allowed_flags`), so
+    // `MF_CORPSE` 0x100000, p_mobj.h:120–193; `shadow` against the others checked by
+    // `vanilla_profile_tests::the_shadow_term_is_disjoint_from_the_other_allowed_flags`), so
     // each `|` equals `^` here and the mutants `|` → `^` are equivalent.
     let allowed = OriginalActorType::MT_PLAYER.descriptor().flags
         | original_player::MF_JUSTHIT
@@ -543,7 +542,3 @@ fn current_map_melee<A: ActorAccess>(host: &LifeHost<'_, A>, id: ActorId) -> Mel
         damage: Some((amount, damage)),
     }
 }
-
-#[cfg(test)]
-#[path = "saw_bite_tests.rs"]
-mod saw_bite_tests;

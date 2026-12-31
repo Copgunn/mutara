@@ -2572,7 +2572,7 @@ mod state_role_memo_tests {
     use super::*;
     use crate::identity::OriginalActorType;
 
-    const PROFILES: [OriginalExecutionProfile; 24] = {
+    const PROFILES: [OriginalExecutionProfile; 23] = {
         use OriginalExecutionProfile::*;
         [
             DemonNormalV1,
@@ -2597,8 +2597,7 @@ mod state_role_memo_tests {
             PlayerMonstersE1M1V1,
             PlayerMonstersBarrelsV1,
             PlayerMonstersLevelV1,
-            PlayerMonstersEpisode1V1,
-            PlayerMonstersEpisode1V2,
+            PlayerMonstersEpisode2V4,
         ]
     };
 

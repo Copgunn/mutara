@@ -629,7 +629,3 @@ impl crate::movement::MotionAccess for Motion<'_, '_, '_> {
         Ok(ends)
     }
 }
-
-#[cfg(test)]
-#[path = "teleport_tests.rs"]
-mod tests;

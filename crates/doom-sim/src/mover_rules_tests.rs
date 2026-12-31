@@ -6,7 +6,7 @@
 //! (p_floor.c, p_plats.c, p_doors.c, p_spec.c), never from Rust output.
 use crate::heights_room::{Fault, HeightsRoom};
 use crate::mover_rules::validate_episode2_lines as wire30;
-use crate::mover_rules::{Family, MoverAdmission, validate_episode1_walk_exits as wire29};
+use crate::mover_rules::{Family, MoverAdmission};
 use crate::*;
 
 const SAT: i32 = i16::MAX as i32;
@@ -85,15 +85,12 @@ fn a_self_referencing_wire_30_door_is_refused_and_other_targets_are_not() {
     }
 }
 
-/// Rule 1 on wire 30: 39 (refused in every wire, decision I1) is `Specials`,
-/// and the 23 new specials are refused under wire 29's rules (73 shown).
+/// Rule 1 on wire 30: 39 (refused in every wire, decision I1) is `Specials`.
 #[test]
 fn unadmitted_specials_are_refused_and_wire_29_refuses_the_new_ones() {
     let specials = Some(SimError::Pursuit(PursuitError::Specials));
     assert!(load(&lone(73), wire30).is_ok());
     assert_eq!(load(&lone(39), wire30).err(), specials);
-    assert_eq!(load(&lone(73), wire29).err(), specials);
-    assert!(load(&lone(0), wire29).is_ok());
 }
 
 /// The admission of each wire 30 kind alone on the [0,132] [0,128] [0,132] strip,
@@ -208,10 +205,9 @@ fn wire_30_kinds_widen_the_reachable_heights_beside_other_movers() {
 }
 
 /// Rule 5 on wire 30 (p_spec.h `MAXPLATS` 30): sectors moved by WR 88 (a lift) count
-/// and the 31st is `MoverCount`; and the load count of reusable switch lines (16,
-/// `MAXBUTTONS`, p_switch.c:189) is wire 29's alone, since wire 30 refuses the tic of
-/// a 17th button instead (ruling K8): 16 SR 70 lines load under both rules, 17
-/// only under wire 30.
+/// and the 31st is `MoverCount`; the load does not count reusable switch lines (16,
+/// `MAXBUTTONS`, p_switch.c:189), since wire 30 refuses the tic of a 17th button
+/// instead (ruling K8): 16 SR 70 lines load, and 17.
 #[test]
 fn the_plat_count_is_30_and_the_switch_line_count_is_wire_29s() {
     let strip = |n: usize| {
@@ -235,13 +231,7 @@ fn the_plat_count_is_30_and_the_switch_line_count_is_wire_29s() {
         faults.push(Fault::SectorTag(0, 1));
         strip(9).clone_with(&faults)
     };
-    for rules in [wire29, wire30] {
-        assert!(load(&switches(16), rules).is_ok());
-    }
-    assert_eq!(
-        load(&switches(17), wire29).err(),
-        Some(SimError::MapScale(MapScaleError::MoverCount))
-    );
+    assert!(load(&switches(16), wire30).is_ok());
     assert!(load(&switches(17), wire30).is_ok());
 }
 

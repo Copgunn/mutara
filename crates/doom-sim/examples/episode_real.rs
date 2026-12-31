@@ -3,10 +3,12 @@
 //! synthetic maps). Explained in `docs/TESTING.md`, "The nine maps of Episode 2".
 //!
 //! `episode_real --wad <wad> --demo <lmp> --schedule <file> --mode registered|retail
-//! [--fields K,T]` plays the demo under `PlayerMonstersEpisode2V3` from a new game on
-//! the header's episode and map (bytes 2 and 3, g_game.c:1596-1598), at its skill
-//! (byte 1, above 4 played as 4, g_game.c:1379-1380), `respawnparm` (byte 5) and
-//! `fastparm` (byte 6), in the given game mode, with the WAD's `TEXTURE1` and
+//! [--fields K,T]` plays the demo under `PlayerMonstersEpisode2V4`, the policy of the
+//! episode session, from the start `G_InitNew` makes of the header's skill, episode and
+//! map (bytes 1 to 3, g_game.c:1596-1598) in the given game mode (g_game.c:1379-1412:
+//! the skill at most 4, the episode clamped to 1 to 4 in retail and 1 to 3 otherwise,
+//! the map to 1 to 9), as that session's demo reader does, with `respawnparm` (byte 5)
+//! and `fastparm` (byte 6), with the WAD's `TEXTURE1` and
 //! `TEXTURE2` as the texture table (`R_InitTextures`, r_data.c:462-472). It plays
 //! one player with no deathmatch and monsters on: bytes 4, 7, 8 and 9 to 12
 //! (g_game.c:1599-1606) must be 0, 0, 0 and 1, 0, 0, 0, or it exits with an error.
@@ -25,8 +27,7 @@
 //! `gametic` = its session tic.
 //!
 //! Prints `L,level,tic,map,kind` per level, `C,level,leveltime,digest` per capture
-//! after a level tic (the state digest of `tests/reference/wire32_state.txt` over
-//! DSIM48, every capture also read by `Diagnostic::decode_episode2_v3`) and one end
+//! after a level tic (every capture also read by `Diagnostic::decode_episode2_v4`) and one end
 //! line: `E,marker,tic`, `E,victory,tic`, `E,refused,tic,error` (a refused tic, the
 //! state kept, or a refused load) or `E,failed,tic,why`. `--fields LEVEL,LEVELTIME`
 //! (diagnosis) also prints `F,path,hex` for every field of that capture but `map.*`.
@@ -34,25 +35,21 @@
 //! start level `K` as if the load had refused, printing `E,refused,tic,Load(SelfTest)`.
 //! Without `--wad` it prints its usage and exits successfully.
 //!
-//! `--policy 33` plays the demo under `PlayerMonstersEpisode2V4` instead, the policy of the
-//! episode session (`original_player_episode2_v4_level_at`), from the start `G_InitNew`
-//! makes of the header in the game mode (g_game.c:1379-1412: the skill at most 4, the
-//! episode clamped to 1 to 4 in retail and 1 to 3 otherwise, the map to 1 to 9), as that
-//! session's demo reader does. Each capture is read by `Diagnostic::decode_episode2_v4`,
-//! and its digest is taken with policy 32's `profile` and `context.schema` put back, the
-//! only values in which a DSIM49 capture differs from DSIM48, so the genuine DSIM48
-//! digests are the expectation. `--policy 32` (the default) is the behaviour above.
+//! The digest is that of `tests/reference/wire32_state.txt`, over DSIM48: a capture's
+//! `profile` and `context.schema` are put back to DSIM48's, the only values in which a
+//! DSIM49 capture differs from DSIM48, so the genuine DSIM48 digests are the
+//! expectation. `--policy 33` is the one policy and the default.
 
 use doom_sim::{
     CarriedStart, Diagnostic, DiagnosticLimits, GameMode, GameParameters, LevelExit, LevelStart,
-    LevelStartError, MapContextOptions, PLAYER_EPISODE2_V3_CONTEXT_SCHEMA, Simulation, Skill,
-    Snapshot, TextureHeights, TicCommand, demo::DemoHeaderEpisode,
+    LevelStartError, MapContextOptions, Simulation, Skill, Snapshot, TextureHeights, TicCommand,
+    demo::DemoHeaderEpisode,
 };
 use doom_test_evidence::sha256;
 use std::{borrow::Cow, error::Error, path::PathBuf};
 
 const USAGE: &str = "usage: episode_real --wad <wad> --demo <lmp> --schedule <file> \
-                     --mode registered|retail [--policy 32|33] [--fields K,T] \
+                     --mode registered|retail [--policy 33] [--fields K,T] \
                      [--selftest-refuse-load K]";
 const SKILLS: [Skill; 5] = [
     Skill::Baby,
@@ -88,19 +85,21 @@ fn framed(out: &mut Vec<u8>, path: &str, value: &[u8]) {
     out.extend(value);
 }
 
-/// A capture's value of `path` as DSIM48 holds it: with `put_back`, a DSIM49 capture's
-/// `profile` and `context.schema` are policy 32's; every other value is as it is.
-fn as_dsim48<'a>(path: &str, value: &'a [u8], put_back: bool) -> Cow<'a, [u8]> {
-    match (put_back, path) {
-        (true, "profile") => Cow::Owned(32_u32.to_le_bytes().to_vec()),
-        (true, "context.schema") => Cow::Borrowed(PLAYER_EPISODE2_V3_CONTEXT_SCHEMA),
+/// `context.schema` of a DSIM48 capture.
+const DSIM48_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-3-v1";
+
+/// A DSIM49 capture's value of `path` as DSIM48 holds it: `profile` and `context.schema`
+/// are DSIM48's; every other value is as it is.
+fn as_dsim48<'a>(path: &str, value: &'a [u8]) -> Cow<'a, [u8]> {
+    match path {
+        "profile" => Cow::Owned(32_u32.to_le_bytes().to_vec()),
+        "context.schema" => Cow::Borrowed(DSIM48_CONTEXT_SCHEMA),
         _ => Cow::Borrowed(value),
     }
 }
 
-/// The state digest of a DSIM48 capture (`wire32_genuine_tests.rs`); with `put_back`, of a
-/// DSIM49 capture with policy 32's two values put back ([`as_dsim48`]).
-fn digest(s: &Snapshot, put_back: bool) -> String {
+/// The state digest of a DSIM49 capture with DSIM48's two values put back ([`as_dsim48`]).
+fn digest(s: &Snapshot) -> String {
     let kept = |f: &&doom_sim::StateField| {
         !f.path().starts_with("map.") && !f.path().starts_with("events.")
     };
@@ -108,11 +107,7 @@ fn digest(s: &Snapshot, put_back: bool) -> String {
     body.extend(48_u32.to_le_bytes());
     body.extend((s.fields().filter(kept).count() as u64).to_le_bytes());
     for f in s.fields().filter(kept) {
-        framed(
-            &mut body,
-            f.path(),
-            &as_dsim48(f.path(), f.value(), put_back),
-        );
+        framed(&mut body, f.path(), &as_dsim48(f.path(), f.value()));
     }
     for f in s
         .fields()
@@ -155,7 +150,6 @@ fn main() -> Result<(), Box<dyn Error>> {
     let (mut wad, mut demo, mut schedule, mut mode) = (None::<PathBuf>, None, None, None);
     let mut fields = String::new();
     let mut refuse_load = None::<usize>;
-    let mut v4 = false;
     while let Some(a) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{a} needs a value"));
         match a.as_str() {
@@ -170,10 +164,9 @@ fn main() -> Result<(), Box<dyn Error>> {
                 })
             }
             "--policy" => {
-                v4 = match value()?.as_str() {
-                    "32" => false,
-                    "33" => true,
-                    p => return Err(format!("policy {p}\n{USAGE}").into()),
+                let p = value()?;
+                if p != "33" {
+                    return Err(format!("policy {p}\n{USAGE}").into());
                 }
             }
             "--fields" => fields = value()?,
@@ -217,19 +210,15 @@ fn main() -> Result<(), Box<dyn Error>> {
         respawn: lmp[5] != 0,
         fast: lmp[6] != 0,
     };
-    // G_InitNew's clamps (g_game.c:1379-1412) under policy 33; the header's bytes otherwise.
-    let (episode, first_map, skill) = if v4 {
-        let header = DemoHeaderEpisode {
-            skill: lmp[1],
-            episode: lmp[2],
-            map: lmp[3],
-            parameters,
-        };
-        let start = header.start(mode);
-        (start.episode, start.map, start.skill)
-    } else {
-        (lmp[2], lmp[3], lmp[1].min(4))
+    // G_InitNew's clamps (g_game.c:1379-1412).
+    let header = DemoHeaderEpisode {
+        skill: lmp[1],
+        episode: lmp[2],
+        map: lmp[3],
+        parameters,
     };
+    let start = header.start(mode);
+    let (episode, first_map, skill) = (start.episode, start.map, start.skill);
     let skill = SKILLS[usize::from(skill)];
     let loads: Vec<(usize, u8)> =
         std::fs::read_to_string(schedule.ok_or("--schedule is required")?)?
@@ -243,12 +232,7 @@ fn main() -> Result<(), Box<dyn Error>> {
     let load = |map: u8, start: LevelStart, gametic: usize| {
         let m = doom_map::Map::from_wad(&wad, &format!("E{episode}M{map}"), Default::default())
             .map_err(|e| format!("map {e:?}"))?;
-        let level_at = if v4 {
-            Simulation::original_player_episode2_v4_level_at
-        } else {
-            Simulation::original_player_episode2_v3_level_at
-        };
-        match level_at(
+        match Simulation::original_player_episode2_v4_level_at(
             m,
             episode,
             map,
@@ -355,19 +339,13 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
             let snap = level.snapshot();
             before = snap.canonical_bytes();
-            let read = if v4 {
-                Diagnostic::decode_episode2_v4(&before, DiagnosticLimits::default())
-            } else {
-                Diagnostic::decode_episode2_v3(&before, DiagnosticLimits::default())
-            };
-            if let Err(e) = read {
-                let version = if v4 { 49 } else { 48 };
-                break 'run fail(format!("the DSIM{version} reader refuses: {e:?}"));
+            if let Err(e) = Diagnostic::decode_episode2_v4(&before, DiagnosticLimits::default()) {
+                break 'run fail(format!("the DSIM49 reader refuses: {e:?}"));
             }
-            println!("C,{k},{},{}", level.tic(), digest(&snap, v4));
+            println!("C,{k},{},{}", level.tic(), digest(&snap));
             if fields == format!("{k},{}", level.tic()) {
                 for f in snap.fields().filter(|f| !f.path().starts_with("map.")) {
-                    let value = as_dsim48(f.path(), f.value(), v4);
+                    let value = as_dsim48(f.path(), f.value());
                     let hex: String = value.iter().map(|b| format!("{b:02x}")).collect();
                     println!("F,{},{hex}", f.path());
                 }

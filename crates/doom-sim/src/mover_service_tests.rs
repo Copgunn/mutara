@@ -1,6 +1,6 @@
 //! Wire 30's mover starters and guards (`crate::episode2_movers`, `crate::movers`,
 //! `crate::line_triggers`, `crate::multisector`), on the plats room
-//! (`crate::wire30_tests::level`). The guards are defence in depth (the load rules
+//! (`crate::plats_room::level`). The guards are defence in depth (the load rules
 //! never admit the cases), so only a direct call reaches them: each test names
 //! its guard. Expected values are the cited C (p_doors.c, p_plats.c, p_spec.c,
 //! p_floor.c) and the rules written at the guards, never Rust output.
@@ -15,9 +15,9 @@ fn plats_wad() -> Vec<u8> {
     )
     .unwrap()
 }
-/// The plats room with its first two-sided line made a DR door (special 1), under
-/// wire 30 (`lines`) or wire 29; returns the line and its back sector.
-fn door_level(lines: bool) -> (Simulation, u16, u16) {
+/// The plats room with its first two-sided line made a DR door (special 1);
+/// returns the line and its back sector.
+fn door_level() -> (Simulation, u16, u16) {
     let mut bytes = plats_wad();
     let parse = |b: &[u8]| {
         let wad = doom_wad::Wad::parse(b, doom_wad::Limits::default()).unwrap();
@@ -62,30 +62,18 @@ fn door_level(lines: bool) -> (Simulation, u16, u16) {
         n[..name.len()].copy_from_slice(name);
         table.push((n, 128));
     }
-    let s = if lines {
-        let m = parse(&bytes);
-        Simulation::original_player_episode2_v1_level_at(
-            m,
-            1,
-            skill,
-            header.parameters,
-            table,
-            GameMode::Registered,
-            none,
-            new,
-            0,
-        )
-    } else {
-        Simulation::original_player_episode1_v7_level_at(
-            parse(&bytes),
-            1,
-            skill,
-            header.parameters,
-            none,
-            new,
-            0,
-        )
-    };
+    let s = Simulation::original_player_episode2_v4_level_at(
+        parse(&bytes),
+        1,
+        1,
+        skill,
+        header.parameters,
+        table,
+        GameMode::Registered,
+        none,
+        new,
+        0,
+    );
     (s.unwrap(), line as u16, sector)
 }
 fn ceiling_with_speed(sector: u16, bits: i32) -> SectorThinker {
@@ -123,22 +111,15 @@ fn ceiling_speed(s: &Simulation) -> i32 {
 
 /// p_doors.c:416-436 on a ceiling (`door_on_ceiling`, ruling K6): a DR use
 /// reads the ceiling's `speed` as the door's `direction`: -1 becomes 1, else a
-/// player writes -1 and a monster changes nothing; wire 29 has no ceilings, so
-/// the guard `wire30` refuses with `MoverFamily` instead of reversing it.
+/// player writes -1 and a monster changes nothing.
 #[test]
 fn a_door_use_on_a_ceiling_follows_p_doors_416() {
     for (speed, player, want) in [(1, true, -1), (1, false, 1), (-1, true, 1), (-1, false, 1)] {
-        let (mut s, line, sector) = door_level(true);
+        let (mut s, line, sector) = door_level();
         spawn(&mut s, [ceiling_with_speed(sector, speed)]);
         assert_eq!(s.start_movers(|m| m.vertical_door(line, player)), Ok(false));
         assert_eq!(ceiling_speed(&s), want, "{speed} {player}");
     }
-    let (mut s, line, sector) = door_level(false);
-    spawn(&mut s, [ceiling_with_speed(sector, -1)]);
-    assert_eq!(
-        s.start_movers(|m| m.vertical_door(line, true)),
-        Err(SimError::MapScale(MapScaleError::MoverFamily))
-    );
 }
 
 /// `do_close_door` returns whether a door was created (`EV_DoDoor`'s `rtn`,
@@ -146,7 +127,7 @@ fn a_door_use_on_a_ceiling_follows_p_doors_416() {
 /// call creates none.
 #[test]
 fn a_close_door_line_reports_whether_it_created_a_door() {
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     assert_eq!(s.start_movers(|m| m.do_close_door(46)), Ok(true));
     assert_eq!(s.start_movers(|m| m.do_close_door(46)), Ok(false));
 }
@@ -172,7 +153,7 @@ fn the_thirtieth_plat_starts_and_the_thirty_first_is_refused() {
         (29, Ok(true)),
         (30, Err(SimError::MapScale(MapScaleError::MoverCount))),
     ] {
-        let (mut s, _) = crate::wire30_tests::level(true);
+        let (mut s, _) = crate::plats_room::level();
         spawn(&mut s, (0..held).map(plat));
         let mut rng = doom_types::DoomRng::default();
         let started =
@@ -187,7 +168,7 @@ fn the_thirtieth_plat_starts_and_the_thirty_first_is_refused() {
 /// the special unchanged.
 #[test]
 fn cross_refuses_97_and_a_players_87() {
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     let actor = s.actors.order().next().unwrap();
     let crossing = |special| Crossing {
         line: 0,
@@ -206,14 +187,10 @@ fn cross_refuses_97_and_a_players_87() {
     }
 }
 
-/// `do_floor` refuses `raiseFloorCrush` outside wire 30 (its guard
-/// `episode2_lines`): wire 29 gets `Specials`, wire 30 starts the floor.
+/// `do_floor` starts a `raiseFloorCrush` floor.
 #[test]
 fn raise_floor_crush_is_refused_outside_wire_30() {
-    let (mut s29, _) = crate::wire30_tests::level(false);
-    let refused = s29.start_movers(|m| m.do_floor(46, FloorKind::RaiseFloorCrush));
-    assert_eq!(refused, Err(SimError::Pursuit(PursuitError::Specials)));
-    let (mut s30, _) = crate::wire30_tests::level(true);
+    let (mut s30, _) = crate::plats_room::level();
     assert_eq!(
         s30.start_movers(|m| m.do_floor(46, FloorKind::RaiseFloorCrush)),
         Ok(true)
@@ -228,7 +205,7 @@ fn raise_floor_crush_is_refused_outside_wire_30() {
 #[test]
 fn the_flag_9_fault_changes_nothing_without_a_flag_9_line() {
     let play = || {
-        let (mut s, commands) = crate::wire30_tests::level(true);
+        let (mut s, commands) = crate::plats_room::level();
         let none = TicCommand::default();
         for c in &commands {
             s.advance([*c, none, none, none]).unwrap();
@@ -281,8 +258,9 @@ fn landing_level(wad: &str, heights: [i16; 2]) -> (Simulation, u16) {
         table.push((n, 128));
     }
     let (none, new) = (MapContextOptions::default(), LevelStart::NewGame);
-    let s = Simulation::original_player_episode2_v1_level_at(
+    let s = Simulation::original_player_episode2_v4_level_at(
         map,
+        1,
         1,
         Skill::Medium,
         GameParameters::default(),
@@ -340,7 +318,7 @@ fn the_landfit_fault_skips_a_landing_only_below_height_16() {
 #[test]
 fn a_crush_with_no_free_actor_slot_refuses_the_tic() {
     let play = |spare: u32| {
-        let (mut s, _) = crate::wire30_tests::level(true);
+        let (mut s, _) = crate::plats_room::level();
         s.start_movers(|m| m.do_ceiling(46, CeilingKind::CrushAndRaise))
             .unwrap();
         let live = s.actors.order().count();

@@ -407,11 +407,6 @@ pub(crate) fn powers_tick(
     }
     Ok(())
 }
-/// [`validate_powers_for`] under the Episode 1 policy.
-#[cfg(test)]
-pub(crate) fn validate_powers(p: &crate::PlayerPowers) -> Result<(), crate::SimError> {
-    validate_powers_for(p, crate::OriginalExecutionProfile::PlayerMonstersEpisode1V1)
-}
 /// The Episode 1 domains of the power counters (no invulnerability or berserk in
 /// Episode 1 single player; `pw_allmap` 0 or 1). The cards are booleans; the
 /// skull keys, absent from Episode 1, are read by the locked doors as the source

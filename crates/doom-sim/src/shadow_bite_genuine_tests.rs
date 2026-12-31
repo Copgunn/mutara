@@ -8,8 +8,7 @@
 //! wire 32 encoder), which a wire 33 capture equals with its version word,
 //! `profile` and `context.schema` put back to wire 32's, and
 //! `tests/reference/wire33_state.txt` over DSIM49
-//! (`tools/reference/wire33_goldens.py`, `level_snapshot_wire33.py`). Policies 23
-//! to 32 are run on the same items for their refusals.
+//! (`tools/reference/wire33_goldens.py`, `level_snapshot_wire33.py`).
 //!
 //! **Inputs.** The WADs and demos are generated, not committed: the comparisons
 //! read them from the directory `SHADOW_BITE_INPUTS` names, written by
@@ -21,7 +20,8 @@ use crate::*;
 use doom_test_evidence::sha256;
 use std::path::{Path, PathBuf};
 
-type P = OriginalExecutionProfile;
+/// Wire 32's `context.schema`, which the DSIM48 golden holds.
+const DSIM48_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-3-v1";
 
 fn repo(path: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -123,12 +123,8 @@ fn textures(wads: &[String]) -> TextureHeights {
     out
 }
 
-/// The item's level loaded under `policy` at the demo's skill (3, hard), and the
-/// demo's commands. Wire 23 takes no skill but medium
-/// (`PlayerBodyError::Unsupported`); with `medium` it is loaded at skill 2 instead,
-/// which spawns the same things (every THING of the items has the skill bits 1, 2
-/// and 4, p_mobj.c:743-751). Wires 23 to 25 run their setup calls here.
-fn level(item: &Item, policy: P, medium: bool) -> (Result<Simulation, SimError>, Vec<TicCommand>) {
+/// The item's level loaded at the demo's skill (3, hard), and the demo's commands.
+fn level(item: &Item) -> (Result<Simulation, SimError>, Vec<TicCommand>) {
     let mut lmp = input(&format!("{}.lmp", item.name));
     assert_eq!((lmp[2], lmp[3]), (item.episode, item.map), "{}", item.name);
     lmp[2] = 1;
@@ -145,84 +141,23 @@ fn level(item: &Item, policy: P, medium: bool) -> (Result<Simulation, SimError>,
         LevelStart::NewGame,
     );
     let (t, mode, prm) = (textures(&item.wads), GameMode::Registered, h.parameters);
-    let setup = |s: Result<Simulation, SimError>| {
-        let mut s = s?;
-        s.spawn_map_things()?;
-        s.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())?;
-        s.spawn_level_specials()?;
-        Ok(s)
-    };
-    let registry = |e: OriginalRegistryError| match e {
-        OriginalRegistryError::Runtime(e) => e,
-        e => panic!("{e:?}"),
-    };
     let start = |s: Result<Simulation, LevelStartError>| match s {
         Ok(s) => Ok(s),
         Err(LevelStartError::Setup(e)) => Err(e),
         Err(e) => panic!("{e:?}"),
     };
-    let s = match policy.wire_id() {
-        23 if medium => setup(Simulation::original_player_episode1_map(m, ctx).map_err(registry)),
-        23 => setup(Simulation::with_original_registry(
-            m,
-            crate::player_map_scale::actor_slots(policy),
-            OriginalExecutionRegistry::new(policy).expect("the package"),
-            ActorOptions {
-                skill,
-                ..ActorOptions::default()
-            },
-            ctx,
-        )),
-        24 => {
-            setup(Simulation::original_player_episode1_v2_map(m, n, skill, ctx).map_err(registry))
-        }
-        25 => {
-            setup(Simulation::original_player_episode1_v3_map(m, n, skill, ctx).map_err(registry))
-        }
-        26 => start(Simulation::original_player_episode1_v4_level_at(
-            m, n, skill, ctx, new, 0,
-        )),
-        27 => start(Simulation::original_player_episode1_v5_level_at(
-            m, n, skill, ctx, new, 0,
-        )),
-        28 => start(Simulation::original_player_episode1_v6_level_at(
-            m, n, skill, ctx, new, 0,
-        )),
-        29 => start(Simulation::original_player_episode1_v7_level_at(
-            m, n, skill, prm, ctx, new, 0,
-        )),
-        30 => start(Simulation::original_player_episode2_v1_level_at(
-            m, n, skill, prm, t, mode, ctx, new, 0,
-        )),
-        31 => start(Simulation::original_player_episode2_v2_level_at(
-            m, n, skill, prm, t, mode, ctx, new, 0,
-        )),
-        33 => start(Simulation::original_player_episode2_v4_level_at(
-            m,
-            item.episode,
-            n,
-            skill,
-            prm,
-            t,
-            mode,
-            ctx,
-            new,
-            0,
-        )),
-        32 => start(Simulation::original_player_episode2_v3_level_at(
-            m,
-            item.episode,
-            n,
-            skill,
-            prm,
-            t,
-            mode,
-            ctx,
-            new,
-            0,
-        )),
-        id => panic!("policy {id}"),
-    };
+    let s = start(Simulation::original_player_episode2_v4_level_at(
+        m,
+        item.episode,
+        n,
+        skill,
+        prm,
+        t,
+        mode,
+        ctx,
+        new,
+        0,
+    ));
     (s, d.commands)
 }
 
@@ -250,17 +185,9 @@ fn digest_with(snap: &Snapshot, version: u32, value: impl Fn(&str, &[u8]) -> Vec
     }
     sha256(&body)
 }
-/// The digest of a wire 32 capture, read by the DSIM48 reader.
-fn digest48(s: &Simulation) -> String {
-    let snap = s.snapshot();
-    assert_eq!(snap.version(), 48);
-    Diagnostic::decode_episode2_v3(&snap.canonical_bytes(), DiagnosticLimits::default())
-        .expect("the DSIM48 reader reads the capture");
-    digest_with(&snap, 48, |_, v| v.to_vec())
-}
 /// A wire 33 capture's value of `path` with wire 32's `profile` and
 /// `context.schema` put back; every other value as it is.
-pub(crate) fn put_back(path: &str, value: &[u8]) -> Vec<u8> {
+fn put_back(path: &str, value: &[u8]) -> Vec<u8> {
     match path {
         "profile" => {
             assert_eq!(value, 33_u32.to_le_bytes(), "policy 33");
@@ -268,7 +195,7 @@ pub(crate) fn put_back(path: &str, value: &[u8]) -> Vec<u8> {
         }
         "context.schema" => {
             assert_eq!(value, PLAYER_EPISODE2_V4_CONTEXT_SCHEMA);
-            PLAYER_EPISODE2_V3_CONTEXT_SCHEMA.to_vec()
+            DSIM48_CONTEXT_SCHEMA.to_vec()
         }
         _ => value.to_vec(),
     }
@@ -322,72 +249,23 @@ fn play<D: PartialEq + std::fmt::Debug>(
     (End::Whole, out)
 }
 
-/// Policies 23 to 32 refuse both items at the first bite, in session tic 35 (the
-/// capture 36 that the genuine engine takes is never taken), with
-/// `PlayerBodyError::Invariant`: the bitten body carries `MF_SHADOW`, which their
-/// bite's entry check does not admit. Wire 23 refuses skill 3 at the load, and
-/// at skill 2 refuses the bite in the same tic. Under wire 32 every capture
-/// before the refusal equals the DSIM48 golden.
-#[test]
-#[ignore = "needs SHADOW_BITE_INPUTS from tools/reference/e2_wad.py and shadow_bite_wad.py --out DIR"]
-fn policies_23_to_32_refuse_the_shadow_bite_items_at_the_first_bite() {
-    let (items, _) = dsim48();
-    let bite = End::Tic(35, SimError::PlayerBody(PlayerBodyError::Invariant));
-    for item in &items {
-        for id in 23..=32 {
-            let policy = crate::wire32_reader_mutation_tests::PROFILES[id - 1];
-            let (s, commands) = level(item, policy, false);
-            let end = if id == 32 {
-                let (end, digests) = play(item, s, &commands, digest48);
-                assert_eq!(digests[..], item.captures[..digests.len()], "{}", item.name);
-                end
-            } else {
-                play(item, s, &commands, |_| ()).0
-            };
-            eprintln!("{}: wire {id}: {end:?}", item.name);
-            if id == 23 {
-                assert_eq!(
-                    end,
-                    End::Load(SimError::PlayerBody(PlayerBodyError::Unsupported))
-                );
-                let (s, commands) = level(item, policy, true);
-                let end = play(item, s, &commands, |_| ()).0;
-                eprintln!("{}: wire 23 at skill 2: {end:?}", item.name);
-                assert_eq!(end, bite, "{}: wire 23 at skill 2", item.name);
-            } else {
-                assert_eq!(end, bite, "{}: wire {id}", item.name);
-            }
-        }
-    }
-}
-
 /// Wire 33 plays both items whole, the three bites included, and equals the
 /// genuine engine at all 131 captures of each: over DSIM49 against
 /// `wire33_state.txt`, and with the three values put back against
-/// `shadow_bite_state.txt` (DSIM48); the DSIM49 reader reads every capture. Up
-/// to wire 32's refusal its capture bytes are wire 33's but for the three values.
+/// `shadow_bite_state.txt` (DSIM48); the DSIM49 reader reads every capture.
 #[test]
 #[ignore = "needs SHADOW_BITE_INPUTS from tools/reference/e2_wad.py and shadow_bite_wad.py --out DIR"]
 fn wire_33_equals_the_genuine_engine_on_the_shadow_bite_items() {
     let ((items48, _), (items, _)) = (dsim48(), dsim49());
     assert_eq!(items.len(), 2);
-    let bytes = |s: &Simulation| s.snapshot().canonical_bytes();
     for (item, item48) in items.iter().zip(&items48) {
         assert_eq!((&item.name, item.captures.len()), (&item48.name, 131));
-        let (s, commands) = level(item, P::PlayerMonstersEpisode2V4, false);
+        let (s, commands) = level(item);
         let (end, digests) = play(item, s, &commands, |s| digests33(s, true));
         assert_eq!(end, End::Whole, "{}", item.name);
         let (d49, d48): (Vec<_>, Vec<_>) = digests.into_iter().unzip();
         assert_eq!(d49, item.captures, "{}: DSIM49", item.name);
         assert_eq!(d48, item48.captures, "{}: DSIM48", item.name);
-        let (s, commands) = level(item, P::PlayerMonstersEpisode2V4, false);
-        let b49 = play(item, s, &commands, bytes).1;
-        let (s, commands) = level(item, P::PlayerMonstersEpisode2V3, false);
-        let b48 = play(item, s, &commands, bytes).1;
-        assert_eq!(b48.len(), 36);
-        for (b49, b48) in b49.iter().zip(&b48) {
-            crate::wire33_tests::assert_three_values_differ(b49, b48);
-        }
         eprintln!("{}: 131 captures equal over DSIM49 and DSIM48", item.name);
     }
 }
@@ -417,7 +295,7 @@ fn the_shadow_faults_are_caught_at_their_variants_captures() {
             let ((k, d49), (k48, d48)) = (row(&variants), row(&variants48));
             assert_eq!((k, k48), (at, at), "{name}: {}", item.name);
             let (end, digests) = with_fault(fault, || {
-                let (s, commands) = level(item, P::PlayerMonstersEpisode2V4, false);
+                let (s, commands) = level(item);
                 play(item, s, &commands, |s| digests33(s, false))
             });
             assert_eq!(end, End::Whole, "{name}: {}", item.name);
@@ -448,8 +326,7 @@ fn the_shadow_faults_are_caught_at_their_variants_captures() {
 }
 
 /// The DSIM49 reader reads every capture of both items as the independent
-/// encoder writes it from the genuine engine's dumps, and the DSIM48 reader
-/// refuses each of them by its version.
+/// encoder writes it from the genuine engine's dumps.
 #[test]
 #[ignore = "needs WIRE33_CAPTURES from tools/reference/wire33_goldens.py --emit DIR"]
 fn the_dsim49_reader_reads_every_genuine_capture() {
@@ -461,10 +338,6 @@ fn the_dsim49_reader_reads_every_genuine_capture() {
             let path = dir.join(&item.name).join(format!("{j:05}.bin"));
             let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
             let limits = DiagnosticLimits::default();
-            assert_eq!(
-                Diagnostic::decode_episode2_v3(&bytes, limits).err(),
-                Some(DiagnosticError::Version(49))
-            );
             match Diagnostic::decode_episode2_v4(&bytes, limits) {
                 Ok(d) => assert_eq!(d.version(), 49),
                 Err(e) => panic!("{}: capture {j} refused: {e:?}", item.name),

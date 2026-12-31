@@ -37,12 +37,21 @@ fn the_slide_and_use_walk_collects_the_genuine_far_intercept() {
     let wad = doom_wad::Wad::parse(bytes, doom_wad::Limits::default()).unwrap();
     let map = doom_map::Map::from_wad(&wad, "E1M1", doom_map::MapLimits::default()).unwrap();
     let options = MapContextOptions::default();
-    let sim = Simulation::original_player_episode1_v5_level(
+    let wads =
+        ["overshoot_wads/overshoot.wad", "m5b_gfx.wad"].map(|w| format!("tests/reference/{w}"));
+    let sim = Simulation::original_player_episode2_v4_level_at(
         map,
         1,
+        1,
         Skill::Medium,
+        GameParameters::default(),
+        crate::genuine_support_tests::textures(&wads, |w| {
+            std::fs::read(crate::genuine_support_tests::repo(w)).unwrap()
+        }),
+        GameMode::Registered,
         options,
         LevelStart::NewGame,
+        0,
     )
     .unwrap();
     let start = [Fixed::from_bits(trace[0]), Fixed::from_bits(trace[1])];

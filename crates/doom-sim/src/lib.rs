@@ -1709,14 +1709,14 @@ mod monster_evidence;
 mod monster_tests;
 
 #[cfg(test)]
+mod barrel_combat_tests;
+#[cfg(test)]
 #[path = "../../../tests/support/m3h5.rs"]
 mod diagonal_evidence;
 #[cfg(test)]
 mod diagonal_room;
 #[cfg(test)]
 mod e1m1_replay;
-#[cfg(test)]
-mod hard_skill_tests;
 #[cfg(test)]
 #[path = "../../../tests/support/m3h4.rs"]
 mod heights_evidence;
@@ -1733,8 +1733,6 @@ mod map_scale_evidence;
 #[cfg(test)]
 mod movers_replay;
 #[cfg(test)]
-mod player_barrel_combat_tests;
-#[cfg(test)]
 mod player_barrels_tests;
 #[cfg(test)]
 mod player_diagonal_tests;
@@ -1742,18 +1740,6 @@ mod player_diagonal_tests;
 mod player_e1m1_soak_tests;
 #[cfg(test)]
 mod player_e1m1_tests;
-#[cfg(test)]
-mod player_episode1_commands_tests;
-#[cfg(test)]
-mod player_episode1_items_tests;
-#[cfg(test)]
-mod player_episode1_movers_tests;
-#[cfg(test)]
-mod player_episode1_tests;
-#[cfg(test)]
-mod player_episode1_v2_tests;
-#[cfg(test)]
-mod player_episode1_weapons_tests;
 #[cfg(test)]
 mod player_heights_tests;
 #[cfg(test)]
@@ -1776,10 +1762,6 @@ mod real_map_evidence;
 mod specials_evidence;
 #[cfg(test)]
 mod v_prime_tests;
-#[cfg(test)]
-mod wire24_rejection_tests;
-#[cfg(test)]
-mod wire25_tests;
 
 #[cfg(test)]
 mod ceilings_alias_tests;
@@ -1792,56 +1774,22 @@ mod episode1_mechanisms_genuine_tests;
 #[cfg(test)]
 mod episode2_items_genuine_tests;
 #[cfg(test)]
-mod episode2_service_tests;
-#[cfg(test)]
 mod genuine_support_tests;
+#[cfg(test)]
+mod intercept_vector_tests;
 #[cfg(test)]
 mod m4p_elision_tests;
 #[cfg(test)]
-mod mover_rules_wire30_tests;
+mod monster_rules_tests;
 #[cfg(test)]
-mod nightmare_genuine_tests;
+mod mover_rules_tests;
 #[cfg(test)]
-mod nightmare_tests;
+mod mover_service_tests;
 #[cfg(test)]
 mod overshoot_walk_tests;
 #[cfg(test)]
-mod slide_checked_flag_tests;
+mod plats_room;
 #[cfg(test)]
-mod wire27_tests;
+mod shadow_bite_genuine_tests;
 #[cfg(test)]
-mod wire28_genuine_tests;
-#[cfg(test)]
-mod wire28_mutant_tests;
-#[cfg(test)]
-mod wire28_tests;
-#[cfg(test)]
-mod wire30_genuine_tests;
-#[cfg(test)]
-mod wire30_reader_ceilings_tests;
-#[cfg(test)]
-mod wire30_reader_rejections_tests;
-#[cfg(test)]
-mod wire30_tests;
-#[cfg(test)]
-mod wire31_genuine_tests;
-#[cfg(test)]
-mod wire31_tests;
-#[cfg(test)]
-mod wire32_genuine_tests;
-#[cfg(test)]
-mod wire32_mutation_tests;
-#[cfg(test)]
-mod wire32_reader_boundary_tests;
-#[cfg(test)]
-mod wire32_reader_mutation_tests;
-#[cfg(test)]
-mod wire32_tests;
-#[cfg(test)]
-mod wire32_wake_genuine_tests;
-#[cfg(test)]
-mod wire33_genuine_tests;
-#[cfg(test)]
-mod wire33_on_wire32_items_tests;
-#[cfg(test)]
-mod wire33_tests;
+mod vanilla_profile_tests;

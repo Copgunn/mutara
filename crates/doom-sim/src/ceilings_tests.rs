@@ -1,7 +1,7 @@
 //! Rust-only tests of wire 30's ceilings and stop lines (`crate::ceilings`) on the
-//! M4a plats room (`crate::wire30_tests::level`): line 46 (special 62, tag 1)
+//! M4a plats room (`crate::plats_room::level`): line 46 (special 62, tag 1)
 //! names sector 1 (floor 48, ceiling 128). The genuine comparisons are
-//! `wire30_genuine_tests`; these pin what no genuine item reaches.
+//! `episode2_items_genuine_tests`; these pin what no genuine item reaches.
 use crate::movers::{PlatStatus, PlatType};
 use crate::*;
 
@@ -31,7 +31,7 @@ fn plat(s: &Simulation) -> Plat {
 /// `P_ActivateInStasis` (258-271, called by 87 alone) resumes it.
 #[test]
 fn the_stop_line_parks_a_lift_and_the_restart_resumes_it() {
-    let (mut s, commands) = crate::wire30_tests::level(true);
+    let (mut s, commands) = crate::plats_room::level();
     // PLATS1 presses the 62 switch: play until the lift is going down.
     for c in &commands {
         s.advance([*c, IDLE[0], IDLE[0], IDLE[0]]).unwrap();
@@ -72,7 +72,7 @@ fn the_stop_line_parks_a_lift_and_the_restart_resumes_it() {
 /// 12 sectors).
 #[test]
 fn the_thirty_first_ceiling_moves_without_a_slot_and_no_stop_line_finds_it() {
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     s.actors.max_sector_slots = 64;
     let parked = |k: u8| {
         SectorThinker::Ceiling(Ceiling {

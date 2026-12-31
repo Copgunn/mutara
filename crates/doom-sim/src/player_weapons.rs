@@ -77,16 +77,7 @@ impl PlayerWeaponState {
     /// is not a weapon field, so it is kept, and the maxima must be `self`'s.
     /// `episode1` (the selected policy, never inferred from the values) admits
     /// the cells, rockets and the two Episode 1 weapons.
-    #[cfg(test)]
-    pub(crate) fn after_adapter(
-        self,
-        value: WeaponPlayer,
-        id: ActorId,
-        episode1: bool,
-    ) -> Result<Self, SimError> {
-        self.after_adapter_for(value, id, episode1, false)
-    }
-    /// [`Self::after_adapter`]; `plasma` (wire 31) also admits the plasma rifle.
+    /// `plasma` (wire 31) also admits the plasma rifle.
     pub(crate) fn after_adapter_for(
         self,
         value: WeaponPlayer,

@@ -149,7 +149,7 @@ fn level_patched(extra: &[[i16; 5]], patches: &[Patch]) -> Simulation {
 }
 /// `map` as map 1 of episode 2 under the Episode 2 monster policy, skill 3.
 fn level_of(map: doom_map::Map) -> Simulation {
-    Simulation::original_player_episode2_v3_level_at(
+    Simulation::original_player_episode2_v4_level_at(
         map,
         2,
         1,
@@ -188,7 +188,7 @@ fn state(s: S) -> StateId {
 }
 /// The genuine registry of the Episode 2 monster policy.
 fn genuine() -> ActorRegistry {
-    R::new(P::PlayerMonstersEpisode2V3)
+    R::new(P::PlayerMonstersEpisode2V4)
         .expect("the monster policy's package")
         .registry()
         .clone()
@@ -533,12 +533,12 @@ fn an_attacks_read_of_a_freed_target_is_refused_with_its_first_read() {
 /// The active player roster starts at `PlayerDemonAcquisitionV1` (profile 5)
 /// and the Demon's melee against the player at `PlayerDemonMeleeV1` (6), the
 /// Episode 2 monster policy keeping both (COMPATIBILITY's policy table): of the
-/// 32 profiles, each is off before its own profile and on from it.
+/// 23 profiles, each is off before its own profile and on from it.
 #[test]
 fn the_active_roster_and_player_melee_start_at_their_profiles() {
     use crate::player_roster::PerceptionRoster;
     let mut s = level(&[]);
-    for p in crate::wire32_reader_mutation_tests::PROFILES {
+    for p in crate::vanilla_profile_tests::PROFILES {
         s.original_player.as_mut().expect("the player").policy = p;
         assert_eq!(s.uses_active_player_roster(), p.wire_id() >= 5, "{p:?}");
         let melee = PerceptionRoster::OriginalPlayer(p).allows_player_melee();

@@ -37,7 +37,7 @@ pub struct GameParameters {
 
 /// A rule of Nightmare or the parameters changed as the altered genuine engine
 /// of the same name changes the C (`tools/reference/m6b_goldens.py` `VARIANTS`),
-/// for the planted-fault tests of `nightmare_genuine_tests`. Only a test can
+/// for the planted-fault tests of `episode1_items_genuine_tests`. Only a test can
 /// plant one ([`with_fault`]); outside `cfg(test)` [`planted`] is always false.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Fault {

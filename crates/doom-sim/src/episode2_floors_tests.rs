@@ -1,9 +1,9 @@
 //! Rust-only tests of wire 30's floors (`crate::episode2_floors`) on the M4a
-//! plats room (`crate::wire30_tests::level`), for what no genuine item reaches:
+//! plats room (`crate::plats_room::level`), for what no genuine item reaches:
 //! the read past `P_GroupLines`' buffer, a bottom texture outside the table, the
 //! switch pair of ruling D2 through texture 0, and the ±1,024-unit height domain
 //! (decision H3) that stops a `raiseToTexture` floor long before `MAXINT`. The
-//! genuine comparisons are `wire30_genuine_tests` (LOWER19, RAISE30, LAC37,
+//! genuine comparisons are `episode2_items_genuine_tests` (LOWER19, RAISE30, LAC37,
 //! RAISE58, LACEARLY, LACFAR, RAISE30Z, RAISE30P, D2EQ, D2NEP, D2NEU). The room:
 //! sector 11, the last, has four two-sided lines to sector 0 (27 lines); sector 2
 //! (tag 2) has lines with bottom textures `-` and `PLAT1`.
@@ -42,11 +42,11 @@ fn start(s: &mut Simulation, line: u16, kind: FloorKind) -> Result<bool, SimErro
 /// planted `lacbound` fault (the bound stays four) it finds no model instead.
 #[test]
 fn a_37_search_past_the_buffer_refuses() {
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     s.sectors[11].floor = Fixed::from_map_units(-8);
     let error = start(&mut s, 0, FloorKind::LowerAndChange).unwrap_err();
     assert_eq!(error, SimError::Wire30Stop(Wire30Stop::LineBuffer));
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     s.sectors[11].floor = Fixed::from_map_units(-8);
     let started = lines::with_fault(lines::Fault::Lacbound, || {
         start(&mut s, 0, FloorKind::LowerAndChange)
@@ -93,7 +93,7 @@ fn raise_to_texture_reads_the_table_and_ruling_d2_refuses_unequal_pairs() {
         ),
     ];
     for (table, want) in cases {
-        let (mut s, _) = crate::wire30_tests::level(true);
+        let (mut s, _) = crate::plats_room::level();
         s.world.texture_heights = Some(table.to_vec());
         let l = line(&s, 20);
         let got = start(&mut s, l, FloorKind::RaiseToTexture).map(|_| {
@@ -104,7 +104,7 @@ fn raise_to_texture_reads_the_table_and_ruling_d2_refuses_unequal_pairs() {
         assert_eq!(got, want.map_err(SimError::from), "{table:?}");
     }
     for (fault, want) in [(false, 128), (true, 256)] {
-        let (mut s, _) = crate::wire30_tests::level(true);
+        let (mut s, _) = crate::plats_room::level();
         s.world.texture_heights = Some(vec![(*b"TESTWALL", 128), (*b"PLAT1\0\0\0", 256)]);
         let l = line(&s, 20);
         let run = |s: &mut Simulation| start(s, l, FloorKind::RaiseToTexture);
@@ -125,7 +125,7 @@ fn raise_to_texture_reads_the_table_and_ruling_d2_refuses_unequal_pairs() {
 /// `floor + speed` overflow near `MAXINT` (ruling K6: stop) is never reached.
 #[test]
 fn a_raise_to_texture_floor_stops_at_the_height_domain() {
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     s.world.texture_heights = Some(vec![(*b"AASTINKY", 2000), (*b"PLAT1\0\0\0", 2000)]);
     s.sectors[2].floor = Fixed::from_map_units(1020);
     s.sectors[2].ceiling = Fixed::from_map_units(1024);

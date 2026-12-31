@@ -14,15 +14,14 @@
 use doom_sim::{
     GameMode, LevelStart, MapContextOptions, PlayerSlot, Simulation, Skill, Snapshot,
     TextureHeights, TicCommand, WeaponInventory,
-    demo::{Demo, parse_demo, parse_demo_episode, parse_demo_episode1, parse_demo_episode1_v2},
+    demo::{Demo, parse_demo, parse_demo_episode},
 };
 use std::{error::Error, fs, hint::black_box, path::PathBuf, time::Instant};
 
 type HostResult<T> = Result<T, Box<dyn Error>>;
 const USAGE: &str = "player_level_advance --wad PATH --map E1Mn --demo PATH \
-    [--policy level|episode1|episode1v2|33] (wire 22 default, wire 23 episode1, wire 24 \
-    episode1v2: skill 2 or 3 from the demo header; 33: the episode session's level, any \
-    skill); no captures";
+    [--policy level|33] (wire 22 default; 33: the episode session's level, any skill); \
+    no captures";
 const SKILLS: [Skill; 5] = [
     Skill::Baby,
     Skill::Easy,
@@ -36,8 +35,6 @@ struct Args {
     wad: Option<PathBuf>,
     demo: Option<PathBuf>,
     map: String,
-    episode1: bool,
-    v2: bool,
     episode_session: bool,
 }
 
@@ -53,11 +50,9 @@ fn args() -> HostResult<Option<Args>> {
             "--demo" => args.demo = Some(input.next().ok_or(USAGE)?.into()),
             "--map" => args.map = input.next().ok_or(USAGE)?,
             "--policy" => {
-                (args.episode1, args.v2, args.episode_session) = match input.next().as_deref() {
-                    Some("episode1") => (true, false, false),
-                    Some("episode1v2") => (true, true, false),
-                    Some("level") => (false, false, false),
-                    Some("33") => (false, false, true),
+                args.episode_session = match input.next().as_deref() {
+                    Some("level") => false,
+                    Some("33") => true,
                     _ => return Err(USAGE.into()),
                 };
             }
@@ -167,41 +162,11 @@ fn main() -> HostResult<()> {
         doom_sim::take_level_run_stats();
         return timed(simulation, &demo);
     }
-    let number = match args.map.as_bytes() {
-        [b'E', b'1', b'M', number @ b'1'..=b'9'] => number - b'0',
-        _ if args.episode1 => return Err("episode1 needs E1M1..E1M9".into()),
-        _ => 0,
-    };
-    let mut skill = Skill::Medium;
-    let demo = if args.v2 {
-        let (header, demo) = parse_demo_episode1_v2(&demo_bytes, number)?;
-        // The reader admits skill bytes 2 and 3 only (M4b decision I4).
-        skill = match header.skill {
-            2 => Skill::Medium,
-            3 => Skill::Hard,
-            other => return Err(format!("episode1v2: skill {other} is not admitted").into()),
-        };
-        demo
-    } else if args.episode1 {
-        parse_demo_episode1(&demo_bytes, number)?.1
-    } else {
-        parse_demo(&demo_bytes)?
-    };
+    let demo = parse_demo(&demo_bytes)?;
     let bytes = fs::read(args.wad.ok_or(USAGE)?)?;
     let wad = doom_wad::Wad::parse(&bytes, doom_wad::Limits::default())?;
     let map = doom_map::Map::from_wad(&wad, &args.map, doom_map::MapLimits::default())?;
-    let mut simulation = if args.v2 {
-        Simulation::original_player_episode1_v2_map(
-            map,
-            number,
-            skill,
-            MapContextOptions::default(),
-        )?
-    } else if args.episode1 {
-        Simulation::original_player_episode1_map(map, MapContextOptions::default())?
-    } else {
-        Simulation::original_player_level_map(map, MapContextOptions::default())?
-    };
+    let mut simulation = Simulation::original_player_level_map(map, MapContextOptions::default())?;
     simulation.spawn_map_things()?;
     simulation.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())?;
     simulation.spawn_level_specials()?;

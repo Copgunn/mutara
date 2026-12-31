@@ -217,7 +217,7 @@ pub(crate) fn texture_bytes(table: &[([u8; 8], i16)]) -> Vec<u8> {
 
 /// A rule of wire 30 changed as the altered genuine engine of the same name
 /// changes the C (`tools/reference/e2_goldens.py` `VARIANTS`), for the
-/// planted-fault tests of `wire30_genuine_tests`. Only a test can plant one
+/// planted-fault tests of `episode2_items_genuine_tests`. Only a test can plant one
 /// ([`with_fault`]); outside `cfg(test)` [`planted`] is always false.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(crate) enum Fault {

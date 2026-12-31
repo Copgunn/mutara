@@ -7,7 +7,7 @@
 //! each state it does not follow is a typed refusal with the state before kept:
 //! a thing whose floor ends above its ceiling at the next tic's start, and the
 //! ±1024-unit height domain (decision H3). Rust-only, on the M4a plats room
-//! (`crate::wire30_tests::level`: sector 8 is empty, 0 to 128; sector 1, 48 to
+//! (`crate::plats_room::level`: sector 8 is empty, 0 to 128; sector 1, 48 to
 //! 128, holds the sleeping zombieman); genuine: DRCRUSH and DRCRUSHU.
 use crate::*;
 
@@ -22,7 +22,7 @@ const IDLE: [TicCommand; 4] = [TicCommand {
 /// `ceiling` (16.16 bits), bottom 8 above the floor, top at that ceiling
 /// (p_ceilng.c:205-225), with a DR use's `speed` and `direction`.
 fn room(sector: u16, ceiling: i32, direction: i32, speed: i32) -> Simulation {
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     let at = usize::from(sector);
     s.sectors[at].ceiling = Fixed::from_bits(ceiling);
     let c = Ceiling {

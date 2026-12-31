@@ -1,6 +1,6 @@
 //! Wire 30's `activeceilings` and `activeplats` tables and the restart and stop
 //! scans of `crate::ceilings`, on manual thinkers in the plats room
-//! (`crate::wire30_tests::level`): below the public API because only a map with
+//! (`crate::plats_room::level`): below the public API because only a map with
 //! two crushers and a lift (no genuine item) holds both families at one slot.
 //! Expected values are p_ceilng.c:251-263, 291-306, 320-331 (`activeceilings`)
 //! and p_plats.c:258-271, 273-286, 288-299 (`activeplats`), two arrays that never
@@ -83,7 +83,7 @@ fn plats(s: &Simulation) -> Vec<Plat> {
 }
 /// The plats room at the tic the PLATS1 lift (tag 1, sector 1, slot 0) starts.
 fn lift_started() -> Simulation {
-    let (mut s, commands) = crate::wire30_tests::level(true);
+    let (mut s, commands) = crate::plats_room::level();
     let none = TicCommand::default();
     for c in &commands {
         s.advance([*c, none, none, none]).unwrap();
@@ -116,7 +116,7 @@ fn the_ceiling_table_and_the_plat_table_never_share_an_entry() {
         (PlatStatus::InStasis, moving)
     );
 
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     spawn(
         &mut s,
         &[
@@ -135,7 +135,7 @@ fn the_ceiling_table_and_the_plat_table_never_share_an_entry() {
 /// its `olddirection`.
 #[test]
 fn a_crusher_line_restarts_only_stopped_ceilings_of_its_tag() {
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     spawn(
         &mut s,
         &[
@@ -157,7 +157,7 @@ fn a_crusher_line_restarts_only_stopped_ceilings_of_its_tag() {
 /// stops none, writes no `olddirection` and returns false.
 #[test]
 fn a_stop_line_stops_only_running_ceilings_of_its_tag() {
-    let (mut s, _) = crate::wire30_tests::level(true);
+    let (mut s, _) = crate::plats_room::level();
     spawn(&mut s, &[ceiling(5, 1, 0, -1, 0), ceiling(6, 9, -1, 0, 1)]);
     assert!(!run(&mut s, |m| m.ceiling_crush_stop(46)));
     let now: Vec<_> = ceilings(&s)
