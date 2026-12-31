@@ -1,36 +1,31 @@
-//! `DSES` version 2: the saved state of a session of the finale-and-melt configuration
-//! ([`super::finale_melt::Configuration::FinaleAndMelt`], owner's ruling V3 of 2026-11-23), for
-//! restore-and-continue at any point between two calls: in a level, on its load tic, in the
-//! intermission, in both finale stages, and in the middle of a melt.
-//!
-//! **Version 1 keeps its bytes and rules** ([`super::state`]): its reader refuses version 2
-//! (`Version(2)`), this reader refuses version 1 (`Version(1)`), a frozen session saves only
-//! version 1 and a finale-and-melt session only version 2 ([`DsesError::Configuration`] for the
-//! other). Version 2 has version 1's layout field for field, with three differences: the version
-//! is 2; the game state may be the finale, with the finale field set; and the embedded states are
-//! `DSIM` version 43 (wire 27, where version 1 embeds version 42 of wire 26; redefined on
-//! 2026-11-24 before version 2 was frozen, by the owner's ruling), `DDSP` version 4 and `DSND`
-//! version 3 (sound kind 3). Little endian:
+//! The layout, the rules and the restore of a session's saved state, for restore-and-continue at
+//! any point between two calls: in a level, on its load tic, in the intermission, in both finale
+//! stages, and in the middle of a melt. `DSES` version 6 ([`super::state_v6`], whose documentation
+//! adds the fields marked there) is written and read with it. Little endian:
 //!
 //! | Field | Encoding | Meaning |
 //! | --- | --- | --- |
-//! | magic, version | 4 bytes `DSES`, u16 = 2 | |
-//! | mode, mode source | u8 (0 registered, 1 retail), u8 (0 probed, 1 forced) | ruling U4 |
-//! | start map, skill, screenblocks | u8, u8, u8 | 1..=9, 2..=3, 10..=11 |
-//! | `gametic` | u64 | session tics run |
+//! | magic, version | 4 bytes `DSES`, u16 | |
+//! | mode, mode source | u8 (0 registered, 1 retail), u8 (0 probed, 1 forced) | the declared game mode (ruling U4) |
+//! | start map, skill, screenblocks | u8, u8, u8 | the settings: 1..=9, 0..=4, 10..=11 |
+//! | parameters, `paused`, episode | 4 x u8 | [`super::state_v6`] |
+//! | `gametic` | u64 | session tics run (d_net.c:745-746) |
 //! | `gamestate` | u8: 0 level, 1 intermission, 2 finale | doomdef.h:127-133 |
-//! | `gamemap`, `gameaction` | u8 1..=9, u8 0, 6 or 8 | as version 1; 0 in the finale |
-//! | `secretexit`, `didsecret` | u8, u8 | as version 1 |
-//! | `wminfo`, wi_stuff.c statics | as version 1 | in a level and in the finale, the last intermission's (or a fresh process's) |
-//! | carried player | as version 1: 0 none (in a level), 1 alive, 2 dead at the exit | present in the intermission and in the finale |
+//! | `gamemap` | u8, 1..=9 | the current or finished level's map |
+//! | `gameaction` | u8: 0, 6 or 8 | after the last tic (d_event.h:54-63): 6 only in a level that requested an exit, 8 only in the intermission after `G_WorldDone`; 0 in the finale |
+//! | `secretexit`, `didsecret` | u8, u8 (0 or 1) | `secretexit` as the last completed level left it (g_game.c:1000; on an exit tic the pending exit is in the level capture and [`Session::secretexit`] reports it, this byte follows at the completion); the console player's `didsecret` (d_player.h:164) |
+//! | `wminfo` | i32 `epsd`, u8 `didsecret`, 10 x i32 (`last`, `next`, `maxkills`, `maxitems`, `maxsecret`, `partime`, `skills`, `sitems`, `ssecret`, `stime`) | d_player.h:173-211; in a level and in the finale, the last intermission's (or a fresh process's) |
+//! | wi_stuff.c statics | 12 x i32 (`state`, `acceleratestage`, `cnt`, `bcnt`, `firstrefresh`, `sp_state`, the five counts, `cnt_pause`), u8 `snl_pointeron`, 10 x (i32 `ctr`, i32 `nexttic`) | wi_stuff.c:140-175, 301-336, 749, 1316; as `wminfo` outside an intermission |
+//! | carried player | u8: 0 none (in a level), 1 alive, 2 dead at the exit | present in the intermission and in the finale |
+//! | carried, 1 | i32 health, u8 armour type, i32 armour points, u16 weapons, u8 ready weapon, 4 x i32 ammo, 4 x i32 maxima, u8 backpack, i32 cheats, u8 `attackdown`, u8 `usedown`, i32 bob, i32 weapon x, i32 flash tics, 2 x i32 flash x, y | doom-sim's `CarriedStart` as the exit tic left it (g_game.c:779-792), without its `P_Random` index, which is the finished level's |
+//! | carried, 1 or 2 | u8 `attackdown`, u8 `usedown`, i32 `viewheight`, i32 `deltaviewheight` | the latches as the intermission rewrote them (wi_stuff.c:1476-1497) and the exit tic's view |
 //! | finale | u8: 0 none, 1 followed by i32 `finalestage`, i32 `finalecount` | set exactly in the finale (f_finale.c:52-54) |
-//! | level | u32 length n, n bytes | `DSIM` version 43 (wire 27; a version 42 capture is refused) |
-//! | display | u32 length n, n bytes | `DDSP` version 4 (a melt in progress included) |
-//! | sound | u8 kind = 3, u32 length n, n bytes | `DSND` version 3 (a pending display included) |
+//! | level | u32 length n, n bytes | the level's `DSIM` capture |
+//! | display | u8 kind, u32 length n, n bytes | the display's state (a melt in progress included) |
+//! | sound | u8 kind, u32 length n, n bytes | the sound's state (a pending display included) |
 //!
-//! Nothing follows. [`SessionStateV2::check`] lists what a decoded state must keep (version 1's
-//! rules where they apply, and those of the finale and the melt), and [`Session::restore_v2`]
-//! what it must share with the level.
+//! Nothing follows. `SessionStateV2::check_with` lists what a decoded state must keep, and
+//! `Session::restore_with` what it must share with the level.
 use super::finale::{STAGE_THRESHOLD, stage_threshold};
 use super::finale_melt::Configuration;
 use super::intermission::{Anim, Episode, Intermission, Latches, NUM_ANIMS, WbPlayer, WbStart};
@@ -51,30 +46,17 @@ use doom_sound::chain::{ChainConfig, ChainSound};
 use doom_sound::chain_melt::ChainSoundStateV3;
 use doom_sound::chain_pause::ChainSoundStateV4;
 
-/// The `DDSP` version 5 and `DSND` version 4 fields of a saved wire 29 session.
+/// The display's and `DSND` version 4's pause fields of a saved session.
 pub(super) type PauseParts = (
     doom_render::PauseFields,
     doom_sound::chain_pause::PauseFields,
 );
 use std::sync::Arc;
 
-/// The version written and read here.
-pub const VERSION: u16 = 2;
-/// The sound slot kind of `DSND` version 3.
-pub const SOUND_DSND3: u8 = 3;
-
-/// The versions sharing this layout: version 2 (wire 27, DSIM43), version 3 (wire 28, DSIM44,
-/// [`super::state_v3`]) and version 4 (wire 29, DSIM45, with [`V4Fields`],
-/// [`super::state_v4`]). Each names its version, its configuration (whose skills the settings
-/// may hold) and the reader of its embedded level.
+/// The version of the layout, which names its configuration (whose skills the settings may hold)
+/// and the reader of its embedded level.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub(super) enum Layout {
-    /// `DSES` version 2.
-    V2,
-    /// `DSES` version 3.
-    V3,
-    /// `DSES` version 4.
-    V4,
     /// `DSES` version 6 of an episode session ([`super::state_v6`]), with its episode.
     V6 {
         /// `gameepisode`.
@@ -82,8 +64,8 @@ pub(super) enum Layout {
     },
 }
 
-/// The fields `DSES` version 4 adds to the layout ([`super::state_v4`]): its own three bytes, and
-/// the fields by which its embedded `DDSP` version 5 and `DSND` version 4 extend the version 4
+/// The parameters and the pause of a saved state: three bytes of its own, and
+/// the fields by which its embedded display and `DSND` version 4 extend the version 4
 /// and version 3 states that [`SessionStateV2`] holds.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
 pub struct V4Fields {
@@ -91,7 +73,7 @@ pub struct V4Fields {
     pub parameters: doom_sim::GameParameters,
     /// `paused` (owned by the session, ruling N6 (a)).
     pub paused: bool,
-    /// `DDSP` version 5's fields.
+    /// The display's pause fields.
     pub display: doom_render::PauseFields,
     /// `DSND` version 4's fields.
     pub sound: doom_sound::chain_pause::PauseFields,
@@ -100,55 +82,34 @@ pub struct V4Fields {
 impl Layout {
     fn version(self) -> u16 {
         match self {
-            Self::V2 => VERSION,
-            Self::V3 => super::state_v3::VERSION,
-            Self::V4 => super::state_v4::VERSION,
             Self::V6 { .. } => super::state_v6::VERSION,
-        }
-    }
-
-    /// Whether the layout holds [`V4Fields`] (versions 4 and 6).
-    fn pauses(self) -> bool {
-        matches!(self, Self::V4 | Self::V6 { .. })
-    }
-
-    /// The episode of an episode session's layout (version 6).
-    fn episode_session(self) -> Option<u8> {
-        match self {
-            Self::V6 { episode } => Some(episode),
-            _ => None,
         }
     }
 
     /// `gameepisode` of the layout's sessions.
     pub(super) fn episode(self) -> u8 {
-        self.episode_session().unwrap_or(1)
+        match self {
+            Self::V6 { episode } => episode,
+        }
     }
 
     fn config(self) -> Configuration {
         match self {
-            Self::V2 => Configuration::FinaleAndMelt,
-            Self::V3 => Configuration::FinaleAndMeltWire28,
-            Self::V4 => Configuration::FinaleAndMeltWire29,
             Self::V6 { .. } => Configuration::EpisodeSessionBiteOnShadowedBody,
         }
     }
 
-    /// The embedded level's reader: DSIM43 alone for version 2, DSIM44 alone for version 3,
-    /// DSIM45 alone for version 4, DSIM49 alone for version 6.
+    /// The embedded level's reader: DSIM49 alone for version 6.
     fn level(self, bytes: &[u8]) -> Result<Diagnostic<'_>, DsesError> {
         let limits = DiagnosticLimits::default();
         match self {
-            Self::V2 => Diagnostic::decode_episode1_v5(bytes, limits),
-            Self::V3 => Diagnostic::decode_episode1_v6(bytes, limits),
-            Self::V4 => Diagnostic::decode_episode1_v7(bytes, limits),
             Self::V6 { .. } => Diagnostic::decode_episode2_v4(bytes, limits),
         }
         .map_err(|e| DsesError::Level(format!("{e:?}")))
     }
 }
 
-/// A decoded `DSES` version 2 state.
+/// The fields of a decoded state, without its parameters and pause ([`V4Fields`]).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SessionStateV2 {
     /// The declared game mode.
@@ -163,7 +124,7 @@ pub struct SessionStateV2 {
     pub map: u8,
     /// `gameaction` (0, 6 or 8).
     pub gameaction: u8,
-    /// `secretexit` (as version 1: the last completed exit's).
+    /// `secretexit` (the last completed exit's).
     pub secretexit: bool,
     /// `didsecret`.
     pub didsecret: bool,
@@ -176,7 +137,7 @@ pub struct SessionStateV2 {
     pub carried: Option<CarriedPlayer>,
     /// `finalestage` and `finalecount` (the finale only).
     pub finale: Option<FinaleView>,
-    /// The level's `DSIM` version 43 capture (wire 27).
+    /// The level's `DSIM` capture.
     pub level: Vec<u8>,
     /// `DDSP` version 4.
     pub display: SessionDisplayStateV4,
@@ -258,19 +219,8 @@ fn read_carried(r: &mut Reader<'_>) -> Result<Option<CarriedPlayer>, DsesError> 
 }
 
 impl SessionStateV2 {
-    /// The encoding (module documentation).
-    pub fn encode(&self) -> Vec<u8> {
-        self.encode_as(Layout::V2)
-    }
-
-    /// The encoding under `layout`'s version number (versions 2 and 3).
-    pub(super) fn encode_as(&self, layout: Layout) -> Vec<u8> {
-        self.encode_with(layout, None)
-    }
-
-    /// The encoding under `layout`'s version number, with version 4's fields `v4` (`Some`
-    /// exactly for [`Layout::V4`]).
-    pub(super) fn encode_with(&self, layout: Layout, v4: Option<V4Fields>) -> Vec<u8> {
+    /// The encoding (module documentation) under `layout`, with the parameters and the pause `v4`.
+    pub(super) fn encode_with(&self, layout: Layout, v4: V4Fields) -> Vec<u8> {
         let mut w = Writer(Vec::new());
         w.0.extend_from_slice(MAGIC);
         w.u16(layout.version());
@@ -279,14 +229,10 @@ impl SessionStateV2 {
         w.u8(self.settings.map);
         w.u8(self.settings.skill);
         w.u8(self.settings.screenblocks);
-        if let Some(v) = v4 {
-            w.b(v.parameters.respawn);
-            w.b(v.parameters.fast);
-            w.b(v.paused);
-        }
-        if let Some(episode) = layout.episode_session() {
-            w.u8(episode);
-        }
+        w.b(v4.parameters.respawn);
+        w.b(v4.parameters.fast);
+        w.b(v4.paused);
+        w.u8(layout.episode());
         w.u64(self.gametic);
         w.u8(game_state_byte(self.gamestate));
         w.u8(self.map);
@@ -327,71 +273,31 @@ impl SessionStateV2 {
             }
         }
         w.blob(&self.level);
-        match v4 {
-            None => {
-                w.blob(&self.display.encode());
-                w.u8(SOUND_DSND3);
-                w.blob(&self.sound.encode());
-            }
-            Some(v) if layout.episode_session().is_some() => {
-                w.u8(super::state_v6::DISPLAY_DDSP6);
-                let d = SessionDisplayStateV6 {
-                    display: self.display.clone(),
-                    pause: v.display,
-                    episode: layout.episode(),
-                };
-                w.blob(&d.encode());
-                w.u8(super::state_v4::SOUND_DSND4);
-                let sound = ChainSoundStateV4 {
-                    state: self.sound.state.clone(),
-                    pause: v.sound,
-                };
-                w.blob(&sound.encode());
-            }
-            Some(v) => {
-                w.u8(super::state_v4::DISPLAY_DDSP5);
-                w.blob(&SessionDisplayStateV5::encode_parts(
-                    &self.display,
-                    v.display,
-                ));
-                w.u8(super::state_v4::SOUND_DSND4);
-                let sound = ChainSoundStateV4 {
-                    state: self.sound.state.clone(),
-                    pause: v.sound,
-                };
-                w.blob(&sound.encode());
-            }
-        }
+        w.u8(super::state_v6::DISPLAY_DDSP6);
+        let d = SessionDisplayStateV6 {
+            display: self.display.clone(),
+            pause: v4.display,
+            episode: layout.episode(),
+        };
+        w.blob(&d.encode());
+        w.u8(super::state_v6::SOUND_DSND4);
+        let sound = ChainSoundStateV4 {
+            state: self.sound.state.clone(),
+            pause: v4.sound,
+        };
+        w.blob(&sound.encode());
         w.0
     }
 
-    /// Reads a version 2 state and checks it alone ([`Self::check`]): every length is bounded by
-    /// the bytes left before anything is allocated, every field is checked in its domain, and the
-    /// embedded states are read by their own readers. Never panics.
-    pub fn decode(bytes: &[u8]) -> Result<Self, DsesError> {
-        Self::decode_as(bytes, Layout::V2)
-    }
-
-    /// [`Self::decode`] for `layout`'s version (any other is refused) and checked by its rules
-    /// (versions 2 and 3).
-    pub(super) fn decode_as(bytes: &[u8], layout: Layout) -> Result<Self, DsesError> {
-        Self::decode_with(bytes, layout).map(|(s, _)| s)
-    }
-
-    /// [`Self::decode_as`] for any layout, with version 4's fields (`Some` exactly for
-    /// [`Layout::V4`]).
-    pub(super) fn decode_with(
-        bytes: &[u8],
-        layout: Layout,
-    ) -> Result<(Self, Option<V4Fields>), DsesError> {
-        Self::decode_layout(bytes, layout).map(|(s, v4, _)| (s, v4))
-    }
-
-    /// [`Self::decode_with`], with the layout as read: version 6's with the episode it holds.
+    /// Reads a state of `layout`'s version (any other is refused) and checks it alone
+    /// ([`Self::check_with`]), with its parameters and pause and the layout as read (version 6's
+    /// with the episode it holds): every length is bounded by the bytes left before anything is
+    /// allocated, every field is checked in its domain, and the embedded states are read by their
+    /// own readers. Never panics.
     pub(super) fn decode_layout(
         bytes: &[u8],
         mut layout: Layout,
-    ) -> Result<(Self, Option<V4Fields>, Layout), DsesError> {
+    ) -> Result<(Self, V4Fields, Layout), DsesError> {
         if bytes.len() > MAX_BYTES {
             return Err(DsesError::TooLarge);
         }
@@ -420,24 +326,20 @@ impl SessionStateV2 {
             skill: r.u8()?,
             screenblocks: r.u8()?,
         };
-        let mut v4 = if layout.pauses() {
-            Some(V4Fields {
-                parameters: doom_sim::GameParameters {
-                    respawn: r.b("respawnparm")?,
-                    fast: r.b("fastparm")?,
-                },
-                paused: r.b("paused")?,
-                ..V4Fields::default()
-            })
-        } else {
-            None
+        let mut v4 = V4Fields {
+            parameters: doom_sim::GameParameters {
+                respawn: r.b("respawnparm")?,
+                fast: r.b("fastparm")?,
+            },
+            paused: r.b("paused")?,
+            ..V4Fields::default()
         };
-        if let Layout::V6 { episode: e } = &mut layout {
-            let episode = r.u8()?;
-            if !DISPLAY_EPISODES_1_OR_2.contains(&episode) {
-                return Err(DsesError::Value("episode"));
-            }
-            *e = episode;
+        let episode = r.u8()?;
+        if !DISPLAY_EPISODES_1_OR_2.contains(&episode) {
+            return Err(DsesError::Value("episode"));
+        }
+        match &mut layout {
+            Layout::V6 { episode: e } => *e = episode,
         }
         let gametic = r.u64()?;
         let gamestate = match r.u8()? {
@@ -462,45 +364,22 @@ impl SessionStateV2 {
             _ => return Err(DsesError::Value("finale")),
         };
         let level = r.blob()?.to_vec();
-        let (display, sound) = match v4.as_mut() {
-            None => {
-                let display =
-                    SessionDisplayStateV4::decode(r.blob()?).map_err(DsesError::Display)?;
-                let kind = r.u8()?;
-                if kind != SOUND_DSND3 {
-                    return Err(DsesError::SoundKind(kind));
-                }
-                let sound = ChainSoundStateV3::decode(r.blob()?).map_err(DsesError::Sound)?;
-                (display, sound)
-            }
-            Some(v) => {
-                let kind = r.u8()?;
-                let d = match layout {
-                    Layout::V6 { episode } if kind == super::state_v6::DISPLAY_DDSP6 => {
-                        let d = SessionDisplayStateV6::decode_episode_1_or_2(r.blob()?)
-                            .map_err(DsesError::Display)?;
-                        if d.episode != episode {
-                            return Err(DsesError::Inconsistent("the display's episode"));
-                        }
-                        SessionDisplayStateV5 {
-                            display: d.display,
-                            pause: d.pause,
-                        }
-                    }
-                    Layout::V4 if kind == super::state_v4::DISPLAY_DDSP5 => {
-                        SessionDisplayStateV5::decode(r.blob()?).map_err(DsesError::Display)?
-                    }
-                    _ => return Err(DsesError::DisplayKind(kind)),
-                };
-                let kind = r.u8()?;
-                if kind != super::state_v4::SOUND_DSND4 {
-                    return Err(DsesError::SoundKind(kind));
-                }
-                let s = ChainSoundStateV4::decode(r.blob()?).map_err(DsesError::Sound)?;
-                (v.display, v.sound) = (d.pause, s.pause);
-                (d.display, ChainSoundStateV3 { state: s.state })
-            }
-        };
+        let kind = r.u8()?;
+        if kind != super::state_v6::DISPLAY_DDSP6 {
+            return Err(DsesError::DisplayKind(kind));
+        }
+        let d =
+            SessionDisplayStateV6::decode_episode_1_or_2(r.blob()?).map_err(DsesError::Display)?;
+        if d.episode != episode {
+            return Err(DsesError::Inconsistent("the display's episode"));
+        }
+        let kind = r.u8()?;
+        if kind != super::state_v6::SOUND_DSND4 {
+            return Err(DsesError::SoundKind(kind));
+        }
+        let s = ChainSoundStateV4::decode(r.blob()?).map_err(DsesError::Sound)?;
+        (v4.display, v4.sound) = (d.pause, s.pause);
+        let (display, sound) = (d.display, ChainSoundStateV3 { state: s.state });
         if !r.0.is_empty() {
             return Err(DsesError::Trailing);
         }
@@ -527,12 +406,14 @@ impl SessionStateV2 {
 
     /// The rules a state keeps without its session data (each error names its rule):
     ///
-    /// - version 1's rules, where they apply: the field domains; the embedded level capture's
-    ///   map, tic and start `gametic` against the outer state; the display's own `check` (here
-    ///   `DDSP` version 4's, a melt in progress included), no wipe due after a whole tic, its tic,
+    /// - the field domains; the embedded level capture's
+    ///   map, tic and start `gametic` against the outer state; the display's own `check` (a melt
+    ///   in progress included), no wipe due after a whole tic, its tic,
     ///   game state and screen size; the sound's game state, tics and map; in the intermission
-    ///   `wminfo`, the wi_stuff.c statics, `bcnt`, `gameaction` 8 and the carried player as
-    ///   version 1 checks them; in a level the statics of a fresh process or of a finished
+    ///   `wminfo` as `G_DoCompleted` wrote it, the wi_stuff.c statics as an intermission in
+    ///   progress keeps them ([`Intermission::reachable`]), `bcnt` against the session tics,
+    ///   `gameaction` 8 exactly at the intermission's end, and the carried player against the
+    ///   status bar's last health; in a level the statics of a fresh process or of a finished
     ///   intermission;
     /// - **the melt**: the display's melt in progress and the sound's pending display agree
     ///   ([`DsesError::MeltAndPendingDisplay`]: the session mixes the owed buffer exactly when the
@@ -549,19 +430,9 @@ impl SessionStateV2 {
     /// - **outside the intermission** (a level, the finale): the wi_stuff.c statics are a fresh
     ///   process's with a fresh `wminfo`, or a finished intermission's whose `next` led to the
     ///   current map (`G_DoWorldDone` loads `wminfo.next + 1`, g_game.c:1176; a reborn keeps it).
-    pub fn check(&self) -> Result<(), DsesError> {
-        self.check_as(Layout::V2)
-    }
-
-    /// [`Self::check`] under `layout`: its skills and its embedded level's reader (versions 2
-    /// and 3).
-    pub(super) fn check_as(&self, layout: Layout) -> Result<(), DsesError> {
-        self.check_with(layout, None)
-    }
-
-    /// [`Self::check_as`] for any layout, with version 4's fields `v4` and their rules
-    /// ([`super::state_v4`]).
-    pub(super) fn check_with(&self, layout: Layout, v4: Option<V4Fields>) -> Result<(), DsesError> {
+    ///
+    /// The parameters and the pause `v4` have the rules of [`super::state_v6`].
+    pub(super) fn check_with(&self, layout: Layout, v4: V4Fields) -> Result<(), DsesError> {
         let value = |ok: bool, name| {
             if ok {
                 Ok(())
@@ -592,36 +463,30 @@ impl SessionStateV2 {
         let in_level = self.gamestate == GameState::Level;
         let sound = &self.sound.state;
         let level = layout.level(&self.level)?;
-        if layout.pauses() != v4.is_some() {
-            return Err(DsesError::Inconsistent("version 4 fields"));
-        }
-        if let Some(episode) = layout.episode_session() {
-            value(DISPLAY_EPISODES_1_OR_2.contains(&episode), "episode")?;
-            rule(
-                level.field("level.episode") == Some(&[episode][..]),
-                "the level capture's episode",
-            )?;
-            // Episode 2's map has nine animations (`NUMANIMS[1]`, wi_stuff.c:263-268): no tic of
-            // the session writes the tenth slot. An intermission's rule covers it there. Episode
-            // 1's has ten (`NUMANIMS[0]`), so its first intermission writes the tenth.
-            rule(
-                episode != 2
-                    || self.gamestate == GameState::Intermission
-                    || self.wi.tenth_anim_fresh(),
-                "the tenth animation",
-            )?;
-        }
+        let episode = layout.episode();
+        value(DISPLAY_EPISODES_1_OR_2.contains(&episode), "episode")?;
+        rule(
+            level.field("level.episode") == Some(&[episode][..]),
+            "the level capture's episode",
+        )?;
+        // Episode 2's map has nine animations (`NUMANIMS[1]`, wi_stuff.c:263-268): no tic of
+        // the session writes the tenth slot. An intermission's rule covers it there. Episode
+        // 1's has ten (`NUMANIMS[0]`), so its first intermission writes the tenth.
+        rule(
+            episode != 2 || self.gamestate == GameState::Intermission || self.wi.tenth_anim_fresh(),
+            "the tenth animation",
+        )?;
         // `strlen(finaletext) * TEXTSPEED + TEXTWAIT` (f_finale.c:241) of the layout's episode:
         // STAGE_THRESHOLD for Episode 1, 1648 for Episode 2's text (f_finale.c:122-124).
-        let threshold = match layout.episode() {
+        let threshold = match episode {
             2 => stage_threshold(doom_render::f_finale::E2TEXT),
             _ => STAGE_THRESHOLD,
         };
-        // Versions 3 and 4: every level is set up on the one `gameskill` (g_game.c:484, 1450).
+        // Every level is set up on the one `gameskill` (g_game.c:484, 1450).
         let level_skill = level
             .field("actors.options")
             .and_then(|o| o.first().copied());
-        if layout != Layout::V2 && level_skill != Some(self.settings.skill) {
+        if level_skill != Some(self.settings.skill) {
             return Err(DsesError::SkillAndLevel {
                 skill: self.settings.skill,
                 level: level_skill,
@@ -637,15 +502,12 @@ impl SessionStateV2 {
             level.field("level.map") == Some(&[self.map][..]),
             "the level capture's map",
         )?;
-        // Version 4: the level's paused tics (`level.gametic_lead` - `level.start.gametic`) are
+        // The level's paused tics (`level.gametic_lead` - `level.start.gametic`) are
         // session tics of the level the simulation did not run, which the sound counts.
-        let paused_tics = match v4 {
-            None => Some(0),
-            Some(_) => level_u64("level.gametic_lead")
-                .zip(level_u64("level.start.gametic"))
-                .and_then(|(lead, start)| lead.checked_sub(start)),
-        };
-        let sound_paused = v4.map_or(0, |v| v.sound.level_paused);
+        let paused_tics = level_u64("level.gametic_lead")
+            .zip(level_u64("level.start.gametic"))
+            .and_then(|(lead, start)| lead.checked_sub(start));
+        let sound_paused = v4.sound.level_paused;
         rule(
             level_u64("tic")
                 .zip(paused_tics)
@@ -654,40 +516,35 @@ impl SessionStateV2 {
                 && paused_tics == Some(sound_paused),
             "the level capture's tic",
         )?;
-        if let Some(v) = v4 {
-            let p = [v.parameters.respawn, v.parameters.fast].map(u8::from);
-            rule(
-                level.field("actors.parameters") == Some(&p[..]),
-                "parameters and the level's",
-            )?;
-            // A level is paused only after a paused tic, which set no exit or reborn.
-            rule(
-                !(v.paused && in_level) || (self.gameaction == 0 && paused_tics > Some(0)),
-                "paused and the level",
-            )?;
-            // The session sets the display's `paused` every tic, and `mus_paused` follows
-            // `paused`: both are cleared by a load (g_game.c:494, s_sound.c:214) and toggled
-            // together (g_game.c:704-709, s_sound.c:497-513 with music always playing), and a
-            // music change keeps it (s_sound.c:689-696).
-            rule(
-                v.display.paused == v.paused && v.sound.mus_paused == v.paused,
-                "paused, the display's and mus_paused",
-            )?;
-            // In a level the display entered it at its load, so it counts the same paused tics.
-            rule(
-                !in_level || Some(v.display.level_paused) == paused_tics,
-                "the display's paused tics",
-            )?;
-        }
+        let p = [v4.parameters.respawn, v4.parameters.fast].map(u8::from);
+        rule(
+            level.field("actors.parameters") == Some(&p[..]),
+            "parameters and the level's",
+        )?;
+        // A level is paused only after a paused tic, which set no exit or reborn.
+        rule(
+            !(v4.paused && in_level) || (self.gameaction == 0 && paused_tics > Some(0)),
+            "paused and the level",
+        )?;
+        // The session sets the display's `paused` every tic, and `mus_paused` follows
+        // `paused`: both are cleared by a load (g_game.c:494, s_sound.c:214) and toggled
+        // together (g_game.c:704-709, s_sound.c:497-513 with music always playing), and a
+        // music change keeps it (s_sound.c:689-696).
+        rule(
+            v4.display.paused == v4.paused && v4.sound.mus_paused == v4.paused,
+            "paused, the display's and mus_paused",
+        )?;
+        // In a level the display entered it at its load, so it counts the same paused tics.
+        rule(
+            !in_level || Some(v4.display.level_paused) == paused_tics,
+            "the display's paused tics",
+        )?;
         rule(
             level_u64("level.start.gametic") == Some(sound.level_start),
             "the level's start gametic and levelstarttic",
         )?;
-        match v4 {
-            None => self.display.check(),
-            Some(v) => SessionDisplayStateV5::check_parts(&self.display, v.display),
-        }
-        .map_err(DsesError::DisplayRestore)?;
+        SessionDisplayStateV5::check_parts(&self.display, v4.display)
+            .map_err(DsesError::DisplayRestore)?;
         rule(
             self.display.mode == self.mode.mode.game_mode(),
             "display game mode",
@@ -747,7 +604,8 @@ impl SessionStateV2 {
             "display entered and the sound's level tics",
         )?;
         // The carried player outside a level: `st_oldhealth` is the finished level's last health
-        // (st_stuff.c:994), and `viewheight` never exceeds VIEWHEIGHT (version 1's rules).
+        // (st_stuff.c:994), and `viewheight` never exceeds VIEWHEIGHT (p_user.c:112-116, 190-195;
+        // a step up only lowers it, p_mobj.c:310-315).
         if !in_level {
             let carried = self.carried.as_ref();
             rule(
@@ -787,7 +645,7 @@ impl SessionStateV2 {
 
     /// In a level or the finale: the statics of a fresh process with a fresh `wminfo`, or of a
     /// finished intermission (`NoState` with its count run out, wi_stuff.c:737-747) whose `next`
-    /// led to the current map. Version 5 holds a finished intermission's statics to everything
+    /// led to the current map. A finished intermission's statics are held to everything
     /// its last tic can leave: its `wminfo`, the intermission's rules and `snl_pointeron`, set by
     /// that tic's `WI_drawNoState` (wi_stuff.c:812-816).
     fn check_outside_intermission(&self, layout: Layout) -> Result<(), DsesError> {
@@ -801,7 +659,7 @@ impl SessionStateV2 {
         if !ok {
             return Err(DsesError::Inconsistent("the last intermission's statics"));
         }
-        if fresh || layout.episode_session().is_none() {
+        if fresh {
             return Ok(());
         }
         self.check_wminfo(layout.episode(), None)?;
@@ -811,7 +669,7 @@ impl SessionStateV2 {
         self.check_statics_v5()
     }
 
-    /// Version 5's rules on the statics beyond the shared ones: `NoState` is drawn with
+    /// The rules on the statics beyond [`Intermission::reachable`]: `NoState` is drawn with
     /// `snl_pointeron` set (wi_stuff.c:812-816); `WI_initNoState` clears `acceleratestage` after
     /// the tic's `WI_checkForAccelerate` (730-735, 1517-1533); at `sp_state` 1 every tally tic has
     /// counted `cnt_pause` down from `WI_initStats`'s 35 (1325, 1425-1431), and after the tally it
@@ -831,9 +689,9 @@ impl SessionStateV2 {
         }
     }
 
-    /// Version 1's intermission rules (`SessionState::check`), for a session of the layout's
+    /// The intermission's rules for a session of the layout's
     /// episode: `wminfo.epsd`, `next` and `partime` are the episode's (g_game.c:1065,
-    /// 1084-1119); version 6 adds [`Self::check_statics_v5`].
+    /// 1084-1119), and [`Self::check_statics_v5`].
     fn check_intermission(&self, layout: Layout) -> Result<(), DsesError> {
         let rule = |ok: bool, name| {
             if ok {
@@ -854,10 +712,7 @@ impl SessionStateV2 {
             (self.gameaction == 8) == (self.wi.state == -1 && self.wi.cnt == 0),
             "gameaction 8 and the intermission's end",
         )?;
-        if layout.episode_session().is_some() {
-            self.check_statics_v5()?;
-        }
-        Ok(())
+        self.check_statics_v5()
     }
 
     /// `wminfo` as `G_DoCompleted` writes it for episode `episode` (g_game.c:1039-1042,
@@ -912,63 +767,26 @@ impl SessionStateV2 {
 }
 
 impl Session {
-    /// The saved state (`DSES` version 2) between two calls of a finale-and-melt session, in a
-    /// melt too. Refused: in the frozen configuration ([`DsesError::Configuration`], whose save is
-    /// [`Session::save`]), and after a rule-2 refusal or with a planted fault
+    /// The saved state between two calls of a session, in a melt and a pause too, and the
+    /// embedded pause fields. Refused after a rule-2 refusal or with a planted fault
     /// ([`DsesError::NotSaveable`]).
-    pub fn save_v2(&self) -> Result<SessionStateV2, DsesError> {
-        self.save_as(Layout::V2)
-    }
-
-    /// [`Self::save_v2`] for `layout`'s configuration alone.
-    pub(super) fn save_as(&self, layout: Layout) -> Result<SessionStateV2, DsesError> {
-        self.save_parts(layout).map(|(s, _)| s)
-    }
-
-    /// [`Self::save_as`] with, for [`Layout::V4`], the embedded `DDSP` version 5 and `DSND`
-    /// version 4 fields.
-    pub(super) fn save_parts(
-        &self,
-        layout: Layout,
-    ) -> Result<(SessionStateV2, Option<PauseParts>), DsesError> {
-        if self.config != layout.config() {
+    pub(super) fn save_parts(&self) -> Result<(SessionStateV2, PauseParts), DsesError> {
+        if !self.config.episode_session() {
             return Err(DsesError::Configuration(self.config));
         }
         if self.ended.is_some() || self.fault.is_some() {
             return Err(DsesError::NotSaveable);
         }
-        let (display, sound, pause) = if layout.pauses() {
-            let d = match layout {
-                Layout::V6 { .. } => {
-                    self.display
-                        .session_state_v6_checked()
-                        .map(|d| SessionDisplayStateV5 {
-                            display: d.display,
-                            pause: d.pause,
-                        })
-                }
-                _ => self.display.session_state_v5_checked(),
-            }
+        let d = self
+            .display
+            .session_state_v6_checked()
             .map_err(|_| DsesError::NotSaveable)?;
-            let s = self
-                .sound
-                .save_v4_checked()
-                .map_err(|_| DsesError::NotSaveable)?;
-            let state = ChainSoundStateV3 { state: s.state };
-            (d.display, state, Some((d.pause, s.pause)))
-        } else {
-            let d = self
-                .display
-                .session_state_v4_checked()
-                .map_err(|_| DsesError::NotSaveable)?;
-            (
-                d,
-                self.sound
-                    .save_v3_checked()
-                    .map_err(|_| DsesError::NotSaveable)?,
-                None,
-            )
-        };
+        let s = self
+            .sound
+            .save_v4_checked()
+            .map_err(|_| DsesError::NotSaveable)?;
+        let (display, pause) = (d.display, (d.pause, s.pause));
+        let sound = ChainSoundStateV3 { state: s.state };
         let mut carried = self.carried;
         if let Some(CarriedPlayer { start: Some(s), .. }) = carried.as_mut() {
             s.p_random = 0;
@@ -993,39 +811,23 @@ impl Session {
         Ok((state, pause))
     }
 
-    /// A finale-and-melt session rebuilt from `state` over `data` and `level` (the level's
+    /// A session rebuilt from `state` over `data` and `level` (the level's
     /// simulation at the state's tic; in the intermission and the finale the finished level's
-    /// after its last tic), whose capture must be the embedded one: [`Session::restore`]'s checks
-    /// for version 2 (the finale's carried player against the finished level's as in the
-    /// intermission; `wminfo` against it in the intermission only, since map 8 writes none,
-    /// g_game.c:1033-1038), the display's version 4 restore (its melt in progress and game mode
-    /// included) and the sound's version 3 restore (its pending display included). On an error
-    /// nothing is built.
-    pub fn restore_v2(
-        data: Arc<SessionData>,
-        state: &SessionStateV2,
-        level: Simulation,
-    ) -> Result<Self, DsesError> {
-        Self::restore_as(data, state, level, Layout::V2)
-    }
-
-    /// [`Self::restore_v2`] under `layout`: its rules and its configuration (versions 2 and 3).
-    pub(super) fn restore_as(
-        data: Arc<SessionData>,
-        state: &SessionStateV2,
-        level: Simulation,
-        layout: Layout,
-    ) -> Result<Self, DsesError> {
-        Self::restore_with(data, state, level, layout, None)
-    }
-
-    /// [`Self::restore_as`] for any layout, with version 4's fields `v4`.
+    /// after its last tic), whose capture must be the embedded one, under `layout` with the
+    /// parameters and the pause `v4`. Checked besides [`SessionStateV2::check_with`]: the declared
+    /// mode and the episode against the data's, the map, `gameaction` and `secretexit` against the
+    /// level's exit request, outside a level the carried player field for field against the
+    /// finished level's ([`Simulation::level_finish`]) and, in the intermission only (map 8 writes
+    /// no `wminfo`, g_game.c:1033-1038), `wminfo`'s maxima, counts and time, the display's restore
+    /// (its melt in progress and game mode included), the sound's (its pending display included)
+    /// and the level's start `gametic` against the sound's `levelstarttic`. On an error nothing is
+    /// built.
     pub(super) fn restore_with(
         data: Arc<SessionData>,
         state: &SessionStateV2,
         level: Simulation,
         layout: Layout,
-        v4: Option<V4Fields>,
+        v4: V4Fields,
     ) -> Result<Self, DsesError> {
         state.check_with(layout, v4)?;
         if data.mode != state.mode {
@@ -1098,41 +900,21 @@ impl Session {
             data.music,
             ChainConfig::fresh(data.textures),
         );
-        let sound = match v4 {
-            None => {
-                display
-                    .restore_session_v4(state.display.clone(), scene_level)
-                    .map_err(DsesError::DisplayRestore)?;
-                ChainSound::restore_v3(set, music, &state.sound, &level, expected)
-            }
-            Some(v) => {
-                let s = ChainSoundStateV4 {
-                    state: state.sound.state.clone(),
-                    pause: v.sound,
-                };
-                if let Some(episode) = layout.episode_session() {
-                    let d = SessionDisplayStateV6 {
-                        display: state.display.clone(),
-                        pause: v.display,
-                        episode,
-                    };
-                    display
-                        .restore_session_v6(d, scene_level)
-                        .map_err(DsesError::DisplayRestore)?;
-                    ChainSound::restore_v4_episode(set, music, &s, &level, expected, episode)
-                } else {
-                    let d = SessionDisplayStateV5 {
-                        display: state.display.clone(),
-                        pause: v.display,
-                    };
-                    display
-                        .restore_session_v5(d, scene_level)
-                        .map_err(DsesError::DisplayRestore)?;
-                    ChainSound::restore_v4(set, music, &s, &level, expected)
-                }
-            }
-        }
-        .map_err(DsesError::SoundRestore)?;
+        let s = ChainSoundStateV4 {
+            state: state.sound.state.clone(),
+            pause: v4.sound,
+        };
+        let episode = layout.episode();
+        let d = SessionDisplayStateV6 {
+            display: state.display.clone(),
+            pause: v4.display,
+            episode,
+        };
+        display
+            .restore_session_v6(d, scene_level)
+            .map_err(DsesError::DisplayRestore)?;
+        let sound = ChainSound::restore_v4_episode(set, music, &s, &level, expected, episode)
+            .map_err(DsesError::SoundRestore)?;
         rule(
             level.level_start_gametic() == Some(sound.level_start()),
             "the level's start gametic and levelstarttic",
@@ -1143,11 +925,10 @@ impl Session {
             // G_InitNew): the carried index is the finished level's.
             s.p_random = level.rng().indices()[0];
         }
-        // Version 4: a level whose tic 0 has not run after paused tics was loaded paused, so its
+        // A level whose tic 0 has not run after paused tics was loaded paused, so its
         // tic 0 will publish the load's sound records again (the session's `head_owed`, module
         // documentation of `super`); a first level has none.
-        let head_owed =
-            in_level && level.tic() == 0 && v4.is_some_and(|v| v.sound.level_paused > 0);
+        let head_owed = in_level && level.tic() == 0 && v4.sound.level_paused > 0;
         Ok(Self {
             settings: state.settings,
             skill,
@@ -1167,8 +948,8 @@ impl Session {
             fault: None,
             config: layout.config(),
             finale: state.finale,
-            parameters: v4.unwrap_or_default().parameters,
-            paused: v4.unwrap_or_default().paused,
+            parameters: v4.parameters,
+            paused: v4.paused,
             head_owed,
             data,
         })

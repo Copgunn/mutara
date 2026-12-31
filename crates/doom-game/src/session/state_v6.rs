@@ -1,20 +1,31 @@
 //! `DSES` version 6: the saved state of an episode session
 //! ([`super::finale_melt::Configuration::EpisodeSessionBiteOnShadowedBody`]).
 //!
-//! **Versions 1 to 4 keep their bytes and rules** ([`super::state`] to [`super::state_v4`]):
-//! their readers refuse version 6 (`Version(6)`), this reader refuses them and version 5, and each
-//! configuration saves only its own version ([`DsesError::Configuration`] for another). Version 6
-//! is version 4's layout ([`super::state_v4`]) with these differences and nothing else (offsets
-//! from the start, little endian):
+//! The only version written and read: any other is refused (`Version(n)`). Its layout is
+//! [`super::state_v2`]'s table with these fields (offsets from the start, little endian):
 //!
-//! | Field | Version 4 | Version 6 |
-//! | --- | --- | --- |
-//! | version | u16 = 4 at 4 | u16 = 6 at 4 |
-//! | episode | absent | u8 at 14: `gameepisode`, 1 or 2; every later field 1 byte later |
-//! | level | `DSIM` 45 | `DSIM` 49 (`Diagnostic::decode_episode2_v4`) |
-//! | display | u8 kind = 5, `DDSP` 5 | u8 kind = 6, then u32 length and `DDSP` 6 (an episode display's state, `SessionDisplayStateV6::decode_episode_1_or_2`) |
+//! | Field | Version 6 |
+//! | --- | --- |
+//! | version | u16 = 6 at 4 |
+//! | skill | u8 at 9: 0..=4 |
+//! | `respawnparm`, `fastparm`, `paused` | 3 x u8 (0 or 1) at 11, 12, 13 |
+//! | episode | u8 at 14: `gameepisode`, 1 or 2 |
+//! | level | `DSIM` 49 (`Diagnostic::decode_episode2_v4`) |
+//! | display | u8 kind = 6, then u32 length and `DDSP` 6 (an episode display's state, `SessionDisplayStateV6::decode_episode_1_or_2`) |
+//! | sound | u8 kind = 4, then u32 length and `DSND` 4 (a pause session's state) |
 //!
-//! Rules (besides version 4's): the episode is 1 or 2 and equals the level capture's
+//! The two kind bytes are the slots of the embedded formats; any other kind is
+//! [`DsesError::DisplayKind`] or [`DsesError::SoundKind`]. [`SessionStateV2`] holds the embedded
+//! states' `DDSP` 4 and `DSND` 3 parts, [`V4Fields`] the parameters and the pause fields.
+//!
+//! Rules of the parameters and the pause: the parameters equal the level's `actors.parameters`;
+//! the level's paused tics, `level.gametic_lead` - `level.start.gametic`, are session tics the
+//! simulation did not run, so the capture's tic plus them equals the session tics of the level and
+//! they equal the sound's paused tics (and in a level the display's); a paused level has
+//! `gameaction` 0 and at least one paused tic; `paused` equals the display's and the sound's
+//! `mus_paused`.
+//!
+//! Rules of the episode: it is 1 or 2 and equals the level capture's
 //! `level.episode` and the display's; in the intermission `wminfo.epsd` is the episode less one,
 //! `next` and `partime` are the episode's (g_game.c:978-984, 1065, 1084-1119), and the animations
 //! (ten in Episode 1, nine in Episode 2, `NUMANIMS`, wi_stuff.c:263-268) are exactly those of the
@@ -41,11 +52,13 @@ use std::sync::Arc;
 pub const VERSION: u16 = 6;
 /// The display slot kind of `DDSP` version 6.
 pub const DISPLAY_DDSP6: u8 = 6;
+/// The sound slot kind of `DSND` version 4.
+pub const SOUND_DSND4: u8 = 4;
 
-/// A decoded `DSES` version 6 state: version 4's fields and the episode, its `level` a DSIM49 capture.
+/// A decoded `DSES` version 6 state, its `level` a DSIM49 capture.
 #[derive(Clone, Debug, PartialEq)]
 pub struct SessionStateV6 {
-    /// Version 2's fields ([`SessionStateV2`], its `level` a DSIM49 capture).
+    /// The shared fields ([`SessionStateV2`]).
     pub base: SessionStateV2,
     /// The parameters, `paused` and the embedded pause fields.
     pub v4: V4Fields,
@@ -62,14 +75,13 @@ impl SessionStateV6 {
 
     /// The encoding (module documentation).
     pub fn encode(&self) -> Vec<u8> {
-        self.base.encode_with(self.layout(), Some(self.v4))
+        self.base.encode_with(self.layout(), self.v4)
     }
 
-    /// Reads a version 6 state and checks it alone ([`Self::check`]), with version 2's bounds.
-    /// Never panics.
+    /// Reads a version 6 state and checks it alone ([`Self::check`]): every length bounded before
+    /// anything is allocated, every field in its domain. Never panics.
     pub fn decode(bytes: &[u8]) -> Result<Self, DsesError> {
         let (base, v4, layout) = SessionStateV2::decode_layout(bytes, Layout::V6 { episode: 0 })?;
-        let v4 = v4.ok_or(DsesError::Inconsistent("version 4 fields"))?;
         Ok(Self {
             base,
             v4,
@@ -77,20 +89,19 @@ impl SessionStateV6 {
         })
     }
 
-    /// Version 4's rules with the level read as DSIM49 and version 6's (module documentation).
+    /// The rules a state keeps without its session data (module documentation).
     pub fn check(&self) -> Result<(), DsesError> {
-        self.base.check_with(self.layout(), Some(self.v4))
+        self.base.check_with(self.layout(), self.v4)
     }
 }
 
 impl Session {
     /// The saved state (`DSES` version 6) between two calls of an episode session, in a melt and
-    /// a pause too. Refused: in another configuration ([`DsesError::Configuration`]), and after a
+    /// a pause too. Refused after a
     /// rule-2 refusal or with a planted fault ([`DsesError::NotSaveable`]).
     pub fn save_v6(&self) -> Result<SessionStateV6, DsesError> {
         let episode = self.data.episode();
-        let (base, pause) = self.save_parts(Layout::V6 { episode })?;
-        let (display, sound) = pause.ok_or(DsesError::NotSaveable)?;
+        let (base, (display, sound)) = self.save_parts()?;
         Ok(SessionStateV6 {
             base,
             v4: V4Fields {
@@ -104,14 +115,14 @@ impl Session {
     }
 
     /// An episode session rebuilt from `state` over `data` (of the state's episode) and `level`
-    /// (the level's simulation at the state's tic, whose capture must be the embedded DSIM49 one):
-    /// [`Session::restore_v4`]'s checks under version 6's rules. On an error nothing is built.
+    /// (the level's simulation at the state's tic, whose capture must be the embedded DSIM49 one).
+    /// On an error nothing is built.
     pub fn restore_v6(
         data: Arc<SessionData>,
         state: &SessionStateV6,
         level: Simulation,
     ) -> Result<Self, DsesError> {
         let layout = state.layout();
-        Self::restore_with(data, &state.base, level, layout, Some(state.v4))
+        Self::restore_with(data, &state.base, level, layout, state.v4)
     }
 }

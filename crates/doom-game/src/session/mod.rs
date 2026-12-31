@@ -7,11 +7,11 @@
 //! what this documentation describes is the frozen one of part 1 ([`Session::new`],
 //! [`Session::tic`], `DSES` version 1), which keeps every refusal below. The second,
 //! [`Session::new_finale_and_melt`], runs the same tics and adds the victory, the Episode 1
-//! finale and every wipe's melt ([`finale_melt`], `DSES` version 2 in [`state_v2`]). The third,
+//! finale and every wipe's melt ([`finale_melt`], once `DSES` version 2). The third,
 //! [`Session::new_finale_and_melt_wire28`], is the second on wire 28, with skills 0 and 1
-//! (`DSES` version 3 in [`state_v3`]). The fourth, [`Session::new_finale_and_melt_wire29`], is the
+//! (once `DSES` version 3). The fourth, [`Session::new_finale_and_melt_wire29`], is the
 //! third on wire 29, with skill 4, the `-respawn` and `-fast` parameters and the original's pause
-//! (`DSES` version 4 in [`state_v4`]; **the pause** below).
+//! (once `DSES` version 4; **the pause** below).
 //!
 //! **One session tic** ([`Session::tic`]), in the C's order:
 //!
@@ -114,8 +114,6 @@ pub mod intermission;
 pub mod sound;
 pub mod state;
 pub mod state_v2;
-pub mod state_v3;
-pub mod state_v4;
 pub mod state_v6;
 
 use doom_map::Map;

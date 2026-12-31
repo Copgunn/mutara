@@ -41,8 +41,8 @@
 //! ([`Session::frame`]) under its palette and queue its buffer, if any; then while
 //! [`Session::melt_in_progress`], one [`Session::melt_step`] per tic of wall time, each picture
 //! shown under [`MeltStepReport::palette`], the last step's [`MeltStepReport::buffer`] queued;
-//! then the next tic. Save with [`Session::save_v2`] between any two calls (in a melt too);
-//! restore with [`Session::restore_v2`]. Every refusal is typed and leaves the session as before,
+//! then the next tic. Save with [`Session::save_v6`] between any two calls (in a melt too);
+//! restore with [`Session::restore_v6`]. Every refusal is typed and leaves the session as before,
 //! except the rule-2 display refusal above.
 use super::finale;
 use super::sound::{self as session_sound, Music};
@@ -80,7 +80,7 @@ pub enum Configuration {
     FinaleAndMelt,
     /// Wire 28 (decision D3 of 2026-11-25, recorded for the owner;
     /// [`Session::new_finale_and_melt_wire28`], [`Session::tic_finale_and_melt`],
-    /// [`Session::melt_step`], `DSES` version 3 in [`super::state_v3`]): [`Self::FinaleAndMelt`]'s
+    /// [`Session::melt_step`], once `DSES` version 3): [`Self::FinaleAndMelt`]'s
     /// finale, melt, display and sound in every respect, over wire 28 (doom-sim's
     /// `PlayerMonstersEpisode1V6`, captures DSIM44): skills 0 and 1 admitted besides 2 and 3
     /// (ruling U12 (iii); p_mobj.c:743-751, p_inter.c:95-101, 799-800) and spawn rule S'' with
@@ -88,8 +88,8 @@ pub enum Configuration {
     /// Nightmare (4) stays refused ([`super::StartError::Domain`]).
     FinaleAndMeltWire28,
     /// Wire 29 (M6b step 6; [`Session::new_finale_and_melt_wire29`],
-    /// [`Session::tic_finale_and_melt`], [`Session::melt_step`], `DSES` version 4 in
-    /// [`super::state_v4`]): [`Self::FinaleAndMeltWire28`] over wire 29 (doom-sim's
+    /// [`Session::tic_finale_and_melt`], [`Session::melt_step`], once `DSES`
+    /// version 4): [`Self::FinaleAndMeltWire28`] over wire 29 (doom-sim's
     /// `PlayerMonstersEpisode1V7`, captures DSIM45): skill 4 admitted besides 0 to 3, the `-respawn`
     /// and `-fast` parameters (rulings N1, N10), and the original's pause (rulings N5, N6:
     /// the session owns `paused`; module documentation of [`super`] and [`Session::paused`]).
