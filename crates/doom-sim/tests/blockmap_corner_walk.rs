@@ -99,7 +99,9 @@ fn vanilla_world(x: i16) -> Simulation {
 
 fn pistol_world(wire: u32, x: i16) -> Simulation {
     if wire == 33 {
-        return vanilla_world(x);
+        let sim = vanilla_world(x);
+        assert_eq!(sim.original_execution_profile().unwrap().wire_id(), wire);
+        return sim;
     }
     type WithLimit = fn(Map, u32, MapContextOptions) -> Result<Simulation, OriginalRegistryError>;
     type FromMap = fn(Map, MapContextOptions) -> Result<Simulation, OriginalRegistryError>;
