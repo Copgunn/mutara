@@ -3,15 +3,14 @@
 //! synthetic maps: the 23 M5a rooms (`tests/reference/m5a_wads/*.wad`, map E1M1) and the 18 M4b
 //! mechanism WADs (`tests/reference/m4b_wads/*.wad`, map E1M1, BOSS8 in the E1M8 slot), each
 //! with the committed synthetic graphics set `tests/reference/m5a_gfx.wad` (no IWAD, no id art).
-//! Each input loads one WAD as the renderer tests do (`Simulation::original_player_episode1_v2_map`,
-//! `spawn_map_things`, `initialize_player_weapons`, `spawn_level_specials`; `Resources::load` with
+//! Each input loads one WAD as the renderer tests do
+//! (`Simulation::original_player_episode2_v4_level_at`, a new game of episode 1; `Resources::load` with
 //! the map WAD then the graphics WAD; `Level::load`), runs the byte-derived slot-One commands, and
 //! observes and renders every committed tic (and tic 0).
 //!
 //! Input: a four-byte header, then four-byte command records. Byte 0 picks the WAD
 //! (`data[0] % 41`, order of [`WADS`]); byte 1 the view and skill (`9 + data[1] % 3` screenblocks;
-//! bit 2 skill 3 when set, skill 2 when clear; bits 3-7 the gameplay RNG index of the start, 0 the
-//! default context as the committed scripts run); byte 2 the low byte of every command's
+//! bit 2 skill 3 when set, skill 2 when clear; bits 3-7 are not used); byte 2 the low byte of every command's
 //! `angleturn`; byte 3 the tic budget (`16 << (data[3] % 4)` tics). A record is a version-110 demo
 //! ticcmd (forward, side, `angleturn` high byte, buttons), so the command bytes of the committed
 //! `.lmp` scripts are records as they stand; buttons bits 0x40/0x80 are the record's repeat count
@@ -36,8 +35,10 @@ use doom_render::{
     Detail, Frame, GameMode, Level, LumpDirectory, RenderConfig, RenderRefusal, RenderState,
     Renderer, Resources,
 };
-use doom_sim::*;
-use doom_types::DoomRng;
+use doom_sim::{
+    BT_CHANGE, BT_WEAPONMASK, GameParameters, LevelStart, MapContextOptions, Simulation, Skill,
+    TicCommand,
+};
 use libfuzzer_sys::fuzz_target;
 use std::sync::{Arc, OnceLock};
 
@@ -129,27 +130,25 @@ fn start(index: usize, byte: u8) -> Simulation {
     } else {
         Skill::Hard
     };
-    let rng = byte >> 3;
-    let options = if rng == 0 {
-        MapContextOptions::default()
-    } else {
-        MapContextOptions {
-            initial_rng: DoomRng::from_indices(rng, 0),
-            respawn_monsters: false,
-        }
-    };
-    let mut s = Simulation::original_player_episode1_v2_map(
-        setup(index).map.clone(),
+    let setup = setup(index);
+    Simulation::original_player_episode2_v4_level_at(
+        setup.map.clone(),
+        1,
         map_number(index),
         skill,
-        options,
+        GameParameters::default(),
+        setup
+            .res
+            .textures
+            .iter()
+            .map(|t| (t.name, t.height))
+            .collect(),
+        doom_sim::GameMode::Registered,
+        MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
     )
-    .expect("a committed WAD loads under wire 24");
-    s.spawn_map_things().expect("its THINGs spawn");
-    s.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
-        .expect("the default inventory");
-    s.spawn_level_specials().expect("its specials start");
-    s
+    .expect("a committed WAD loads")
 }
 
 /// The slot-One commands of an input, expanded, clamped into the admitted domain and bounded.

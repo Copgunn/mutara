@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
-"""Bounded Episode 1 part 2 (wire 24) command-stream inputs for fuzz_targets/player_episode1_v2.rs; no Rust-generated expectations."""
+"""Bounded Episode 1 part 2 command-stream inputs for fuzz_targets/player_episode1_v2.rs; no Rust-generated expectations."""
 import argparse
 import json
 from pathlib import Path
 
 # Input layout (see the target's module documentation):
 #   byte 0  the WAD (% 18), in the order of WADS below;
-#   byte 1  bit 0 the skill (0 skill 2, 1 skill 3); bits 1-7 0 for the default context
-#           (as the committed scripts run), otherwise the gameplay RNG index of the start;
+#   byte 1  bit 0 the skill (0 skill 2, 1 skill 3); bits 1-7 are not used by
+#           the start (the seeds keep the values they were made with);
 #   byte 2  the low byte of every command's angleturn;
-#   byte 3  the capture stride, 16 << (byte 3 % 4) admitted tics between DSIM40 round trips;
+#   byte 3  the capture stride, 16 << (byte 3 % 4) admitted tics between DSIM49 round trips;
 #   then four-byte records: forward, side, angleturn high byte, buttons. Buttons bits
 #   0x40/0x80 are the record's repeat count (none 1, 0x40 4, 0x80 16, both 64 tics);
 #   the low six bits are sent as they are (1 ATTACK, 2 USE, 4 CHANGE, weapon << 3).
@@ -121,7 +121,7 @@ def main():
     args = parser.parse_args()
     args.directory.mkdir(parents=True, exist_ok=True)
     seeds = []
-    # Each committed script on its WAD at its own skill: the faithful replay, a second RNG,
+    # Each committed script on its WAD at its own skill: the faithful replay, another byte 1,
     # a nonzero angleturn low byte and the shortest stride; the other skill; then a faster
     # cut (every 2nd tic dropped) and the script after a 30-tic wait.
     for name, wad_name in sorted(scripts().items()):

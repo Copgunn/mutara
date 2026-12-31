@@ -5,7 +5,7 @@
     python3 tools/seed_render_fuzz.py data DIR       # max_len 2048
 
 frames: byte 0 the WAD (% 41, order of WADS), byte 1 the view and skill (9 + byte % 3
-screenblocks, bit 2 skill 3, bits 3-7 the RNG index, 0 the default), byte 2 the low byte of every
+screenblocks, bit 2 skill 3, bits 3-7 not used), byte 2 the low byte of every
 angleturn, byte 3 the tic budget (16 << byte % 4), then four-byte records: forward, side,
 angleturn high byte, buttons (bits 0x40/0x80 the repeat count: none 1, 0x40 4, 0x80 16, both 64).
 The records are the committed scripts' ticcmds (tests/reference/m5a_scripts for the 23 M5a rooms,

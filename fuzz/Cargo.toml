@@ -474,36 +474,8 @@ doc = false
 bench = false
 
 [[bin]]
-name = "m6a_dsim42"
-path = "fuzz_targets/m6a_dsim42.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "wire27_dsim43"
-path = "fuzz_targets/wire27_dsim43.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "wire28_dsim44"
-path = "fuzz_targets/wire28_dsim44.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
 name = "wire28_demo3"
 path = "fuzz_targets/wire28_demo3.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "wire29_dsim45"
-path = "fuzz_targets/wire29_dsim45.rs"
 test = false
 doc = false
 bench = false
@@ -525,27 +497,6 @@ bench = false
 [[bin]]
 name = "wire29_demo4"
 path = "fuzz_targets/wire29_demo4.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "wire30_dsim46"
-path = "fuzz_targets/wire30_dsim46.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "wire31_dsim47"
-path = "fuzz_targets/wire31_dsim47.rs"
-test = false
-doc = false
-bench = false
-
-[[bin]]
-name = "wire32_dsim48"
-path = "fuzz_targets/wire32_dsim48.rs"
 test = false
 doc = false
 bench = false

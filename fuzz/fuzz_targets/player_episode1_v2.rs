@@ -1,22 +1,19 @@
 #![no_main]
-//! Bounded public command streams under `PlayerMonstersEpisode1V2` (wire 24,
-//! DSIM40) on the eighteen committed M4b synthetic mechanism WADs
-//! (`tests/reference/m4b_wads/*.wad`, map E1M1, BOSS8 in the E1M8 slot; no IWAD):
+//! Bounded public command streams under the vanilla profile
+//! (`PlayerMonstersEpisode2V4`, DSIM49) on the eighteen committed M4b synthetic mechanism
+//! WADs (`tests/reference/m4b_wads/*.wad`, map E1M1, BOSS8 in the E1M8 slot; no IWAD):
 //! teleporters, telefrags, monster and sliding teleports, the Baron of Hell and its
 //! fireball, `A_BossDeath`, the ninth special line, the skill-3 THING filter and the
 //! saw bite on a flagged body. Each input loads one WAD with
-//! `Simulation::original_player_episode1_v2_map` (then `spawn_map_things`,
-//! `initialize_player_weapons` with the default inventory and `spawn_level_specials`,
-//! as the `player_level_run` example does under `--policy episode1v2`) and drives
+//! `Simulation::original_player_episode2_v4_level_at` as a new game of episode 1 and drives
 //! `advance` with a byte-derived slot-One command stream.
 //!
 //! Input: a four-byte header, then four-byte command records. Byte 0 picks the WAD
 //! (`data[0] % 18`, order of [`WADS`]; the map number is 8 for BOSS8 and 1 for the
-//! others, as the committed scripts run them); byte 1 the skill and the start (bit 0:
-//! skill 2 when clear, skill 3 when set; the other seven bits: 0 the default context
-//! as the committed scripts run, any other value gameplay RNG index `data[1] >> 1`);
+//! others, as the committed scripts run them); byte 1 the skill (bit 0:
+//! skill 2 when clear, skill 3 when set; the other seven bits are not used);
 //! byte 2 the low byte of every command's `angleturn`; byte 3 the capture stride
-//! (`16 << (data[3] % 4)` admitted tics between DSIM40 round trips). A record is a
+//! (`16 << (data[3] % 4)` admitted tics between DSIM49 round trips). A record is a
 //! version-110 demo ticcmd (forward, side, `angleturn` high byte, buttons), so the
 //! command bytes of the committed `.lmp` scripts are records as they stand. Buttons
 //! bits 0x40/0x80 are never sent: they are the record's repeat count (none 1, 0x40
@@ -29,13 +26,12 @@
 //! (movement -50..50, weapon 0-3 with `BT_CHANGE`) is either executed or refused by
 //! a declared witness, which ends the run (each later tic must repeat a sticky
 //! `LevelExited` / `PlayerReborn`); a command outside it may also be refused by the
-//! command preflight, the state kept, and the run continues; the DSIM40 capture
-//! round-trips through `Diagnostic::decode_episode1_v2` every stride-th admitted tic
-//! and at the end while `decode_episode1` rejects it with `Version(40)`, and a
-//! mutated copy never panics; a second simulation loaded afresh and fed the same
+//! command preflight, the state kept, and the run continues; the DSIM49 capture
+//! round-trips through `Diagnostic::decode_episode2_v4` every stride-th admitted tic
+//! and at the end, and a mutated copy never panics; a second simulation loaded afresh and fed the same
 //! bytes yields the same per-tic results and the same digest sequence.
 use doom_sim::*;
-use doom_types::{DoomRng, Fixed};
+use doom_types::Fixed;
 use libfuzzer_sys::fuzz_target;
 use std::sync::OnceLock;
 
@@ -84,58 +80,64 @@ fn maps() -> &'static [doom_map::Map] {
     })
 }
 
-fn options(rng: u8) -> MapContextOptions {
-    if rng == 0 {
-        MapContextOptions::default()
-    } else {
-        MapContextOptions {
-            initial_rng: DoomRng::from_indices(rng, 0),
-            respawn_monsters: false,
-        }
-    }
+/// The texture table of `tests/reference/m5b_gfx.wad`, whose graphics the genuine runs of
+/// these WADs load: each texture's name and height, in `TEXTURE1` order (`R_InitTextures`,
+/// r_data.c:462-472).
+fn textures() -> TextureHeights {
+    static TABLE: OnceLock<TextureHeights> = OnceLock::new();
+    TABLE
+        .get_or_init(|| {
+            let gfx = include_bytes!("../../tests/reference/m5b_gfx.wad");
+            let gfx = doom_wad::Wad::parse(gfx, doom_wad::Limits::default()).unwrap();
+            let lump = gfx.data(gfx.find("TEXTURE1").unwrap()).unwrap();
+            let word =
+                |at: usize| i32::from_le_bytes(lump[at..at + 4].try_into().unwrap()) as usize;
+            (0..word(0))
+                .map(|k| {
+                    let def = &lump[word(4 + 4 * k)..][..16];
+                    let height = i16::from_le_bytes([def[14], def[15]]);
+                    (def[..8].try_into().unwrap(), height)
+                })
+                .collect()
+        })
+        .clone()
 }
 
-/// The level start of WAD `index` at the skill and start `byte` selects. Every
-/// committed WAD is admitted under wire 24 at both skills (the soak test and the
-/// golden tests load each), so a refusal here is a finding, not an input to skip.
+/// The level start of WAD `index` at the skill `byte` selects. Every committed WAD is
+/// admitted at both skills, so a refusal here is a finding, not an input to skip.
 fn start(index: usize, byte: u8) -> Simulation {
     let skill = if byte & 1 == 0 {
         Skill::Medium
     } else {
         Skill::Hard
     };
-    let map = maps()[index].clone();
-    let mut s = Simulation::original_player_episode1_v2_map(
-        map,
+    Simulation::original_player_episode2_v4_level_at(
+        maps()[index].clone(),
+        1,
         MAP_NUMBERS[index],
         skill,
-        options(byte >> 1),
+        GameParameters::default(),
+        textures(),
+        GameMode::Registered,
+        MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
     )
-    .expect("a committed M4b WAD loads under wire 24");
-    s.spawn_map_things().expect("its THINGs spawn");
-    s.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
-        .expect("the default inventory");
-    s.spawn_level_specials().expect("its specials start");
-    s
+    .expect("a committed M4b WAD loads")
 }
 
-/// The DSIM40 capture of an admitted state: `decode_episode1_v2` round-trips it, the
-/// DSIM39 reader rejects it with `Version(40)`, and a mutated copy never panics
-/// (a mutated copy that decodes re-encodes to itself).
+/// The DSIM49 capture of an admitted state: `decode_episode2_v4` round-trips it and a
+/// mutated copy never panics (a mutated copy that decodes re-encodes to itself).
 fn capture(s: &Simulation, flip: [u8; 3]) {
     let limits = DiagnosticLimits::default();
     let snapshot = s.snapshot();
-    assert_eq!(snapshot.version(), 40);
-    let mut bytes = snapshot.diagnostic_bytes(limits).unwrap();
-    let view = Diagnostic::decode_episode1_v2(&bytes, limits).unwrap();
+    assert_eq!(snapshot.version(), 49);
+    let mut bytes = snapshot.canonical_bytes();
+    let view = Diagnostic::decode_episode2_v4(&bytes, limits).unwrap();
     assert_eq!(view.encode(limits).unwrap(), bytes);
-    assert_eq!(
-        Diagnostic::decode_episode1(&bytes, limits).err(),
-        Some(DiagnosticError::Version(40))
-    );
     let at = usize::from(u16::from_le_bytes([flip[0], flip[1]])) % bytes.len();
     bytes[at] ^= flip[2] | 1;
-    if let Ok(v) = Diagnostic::decode_episode1_v2(&bytes, limits) {
+    if let Ok(v) = Diagnostic::decode_episode2_v4(&bytes, limits) {
         assert_eq!(v.encode(limits).unwrap(), bytes);
     }
 }
@@ -188,13 +190,16 @@ fn witness(e: &SimError) -> bool {
         ) | SimError::Store(StoreError::Capacity)
             | SimError::Perception(PerceptionError::WorkLimit)
             | SimError::PlayerBody(PlayerBodyError::Invariant)
+            | SimError::Wire30Stop(_)
+            | SimError::Wire31Stop(_)
+            | SimError::FreedReadOf(_)
             | SimError::LevelExited
             | SimError::PlayerReborn
     )
 }
 
 /// The closed vertex rectangle (minimum and maximum x and y over all VERTEXES, in
-/// fixed point): the room every actor centre is checked against under wire 24.
+/// fixed point): the room every actor centre is checked against.
 type Room = [[i32; 2]; 2];
 
 fn room_of(m: &doom_map::Map) -> Room {
@@ -207,7 +212,7 @@ fn room_of(m: &doom_map::Map) -> Room {
     [[x[0], y[0]], [x[1], y[1]]]
 }
 
-/// The one declared case of `Monster(Arithmetic)` (the same predicate as the wire-24
+/// The one declared case of `Monster(Arithmetic)` (the same predicate as the
 /// soak's): the state the refused tic kept holds at least one actor centre outside
 /// the vertex rectangle, and every such actor is a Baron fireball (`MT_BRUISERSHOT`,
 /// speed 15, radius 6: info.c:1524–1548) that is still a flying missile

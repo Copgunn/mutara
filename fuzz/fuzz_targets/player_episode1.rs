@@ -1,19 +1,16 @@
 #![no_main]
-//! Bounded public command streams under `PlayerMonstersEpisode1V1` (wire 23,
-//! DSIM39) on the nine committed M4a synthetic mechanism WADs
+//! Bounded public command streams under the vanilla profile
+//! (`PlayerMonstersEpisode2V4`, DSIM49) on the nine committed M4a synthetic mechanism WADs
 //! (`tests/reference/m4a_wads/*.wad`, map E1M1; no IWAD): doors, floors, plats,
 //! stairs and the donut, the exits, the weapons room, items and powers, the Spectre
 //! room and the scale map. Each input loads one WAD with
-//! `Simulation::original_player_episode1_map` (then `spawn_map_things`,
-//! `initialize_player_weapons` with the default inventory and
-//! `spawn_level_specials`, as the `player_level_run` example does) and drives
+//! `Simulation::original_player_episode2_v4_level_at` as a new game of episode 1 and drives
 //! `advance` with a byte-derived slot-One command stream.
 //!
 //! Input: a four-byte header, then four-byte command records. Byte 0 picks the WAD
-//! (`data[0] % 9`, order of [`WADS`]); byte 1 the start (0: the default context, as
-//! the committed scripts run; any other value: gameplay RNG index `data[1]`);
+//! (`data[0] % 9`, order of [`WADS`]); byte 1 is not used by the start;
 //! byte 2 the low byte of every command's `angleturn`; byte 3 the capture stride
-//! (`16 << (data[3] % 4)` admitted tics between DSIM39 round trips). A record is a
+//! (`16 << (data[3] % 4)` admitted tics between DSIM49 round trips). A record is a
 //! version-110 demo ticcmd (forward, side, `angleturn` high byte, buttons), so the
 //! command bytes of the committed `.lmp` scripts are records as they stand. Buttons
 //! bits 0x40/0x80 are never sent: they are the record's repeat count (none 1, 0x40
@@ -27,13 +24,11 @@
 //! or refused by a declared witness, which ends the run (each later tic must
 //! repeat a sticky `LevelExited` / `PlayerReborn`); a command outside it (movement
 //! beyond ±50, weapon 4–7, weapon bits without `BT_CHANGE`) may also be refused by
-//! the command preflight, the state kept, and the run continues; the DSIM39 capture
-//! round-trips through `Diagnostic::decode_episode1` every stride-th admitted tic
-//! and at the end while `decode_level` rejects it with `Version(39)`, and a mutated
-//! copy never panics; a second simulation loaded afresh and fed the same bytes
+//! the command preflight, the state kept, and the run continues; the DSIM49 capture
+//! round-trips through `Diagnostic::decode_episode2_v4` every stride-th admitted tic
+//! and at the end, and a mutated copy never panics; a second simulation loaded afresh and fed the same bytes
 //! yields the same per-tic results and the same digest sequence.
 use doom_sim::*;
-use doom_types::DoomRng;
 use libfuzzer_sys::fuzz_target;
 use std::sync::OnceLock;
 
@@ -67,49 +62,63 @@ fn maps() -> &'static [doom_map::Map] {
     })
 }
 
-fn options(rng: u8) -> MapContextOptions {
-    if rng == 0 {
-        MapContextOptions::default()
-    } else {
-        MapContextOptions {
-            initial_rng: DoomRng::from_indices(rng, 0),
-            respawn_monsters: false,
-        }
-    }
+/// The texture table of `tests/reference/m5b_gfx.wad`, whose graphics the genuine runs of
+/// these WADs load: each texture's name and height, in `TEXTURE1` order (`R_InitTextures`,
+/// r_data.c:462-472).
+fn textures() -> TextureHeights {
+    static TABLE: OnceLock<TextureHeights> = OnceLock::new();
+    TABLE
+        .get_or_init(|| {
+            let gfx = include_bytes!("../../tests/reference/m5b_gfx.wad");
+            let gfx = doom_wad::Wad::parse(gfx, doom_wad::Limits::default()).unwrap();
+            let lump = gfx.data(gfx.find("TEXTURE1").unwrap()).unwrap();
+            let word =
+                |at: usize| i32::from_le_bytes(lump[at..at + 4].try_into().unwrap()) as usize;
+            (0..word(0))
+                .map(|k| {
+                    let def = &lump[word(4 + 4 * k)..][..16];
+                    let height = i16::from_le_bytes([def[14], def[15]]);
+                    (def[..8].try_into().unwrap(), height)
+                })
+                .collect()
+        })
+        .clone()
 }
 
-/// The level start of WAD `index`, or `None` when this step's policy refuses the
-/// WAD at load or spawn (a recoverable refusal; every committed WAD is admitted
-/// once the Episode 1 part-1 roster is complete).
-fn start(index: usize, rng: u8) -> Option<Simulation> {
+/// The level start of WAD `index`. Every committed WAD is admitted, so a refusal here is
+/// a finding, not an input to skip.
+fn start(index: usize) -> Simulation {
     let map = maps()[index].clone();
     let bounds = Episode1Bounds::from_map(&map);
-    let mut s = Simulation::original_player_episode1_map(map, options(rng)).ok()?;
+    let s = Simulation::original_player_episode2_v4_level_at(
+        map,
+        1,
+        1,
+        Skill::Medium,
+        GameParameters::default(),
+        textures(),
+        GameMode::Registered,
+        MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
+    )
+    .expect("a committed WAD loads");
     assert_eq!(s.episode1_bounds(), Some(bounds));
-    s.spawn_map_things().ok()?;
-    s.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
-        .ok()?;
-    s.spawn_level_specials().ok()?;
-    Some(s)
+    s
 }
 
-/// The DSIM39 capture of an admitted state: `decode_episode1` round-trips it, the
-/// DSIM38 reader rejects it with `Version(39)`, and a mutated copy never panics
-/// (a mutated copy that decodes re-encodes to itself).
+/// The DSIM49 capture of an admitted state: `decode_episode2_v4` round-trips it and a
+/// mutated copy never panics (a mutated copy that decodes re-encodes to itself).
 fn capture(s: &Simulation, flip: [u8; 3]) {
     let limits = DiagnosticLimits::default();
     let snapshot = s.snapshot();
-    assert_eq!(snapshot.version(), 39);
-    let mut bytes = snapshot.diagnostic_bytes(limits).unwrap();
-    let view = Diagnostic::decode_episode1(&bytes, limits).unwrap();
+    assert_eq!(snapshot.version(), 49);
+    let mut bytes = snapshot.canonical_bytes();
+    let view = Diagnostic::decode_episode2_v4(&bytes, limits).unwrap();
     assert_eq!(view.encode(limits).unwrap(), bytes);
-    assert_eq!(
-        Diagnostic::decode_level(&bytes, limits).err(),
-        Some(DiagnosticError::Version(39))
-    );
     let at = usize::from(u16::from_le_bytes([flip[0], flip[1]])) % bytes.len();
     bytes[at] ^= flip[2] | 1;
-    if let Ok(v) = Diagnostic::decode_episode1(&bytes, limits) {
+    if let Ok(v) = Diagnostic::decode_episode2_v4(&bytes, limits) {
         assert_eq!(v.encode(limits).unwrap(), bytes);
     }
 }
@@ -161,6 +170,9 @@ fn witness(e: &SimError) -> bool {
         ) | SimError::Store(StoreError::Capacity)
             | SimError::Perception(PerceptionError::WorkLimit)
             | SimError::PlayerBody(PlayerBodyError::Invariant)
+            | SimError::Wire30Stop(_)
+            | SimError::Wire31Stop(_)
+            | SimError::FreedReadOf(_)
             | SimError::LevelExited
             | SimError::PlayerReborn
     )
@@ -268,16 +280,14 @@ fuzz_target!(|data: &[u8]| {
         return;
     }
     let index = usize::from(data[0]) % WADS.len();
-    let Some(mut s) = start(index, data[1]) else {
-        return;
-    };
+    let mut s = start(index);
     let stride = 16 << (data[3] % 4);
     let commands = commands(data);
     capture(&s, [data[1], data[2], data[3]]);
     let trace = run(&mut s, &commands, stride, true);
     capture(&s, [data[0], data[3], 0x80]);
     // Determinism: a fresh load fed the same bytes repeats every result and digest.
-    let mut again = start(index, data[1]).expect("the same WAD loads twice");
+    let mut again = start(index);
     assert_eq!(run(&mut again, &commands, stride, false), trace);
     assert_eq!(again.snapshot(), s.snapshot());
 });

@@ -1,14 +1,13 @@
 #!/usr/bin/env python3
-"""Bounded Episode 1 (wire 23) command-stream inputs for fuzz_targets/player_episode1.rs; no Rust-generated expectations."""
+"""Bounded Episode 1 command-stream inputs for fuzz_targets/player_episode1.rs; no Rust-generated expectations."""
 import argparse
 from pathlib import Path
 
 # Input layout (see the target's module documentation):
 #   byte 0  the WAD (% 9), in the order of WADS below;
-#   byte 1  0 for the default context (as the committed scripts run), otherwise the
-#           gameplay RNG index of the start;
+#   byte 1  not used by the start (the seeds keep the values they were made with);
 #   byte 2  the low byte of every command's angleturn;
-#   byte 3  the capture stride, 16 << (byte 3 % 4) admitted tics between DSIM39 round trips;
+#   byte 3  the capture stride, 16 << (byte 3 % 4) admitted tics between DSIM49 round trips;
 #   then four-byte records: forward, side, angleturn high byte, buttons. Buttons bits
 #   0x40/0x80 are the record's repeat count (none 1, 0x40 4, 0x80 16, both 64 tics);
 #   the low six bits are sent as they are (1 ATTACK, 2 USE, 4 CHANGE, weapon << 3).
@@ -120,7 +119,7 @@ def main():
     args = parser.parse_args()
     args.directory.mkdir(parents=True, exist_ok=True)
     seeds = []
-    # Each committed script on its WAD: the faithful replay, a second RNG, a nonzero
+    # Each committed script on its WAD: the faithful replay, another byte 1, a nonzero
     # angleturn low byte and the shortest stride; then a faster cut (every 2nd tic dropped,
     # reaching later mechanisms within the budget) and the script after a 30-tic wait.
     for name in sorted(SCRIPTS):
@@ -136,7 +135,7 @@ def main():
         if len(commands) > TIC_BUDGET:
             # the remaining part of a long script from the start, with the walk prefix kept
             seeds.append(header(wad) + records(commands[:60] + commands[TIC_BUDGET:]))
-    # Every synthetic pattern on every WAD with two starts.
+    # Every synthetic pattern on every WAD with two values of byte 1.
     for wad in range(len(WADS)):
         for i, commands in enumerate(patterns()):
             for rng in (0, 6):
