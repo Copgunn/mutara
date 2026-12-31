@@ -1698,8 +1698,8 @@ Observations of the matched runs belong to the [M3h9c evidence record](validatio
 
 The M4a [reference investigation](M4A_REFERENCE_INVESTIGATION.md) extends the M3h9c
 whole-engine runner to nine small synthetic mechanism WADs (doors, floors, platforms, stairs,
-exits, weapons, items, a Spectre fight and a scale map) and compares the Rust simulation, wire
-23 (`PlayerMonstersEpisode1V1`, DSIM39), with the genuine engine tic for tic on 30 scripts.
+exits, weapons, items, a Spectre fight and a scale map) and compares the Rust simulation, the
+vanilla profile over DSIM49, with the genuine engine tic for tic on 30 scripts.
 Everything on this page is synthetic: no IWAD is read, and every command below runs on a
 clean checkout. The tools are described in the
 [reference tools README](../tools/reference/README.md#m4a-synthetic-mechanism-wads-and-the-episode-1-comparison).
@@ -3944,7 +3944,8 @@ they do not establish reachability through valid public operations.
 
 
 The run-2 rejection/rollback selection used these Bash arguments (historical
-source positions can change; list and inspect the selection before running):
+source positions can change, and some of these functions are at the tag `wires-1-33`
+only; list and inspect the selection before running):
 
 ```bash
 RUN2_ARGS=(
