@@ -937,6 +937,12 @@ jobs:
       - name: DSIM49 reader on every genuine-encoded capture of the Episode 1 items (the encoder's bytes from the step above)
         if: env.DOCS_ONLY != 'true'
         run: EPISODE1_ITEM_CAPTURES="$RUNNER_TEMP/episode1_item_captures" cargo +stable test -p doom-sim --release --locked --lib episode1_items_genuine_tests::the_reader_reads_every_genuine_capture -- --ignored
+      - name: The Episode 1 mechanism WADs against the genuine engine over DSIM49 (doors, floors, plats, stairs, donuts, exits, weapons, items, Spectres, a large map, teleports, telefrags, Barons, A_BossDeath and the skills; each item the same play in its own M4a or M4b runner and in the strict Episode 2 runner with the slot observer; strict, overflow and address builds, address with leak detection DISABLED, detect_leaks=0; the planted-fault variants, every refusal tic pinned), and self-test
+        if: env.DOCS_ONLY != 'true'
+        run: python3 tools/reference/episode1_item_goldens.py --set mechanisms --work "$RUNNER_TEMP/episode1_mechanisms" --check --selftest --emit "$RUNNER_TEMP/episode1_mechanism_captures"
+      - name: DSIM49 reader on every genuine-encoded capture of the Episode 1 mechanism WADs (the encoder's bytes from the step above)
+        if: env.DOCS_ONLY != 'true'
+        run: EPISODE1_MECHANISM_CAPTURES="$RUNNER_TEMP/episode1_mechanism_captures" cargo +stable test -p doom-sim --release --locked --lib episode1_mechanisms_genuine_tests::the_reader_reads_every_genuine_capture -- --ignored
       - name: The stale spechit item against the genuine engine (STALESPC on E1M1 in the strict Episode 2 runner with the slot observer; the witness build's dumps equal to the strict ones, its observer showing the woken Demon's blocked move with no special line and movedir kept; DSIM49 and DSIM45 goldens; the planted staleuse build caught at the wake), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/stale_spechit_goldens.py --work "$RUNNER_TEMP/stale_spechit" --check --selftest

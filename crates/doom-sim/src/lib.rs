@@ -1788,6 +1788,8 @@ mod ceilings_mutant_tests;
 #[cfg(test)]
 mod episode1_items_genuine_tests;
 #[cfg(test)]
+mod episode1_mechanisms_genuine_tests;
+#[cfg(test)]
 mod episode2_items_genuine_tests;
 #[cfg(test)]
 mod episode2_service_tests;
