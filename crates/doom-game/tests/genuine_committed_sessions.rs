@@ -354,13 +354,15 @@ fn the_pause_picture_has_the_genuine_place_at_the_smaller_screen_sizes() {
     assert_eq!((compared, refused), (vec![10, 9], vec![5, 3]));
 }
 
+type Change = fn(&mut Load);
+
 /// A golden load whose map digest is `-` (what the local tools write for a commercial map) is
 /// compared by its map and kind of start alone; one with a digest is compared by the digest too.
 #[test]
 fn a_load_without_a_map_digest_is_compared_by_its_map_and_start() {
     let secret = item("SECRET");
     let load = secret.golden(10).loads.keys().copied().nth(1).unwrap();
-    let run = |dash: bool, change: fn(&mut Load)| {
+    let run = |dash: bool, change: Change| {
         compare(&secret, 10, |g| {
             if dash {
                 g.loads.values_mut().for_each(|l| l.map_sha256 = "-".into());
@@ -369,7 +371,7 @@ fn a_load_without_a_map_digest_is_compared_by_its_map_and_start() {
         })
     };
     run(true, |_| {}).expect("the same map and start");
-    let changes: [(bool, fn(&mut Load)); 3] = [
+    let changes: [(bool, Change); 3] = [
         (true, |l| l.start = "reborn".into()),
         (true, |l| l.map += 1),
         (false, |l| l.map_sha256.push('0')),

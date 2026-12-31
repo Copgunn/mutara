@@ -95,6 +95,16 @@ impl Host for Seen {
 /// window showed, each with its palette. A load forgets the held keys (g_game.c:490-496), so they
 /// are pressed again after it.
 fn play(item: &Item, screenblocks: u8, keys: &[Keys]) -> (App, Seen, Vec<(String, i64)>) {
+    play_capped(item, screenblocks, keys, SessionConfig::default().tic_cap)
+}
+
+/// [`play`] with the session's length bounded at `tic_cap` tics.
+fn play_capped(
+    item: &Item,
+    screenblocks: u8,
+    keys: &[Keys],
+    tic_cap: usize,
+) -> (App, Seen, Vec<(String, i64)>) {
     let files = item.files();
     let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
     let (_, _, settings, p) = item.loaded(screenblocks);
@@ -106,6 +116,7 @@ fn play(item: &Item, screenblocks: u8, keys: &[Keys]) -> (App, Seen, Vec<(String
     let data = GameData::load_episode_session_bite_on_shadowed_body(&refs, mode, 1, map, skill, p);
     let config = SessionConfig {
         screenblocks,
+        tic_cap,
         ..SessionConfig::default()
     };
     let mut host = Seen::default();
@@ -306,4 +317,24 @@ fn a_missing_lump_ends_the_played_session_where_the_genuine_engine_stops() {
         assert_eq!(app.art_screen_refused(), refused, "{name}");
         assert_eq!(app.art_screen_began(), None, "{name}");
     }
+}
+
+/// The session length cap applies in the finale, and the melt steps take no tic of it: the exit
+/// line names the finale's genuine first tic and the cap (the line and the cap are the port's
+/// own).
+#[test]
+fn the_length_cap_ends_a_session_in_its_finale() {
+    let item = item("FINRET");
+    let (app, _, _) = play_capped(&item, 10, &script(&item), 400);
+    assert_eq!(app.mode(), &Mode::Ended(Ending::TicCap));
+    assert_eq!(app.recorder().len(), 400);
+    let began = finale_tic(&item, 0).expect("a finale");
+    assert_eq!(
+        app.session_summary().expect("a session"),
+        format!(
+            "session: game mode retail (forced by --game-mode), started at E1M8 skill 2, ended in \
+             the finale (after E1M8) after 400 tics; the finale began at session tic {began}, its \
+             art screen had not begun; at the session length cap"
+        )
+    );
 }

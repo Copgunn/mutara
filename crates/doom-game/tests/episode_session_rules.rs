@@ -108,12 +108,24 @@ fn forged_intermissions_are_refused() {
             (|s| s.base.wminfo.maxkills = 0, "wminfo maxima"),
             (|s| s.base.wminfo.maxitems = 0, "wminfo maxima"),
             (|s| s.base.wminfo.maxsecret = 0, "wminfo maxima"),
+            (|s| s.base.wminfo.next += 1, "wminfo next"),
+            (|s| s.base.wminfo.plyr.skills = -1, "wminfo counts"),
         ],
     );
     Session::restore_v6(data.clone(), &inter, s.level().clone()).unwrap();
     let mut counts = inter.clone();
     counts.base.wminfo.plyr.skills += 1;
     counts.check().unwrap();
+    let mut skill = inter.clone();
+    skill.base.settings.skill = 3;
+    let r = skill.check();
+    assert!(
+        matches!(r, Err(DsesError::SkillAndLevel { skill: 3, .. })),
+        "{r:?}"
+    );
+    let retail = m6a::data(&m6a::item("CHAIN"), Some(SessionMode::Retail));
+    let r = Session::restore_v6(retail, &inter, s.level().clone());
+    assert!(matches!(r, Err(DsesError::Mode)), "{:?}", r.err());
     let r = Session::restore_v6(data, &counts, s.level().clone());
     let want = "wminfo and the finished level's counts";
     assert!(
