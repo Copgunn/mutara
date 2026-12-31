@@ -6,9 +6,9 @@
 mod m6a;
 
 use doom_game::app::{App, FinaleMeltSessionTicReport, GameData, GameParameters, Host};
-use doom_game::app::{MAX_HELD_IN_MELT, MeltStepShown, SessionConfig, Timestamp, Update};
-use doom_game::input::Event;
+use doom_game::app::{MeltStepShown, SessionConfig, Timestamp, Update};
 use doom_game::input::keys::KEY_UPARROW;
+use doom_game::input::{Event, NUMKEYS};
 use doom_game::session::ModeSetting;
 use doom_game::session::finale_melt::FinaleMeltTicKind;
 use doom_sim::TicCommand;
@@ -112,15 +112,15 @@ fn motion_during_a_melt_is_ignored() {
     assert_eq!(cmd.angle_turn, 0);
 }
 
-/// `MAX_HELD_IN_MELT` inputs are held; one more forgets them for a release of every key, which
-/// releases a key that was down before the melt.
+/// 4 x `NUMKEYS` inputs are held (the bound `MAX_HELD_IN_MELT` documents); one more forgets them
+/// for a release of every key, which releases a key that was down before the melt.
 #[test]
 fn past_the_held_bound_every_key_is_released_when_the_melt_ends() {
     let mut d = D::new(true);
-    for i in 0..MAX_HELD_IN_MELT {
+    for i in 0..4 * NUMKEYS {
         d.key(b'x', i % 2 == 0);
     }
-    assert_eq!(d.app.held_inputs(), MAX_HELD_IN_MELT);
+    assert_eq!(d.app.held_inputs(), 4 * NUMKEYS);
     d.key(b'x', true);
     assert_eq!(
         d.app.held_inputs(),

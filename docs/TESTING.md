@@ -2825,6 +2825,8 @@ expected to change is arithmetic in the [M5d record](validation/M5D.md#b-the-tri
 
 ### Local mutation run on `doom-play` (CI's workflow does not mutate it)
 
+*Added 2026-12-31:* the job counts in this page's local mutation commands (`-j 1`, `-j 2`, `--jobs 3`) were sized for the owner's old laptop and do not bind the current machine: use as many jobs as fit, up to 12, with available memory above 2 GB and the run's temporary copies under 100 GB.
+
 ```sh
 git diff master...HEAD -- crates/doom-play > ~/scratch/mutants/diff.patch
 TMPDIR=~/scratch/mutants/tmp CARGO_PROFILE_DEV_DEBUG=0 \
