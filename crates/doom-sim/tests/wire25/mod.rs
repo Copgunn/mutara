@@ -1,24 +1,32 @@
-//! One demo run on the vanilla profile, for the tests that mount this file and for
-//! `examples/sound_records_run.rs`: the level's constructor ([`build`]), the run
-//! ([`run_alone`]) and the table of the synthetic items ([`ITEMS`]).
+//! Shared by `tests/wire25_projection.rs` and `examples/sound_records_run.rs`: one
+//! demo run under wire 24 and wire 25 side by side, with the two Rust-against-Rust
+//! checks of M5c note §4.4.4 at every capture (tic 0 and every admitted tic):
+//!
+//! 1. the wire-25 capture with every `map.*` and `events.*` field removed and its
+//!    `profile` and `context.schema` set back to wire 24's equals the wire-24
+//!    capture so stripped, field for field (the projection M4b used for DSIM40);
+//! 2. wire 25's `events()` equal wire 24's with every `sfx_pdiehi` (58) replaced by
+//!    `sfx_pldeth` (57) and nothing else, and the pending events are equal.
+//!
+//! Both runs must also refuse at the same tic with the same error, if at all.
 #![allow(dead_code)]
 
 use doom_sim::{sound::SoundRecord, *};
 
-/// What one run observed.
+/// What one paired run observed.
 #[derive(Debug, Default)]
 pub struct Outcome {
-    /// Captures seen (tic 0 included).
+    /// Captures compared (tic 0 included).
     pub captures: usize,
     /// Admitted tics.
     pub tics: usize,
-    /// Sound records (starts, placed starts, stops).
+    /// Sound records of wire 25 (starts, placed starts, stops).
     pub starts: usize,
     /// Placed starts among them.
     pub placed: usize,
     /// Stops.
     pub stops: usize,
-    /// The refused tic and its error.
+    /// The refused tic and its error, the same under both wires.
     pub refused: Option<(usize, String)>,
 }
 
@@ -49,15 +57,14 @@ fn texture_heights() -> TextureHeights {
         .collect()
 }
 
-/// `E1M<map_number>` as a new game starts it, set up for its first tic. `vanilla` is
-/// always true: it stays so that the callers do not change.
+/// Builds one wire's simulation for `map` with the setup calls of every level run.
 pub fn build(
-    vanilla: bool,
+    wire25: bool,
     map: doom_map::Map,
     map_number: u8,
     skill: Skill,
 ) -> Result<Simulation, String> {
-    assert!(vanilla, "only the vanilla profile is built");
+    assert!(wire25, "only the vanilla profile is built");
     Simulation::original_player_episode2_v4_level_at(
         map,
         1,
@@ -73,9 +80,10 @@ pub fn build(
     .map_err(|e| format!("load: {e:?}"))
 }
 
-/// Runs `commands`; `each` sees the simulation before the first tic (as tic 0) and
-/// after every admitted tic. The outcome counts captures, tics and records, and a
-/// refusal ends the run.
+/// Runs `commands` under wire 25 alone (no wire-24 run, no checks 1 and 2): for a
+/// map the two wires do not load alike (the THING-loading truncation of wire 25,
+/// p_setup.c:317-337). `each` sees the simulation as in [`run_pair`]; the outcome
+/// counts captures, tics and records, and a refusal ends the run.
 pub fn run_alone(
     map: &doom_map::Map,
     map_number: u8,

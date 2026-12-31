@@ -1,7 +1,7 @@
 //! Rust-only tests of wire 30's ceilings and stop lines (`crate::ceilings`) on the
-//! M4a plats room (`crate::plats_room::level`): line 46 (special 62, tag 1)
+//! M4a plats room (`crate::wire30_tests::level`): line 46 (special 62, tag 1)
 //! names sector 1 (floor 48, ceiling 128). The genuine comparisons are
-//! `episode2_items_genuine_tests`; these pin what no genuine item reaches.
+//! `wire30_genuine_tests`; these pin what no genuine item reaches.
 use crate::movers::{PlatStatus, PlatType};
 use crate::*;
 

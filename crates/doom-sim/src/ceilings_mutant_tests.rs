@@ -1,6 +1,6 @@
 //! Wire 30's `activeceilings` and `activeplats` tables and the restart and stop
 //! scans of `crate::ceilings`, on manual thinkers in the plats room
-//! (`crate::plats_room::level`): below the public API because only a map with
+//! (`crate::wire30_tests::level`): below the public API because only a map with
 //! two crushers and a lift (no genuine item) holds both families at one slot.
 //! Expected values are p_ceilng.c:251-263, 291-306, 320-331 (`activeceilings`)
 //! and p_plats.c:258-271, 273-286, 288-299 (`activeplats`), two arrays that never

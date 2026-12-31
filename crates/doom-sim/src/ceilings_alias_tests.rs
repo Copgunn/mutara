@@ -7,7 +7,7 @@
 //! each state it does not follow is a typed refusal with the state before kept:
 //! a thing whose floor ends above its ceiling at the next tic's start, and the
 //! ±1024-unit height domain (decision H3). Rust-only, on the M4a plats room
-//! (`crate::plats_room::level`: sector 8 is empty, 0 to 128; sector 1, 48 to
+//! (`crate::wire30_tests::level`: sector 8 is empty, 0 to 128; sector 1, 48 to
 //! 128, holds the sleeping zombieman); genuine: DRCRUSH and DRCRUSHU.
 use crate::*;
 

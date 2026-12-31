@@ -1,9 +1,9 @@
 //! Rust-only tests of wire 30's floors (`crate::episode2_floors`) on the M4a
-//! plats room (`crate::plats_room::level`), for what no genuine item reaches:
+//! plats room (`crate::wire30_tests::level`), for what no genuine item reaches:
 //! the read past `P_GroupLines`' buffer, a bottom texture outside the table, the
 //! switch pair of ruling D2 through texture 0, and the ±1,024-unit height domain
 //! (decision H3) that stops a `raiseToTexture` floor long before `MAXINT`. The
-//! genuine comparisons are `episode2_items_genuine_tests` (LOWER19, RAISE30, LAC37,
+//! genuine comparisons are `wire30_genuine_tests` (LOWER19, RAISE30, LAC37,
 //! RAISE58, LACEARLY, LACFAR, RAISE30Z, RAISE30P, D2EQ, D2NEP, D2NEU). The room:
 //! sector 11, the last, has four two-sided lines to sector 0 (27 lines); sector 2
 //! (tag 2) has lines with bottom textures `-` and `PLAT1`.

@@ -1,8 +1,8 @@
 //! Rust-only tests of wire 30's doors and plats (`crate::episode2_movers`) on the
-//! M4a plats room (`crate::plats_room::level`): sector 1 (floor 48, ceiling
+//! M4a plats room (`crate::wire30_tests::level`): sector 1 (floor 48, ceiling
 //! 128, tag 1) holds a sleeping zombieman and is named by line 46 (SR 62); the
 //! S1 20 line (front sector with flat `TESTFLR0`) names sector 2 (`NUKAGE1`,
-//! special 7, tag 2). The genuine comparisons are `episode2_items_genuine_tests`
+//! special 7, tag 2). The genuine comparisons are `wire30_genuine_tests`
 //! (CLOSE3, CLOSE75, SW29, PLAT10, PLAT14, PERP87); these pin what no genuine
 //! item reaches.
 use crate::movers::{PlatStatus, PlatType};
@@ -70,7 +70,7 @@ fn line20(s: &Simulation) -> usize {
 /// the zombieman and the blocked step turns it down with count 0
 /// (p_plats.c:73-79); the next tic's down step reads the `low` it never wrote
 /// (p_plats.c:109) and is refused with the `PlatBlocked` witness, the state
-/// before it kept (genuine: P14B, `episode2_items_genuine_tests`).
+/// before it kept (genuine: P14B, `wire30_genuine_tests`).
 #[test]
 fn plat_14_changes_the_flat_at_once_and_a_blocked_rise_refuses_the_tic() {
     let (mut s, commands) = crate::plats_room::level();
