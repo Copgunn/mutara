@@ -14,7 +14,7 @@ use doom_game::session::SessionMode;
 use doom_render::{SCREENHEIGHT, SCREENWIDTH};
 use doom_sim::{GameParameters, Snapshot};
 use doom_test_evidence::sha256;
-use episode_session::m6a::int;
+use episode_session::table::int;
 use episode_session::{
     Compared, Drive, GoldenFrame, Opts, Suite, compare_pixels, digest_with, drive, episode_2_app,
     golden, inputs, one_tic, read_frames,

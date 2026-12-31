@@ -13,7 +13,7 @@ use doom_game::session::state::DsesError;
 use doom_game::session::{PlantedFault, Refusal, Session, SessionWitness};
 use doom_render::{Frame, GameState};
 use doom_sim::TicCommand;
-use episode_session::m6a::{int, root};
+use episode_session::table::{int, root};
 use episode_session::{
     Opts, Suite, drive, dsim49, end_row, end_state, equal_every_stream, equal_when_restored,
     generated, tic,
@@ -183,7 +183,8 @@ fn the_demo_end_runs_the_pending_action_and_ends_the_session() {
 }
 
 /// The load at ENDSAW1's end brings up a ready chainsaw, whose `sfx_sawup` the genuine engine
-/// starts in `P_SetupLevel` (p_pspr.c:145-146). The session equals every genuine stream to the
+/// starts in `P_SetupLevel` (p_pspr.c:145-146); it runs that load to its end (the L row at the
+/// marker's tic). The refusal is the port's own: the session equals every genuine stream to the
 /// marker and refuses the end there with nothing changed (the same `DSES` 6 bytes), not ended.
 #[test]
 #[ignore = "needs DEMO_END_INPUTS (demo_end_goldens.py --inputs DIR)"]

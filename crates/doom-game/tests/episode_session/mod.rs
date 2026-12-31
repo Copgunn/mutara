@@ -12,10 +12,9 @@
 //! session and sound files, and the twin's frames where it has none.
 #![allow(dead_code, reason = "each test target uses a subset")]
 
-#[path = "../m6a/mod.rs"]
-pub mod m6a;
 #[path = "../../../doom-sound/tests/common/rows.rs"]
 mod rows;
+pub mod table;
 
 use doom_game::app::{App, GameData, Host, Mode, SessionConfig, Timestamp};
 use doom_game::session::demo::EpisodeDemo;
@@ -35,12 +34,12 @@ use doom_sim::{
 use doom_sound::chain_pause::{MUSIC_HANDLE, MusicCall};
 use doom_sound::logic::{ChannelStop, SoundOrigin, SoundRecord};
 use doom_test_evidence::sha256;
-use m6a::{Rows, int, list};
 use rows::{Carry, stream_rows_with};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
+use table::{Row, Rows, int, list, root};
 
 /// Where a set of items has its goldens and inputs.
 pub struct Suite {
@@ -81,7 +80,7 @@ pub fn generated(var: &str, items: &[(&str, &str)], name: &str) -> (Vec<PathBuf>
     let group = items.iter().find(|i| i.0 == name).expect("an item").1;
     let dir = inputs(var);
     let paths = std::iter::once(dir.join(format!("{group}.wad")))
-        .chain(WADSET.iter().map(|w| m6a::root(w)))
+        .chain(WADSET.iter().map(|w| root(w)))
         .chain([dir.join("e2_gfx.wad")]);
     (paths.collect(), dir.join(format!("{name}.lmp")))
 }
@@ -144,17 +143,24 @@ impl Suite {
     }
 
     /// The item's I row.
-    pub fn index_row(&self, name: &str) -> BTreeMap<String, String> {
+    pub fn index_row(&self, name: &str) -> Row {
         let rows = self.index_rows();
         let row = rows.of("I").iter().find(|r| r["item"] == name);
         row.unwrap_or_else(|| panic!("I row {name}")).clone()
     }
 
-    /// The V row of an altered genuine engine on an item.
-    pub fn place(&self, variant: &str, item: &str) -> BTreeMap<String, String> {
+    /// The V row of an altered genuine engine on an item. The columns of the first differing state
+    /// digest carry the encoding's version in some files (`dsim48_place`, `dsim49_place`): here
+    /// they are `state_place`, `state_variant_sha256` and `state_seen_sha256`.
+    pub fn place(&self, variant: &str, item: &str) -> Row {
         let rows = self.index_rows();
         let row = (rows.of("V").iter()).find(|r| r["variant"] == variant && r["item"] == item);
-        row.unwrap_or_else(|| panic!("V {variant} {item}")).clone()
+        let row = row.unwrap_or_else(|| panic!("V {variant} {item}"));
+        let name = |n: &str| match n.strip_prefix("dsim").map(|n| n.split_at(2)) {
+            Some(("48" | "49", rest)) => format!("state{rest}"),
+            _ => n.to_owned(),
+        };
+        row.iter().map(|(n, v)| (name(n), v.clone())).collect()
     }
 
     /// The golden digest of each session tic in a level: the last capture of that tic (the state
@@ -248,11 +254,7 @@ pub fn tic(s: &mut Session, command: TicCommand) {
     }
 }
 
-fn check(
-    row: Option<&BTreeMap<String, String>>,
-    kind: &str,
-    got: &[(&str, i64)],
-) -> Result<(), String> {
+fn check(row: Option<&Row>, kind: &str, got: &[(&str, i64)]) -> Result<(), String> {
     let row = row.ok_or(format!("{kind}: no genuine row"))?;
     match got.iter().find(|(n, v)| int(row, n) != *v) {
         Some((n, v)) => Err(format!("{kind} {n} {v} genuine {}", row[*n])),
@@ -1354,9 +1356,9 @@ pub fn caught_at_capture(suite: &Suite, variant: &str, item: &str, fault: Plante
             ..Opts::default()
         },
     );
-    let want = match p["dsim48_place"].split_once(':').expect("a capture") {
-        (l, "0") if l != "0" => format!("{l}:1 {}", p["dsim48_seen_sha256"]),
-        (l, c) => format!("{l}:{c} {}", p["dsim48_variant_sha256"]),
+    let want = match p["state_place"].split_once(':').expect("a capture") {
+        (l, "0") if l != "0" => format!("{l}:1 {}", p["state_seen_sha256"]),
+        (l, c) => format!("{l}:{c} {}", p["state_variant_sha256"]),
     };
     assert_eq!(d.first.get("capture").expect(variant).1, want, "{variant}");
     eprintln!("planted {variant}: {item} caught at capture {want}");

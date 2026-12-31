@@ -12,7 +12,7 @@ use doom_game::session::{
 };
 use doom_render::f_finale::{E1TEXT, E2TEXT};
 use doom_render::{ResourceError, WiFault};
-use episode_session::m6a::{int, root};
+use episode_session::table::{Row, int, root};
 use episode_session::{
     Opts, Suite, caught, caught_at_capture, dsim49, equal_every_stream, equal_when_restored,
     finale, generated, inputs,
@@ -108,7 +108,7 @@ fn the_demo_header_clamps_start_where_the_genuine_engine_starts() {
             raw,
             "{name}"
         );
-        let first = |r: &&std::collections::BTreeMap<_, _>| r["item"] == name;
+        let first = |r: &&Row| r["item"] == name;
         let l = rows.of("L").iter().find(first).expect("an L row");
         assert_eq!((int(l, "episode"), int(l, "map")), start, "{name}");
         let (data, cmds, settings, parameters) = SUITE.item(name);
@@ -138,7 +138,7 @@ fn the_demo_header_clamps_start_where_the_genuine_engine_starts() {
 #[ignore = "needs EPISODE1_SESSION_INPUTS (episode1_session_goldens.py --inputs DIR)"]
 fn retail_data_without_sky3_stops_the_genuine_engine_and_is_refused_at_its_load() {
     let v = SUITE.place("nosky3", "CHAIN1R");
-    let place = ["stream", "genuine_row", "dsim48_place"].map(|c| v[c].as_str());
+    let place = ["stream", "genuine_row", "state_place"].map(|c| v[c].as_str());
     assert_eq!(place, ["session", "L:-1", "stop"]);
     assert_eq!(SUITE.mode_of("CHAIN1R"), SessionMode::Retail);
     let read = |file: &str| std::fs::read(inputs(INPUTS).join(file)).expect(file);

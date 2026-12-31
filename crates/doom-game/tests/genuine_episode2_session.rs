@@ -3,12 +3,14 @@
 //! `tools/reference/episode2_session_goldens.py`; the other streams are in `m7a_session/`). The
 //! harness is `episode_session/mod.rs`. The inputs are generated, never committed:
 //! `python3 tools/reference/episode2_session_goldens.py --inputs DIR`, then
-//! `EPISODE2_SESSION_INPUTS=DIR`; every test here is ignored without them.
+//! `EPISODE2_SESSION_INPUTS=DIR`; every test here is ignored without them, but for the two of the
+//! intermission's saved animations, which read the committed streams alone.
 mod episode_session;
 
 use doom_game::app::PAUSE_COMMAND;
 use doom_game::input::keys::{KEY_PAUSE, KEY_UPARROW};
 use doom_game::session::demo::{EpisodeDemo, replay_finale_and_melt};
+use doom_game::session::intermission::{Anim, Intermission, Latches, WbPlayer, WbStart};
 use doom_game::session::state_v6::SessionStateV6;
 use doom_game::session::{
     DataError, ModeSetting, PlantedFault, Session, SessionData, SessionMode, SessionSettings,
@@ -19,11 +21,13 @@ use doom_render::{
     Frame, GameState, ResourceError, SessionError, WiFault, wi_stuff::IntermissionLoadError,
 };
 use doom_sim::GameParameters;
-use episode_session::m6a::{int, root};
+use doom_types::DoomRng;
+use episode_session::table::{Row, Rows, int, list, root};
 use episode_session::{
     Opts, Suite, caught, caught_at_capture, drive, dsim49, episode_2_app, equal_every_stream,
     equal_when_restored, finale, generated, one_tic, start,
 };
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
@@ -85,8 +89,9 @@ fn a_session_restored_before_every_tic_follows_the_genuine_session() {
 
 /// The planted faults of the chain, the intermission, the sky, the finale and the music are caught
 /// where the altered genuine engines first differ (V rows). The sky's fault is the other mode's
-/// rule (g_game.c:458-468). `mondo` stops the genuine engine at `WI_loadData`'s lookup of WIA10800
-/// (wi_stuff.c:1614-1615), and the session refuses that tic, typed, equal up to it.
+/// rule (g_game.c:458-468). `mondo`'s altered engine ends in `I_Error` at `WI_loadData`'s lookup of
+/// WIA10800 (wi_stuff.c:1610-1614, w_wad.c:405-406). With the fault planted the session refuses the
+/// same tic, equal up to it; the type of that refusal is the port's own, no genuine row holds one.
 #[test]
 #[ignore = "needs EPISODE2_SESSION_INPUTS (episode2_session_goldens.py --inputs DIR)"]
 fn the_planted_faults_are_caught_at_the_altered_engines_places() {
@@ -166,14 +171,14 @@ fn the_demo_header_clamps_start_where_the_genuine_engine_starts() {
             raw,
             "{name}"
         );
-        let first = |r: &&std::collections::BTreeMap<_, _>| r["item"] == name;
+        let first = |r: &&Row| r["item"] == name;
         let l = rows.of("L").iter().find(first).expect("an L row");
         let (data, cmds, settings, parameters) = SUITE.item(name);
         let start = (i64::from(data.episode()), i64::from(settings.map));
         assert_eq!(start, (int(l, "episode"), int(l, "map")), "{name}");
         assert_eq!(cmds.len(), 35, "{name}");
         let v = SUITE.place(variant, name);
-        let place = ["stream", "genuine_row", "dsim48_place"].map(|c| v[c].as_str());
+        let place = ["stream", "genuine_row", "state_place"].map(|c| v[c].as_str());
         assert_eq!(place, ["session", "L:-1", "stop"], "{name}");
         if raw.0 == 0 {
             let (files, _) = SUITE.bytes(name);
@@ -257,6 +262,151 @@ fn the_app_records_an_episode_session_that_replays_in_both_modes() {
         );
         assert!(app.recorder().is_empty());
     }
+}
+
+/// The intermission's variables of a genuine J row and the `wminfo` of its tic's I row.
+fn genuine_wi(j: &Row, i: &Row) -> (Intermission, WbStart) {
+    let n = |r: &Row, k: &str| i32::try_from(int(r, k)).unwrap();
+    let mut wi = Intermission {
+        state: n(j, "state"),
+        acceleratestage: n(j, "acceleratestage"),
+        cnt: n(j, "cnt"),
+        bcnt: n(j, "bcnt"),
+        firstrefresh: n(j, "firstrefresh"),
+        sp_state: n(j, "sp_state"),
+        cnt_kills: n(j, "cnt_kills"),
+        cnt_items: n(j, "cnt_items"),
+        cnt_secret: n(j, "cnt_secret"),
+        cnt_time: n(j, "cnt_time"),
+        cnt_par: n(j, "cnt_par"),
+        cnt_pause: n(j, "cnt_pause"),
+        snl_pointeron: n(j, "snl_pointeron") != 0,
+        ..Intermission::default()
+    };
+    let anims = list(j, "anim_ctr").into_iter().zip(list(j, "anim_nexttic"));
+    for (a, (ctr, nexttic)) in wi.anims.iter_mut().zip(anims) {
+        *a = Anim {
+            ctr: ctr as i32,
+            nexttic: nexttic as i32,
+        };
+    }
+    let wbs = WbStart {
+        epsd: n(i, "epsd"),
+        didsecret: n(i, "didsecret") != 0,
+        last: n(i, "last"),
+        next: n(i, "next"),
+        maxkills: n(i, "maxkills"),
+        maxitems: n(i, "maxitems"),
+        maxsecret: n(i, "maxsecret"),
+        partime: n(i, "partime"),
+        plyr: WbPlayer {
+            skills: n(i, "skills"),
+            sitems: n(i, "sitems"),
+            ssecret: n(i, "ssecret"),
+            stime: n(i, "stime"),
+        },
+    };
+    (wi, wbs)
+}
+/// The genuine intermission of an item, by session tic.
+fn genuine_intermission(name: &str) -> BTreeMap<i64, (Intermission, WbStart)> {
+    let rows = Rows::parse(&SUITE.stream(&format!("{name}.session")));
+    let of = |j: &Row| {
+        let tic = int(j, "tic");
+        (tic, genuine_wi(j, rows.at("I", tic).expect("an I row")))
+    };
+    rows.of("J").iter().map(of).collect()
+}
+
+/// The rule a saved intermission's animations must keep (`Intermission::reachable`) against the
+/// genuine intermissions: it takes every J row of CHAIN2, SECRET2 and PAUSE2, and each bound on the
+/// `bcnt` of the last `WI_initAnimatedBack` is exact, shown on both sides from genuine rows: at
+/// least 2 in "you are here" and in the last ten tics, which begin 1 to 140 tics after it
+/// (wi_stuff.c:730-769, 1335-1345, 1413-1422, 1470-1498). What the rule refuses is the port's own.
+#[test]
+fn the_animation_rule_takes_every_genuine_tic_and_its_bounds_are_exact() {
+    let ok = |(wi, w): &(Intermission, WbStart)| wi.reachable(w) == Ok(());
+    let mut rows = 0;
+    for name in ["CHAIN2", "SECRET2", "PAUSE2"] {
+        for (tic, x) in genuine_intermission(name) {
+            assert!(ok(&x), "{name} tic {tic}: {:?}", x.0.reachable(&x.1));
+            rows += 1;
+        }
+    }
+    // `bcnt` and the reset's `nexttic`s `d` later: the same intermission reset `d` tics later.
+    let shift = |(wi, w): &(Intermission, WbStart), d: i32| {
+        let mut x = *wi;
+        x.bcnt += d;
+        x.anims[..9].iter_mut().for_each(|a| a.nexttic += d);
+        (x, *w)
+    };
+    let (chain, secret) = (
+        genuine_intermission("CHAIN2"),
+        genuine_intermission("SECRET2"),
+    );
+    // "You are here" at its first tic (CHAIN2 77: bcnt 6, reset at 6): a reset at 2, not at 1.
+    let snl = chain[&77];
+    assert_eq!((snl.0.state, snl.0.bcnt, snl.0.cnt), (1, 6, 140));
+    assert!(ok(&shift(&snl, -4)) && !ok(&shift(&snl, -5)));
+    // The last ten tics (CHAIN2 118: bcnt 47, reset at 6): a reset at 2, not at 1.
+    let ns = chain[&118];
+    assert_eq!((ns.0.state, ns.0.bcnt, ns.0.anims[1].nexttic), (-1, 47, 7));
+    assert!(ok(&shift(&ns, -4)) && !ok(&shift(&ns, -5)));
+    // Begun 2 tics after the reset (SECRET2 326: bcnt 121, cnt 10, reset at 119): 1, not 0.
+    let mut x = secret[&326];
+    assert_eq!(
+        (x.0.state, x.0.bcnt, x.0.cnt, x.0.anims[0].nexttic),
+        (-1, 121, 10, 120)
+    );
+    x.0.cnt = 9;
+    assert!(ok(&x));
+    x.0.cnt = 8;
+    assert!(!ok(&x));
+    // 140 tics after it, not 141: CHAIN2's "you are here" run out with no press.
+    let (mut wi, w) = snl;
+    let (mut latches, mut rng) = (Latches::default(), DoomRng::default());
+    while wi.state == 1 {
+        wi.ticker(&w, 0, &mut latches, &mut rng);
+        assert!(ok(&(wi, w)), "bcnt {}", wi.bcnt);
+    }
+    assert_eq!((wi.bcnt, wi.cnt), (146, 10));
+    wi.ticker(&w, 0, &mut latches, &mut rng);
+    assert!(ok(&(wi, w)));
+    wi.cnt = 10;
+    assert!(!ok(&(wi, w)));
+    // SECRET2 119 (the last ten tics begun at bcnt 49, reset at 8) read as reset at 0 or at 49.
+    let as_reset = |ctr: [i32; 9], nexttic: [i32; 9]| {
+        let mut x = secret[&119];
+        for (k, a) in x.0.anims[..9].iter_mut().enumerate() {
+            *a = Anim {
+                ctr: ctr[k],
+                nexttic: nexttic[k],
+            };
+        }
+        x
+    };
+    assert!(ok(&secret[&119]));
+    let at0 = as_reset(
+        [-1, -1, -1, -1, -1, -1, -1, 2, 0],
+        [1, 1, 1, 1, 1, 1, 1, 56, 56],
+    );
+    assert!(!ok(&at0));
+    assert!(!ok(&as_reset([-1; 9], [50; 9])));
+    assert_eq!(rows, 354, "the J rows of the three items");
+}
+
+/// In "you are here" the rule takes the animations' reset from `cnt` and `bcnt` (`cnt` is set to
+/// 140 by `WI_initShowNextLoc` and counts down as `bcnt` counts up, wi_stuff.c:756, 765): CHAIN2's
+/// genuine J row at tic 77 is taken, and the same state with `cnt` one lower, which no tic leaves
+/// with these animations (their reset was one tic later), is not.
+#[test]
+fn a_you_are_here_state_whose_count_disagrees_with_its_animations_is_refused() {
+    let (wi, w) = genuine_intermission("CHAIN2")[&77];
+    assert_eq!((wi.state, wi.cnt), (1, 140));
+    assert_eq!(wi.reachable(&w), Ok(()));
+    let mut off = wi;
+    off.cnt -= 1;
+    assert!(off.reachable(&w).is_err());
 }
 
 /// Episode 2 seeds for the fuzz target `episode_dses6`, written to
