@@ -34,7 +34,8 @@ use doom_game::session::{
 use doom_render::f_finale::{DrawRefusal, E1TEXT, E2TEXT, FinaleScreens};
 use doom_render::{Frame, GameState, ResourceError, SCREENHEIGHT, SCREENWIDTH, SessionError};
 use doom_sim::{
-    ActorId, GameParameters, PlayerBodyState, PlayerSlot, Snapshot, StateField, TicCommand,
+    ActorId, GameParameters, PlayerBodyState, PlayerSlot, Snapshot, StartKind, StateField,
+    TicCommand,
 };
 use doom_sound::chain::ChainRefusal;
 use doom_sound::chain_pause::{MUSIC_HANDLE, MusicCall};
@@ -550,10 +551,16 @@ pub fn load_tic(level: i64, tic: i64) -> i64 {
 
 /// The level just loaded against the genuine load of tic `tic`, where the goldens have the loads:
 /// the number compared.
-fn load_row(s: &Session, g: &Golden, tic: i64, start: &str) -> Result<usize, String> {
+fn load_row(s: &Session, g: &Golden, tic: i64) -> Result<usize, String> {
     if g.loads.is_empty() {
         return Ok(0);
     }
+    let start = match s.level().level_start_kind() {
+        Some(StartKind::NewGame) => "new",
+        Some(StartKind::Carried) => "carried",
+        Some(StartKind::Reborn) => "reborn",
+        None => return Err("a level without its kind of start".into()),
+    };
     let port = Load {
         map: i64::from(s.map()),
         start: start.into(),
@@ -1344,7 +1351,7 @@ fn drive_run(
     };
     compare(&mut d, -1, &s);
     d.l_rows += d.judge("session", -1, l_row(&s, &g.session, -1));
-    d.loads += d.judge("load", -1, load_row(&s, g, -1, "new"));
+    d.loads += d.judge("load", -1, load_row(&s, g, -1));
     let (mut music, mut last_e) = (String::new(), [-1i64; 5]);
     let mut e2 = e2_rows(&s, -1, None, &mut music);
     let mut run = SoundRun::default();
@@ -1375,10 +1382,9 @@ fn drive_run(
         draws[3] += i64::from(r.wi_draws);
         let n = tic_rows(&s, &g.session, tic, &draws, counts);
         d.session_rows += d.judge("session", tic, n);
-        if let Kind::Load { start, .. } = r.kind {
+        if load {
             d.l_rows += d.judge("session", tic, l_row(&s, &g.session, tic));
-            let start = format!("{start:?}").to_lowercase();
-            d.loads += d.judge("load", tic, load_row(&s, g, tic, &start));
+            d.loads += d.judge("load", tic, load_row(&s, g, tic));
         }
         if level {
             compare(&mut d, tic, &s);
@@ -1448,11 +1454,7 @@ fn drive_run(
                 e2.extend(e2_rows(&s, tic, None, &mut music));
                 if load {
                     d.l_rows += d.judge("session", tic, l_row(&s, &g.session, tic));
-                    let start = match r.kind {
-                        DemoEndKind::Reborn => "reborn",
-                        _ => "carried",
-                    };
-                    d.loads += d.judge("load", tic, load_row(&s, g, tic, start));
+                    d.loads += d.judge("load", tic, load_row(&s, g, tic));
                     let got = digest(&s.level().snapshot());
                     if g.captures
                         .get(&tic)
