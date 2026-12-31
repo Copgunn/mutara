@@ -2265,10 +2265,10 @@ python3 tools/reference/m5b_input_reference.py --work DIR --strict32      # loca
 python3 tools/reference/m5b_input_reference.py --work DIR --summary       # which commands fall outside wire 24
 
 # scripted app sessions replayed through the genuine input driver and engine (C and a release build of the headless app; Linux)
-ASAN_OPTIONS=detect_leaks=0 python3 tools/reference/m5b_session.py --work DIR --check [--selftest] [--only NAME] [--jobs N]
+ASAN_OPTIONS=detect_leaks=0 python3 tools/reference/single_level_app_state.py sessions --work DIR --check [--selftest] [--jobs N]
 
 # full-resolution commands injected into the genuine runner (the unrecorded mode's evidence; C and a release build of the headless app; Linux)
-ASAN_OPTIONS=detect_leaks=0 python3 tools/reference/m5b_inject.py --work DIR --check [--selftest] [--jobs N]
+ASAN_OPTIONS=detect_leaks=0 python3 tools/reference/single_level_app_state.py commands --work DIR --check [--selftest] [--jobs N]
 python3 tools/reference/m5b_inject.py --contract                          # rewrites tests/reference/m5b_inject_contract.json (every other mode first requires it to equal the regenerated text)
 ```
 
@@ -2290,6 +2290,14 @@ What each asserts:
   chain (a recorded demo replayed by the genuine M5a runner, every command equal) and the committed goldens and
   results. `--selftest` plants four faults (a command bit, a dropped key-up, a changed binding and a changed
   turn-table entry).
+- `single_level_app_state.py` runs the next two tools' comparisons, unchanged, with the genuine side's game state
+  projected by the DSIM49 encoder, because the app's single level plays the vanilla profile. Every state group is
+  compared at every tic but `events.*`: the runner's dumps hold no events, and its `S_StartSound` is empty. The map's
+  lumps and texture heights are compared at the load. The dumps do not say which active slot a plat or ceiling mover
+  holds, so a dump with one stops the tool; no committed script has one. `--selftest` adds a changed bit in every
+  state group, another version word, a texture height, a genuine sector's light and both movers. It writes nothing.
+  Run on their own, `m5b_session.py`, `m5b_inject.py` and the local `m5b_session_real.py` still project DSIM40 and
+  stop at the version word; they pass in a checkout of the tag `wires-1-33`.
 - `m5b_session.py --check` plays the four scripts of `tests/reference/m5b_sessions` through the headless app
   (`crates/doom-game/examples/m5b_session.rs`) and compares every tic with the genuine engine as described in
   the evidence record; `--selftest` plants four faults. The scripts were written by hand, not played by a person.

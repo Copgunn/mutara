@@ -3768,7 +3768,7 @@ observations are in the [evidence record](validation/M6A.md) and the design in t
 
 `doom-play` plays this session and nothing else: the single-level M5b/M5c play is no longer a launch option. The
 single-level configurations stay in the libraries for the frozen tests and tools and keep identifying the game mode by file
-name, unchanged. In part 2 `doom-play` plays the session's finale-and-melt configuration
+name, unchanged. Since 2026-12-30 `GameData::load` and `GameData::load_with_sound` play that level in the vanilla profile. In part 2 `doom-play` plays the session's finale-and-melt configuration
 (`GameData::load_finale_and_melt_session`) and no longer offers part 1's, which stays in the libraries, with its refusals,
 for its tests and tools (`GameData::load_session`), as T15 and U6 did for the earlier configurations. **Quit ends the session; R on the pause or refusal screen starts a new game** (a new session, a new demo
 file), the owner's rulings U5 and U6. `BT_SPECIAL` is never recorded and is refused in every game state (the original's pause is M6b).

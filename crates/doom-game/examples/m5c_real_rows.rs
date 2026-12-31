@@ -2,7 +2,7 @@
 //! writing every row the genuine runners write, for `tools/local/m5c_real_full.py` (the 61 real
 //! Episode 1 runs, local only) and for any later session tool.
 //!
-//! [`GameData::load_with_sound`] over the given lump list (wire 25, the sound session, the display
+//! [`GameData::load_with_sound`] over the given lump list (the sound session, the display
 //! under `RandomContract::WithSound`), then [`replay`] of the demo at each `--screenblocks`: per
 //! tic the simulation, the sound session and the display run exactly as a played session runs
 //! them (`FrameSource::tic`). From each [`TicReport`] it writes, in the genuine formats:

@@ -1,5 +1,5 @@
 //! M5c step 5c: one scripted session through the app's own code path under the new contract
-//! (wire 25, the sound session, the display with sound), headless, for
+//! (the sound session, the display with sound), headless, for
 //! `tools/reference/m5c_session.py`. The M5b example `m5b_session.rs` is left as it is.
 //!
 //! The data is loaded with [`GameData::load_with_sound`]; the script runs through [`App`] exactly
