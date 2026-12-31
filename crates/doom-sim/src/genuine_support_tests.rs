@@ -86,14 +86,35 @@ pub(crate) fn framed<'a>(out: &mut Vec<u8>, fields: impl Iterator<Item = &'a Sta
     }
 }
 pub(crate) fn digest(snap: &Snapshot) -> String {
-    assert_eq!(snap.version(), 49);
-    let kept = |f: &&StateField| !f.path().starts_with("map.") && !f.path().starts_with("events.");
-    let mut body = b"DSIM".to_vec();
-    body.extend(49_u32.to_le_bytes());
-    body.extend((snap.fields().filter(kept).count() as u64).to_le_bytes());
-    framed(&mut body, snap.fields().filter(kept));
-    let sounds = |f: &&StateField| f.path().starts_with("events.sounds.");
-    framed(&mut body, snap.fields().filter(sounds));
+    digest_of(&snap.canonical_bytes())
+}
+/// The golden's `#state` digest of a capture's canonical bytes, whose framing is read
+/// here and not by the reader under test: `DSIM`, the version word, the number of
+/// fields, then per field its path and value, each after its length.
+pub(crate) fn digest_of(bytes: &[u8]) -> String {
+    assert_eq!(
+        (&bytes[..4], bytes[4..8] == [49, 0, 0, 0]),
+        (&b"DSIM"[..], true)
+    );
+    let long = |at: usize| u64::from_le_bytes(bytes[at..at + 8].try_into().unwrap()) as usize;
+    let (mut at, mut kept, mut state, mut sounds) = (16, 0_u64, Vec::new(), Vec::new());
+    for _ in 0..long(8) {
+        let from = at;
+        let path = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+        let name = &bytes[at + 4..at + 4 + path];
+        at += 4 + path;
+        at += 8 + long(at);
+        if name.starts_with(b"events.sounds.") {
+            sounds.extend_from_slice(&bytes[from..at]);
+        } else if !name.starts_with(b"map.") && !name.starts_with(b"events.") {
+            kept += 1;
+            state.extend_from_slice(&bytes[from..at]);
+        }
+    }
+    assert_eq!(at, bytes.len(), "the capture's end");
+    let mut body = [&b"DSIM"[..], &49_u32.to_le_bytes(), &kept.to_le_bytes()].concat();
+    body.extend(state);
+    body.extend(sounds);
     sha256(&body)
 }
 pub(crate) fn map_digest(s: &Simulation) -> String {
@@ -106,6 +127,37 @@ pub(crate) fn map_digest(s: &Simulation) -> String {
 }
 pub(crate) fn read(bytes: &[u8]) -> Result<u32, DiagnosticError> {
     Diagnostic::decode_episode2_v4(bytes, DiagnosticLimits::default()).map(|d| d.version())
+}
+/// Reads the encoder's captures `files` (path and golden digest): each must have its
+/// golden digest and, read by the DSIM49 reader, encode to the same bytes; the first
+/// is refused with its version word changed, cut by a byte and with a byte added.
+/// Returns those not read, by their path under `dir`.
+pub(crate) fn read_files(dir: &Path, files: &[(PathBuf, &String)]) -> Vec<String> {
+    let bytes = |path: &Path| std::fs::read(path).unwrap_or_else(|e| panic!("{path:?}: {e}"));
+    let mut refused = each(files.len(), |i| {
+        let (path, want) = &files[i];
+        let (b, limits) = (bytes(path), DiagnosticLimits::default());
+        assert_eq!(&&digest_of(&b), want, "{path:?}");
+        let error = match Diagnostic::decode_episode2_v4(&b, limits) {
+            Ok(d) => {
+                assert_eq!(d.encode(limits).as_ref(), Ok(&b), "{path:?}");
+                return None;
+            }
+            Err(e) => e,
+        };
+        let name = path.strip_prefix(dir).expect("under the directory");
+        Some(format!("{}: {error:?}", name.display()))
+    });
+    let first = bytes(&files[0].0);
+    let mut other = first.clone();
+    other[4] = 48;
+    assert_eq!(read(&other), Err(DiagnosticError::Version(48)));
+    assert!(read(&first[..first.len() - 1]).is_err(), "a byte cut");
+    assert!(read(&[&first[..], &[0]].concat()).is_err(), "a byte added");
+    refused.sort_unstable();
+    let (n, all) = (files.len() - refused.len(), files.len());
+    eprintln!("{n} of {all} genuine captures read");
+    refused
 }
 
 /// Runs `f` for 0 to `n` on four threads and returns what it reported.
@@ -159,6 +211,8 @@ pub(crate) struct Item {
     pub(crate) name: String,
     pub(crate) wads: Vec<String>,
     pub(crate) demo: String,
+    /// The strict run's load and tic dumps (a later level's load is not among them).
+    pub(crate) run_captures: usize,
     pub(crate) levels: Vec<Level>,
 }
 impl Item {
@@ -177,7 +231,7 @@ pub(crate) struct Variant {
 pub(crate) struct Golden {
     pub(crate) items: Vec<Item>,
     pub(crate) variants: Vec<Variant>,
-    /// The `U`, `T`, `O` and `F` rows.
+    /// The `U`, `T`, `W`, `O` and `F` rows.
     pub(crate) facts: Vec<Vec<String>>,
 }
 /// The golden of `tools/reference/episode1_item_goldens.py`'s set `set`.
@@ -191,6 +245,7 @@ pub(crate) fn golden_set(set: &str) -> Golden {
                 name: f[1].clone(),
                 wads: f[6].split(';').map(str::to_owned).collect(),
                 demo: f[7].clone(),
+                run_captures: int(4),
                 levels: Vec::new(),
             }),
             "L" => g.items.last_mut().expect("an I row").levels.push(Level {
@@ -230,6 +285,26 @@ impl Golden {
         let of = self.facts.iter().filter(|f| f[0] == kind && f[1] == item);
         of.map(|f| &f[2..]).collect()
     }
+    /// The value of the `O` row `fact` of `item`.
+    pub(crate) fn fact(&self, item: &str, fact: &str) -> &str {
+        let rows = self.about("O", item);
+        let row = rows.iter().find(|f| f[0] == fact);
+        &row.unwrap_or_else(|| panic!("{item} {fact}"))[1]
+    }
+    /// The variants' names, in order.
+    pub(crate) fn variant_names(&self) -> String {
+        names(self.variants.iter().map(|v| v.name.as_str()))
+    }
+    /// Every dump of every run is a capture, each later level's load dump added.
+    pub(crate) fn every_dump_is_compared(&self) -> bool {
+        let of = |i: &Item| i.run_captures + i.levels.len().saturating_sub(1);
+        self.items.iter().all(|i| i.captures().count() == of(i))
+    }
+}
+/// The distinct names, sorted, with a space between.
+pub(crate) fn names<'a>(all: impl Iterator<Item = &'a str>) -> String {
+    let all: std::collections::BTreeSet<&str> = all.collect();
+    all.into_iter().collect::<Vec<_>>().join(" ")
 }
 
 /// `rbx.wad` with every line special 52 of `E1M1` made 124, as the golden's tool
@@ -278,27 +353,32 @@ pub(crate) struct Play {
     pub(crate) ends: Vec<&'static str>,
     /// The refused session tic, the state before it kept.
     pub(crate) refusal: Option<(usize, SimError)>,
-    /// The first capture the DSIM49 reader refuses.
-    pub(crate) unread: Option<(usize, usize)>,
+    /// The captures the DSIM49 reader refuses.
+    pub(crate) unread: Vec<(usize, usize)>,
+    /// Each later level's load capture with the command of the tic before the load.
+    pub(crate) commanded: Vec<(usize, String)>,
 }
 impl Play {
     pub(crate) fn take(&mut self, s: &Simulation) {
         let snap = s.snapshot();
         let level = self.digests.len() - 1;
         let captures = &mut self.digests[level];
-        if self.unread.is_none() && read(&snap.canonical_bytes()) != Ok(49) {
-            self.unread = Some((level, captures.len()));
+        if read(&snap.canonical_bytes()) != Ok(49) {
+            self.unread.push((level, captures.len()));
         }
         captures.push(digest(&snap));
     }
-    /// The first capture (level, capture) whose digest is not the golden's.
+    /// The captures (level, capture) whose digest is not the golden's.
+    pub(crate) fn differences(&self, item: &Item) -> Vec<(usize, usize)> {
+        let mut out = Vec::new();
+        for (k, (a, l)) in self.digests.iter().zip(&item.levels).enumerate() {
+            let both = a.iter().zip(&l.captures).enumerate();
+            out.extend(both.filter(|(_, (a, b))| a != b).map(|(j, _)| (k, j)));
+        }
+        out
+    }
     pub(crate) fn difference(&self, item: &Item) -> Option<(usize, usize)> {
-        let both = self.digests.iter().zip(&item.levels).enumerate();
-        both.flat_map(|(k, (a, l))| {
-            let differ = a.iter().zip(&l.captures).position(|(a, b)| a != b);
-            differ.map(|j| (k, j))
-        })
-        .next()
+        self.differences(item).first().copied()
     }
     pub(crate) fn len(&self) -> usize {
         self.digests.iter().map(Vec::len).sum()
@@ -348,9 +428,31 @@ pub(crate) fn session_tic(
     r
 }
 
+/// The digest of a load capture whose four command fields hold `c`. `G_Ticker` runs the
+/// load before it writes `players[0].cmd` (g_game.c:617-650, 662-667), so the original's
+/// load holds the command of the tic before, which nothing reads before it is written.
+fn commanded(s: &Simulation, c: TicCommand) -> String {
+    let mut bytes = s.snapshot().canonical_bytes();
+    let values: [(&str, &[u8]); 4] = [
+        ("player.0.forward", &c.forward.to_le_bytes()),
+        ("player.0.side", &c.side.to_le_bytes()),
+        ("player.0.angle_turn", &c.angle_turn.to_le_bytes()),
+        ("player.0.buttons", &[c.buttons]),
+    ];
+    for (path, value) in values {
+        let head = [&(path.len() as u32).to_le_bytes()[..], path.as_bytes()].concat();
+        let head = [&head[..], &(value.len() as u64).to_le_bytes()].concat();
+        let at = bytes.windows(head.len()).position(|w| w == head);
+        let at = at.expect(path) + head.len();
+        bytes[at..at + value.len()].copy_from_slice(value);
+    }
+    digest_of(&bytes)
+}
+
 /// Plays every level of the item to its last capture, and `past` tics on. A later
 /// level starts with what [`Simulation::level_finish`] says the player carries and
-/// the genuine latches (g_game.c:463-467), and unpaused (g_game.c:494).
+/// the genuine latches of the intermission (wi_stuff.c:1470-1498), or reborn when he
+/// is dead (g_game.c:479-480, p_mobj.c:659-660), and unpaused (g_game.c:494).
 pub(crate) fn play(item: &Item, past: usize, plant: &Plant) -> Play {
     let (_, d) = demo::parse_demo_episode(&file(&item.demo)).expect("a demo");
     let mut commands = d.commands;
@@ -369,6 +471,10 @@ pub(crate) fn play(item: &Item, past: usize, plant: &Plant) -> Play {
         (plant.level)(&mut s);
         p.digests.push(Vec::new());
         p.take(&s);
+        if k > 0 {
+            p.commanded
+                .push((k, commanded(&s, commands[level.tic - 1])));
+        }
         let mut paused = false;
         let tics = commands.iter().enumerate().skip(level.tic);
         for (tic, c) in tics.take(level.captures.len() - 1 + past) {
@@ -411,10 +517,11 @@ pub(crate) fn play(item: &Item, past: usize, plant: &Plant) -> Play {
 /// Plays every item to its end, or to its row of `refused` (the refused session tic,
 /// the state before it kept), and requires of it: the golden's digest at every
 /// capture, each read by the DSIM49 reader; each level's map fields at its load,
-/// start and `P_Random` index; the genuine end of each level. Returns the captures
-/// compared.
-pub(crate) fn compare(g: &Golden, refused: &[(&str, usize, SimError)]) -> usize {
-    let compared = AtomicUsize::new(0);
+/// start and `P_Random` index; the genuine end of each level. A later level's load
+/// capture may instead equal the golden's with the command of the tic before the load
+/// ([`commanded`]).
+pub(crate) fn compare(g: &Golden, refused: &[(&str, usize, SimError)]) -> Compared {
+    let (compared, apart) = (AtomicUsize::new(0), Mutex::new((Vec::new(), Vec::new())));
     let wrong = each(g.items.len(), |i| {
         let item = &g.items[i];
         let end = refused.iter().find(|r| r.0 == item.name);
@@ -426,7 +533,17 @@ pub(crate) fn compare(g: &Golden, refused: &[(&str, usize, SimError)]) -> usize 
         let ends = item.levels.iter().map(|l| l.end.as_str());
         let mut good = p.len() == taken && p.refusal == end.map(|e| (e.1, e.2));
         good &= end.is_some() || ends.eq(p.ends.iter().copied());
-        good &= p.difference(item).is_none() && p.unread.is_none();
+        let but_command = |(k, j): (usize, usize)| {
+            let of = p.commanded.iter().find(|c| j == 0 && c.0 == k);
+            of.is_some_and(|c| c.1 == item.levels[k].captures[0])
+        };
+        good &= p.differences(item).into_iter().all(but_command);
+        let named = |at: &(usize, usize)| format!("{} {}:{}", item.name, at.0, at.1);
+        {
+            let mut apart = apart.lock().unwrap();
+            apart.0.extend(p.unread.iter().map(named));
+            apart.1.extend(p.differences(item).iter().map(named));
+        }
         for (k, l) in item.levels.iter().enumerate() {
             good &= p.starts[k] == (&l.start, l.p_random);
             // The map fields do not depend on the player's start.
@@ -435,13 +552,31 @@ pub(crate) fn compare(g: &Golden, refused: &[(&str, usize, SimError)]) -> usize 
             };
             good &= map_digest(&load(item, k, start).expect("loads")) == l.map_sha256;
         }
-        let what = (p.len(), p.refusal, p.difference(item), p.unread, p.ends);
+        let what = (p.len(), p.refusal, p.difference(item), p.ends);
         (!good).then(|| format!("{}: {what:?}", item.name))
     });
     assert!(wrong.is_empty(), "{wrong:#?}");
-    let compared = compared.into_inner();
-    eprintln!("{} items, {compared} captures equal", g.items.len());
-    compared
+    let (captures, (mut unread, mut loads)) = (compared.into_inner(), apart.into_inner().unwrap());
+    unread.sort_unstable();
+    loads.sort_unstable();
+    let equal = captures - loads.len();
+    eprintln!(
+        "{} items, {equal} captures equal, {loads:?} but for the command",
+        g.items.len()
+    );
+    Compared {
+        captures,
+        unread,
+        loads,
+    }
+}
+/// What [`compare`] found, the captures as `item level:capture`.
+pub(crate) struct Compared {
+    pub(crate) captures: usize,
+    /// Those the DSIM49 reader refuses.
+    pub(crate) unread: Vec<String>,
+    /// The later levels' load captures equal but for the command before the load.
+    pub(crate) loads: Vec<String>,
 }
 
 /// Plays each variant's item with its fault planted, or without one as `other`
@@ -465,40 +600,16 @@ pub(crate) fn caught(g: &Golden, planted: &[(&Variant, Option<&Under>)], other: 
     assert!(wrong.is_empty(), "{wrong:#?}");
 }
 
-/// Reads every capture under the directory the environment variable `dir` names
-/// (`--emit` of the golden's tool) with the DSIM49 reader, which must refuse one with
-/// its version word changed. Returns their number and those refused.
+/// [`read_files`] on every capture under the directory the environment variable `dir`
+/// names (`--emit` of the golden's tool): their number and those refused.
 pub(crate) fn read_captures(g: &Golden, dir: &str) -> (usize, Vec<String>) {
     let dir = std::env::var_os(dir).unwrap_or_else(|| panic!("{dir} is not set"));
-    let mut files = Vec::new();
+    let (dir, mut files) = (Path::new(&dir), Vec::new());
     for item in &g.items {
         for (k, l) in item.levels.iter().enumerate() {
-            let of = |j: usize| {
-                Path::new(&dir)
-                    .join(&item.name)
-                    .join(format!("{k}_{j:05}.bin"))
-            };
-            files.extend((0..l.captures.len()).map(of));
+            let of = |j: usize| dir.join(&item.name).join(format!("{k}_{j:05}.bin"));
+            files.extend(l.captures.iter().enumerate().map(|(j, d)| (of(j), d)));
         }
     }
-    let bytes = |i: usize| {
-        std::fs::read(&files[i]).unwrap_or_else(|e| panic!("{}: {e}", files[i].display()))
-    };
-    let mut refused = each(files.len(), |i| match read(&bytes(i)) {
-        Ok(49) => None,
-        other => {
-            let name = files[i].strip_prefix(&dir).expect("under the directory");
-            Some(format!("{}: {other:?}", name.display()))
-        }
-    });
-    let mut other = bytes(0);
-    other[4] = 48;
-    assert_eq!(read(&other), Err(DiagnosticError::Version(48)));
-    refused.sort_unstable();
-    eprintln!(
-        "{} of {} genuine captures read",
-        files.len() - refused.len(),
-        files.len()
-    );
-    (files.len(), refused)
+    (files.len(), read_files(dir, &files))
 }

@@ -33,6 +33,10 @@ const REFUSED: [(&str, usize, SimError); 2] = [
     ),
 ];
 
+/// The altered genuine engines of the golden's `V` rows.
+const VARIANTS: &str = "airfrict bosscorpse bossnone bossswap cellclip deathturn faceshadow headsky ownsec \
+    packcell plat20up sawthrust slot1 solidpass telemom zbelow";
+
 /// Every item equals the genuine engine at every capture up to its end or its
 /// refusal; an exit, a secret exit and a rebirth end their levels, and a rebirth's
 /// reloaded level is played on.
@@ -42,17 +46,26 @@ fn every_mechanism_equals_the_genuine_engine_up_to_its_end() {
     let captures = g.items.iter().map(|i| i.captures().count()).sum::<usize>();
     let levels = g.items.iter().map(|i| i.levels.len()).sum::<usize>();
     assert_eq!((g.items.len(), levels, captures), (52, 56, 20_457));
+    assert!(g.every_dump_is_compared());
     let ends = |end: &str| {
         let last = |i: &&Item| i.levels[0].end == end;
         g.items.iter().filter(last).count()
     };
     assert_eq!(["exit", "secret", "reborn"].map(ends), [3, 1, 4]);
-    let mut pins: Vec<(&str, usize)> = (g.facts.iter())
-        .map(|f| (f[1].as_str(), f[3].parse().expect("a T row's tic")))
+    assert!(g.facts.iter().all(|f| f[0] == "T"));
+    let pins: Vec<(&str, usize, &str)> = (g.facts.iter())
+        .map(|f| (f[1].as_str(), f[3].parse().expect("a tic"), f[4].as_str()))
         .collect();
-    assert_eq!(pins.pop(), Some(("spech9/SPECH9", 75)));
-    assert_eq!(pins, REFUSED.map(|r| (r.0, r.1)));
-    assert_eq!(compare(&g, &REFUSED), 20_457 - 90 - 77);
+    let [plat, stair] = REFUSED.map(|r| (r.0, r.1));
+    let want = [
+        (plat.0, plat.1, "the first down step of a blocked plat"),
+        (stair.0, stair.1, "a blocked stair step"),
+        ("spech9/SPECH9", 75, "a ninth spechit entry"),
+    ];
+    assert_eq!(pins, want);
+    let compared = compare(&g, &REFUSED);
+    assert_eq!(compared.captures, 20_457 - 90 - 77);
+    assert!(compared.unread.is_empty() && compared.loads.is_empty());
 }
 
 /// SPECH9 ends before the tic in which the original appends a ninth `spechit` entry
@@ -86,7 +99,7 @@ fn every_planted_fault_is_caught_at_its_variants_capture() {
     let fault = |v: &Variant| faults.iter().find(|f| f.0 == v.name).map(|f| &f.1);
     let planted: Vec<_> = g.variants.iter().map(|v| (v, fault(v))).collect();
     assert!(planted.iter().all(|p| p.1.is_some()));
-    assert_eq!(planted.len(), 29);
+    assert_eq!((planted.len(), g.variant_names().as_str()), (29, VARIANTS));
     caught(&g, &planted, &NONE);
 }
 
@@ -113,7 +126,9 @@ fn a_changed_command_or_skill_is_caught() {
 }
 
 /// The DSIM49 reader reads every capture as the independent encoder writes it from
-/// the genuine engine's dumps, the refused items' later captures included, but
+/// the genuine engine's dumps, the refused items' later captures included, and gives
+/// back its bytes, whose digest is the golden's; it refuses one with its version word
+/// changed, cut or lengthened, and
 /// PLATS2's last 45: 46 tics after the port's refusal the blocked plat has gone down
 /// to its unwritten `low` and waits with `wait` 0, so its count goes negative
 /// (p_plats.c:108-118, 189), which the reader keeps out as no port run holds it.
@@ -121,7 +136,7 @@ fn a_changed_command_or_skill_is_caught() {
 #[ignore = "needs EPISODE1_MECHANISM_CAPTURES from tools/reference/episode1_item_goldens.py --set mechanisms --emit DIR"]
 fn the_reader_reads_every_genuine_capture() {
     let (files, refused) = read_captures(&golden(), "EPISODE1_MECHANISM_CAPTURES");
-    let name = |j| format!("plats/PLATS2/0_{j:05}.bin: Err(Identity)");
+    let name = |j| format!("plats/PLATS2/0_{j:05}.bin: Identity");
     assert_eq!(files, 20_457);
     assert_eq!(refused, (138..183).map(name).collect::<Vec<_>>());
 }

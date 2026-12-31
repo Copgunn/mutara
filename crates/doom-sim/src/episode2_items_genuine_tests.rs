@@ -12,7 +12,7 @@
 //! at session tic `N` keeps capture `N`. The digest is the golden's `#state` rule.
 use crate::genuine_support_tests::*;
 use crate::*;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 struct Item {
@@ -25,6 +25,7 @@ struct Item {
     wads: Vec<String>,
     /// SHA-256 of the encoder's `map.*` fields of capture 0.
     map_sha256: String,
+    run_captures: usize,
     captures: Vec<String>,
 }
 struct Variant {
@@ -41,8 +42,10 @@ struct Golden {
     variants: Vec<Variant>,
     /// `U` rows: item, build, error, captures written before the stop.
     stops: Vec<(String, String, String, usize)>,
-    /// `T` rows: item, the session tic a port must refuse.
-    pins: Vec<(String, usize)>,
+    /// `T` rows: item, the session tic a port must refuse, the genuine fact.
+    pins: Vec<(String, usize, String)>,
+    /// The `S` and `M` rows, joined with spaces.
+    bites: Vec<String>,
 }
 fn golden() -> Golden {
     let mut g = Golden::default();
@@ -58,6 +61,7 @@ fn golden() -> Golden {
                 skill: SKILLS[int(6)],
                 wads: f[11].split(';').map(str::to_owned).collect(),
                 map_sha256: f[12].clone(),
+                run_captures: int(8),
                 captures: Vec::with_capacity(int(10)),
             }),
             "C" => {
@@ -75,7 +79,8 @@ fn golden() -> Golden {
             "U" => g
                 .stops
                 .push((f[1].clone(), f[2].clone(), f[4].clone(), int(5))),
-            "T" => g.pins.push((f[1].clone(), int(2))),
+            "T" => g.pins.push((f[1].clone(), int(2), f[3].clone())),
+            "S" | "M" => g.bites.push(f.join(" ")),
             _ => panic!("row {f:?}"),
         }
     }
@@ -216,6 +221,38 @@ const REFUSED: [(&str, usize, SimError); 16] = [
     ("CHASEFRE", 168, freed(FreedReadKind::ChaseTarget)),
     ("CYBFREE", 170, freed(FreedReadKind::FaceTarget)),
 ];
+/// The genuine fact of each `T` row, read from the dumps of its refused tic.
+const FACTS: [(&str, &str); 14] = [
+    ("LACEARLY", "mover_gone:2"),
+    ("D2NEP", "cleared:30"),
+    ("D2NEU", "cleared:30"),
+    ("D2BLUE", "cleared:30"),
+    ("P14B", "plat_lowered:3"),
+    ("P14R", "plat_lowered:3"),
+    ("P20B", "plat_lowered:3"),
+    ("P20R", "plat_lowered:3"),
+    ("P22B", "plat_lowered:3"),
+    ("SKULLFRE", "stale_blast"),
+    ("FLTFREE", "float_freed"),
+    ("SOULATK", "attacker_freed"),
+    ("CHASEFRE", "chase_freed"),
+    ("CYBFREE", "face_freed"),
+];
+/// The altered genuine engines of the golden's `V` rows.
+const VARIANTS: &str = "airfrict babydbl berclamp berfist bergive bermid berserkx berstr biteheight biteroll \
+    bloodx bossalive bossany bosscorpse bossmap bossnone bossswap bounce cacograv ceil \
+    ceilfloat cellclip celldbl cellsw chgdown clipcheck clipheights clipother close3 \
+    close75 copy59 crush56 cybcap cybdead cybface deadcmap deadmap deadstr deathexit \
+    deathturn dropfloat drpun e1text faceshadow fast77 flag9 floatdist floatgate floatlow \
+    floatrest floatret floatup gaveammo gibskull gun24 hangfloor headface headfast \
+    headline headsky heldskull immune inflt infset inv1000 invblink invthrust iterkeep \
+    key6 keybox killfloat lacbound lacbreak landfit lights104 lower19 maxint30 maxrad \
+    meat2h minus1 misspass nodown nolook nopush nulltgt ownsec packcell perpdraw pickup \
+    plasdmg plasdown plasfirst plasflash plat10 plat14 plat14up plat20up platkeep press \
+    retmap sawthrust shadowmiss shotfly side1 skull27 skull28 skulldoor slamdmg slamself \
+    slime5 slot1 slow73 solidpass soonalive soulgrav soulnull soulswp spawnceil spawnfit \
+    spechit1 splitstop stepfloat stop74 stopany strtoggle sw29 swbot swmode swmode63 \
+    teleflr telemom tex0 twitch undo77 upabs walmomz zbelow zsnap";
 fn refused(item: &str) -> Option<(usize, SimError)> {
     let row = REFUSED.iter().find(|r| r.0 == item);
     row.map(|r| (r.1, r.2))
@@ -265,6 +302,12 @@ fn the_golden_pins_every_refusal_and_every_variant() {
     assert_eq!((families, g.items.len()), ([46, 35, 53, 2], 136));
     let captures = g.items.iter().map(|i| i.captures.len()).sum::<usize>();
     assert_eq!((captures, g.variants.len()), (33_669, 171));
+    let whole = |i: &Item| i.captures.len() == i.run_captures;
+    assert!(g.items.iter().all(whole), "every dump is compared");
+    let variants = names(g.variants.iter().map(|v| v.name.as_str()));
+    assert_eq!(variants, VARIANTS);
+    let facts = g.pins.iter().map(|p| (p.0.as_str(), p.2.as_str()));
+    assert!(facts.eq(FACTS));
     for (name, tic, _) in REFUSED {
         let mut at: Vec<usize> = (g.stops.iter().filter(|s| s.0 == name))
             .map(|s| s.3 - 1)
@@ -300,6 +343,27 @@ fn the_golden_pins_every_refusal_and_every_variant() {
         let k = v.first.expect(name);
         assert!(hex(&v.digest) && v.digest != captures[k], "{name}");
     }
+}
+
+/// The bites on the shadowed player in the genuine dumps (`S` and `M` rows): invisible
+/// from capture 1, he is bitten in both items alike; each `A_FaceTarget` draws two
+/// numbers for his shadow (p_enemy.c:794-795), and `A_SargAttack` (935-948), which faces
+/// him first, draws two more when it bites: its damage and his pain (p_inter.c:894).
+#[test]
+fn the_genuine_bites_draw_for_the_shadow() {
+    let g = golden();
+    let bites = "20 1 100 100 16 18;28 2 100 100 18 20;36 3 100 64 20 24;50 1 64 64 27 29;\
+        58 2 64 64 29 31;66 3 64 64 31 33;78 1 64 64 37 39;86 2 64 64 39 41;94 3 64 52 41 45;\
+        104 1 52 52 46 48;112 2 52 52 48 50;120 3 52 20 50 54";
+    let mut want = Vec::new();
+    for item in ["SHADBITE", "SHADSPEC"] {
+        want.push(format!("S {item} 1 2100"));
+        want.extend(bites.split(';').map(|b| {
+            let (capture, rest) = b.split_once(' ').expect("a capture");
+            format!("M {item} {capture} S_SARG_ATK{rest}")
+        }));
+    }
+    assert_eq!(g.bites, want);
 }
 
 /// The planted faults, each named for the genuine engine's variant it is the
@@ -348,9 +412,9 @@ type Odd = (
     Option<usize>,
 );
 /// Faulty plays that end early or build a state the DSIM49 reader refuses:
-/// variant, item, refusal, first capture not read. A refusal in the tic that makes
-/// the variant's capture leaves every capture taken equal to the genuine engine's.
-/// Every other fault's play runs whole and is read whole.
+/// variant, item, refusal, first capture not read. The errors, their tics and the
+/// captures not read are the port's own behaviour with a fault planted: no genuine row
+/// holds them. Every other fault's play runs whole and is read whole.
 const ODD: [Odd; 26] = [
     ("fast77", "CRUSH77", None, Some(62)),
     ("lacbound", "LACFAR", Some((25, NO_MODEL)), None),
@@ -390,12 +454,22 @@ const ODD: [Odd; 26] = [
     ("nulltgt", "FLTRISE", Some((71, NO_TARGET)), None),
 ];
 
+/// The four of [`ODD`] refused in the tic that makes the variant's capture: every
+/// capture they take equals the genuine engine's, and the variant's is never compared.
+const REFUSED_BEFORE: [(&str, &str); 4] = [
+    ("lacbound", "LACFAR"),
+    ("plasdown", "PLASDIE"),
+    ("chgdown", "CHGDIE"),
+    ("nulltgt", "FLTRISE"),
+];
+
 /// With each variant's fault planted the port first differs from the genuine
-/// engine at the variant's capture and there equals the variant, so the
-/// comparison can fail at every rule the items show.
+/// engine at the variant's capture and there equals the variant, or, for
+/// [`REFUSED_BEFORE`], refuses the tic before that capture; so the comparison can
+/// fail at every rule the items show.
 #[test]
 #[ignore = "needs EPISODE2_ITEM_INPUTS from tools/reference/episode2_item_goldens.py --inputs DIR"]
-fn every_planted_fault_is_caught_at_its_variants_capture() {
+fn every_planted_fault_is_caught_or_refused_by_its_variants_capture() {
     let g = golden();
     let [lines, floating] = planted();
     let mut plays: Vec<(String, &Variant)> = (g.variants.iter())
@@ -411,6 +485,13 @@ fn every_planted_fault_is_caught_at_its_variants_capture() {
         Some(n) => floating.iter().find(|f| f.0 == n),
         None => lines.iter().find(|f| f.0 == name),
     };
+    let before = |v: &Variant| REFUSED_BEFORE.contains(&(v.name.as_str(), v.item.as_str()));
+    for (name, item) in REFUSED_BEFORE {
+        let v = (g.variants.iter()).find(|v| v.name == name && v.item == item);
+        let odd = ODD.iter().find(|o| o.0 == name && o.1 == item);
+        let refused = odd.and_then(|o| o.2).expect("a refusal").0;
+        assert_eq!(Some(refused + 1), v.expect(name).first, "{name}");
+    }
     let wrong = each(plays.len(), |i| {
         let (name, v) = &plays[i];
         let (_, under) = find(name).unwrap_or_else(|| panic!("no fault {name}"));
@@ -419,9 +500,11 @@ fn every_planted_fault_is_caught_at_its_variants_capture() {
         let (p, k) = (p.expect("a play"), v.first.expect("a differing capture"));
         let odd = ODD.iter().find(|o| o.0 == v.name && o.1 == v.item);
         let (refusal, unread) = odd.map_or((None, None), |o| (o.2, o.3));
-        let before = refusal.is_some_and(|(tic, _)| tic < k);
-        let equal = p.digests.get(k).is_none_or(|d| *d == v.digest);
-        let difference = (!before).then_some(k);
+        let equal = match p.digests.get(k) {
+            Some(d) => *d == v.digest,
+            None => before(v),
+        };
+        let difference = (!before(v)).then_some(k);
         let what = (p.refusal, p.unread, p.difference);
         (what != (refusal, unread, difference) || !equal)
             .then(|| format!("(\"{}\", \"{}\", {what:?}) k {k} {equal}", v.name, v.item))
@@ -583,6 +666,7 @@ fn a_level_exit_carries_what_the_genuine_engine_carries() {
             skill: SKILLS[i[3].parse::<usize>().unwrap()],
             wads: i[7].split(';').map(str::to_owned).collect(),
             map_sha256: String::new(),
+            run_captures: 0,
             captures: Vec::new(),
         };
         let mut levels: Vec<Level> = (of("L").iter())
@@ -624,29 +708,32 @@ fn a_level_exit_carries_what_the_genuine_engine_carries() {
 }
 
 /// The DSIM49 reader reads every capture as the independent encoder writes it
-/// from the genuine engine's dumps, the refused items' later captures included,
-/// and refuses one with its version word changed.
+/// from the genuine engine's dumps, the refused items' later captures included, and
+/// gives back its bytes, whose digest is the golden's; it refuses one with its version
+/// word changed, cut or lengthened.
 #[test]
 #[ignore = "needs EPISODE2_ITEM_CAPTURES from tools/reference/episode2_item_goldens.py --emit DIR"]
 fn the_reader_reads_every_genuine_capture() {
     let dir = std::env::var_os("EPISODE2_ITEM_CAPTURES").expect("EPISODE2_ITEM_CAPTURES");
-    let g = golden();
-    let mut files: Vec<PathBuf> = Vec::new();
-    let items = g.items.iter().map(|i| (i.name.as_str(), i.captures.len()));
-    for (name, n) in items.chain([("CARRY", 142), ("CARRYR", 142)]) {
-        files.extend((0..n).map(|j| Path::new(&dir).join(name).join(format!("{j:05}.bin"))));
-    }
-    let bytes = |i: usize| {
-        std::fs::read(&files[i]).unwrap_or_else(|e| panic!("{}: {e}", files[i].display()))
+    let (dir, g) = (Path::new(&dir), golden());
+    let carry = rows("episode2_carry_state.txt", "DOOM-EPISODE2-CARRY-STATE-v1");
+    let level = |name: &str| -> Vec<String> {
+        let of = carry.iter().filter(|f| f[0] == "C" && f[1] == name);
+        of.map(|f| f[4].clone()).collect()
     };
-    let wrong = each(files.len(), |i| match read(&bytes(i)) {
-        Ok(49) => None,
-        other => Some(format!("{}: {other:?}", files[i].display())),
-    });
-    assert!(wrong.is_empty(), "{} refused: {:?}", wrong.len(), wrong[0]);
-    let mut other = bytes(0);
-    other[4] = 48;
-    assert_eq!(read(&other), Err(DiagnosticError::Version(48)));
+    let levels = ["CARRY", "CARRYR"].map(|n| (n, level(n)));
+    let items = g.items.iter().map(|i| (i.name.as_str(), &i.captures));
+    let mut files = Vec::new();
+    for (name, captures) in items.chain(levels.iter().map(|(n, c)| (*n, c))) {
+        let of = |j: usize| dir.join(name).join(format!("{j:05}.bin"));
+        files.extend(captures.iter().enumerate().map(|(j, d)| (of(j), d)));
+    }
     assert_eq!(files.len(), 33_953);
-    eprintln!("{} genuine captures read", files.len());
+    let refused = read_files(dir, &files);
+    assert!(
+        refused.is_empty(),
+        "{} refused: {:?}",
+        refused.len(),
+        refused[0]
+    );
 }

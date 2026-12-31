@@ -2,6 +2,8 @@
 //! episode 1, DSIM49) against the genuine engine on the Episode 1 items: sessions of
 //! several levels, the block walk's `int` arithmetic, the easiest skill, Nightmare,
 //! respawning and the pause, references to freed corpses, and the sector-11 cap.
+//! Every item has captures but one: `session/NOE1M2AT`, whose first load ends in
+//! `I_Error`.
 //! `tests/reference/episode1_items_state.txt` comes from the genuine runner and the
 //! independent encoder (`tools/reference/episode1_item_goldens.py`), never from Rust
 //! output.
@@ -40,23 +42,44 @@ const REFUSED: [(&str, usize, SimError); 5] = [
     ("freed/MISSF", 804, freed(FreedReadKind::MissileOwner)),
 ];
 
+/// The altered genuine engines of the golden's `V` rows.
+const VARIANTS: &str = "ambush baby_half_after_cap baby_half_after_thrust baby_nodouble baby_nohalf bit \
+    chase_count chase_dir clamp clock count fast_speeds fast_states fog_spot gate nocap \
+    nocheck nodouble pause_btn pause_keep pause_mask pause_run pause_wi reachbound react \
+    react18 respawn_flag saturate sweep timer wrapzero";
+
+/// MELTP's second level is paused on its second tic, at level tic 1, with a carried
+/// chainsaw: the port's captures are the genuine ones, but the DSIM49 reader refuses
+/// them. It wants the load's `sfx_sawup` first in the last tic's sounds at every capture
+/// of level tic 1, and a paused tic has none (g_game.c:698-708, p_tick.c:135-136).
+const UNREAD: [usize; 4] = [2, 3, 4, 5];
+
 /// Every item equals the genuine engine at every capture of every level up to its
 /// end, each level's map fields at its load included, each capture read by the
 /// DSIM49 reader; each level ends as the genuine one does and refuses the next tic;
 /// each later level's `P_Random` index is the genuine one. The refusals are
-/// [`REFUSED`], each with the state before it kept.
+/// [`REFUSED`], each with the state before it kept. The reader refuses [`UNREAD`]. Two
+/// second levels are loaded after a tic with a command (INTCMD's in the intermission,
+/// MELTP's pause), which the genuine load capture still holds and a level of the port,
+/// which starts with no command, does not: the only difference there.
 #[test]
 fn every_item_equals_the_genuine_engine_up_to_its_end() {
     let g = golden();
     let compared = compare(&g, &REFUSED);
     let lost = |r: &(&str, usize, SimError)| g.item(r.0).captures().count() - r.1 - 1;
-    assert_eq!(compared, 32_854 - REFUSED.iter().map(lost).sum::<usize>());
+    let all = 35_538 - REFUSED.iter().map(lost).sum::<usize>();
+    assert_eq!(compared.captures, all);
+    assert_eq!(
+        compared.unread,
+        UNREAD.map(|j| format!("pause/MELTP 1:{j}"))
+    );
+    assert_eq!(compared.loads, ["pause/MELTP 1:0", "session/INTCMD 1:0"]);
 }
 
 /// The golden's shape: its items and captures, a refusal of [`REFUSED`] for each `T`
-/// row and no other, the runs that ended in `I_Error` or at the runner's witness,
-/// the sanitizer builds' declared stops, the secret exit's WAD, and each variant's
-/// digest unlike the golden's at its first differing capture.
+/// row and no other, the runs that ended in `I_Error` or at the runner's witness and
+/// the sanitizer builds' declared stops, each after how many dumps, the secret exit's
+/// WAD, and each variant's digest unlike the golden's at its first differing capture.
 #[test]
 fn the_golden_pins_every_refusal_and_every_variant() {
     let g = golden();
@@ -66,6 +89,7 @@ fn the_golden_pins_every_refusal_and_every_variant() {
         "baby",
         "overshoot",
         "nightmare",
+        "pause",
         "freed",
         "cap",
     ];
@@ -73,26 +97,65 @@ fn the_golden_pins_every_refusal_and_every_variant() {
         let of = |i: &&Item| i.name.split('/').next() == Some(f);
         g.items.iter().filter(of).count()
     });
-    assert_eq!(counts, [19, 8, 12, 3, 19, 10, 10]);
+    assert_eq!(counts, [22, 8, 12, 3, 19, 6, 10, 10]);
     let captures = g.items.iter().map(|i| i.captures().count()).sum::<usize>();
     let levels = g.items.iter().map(|i| i.levels.len()).sum::<usize>();
-    assert_eq!((g.items.len(), levels, captures), (81, 119, 32_854));
-    let mut pins: Vec<(&str, usize)> = (g.facts.iter().filter(|f| f[0] == "T"))
-        .map(|f| (f[1].as_str(), f[3].parse().expect("a tic")))
+    assert_eq!((g.items.len(), levels, captures), (90, 138, 35_538));
+    assert!(g.every_dump_is_compared());
+    let empty: Vec<_> = g
+        .items
+        .iter()
+        .filter(|i| i.captures().count() == 0)
         .collect();
-    pins.sort_unstable();
-    let mut refused = REFUSED.map(|r| (r.0, r.1));
-    refused.sort_unstable();
+    assert_eq!(
+        (empty.len(), empty[0].name.as_str()),
+        (1, "session/NOE1M2AT")
+    );
+    let pins: Vec<(&str, usize, &str)> = (g.facts.iter().filter(|f| f[0] == "T"))
+        .map(|f| (f[1].as_str(), f[3].parse().expect("a tic"), f[4].as_str()))
+        .collect();
+    let facts = [
+        "a body leaves the room",
+        "attacker read freed",
+        "chase read freed",
+        "source read freed",
+        "missile read freed",
+    ];
+    let refused: Vec<_> = (REFUSED.iter().zip(facts).map(|(r, f)| (r.0, r.1, f))).collect();
     assert_eq!(pins, refused);
-    let stops = |build: &str| -> Vec<&str> {
+    let stops = |build: &str| -> Vec<(&str, &str, usize)> {
         let of = g.facts.iter().filter(|f| f[0] == "U" && f[2] == build);
-        of.map(|f| f[1].as_str()).collect()
+        of.map(|f| (f[1].as_str(), f[3].as_str(), f[5].parse().expect("dumps")))
+            .collect()
     };
-    let none = ["session/NOINTER", "session/NOE1M2", "session/NOE1M2AT"];
-    let witness = ["freed/BARRELP", "freed/BARRELF"];
-    assert_eq!(stops("all"), [&none[..], &witness[..]].concat());
-    assert_eq!(stops("overflow"), ["overshoot/WRAP", "overshoot/STEPREAD"]);
-    assert_eq!(stops("address").len(), 6);
+    let every_build = [
+        ("session/NOINTER", "I_Error", 57),
+        ("session/NOE1M2", "I_Error", 127),
+        ("session/NOE1M2AT", "I_Error", 0),
+        ("freed/BARRELP", "witness", 962),
+        ("freed/BARRELF", "witness", 962),
+    ];
+    assert_eq!(stops("all"), every_build);
+    let step = [
+        ("overshoot/WRAP", "p_maputl.c:873", 54),
+        ("overshoot/STEPREAD", "p_maputl.c:868", 8),
+    ];
+    assert_eq!(stops("overflow"), step);
+    // The ready weapon's ammunition count at the second level's load (st_stuff.c:1292).
+    let (ammo, walk): (Vec<_>, Vec<_>) =
+        (stops("address").into_iter()).partition(|s| s.1 == "st_stuff.c:1292");
+    assert_eq!(walk, step);
+    let at: Vec<_> = ammo.iter().map(|s| (s.0, s.2)).collect();
+    let carried = [
+        "session/CHAIN",
+        "session/INTSTA",
+        "session/INTHELD",
+        "session/TURBO",
+        "nightmare/PAUSEWI",
+        "pause/LOADP",
+        "pause/MELTP",
+    ];
+    assert_eq!(at, carried.map(|n| (n, 127)));
     let secret = g.facts.iter().find(|f| f[0] == "F").expect("an F row");
     assert_eq!(
         (secret[1].as_str(), &secret[2]),
@@ -104,7 +167,10 @@ fn the_golden_pins_every_refusal_and_every_variant() {
     let [clamped, plain] = ["nightmare/CLAMP5", "nightmare/BITS4"].map(|n| g.item(n));
     assert_eq!((file(&clamped.demo)[1], file(&plain.demo)[1]), (5, 4));
     assert!(clamped.captures().eq(plain.captures()));
-    assert_eq!(g.variants.len(), 64);
+    assert_eq!(
+        (g.variants.len(), g.variant_names().as_str()),
+        (64, VARIANTS)
+    );
     for v in &g.variants {
         let name = (v.name.as_str(), v.item.as_str());
         match v.first {
@@ -226,6 +292,7 @@ fn a_barrel_or_player_embedded_in_a_wall_is_refused_at_the_load() {
             name: String::new(),
             wads: from.wads.clone(),
             demo: from.demo.clone(),
+            run_captures: 0,
             levels: golden().items.swap_remove(0).levels,
         };
         item.levels[0].map = map;
@@ -235,14 +302,15 @@ fn a_barrel_or_player_embedded_in_a_wall_is_refused_at_the_load() {
 }
 
 /// Every last Baron's death on E1M8 calls the tag-666 floor again (p_enemy.c:1693-1733,
-/// which keeps no memory): the port's calls are in the tics of the genuine engine's.
+/// which keeps no memory): the port's calls are in the tics of the genuine engine's,
+/// where the first and the third start the floor and the second finds it moving.
 #[test]
 fn a_repeated_boss_death_calls_the_floor_in_the_genuine_tics() {
     let g = golden();
     let item = g.item("freed/BOSS2");
-    let floors = g.about("O", "freed/BOSS2");
-    let floors = floors.iter().find(|f| f[0] == "boss_floors").expect("O");
-    assert_eq!(floors[1], "146:1 1494:0 2343:1");
+    let fact = |name: &str| g.fact("freed/BOSS2", name);
+    let genuine = (fact("boss_calls"), fact("boss_started"));
+    assert_eq!(genuine, ("146 1494 2343", "1 0 1"));
     let (_, d) = demo::parse_demo_episode(&file(&item.demo)).expect("a demo");
     let mut s = load(item, 0, LevelStart::NewGame).expect("loads");
     let (mut calls, mut paused) = (Vec::new(), false);
@@ -255,14 +323,280 @@ fn a_repeated_boss_death_calls_the_floor_in_the_genuine_tics() {
     assert_eq!(calls, [146, 1494, 2343]);
 }
 
+/// What the genuine engine did in the items made for it, from its observers
+/// (`tools/reference/episode1_item_goldens.py`): a removed mobj read while it is still in
+/// the thinker list (`pending_reads`, which the port follows) and from its freed block
+/// (`freed_reads`, whose first is the refused tic); the fireball that leaves the map and
+/// explodes there; the block walk's step sums past the `int` range (p_maputl.c:868, 873)
+/// and the one tested again (866); the reborn player's stale `attacker`.
+#[test]
+fn the_genuine_engine_shows_what_each_item_is_made_for() {
+    let g = golden();
+    let wrap = [53, 53, 53, 54, 54, 55, 56].map(|tic| format!("873 {tic} 1 0 1"));
+    let rows: [(&str, &[(&str, &str)]); 15] = [
+        (
+            "freed/STALE",
+            &[
+                ("pending_reads", "1"),
+                ("freed_reads", "108"),
+                ("first_freed_read", "1410"),
+            ],
+        ),
+        (
+            "freed/STALE2",
+            &[
+                ("pending_reads", "0"),
+                ("freed_reads", "1"),
+                ("first_freed_read", "3226"),
+            ],
+        ),
+        (
+            "freed/BARRELP",
+            &[
+                ("pending_reads", "2"),
+                ("freed_reads", "0"),
+                ("first_read", "source 960"),
+                ("runner_end", "AttackerRemoved"),
+            ],
+        ),
+        (
+            "freed/BARRELF",
+            &[
+                ("pending_reads", "0"),
+                ("freed_reads", "2"),
+                ("first_freed_read", "961"),
+                ("runner_end", "AttackerRemoved"),
+            ],
+        ),
+        (
+            "freed/BARRELN",
+            &[
+                ("pending_reads", "0"),
+                ("freed_reads", "0"),
+                ("runner_end", "marker"),
+            ],
+        ),
+        (
+            "freed/MISS0",
+            &[
+                ("pending_reads", "0"),
+                ("freed_reads", "0"),
+                ("runner_end", "marker"),
+            ],
+        ),
+        (
+            "freed/MISSP",
+            &[
+                ("pending_reads", "2"),
+                ("freed_reads", "0"),
+                ("first_read", "missile 768"),
+                ("runner_end", "marker"),
+            ],
+        ),
+        (
+            "freed/MISSF",
+            &[
+                ("pending_reads", "0"),
+                ("freed_reads", "2"),
+                ("first_freed_read", "804"),
+                ("runner_end", "marker"),
+            ],
+        ),
+        (
+            "freed/BOSS2",
+            &[("pending_reads", "0"), ("freed_reads", "0")],
+        ),
+        (
+            "freed/FASTOUT",
+            &[
+                ("fireballs", "3"),
+                ("outside_captures", "24 0 0"),
+                ("first_outside", "55 -1 -1"),
+                ("explode_capture", "64 89 129"),
+                ("explode_outside", "True False False"),
+                ("oob_lines", "22"),
+                ("oob_things", "32"),
+                ("unlinked", "0"),
+            ],
+        ),
+        (
+            "overshoot/SLIDE",
+            &[
+                ("overshoot_tic", "38"),
+                ("overshoot_lines", "10:28619"),
+                ("step_overflows", "-"),
+                ("step_reads", "-"),
+            ],
+        ),
+        (
+            "overshoot/WRAP",
+            &[
+                ("overshoot_tic", "52"),
+                ("overshoot_lines", "-"),
+                ("step_overflows", &wrap.join(";")),
+                ("step_reads", "-"),
+            ],
+        ),
+        (
+            "overshoot/STEPREAD",
+            &[
+                ("step_overflows", "868 7 1 0 0;868 7 1 0 1"),
+                ("step_reads", "868 7 1 1 -32767 1"),
+            ],
+        ),
+        ("session/ATTACK", &[("stale_attacker_cleared", "1:235")]),
+        ("nightmare/PAUSEFIN", &[("boss_floors", "70:1")]),
+    ];
+    for (item, facts) in rows {
+        for (name, value) in facts {
+            assert_eq!(g.fact(item, name), *value, "{item} {name}");
+        }
+    }
+    // Every freed read is the refusal's tic, and no other item reads a freed mobj.
+    let reads = |f: &&Vec<String>| f[0] == "O" && f[2] == "freed_reads" && f[3] != "0";
+    let read = names(g.facts.iter().filter(reads).map(|f| f[1].as_str()));
+    let refused = REFUSED.iter().filter(|r| r.0.starts_with("freed/"));
+    assert_eq!(read, names(refused.clone().map(|r| r.0)));
+    for r in refused {
+        assert_eq!(g.fact(r.0, "first_freed_read"), r.1.to_string());
+    }
+    let cleared = |f: &&Vec<String>| f[2] == "stale_attacker_cleared";
+    assert_eq!(
+        g.facts
+            .iter()
+            .filter(|f| f.len() > 3)
+            .filter(cleared)
+            .count(),
+        1
+    );
+}
+
+/// `P_InterceptVector` (p_maputl.c:231-251) wraps in the genuine play of every
+/// `intercept` item and for every caller that can wrap: the aim and shot traces against
+/// a line, the slide and the use. The classes are the `int` den and num's against the
+/// exact values (`tools/reference/wire27_goldens.py`), each with its calls; no trace
+/// against a thing wraps.
+#[test]
+fn the_genuine_intercepts_wrap_for_every_caller_that_can() {
+    let g = golden();
+    let wraps = |family: &str| -> Vec<String> {
+        let of =
+            |f: &&Vec<String>| f[0] == "W" && f[1].starts_with(family) && f[3].starts_with("wrap.");
+        (g.facts.iter().filter(of).map(|f| f[1..].join(" "))).collect()
+    };
+    let intercept = [
+        "intercept/USE use wrap.den_exact.num_exact.div2 1",
+        "intercept/SLIDE slide wrap.den_exact.num_exact.div2 15",
+        "intercept/AIMSHOT aim_line wrap.den_exact.num_exact.div2 2",
+        "intercept/AIMSHOT aim_line wrap.den_wrong.num_exact.div2 1",
+        "intercept/AIMSHOT shoot_line wrap.den_wrong.num_exact.div2 1",
+        "intercept/SHOOTZ shoot_line wrap.den_zero 1",
+        "intercept/SATUR shoot_line wrap.den_wrong.num_wrong.max 1",
+        "intercept/NUMWRAP shoot_line wrap.den_wrong.num_wrong.div2 1",
+        "intercept/SATNEG shoot_line wrap.den_wrong.num_wrong.min 1",
+        "intercept/SHOOTC aim_line wrap.den_exact.num_exact.div2 2",
+        "intercept/SHOOTC shoot_line wrap.den_exact.num_exact.div2 1",
+    ];
+    assert_eq!(wraps("intercept/"), intercept);
+    let far = ["overshoot/WRAP slide wrap.den_exact.num_wrong.div2 6"];
+    assert_eq!(wraps("overshoot/"), far);
+    for item in g.items.iter().filter(|i| i.name.starts_with("intercept/")) {
+        let start = format!("{} ", item.name);
+        assert!(intercept.iter().any(|w| w.starts_with(&start)), "{start}");
+    }
+    let of = |f: &&Vec<String>| f[0] == "W";
+    let callers = names(g.facts.iter().filter(of).map(|f| f[2].as_str()));
+    assert_eq!(
+        callers,
+        "aim_line aim_thing shoot_line shoot_thing slide use"
+    );
+}
+
+/// The one walk of the slide and use traces (p_maputl.c:772-876), on the slide trace
+/// the genuine observer recorded in the tic it passes its end cell, collects the genuine
+/// lines: the dip's line 10, far past the end, and none where the fractions are negative.
+#[test]
+fn the_walk_past_its_end_cell_collects_the_genuine_lines() {
+    use crate::intercept_vector::InterceptCaller::{Slide, Use};
+    let g = golden();
+    for name in ["overshoot/SLIDE", "overshoot/WRAP"] {
+        let numbers = |fact: &str| -> Vec<i32> {
+            let parts = g.fact(name, fact).split([' ', ':']);
+            parts.filter_map(|v| v.parse().ok()).collect()
+        };
+        let (t, lines) = (numbers("overshoot_trace"), numbers("overshoot_lines"));
+        let s = load(g.item(name), 0, LevelStart::NewGame).expect("loads");
+        let start = [t[0], t[1]].map(Fixed::from_bits);
+        let end = [t[0] + t[2], t[1] + t[3]].map(Fixed::from_bits);
+        for caller in [Slide, Use] {
+            let hits = movement::path(&s.world, start, end, Some(128), false, caller);
+            let hits = hits.expect("a walk").into_iter();
+            let got: Vec<i32> = hits.flat_map(|(f, i)| [i as i32, f.bits()]).collect();
+            assert_eq!(got, lines, "{name} {caller:?}");
+        }
+    }
+}
+
+/// The blow the sector-11 cap stops (p_inter.c:836-842): in the genuine play it leaves
+/// 1 health, where the engine without the cap (`nocap`) first differs with the player
+/// dead. The port's player has the genuine health before the blow and 1 after it.
+#[test]
+fn the_capped_blow_leaves_the_genuine_health() {
+    let g = golden();
+    let health = |s: &Simulation| -> i32 {
+        let snap = s.snapshot();
+        let mut fields = snap.fields();
+        let of = fields.find(|f| f.path() == "original_player.0.health");
+        i32::from_le_bytes(of.expect("the health").value().try_into().expect("an i32"))
+    };
+    let want = [
+        ("baby/BITE2", "96 40 SERGEANT"),
+        ("cap/FLOOR", "128 20 none"),
+        ("cap/ZOMBIE", "81 13 POSSESSED"),
+        ("cap/SHOTGUY", "97 14 SHOTGUY"),
+        ("cap/IMPBALL", "103 14 TROOP"),
+        ("cap/IMPCLAW", "88 13 TROOP"),
+        ("cap/BARONFB", "61 20 BRUISER"),
+        ("cap/BARONCL", "59 40 BRUISER"),
+        ("cap/BARREL", "65 40 PLAYER"),
+        ("cap/ROCKET", "61 60 PLAYER"),
+        ("cap/SPECTRE", "96 40 SHADOWS"),
+    ];
+    let blow = |f: &&Vec<String>| f[0] == "O" && f[2] == "capped_blow";
+    let rows: Vec<_> = (g.facts.iter().filter(blow))
+        .map(|f| (f[1].as_str(), f[3].as_str()))
+        .collect();
+    assert_eq!(rows, want);
+    for (name, row) in want {
+        let mut parts = row.split(' ').map_while(|v| v.parse::<usize>().ok());
+        let (tic, before) = (parts.next().expect("tic"), parts.next().expect("health"));
+        let nocap = g
+            .variants
+            .iter()
+            .find(|v| v.name == "nocap" && v.item == name);
+        assert_eq!(nocap.expect(name).first, Some((0, tic + 1)), "{name}");
+        let item = g.item(name);
+        let (_, d) = demo::parse_demo_episode(&file(&item.demo)).expect("a demo");
+        let mut s = load(item, 0, LevelStart::NewGame).expect("loads");
+        for c in &d.commands[..tic] {
+            session_tic(&mut s, &mut false, *c).expect("a tic");
+        }
+        assert_eq!(health(&s), before as i32, "{name}");
+        session_tic(&mut s, &mut false, d.commands[tic]).expect("the blow");
+        assert_eq!(health(&s), 1, "{name}");
+    }
+}
+
 /// The DSIM49 reader reads every capture as the independent encoder writes it from
-/// the genuine engine's dumps, the refused items' later captures included, and
-/// refuses one with its version word changed.
+/// the genuine engine's dumps, the refused items' later captures included, and gives
+/// back its bytes, whose digest is the golden's, but for [`UNREAD`]; it refuses one with
+/// its version word changed, cut or lengthened.
 #[test]
 #[ignore = "needs EPISODE1_ITEM_CAPTURES from tools/reference/episode1_item_goldens.py --emit DIR"]
 fn the_reader_reads_every_genuine_capture() {
     let read = read_captures(&golden(), "EPISODE1_ITEM_CAPTURES");
-    assert_eq!(read, (32_854, Vec::new()));
+    let unread = UNREAD.map(|j| format!("pause/MELTP/1_{j:05}.bin: Schema"));
+    assert_eq!(read, (35_538, unread.to_vec()));
 }
 
 /// STALESPC (`tools/reference/stale_spechit_goldens.py`): the player's use clears the
