@@ -767,8 +767,6 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             // superset, and the barrels policy an E1M1 superset: test them first.
             if sim.player_policy().has_episode1_v2() {
                 40
-            } else if sim.player_policy().has_episode1() {
-                39
             } else if sim.player_policy().has_level() {
                 38
             } else if sim.player_policy().has_barrels() {
@@ -808,34 +806,9 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             }
         }
     };
-    // DSIM41 (wire 25, M5c decision T3) is the DSIM40 layout, field for field,
-    // plus the `events.sounds` group after `events.pending`.
-    // DSIM42 (wire 26, M6a ruling U2 = B1) is DSIM41 plus the start group after
-    // `events.sounds.pending`.
-    // DSIM43 (wire 27) is the DSIM42 layout, field for field, under policy 27,
-    // and DSIM44 (wire 28) the same layout under policy 28. DSIM45 (wire 29) is
-    // DSIM44 under policy 29 plus `actors.parameters` and `level.gametic_lead`.
-    // DSIM46 (wire 30) is DSIM45 under policy 30 with the wire-30 mover records
-    // and `map.texture_heights` (`crate::lines`). DSIM47 (wire 31) is DSIM46 under
-    // policy 31 plus `original_player.0.fixed_colormap` (`crate::things`).
-    // DSIM48 is DSIM47 under policy 32 plus `level.episode`
-    // (`crate::episode2_monsters`).
+    // DSIM49 is layout 40 plus the groups written below for schema 48.
     let schema = if sim.player_policy().has_episode2_monsters() {
         48
-    } else if sim.player_policy().has_things() {
-        47
-    } else if sim.player_policy().has_lines() {
-        46
-    } else if sim.player_policy().has_nightmare() {
-        45
-    } else if sim.player_policy().has_easy_skills() {
-        44
-    } else if sim.player_policy().has_wrapping_intercept() {
-        43
-    } else if sim.player_policy().has_carried_start() {
-        42
-    } else if sim.player_policy().has_sound_records() {
-        41
     } else {
         version
     };
@@ -884,7 +857,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             ],
         );
     }
-    if matches!(schema, 45..=48) {
+    if schema == 48 {
         let p = sim.world.parameters.unwrap_or_default();
         field(
             &mut fields,
@@ -892,7 +865,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             [u8::from(p.respawn), u8::from(p.fast)],
         );
     }
-    if matches!(schema, 46..=48) {
+    if schema == 48 {
         // DSIM46 (ruling R3): `GameMode_t`, 255 for none (the reader refuses it).
         let mode = sim.world.game_mode.map_or(255, |m| m as u8);
         field(&mut fields, "actors.game_mode", [mode]);
@@ -910,25 +883,21 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             field(&mut fields, name, value.to_le_bytes());
             if matches!(version, 35..=40) && name == "level.single_player_kill_count" {
                 field(&mut fields, "level.exit", [u8::from(sim.level_exit)]);
-                if matches!(version, 39 | 40) {
+                if version == 40 {
                     // DSIM39: the exit was `G_SecretExitLevel` (special 51).
                     field(
                         &mut fields,
                         "level.secret_exit",
                         [u8::from(sim.level_secret_exit)],
                     );
-                }
-                if version == 40 {
                     // DSIM40: the map number of the Episode 1 slot (`gamemap`).
                     field(&mut fields, "level.map", [sim.level_map.unwrap_or(0)]);
-                    if schema == 48 {
-                        // DSIM48: the run's episode (`gameepisode`).
-                        field(
-                            &mut fields,
-                            "level.episode",
-                            [sim.world.episode.unwrap_or(0)],
-                        );
-                    }
+                    // DSIM48: the run's episode (`gameepisode`).
+                    field(
+                        &mut fields,
+                        "level.episode",
+                        [sim.world.episode.unwrap_or(0)],
+                    );
                 }
             }
         }
@@ -1170,7 +1139,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
                     format!("sector.{i}.special"),
                     s.special.to_le_bytes(),
                 );
-                if matches!(version, 39 | 40) {
+                if version == 40 {
                     // DSIM39: the floor flat as its normalized name (decision D2).
                     field(&mut fields, format!("sector.{i}.floorpic"), sim.floorpic(i));
                 }
@@ -1322,10 +1291,10 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             [u8::from(sim.original_player.is_some_and(|p| p.use_down))],
         );
     }
-    if matches!(version, 39 | 40) {
+    if version == 40 {
         episode1_player_fields(&mut fields, sim);
     }
-    if matches!(schema, 47 | 48) {
+    if schema == 48 {
         let fixed = sim.original_player.map_or(0, |p| p.fixed_colormap);
         field(&mut fields, "original_player.0.fixed_colormap", [fixed]);
     }
@@ -1341,7 +1310,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             field(&mut fields, format!("{prefix}.{i}"), event_bytes(event));
         }
     }
-    if matches!(schema, 41..=48) {
+    if schema == 48 {
         for (prefix, records) in [
             ("events.sounds.last", &sim.sounds),
             ("events.sounds.pending", &sim.pending_sounds),
@@ -1356,7 +1325,7 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
             }
         }
     }
-    if matches!(schema, 42..=48) {
+    if schema == 48 {
         // DSIM42's reader requires the start group, so a wire-26 simulation with
         // no recorded start is never written: no public constructor builds one
         // (`with_original_registry` refuses wire 26), and one built inside the
@@ -1368,10 +1337,8 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
         for (path, value) in crate::carried_start::start_fields(start) {
             field(&mut fields, path, value);
         }
-        if matches!(schema, 45..=48) {
-            let lead = sim.gametic_lead.unwrap_or(start.gametic);
-            field(&mut fields, "level.gametic_lead", lead.to_le_bytes());
-        }
+        let lead = sim.gametic_lead.unwrap_or(start.gametic);
+        field(&mut fields, "level.gametic_lead", lead.to_le_bytes());
     }
     Snapshot {
         // DSIM49 is the DSIM48 layout field for field under policy 33, whose
@@ -1419,7 +1386,7 @@ fn sector_thinker_fields(fields: &mut Vec<StateField>, sim: &Simulation, version
                 entry.pending,
                 sector,
                 &entry.value,
-                (version, sim.player_policy().has_lines()),
+                version,
             );
             continue;
         }
@@ -1505,7 +1472,7 @@ fn mover_fields(
     removed: bool,
     sector: u16,
     mover: &crate::SectorThinker,
-    (version, lines): (u32, bool),
+    version: u32,
 ) {
     use crate::SectorThinker as T;
     let kind = if removed { 8 } else { mover.kind_code() };
@@ -1545,16 +1512,14 @@ fn mover_fields(
     for (name, value) in values {
         field(fields, format!("{prefix}.{name}"), value.to_le_bytes());
     }
-    if matches!(version, 39 | 40) {
+    if version == 40 {
         match mover {
             T::Plat(p) => {
                 field(fields, format!("{prefix}.type"), [p.plat_type()]);
                 // DSIM46: `oldstatus`, `tag` and the `activeplats` slot.
-                if lines {
-                    field(fields, format!("{prefix}.oldstatus"), [p.oldstatus as u8]);
-                    field(fields, format!("{prefix}.tag"), p.tag.to_le_bytes());
-                    field(fields, format!("{prefix}.active_slot"), [p.active_slot]);
-                }
+                field(fields, format!("{prefix}.oldstatus"), [p.oldstatus as u8]);
+                field(fields, format!("{prefix}.tag"), p.tag.to_le_bytes());
+                field(fields, format!("{prefix}.active_slot"), [p.active_slot]);
             }
             T::Floor(f) => {
                 field(
@@ -1568,13 +1533,11 @@ fn mover_fields(
                     f.speed.bits().to_le_bytes(),
                 );
                 // DSIM46: `crush`, then the change fields of the change types.
-                if lines {
-                    field(fields, format!("{prefix}.crush"), [u8::from(f.crush())]);
-                }
+                field(fields, format!("{prefix}.crush"), [u8::from(f.crush())]);
                 // DSIM46: `lowerAndChange` too, `newspecial` 0 where never
                 // written (`crate::episode2_floors::NO_MODEL`).
                 if f.kind == crate::FloorKind::DonutRaise
-                    || (lines && f.kind == crate::FloorKind::LowerAndChange)
+                    || f.kind == crate::FloorKind::LowerAndChange
                 {
                     let special = if f.newspecial == crate::episode2_floors::NO_MODEL {
                         0
@@ -2071,7 +2034,7 @@ fn pack_fields(
     field(fields, format!("{prefix}.owned"), p.owned.to_le_bytes());
     field(fields, format!("{prefix}.bullets"), p.bullets.to_le_bytes());
     field(fields, format!("{prefix}.shells"), p.shells.to_le_bytes());
-    if matches!(version, 39 | 40) {
+    if version == 40 {
         field(fields, format!("{prefix}.cells"), p.cells.to_le_bytes());
         field(fields, format!("{prefix}.rockets"), p.rockets.to_le_bytes());
         for (i, max) in p.max_ammo().into_iter().enumerate() {
