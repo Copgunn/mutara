@@ -8,6 +8,8 @@
 #columns,V,variant,item,place,first_differing_capture,variant_state_sha256 (place: stream:place of e2_genuine.txt, - when every capture is equal; new; signal: died by the named signal before that capture)
 #columns,U,item,build,file:line,runtime_error,captures_written (that build's run ended there)
 #columns,T,item,refusal_tic,fact (the PINS of wire30_goldens, wire31_goldens and wire32_goldens)
+#columns,S,item,first_capture_with_MF_SHADOW_on_the_player,pw_invisibility_there
+#columns,M,item,capture,melee_state_entered,health_before,health_after,prndindex_before,prndindex_after (before: the capture before; S_SARG_ATK1 and ATK2 run A_FaceTarget, ATK3 A_SargAttack, info.c:621-623)
 I,MINUS1,specials,registered,2,1,3,121,122,02203b7256446b304fe3ac4ebc2df78d15c7fbe6fadb58976d08a46b0d75c09b,122,spc.wad;tests/reference/m5b_gfx.wad;tests/reference/m5c_sfx.wad;tests/reference/m6a_wads/m6a_gfx.wad;tests/reference/m6a_wads/m6a_music.wad;e2_gfx.wad,dc271cc48a26d88f93ba3f110253ce0b02561d13f02e7cf731337d2b705e44dd,097f3a950925470e14354db7911b4b97f9ed53c1d25dca21119b90f00410c761
 C,MINUS1,0,3ccfe5b4c32e5e2bb31b4c829bfaa4cf17722966599bc562e9ed86c8463b39f2
 C,MINUS1,1,ecc6ffa8bdc02f9a4bf71672d71cdb24ea4b87563aa8d6afd447a54db4b0121b
@@ -34003,3 +34005,29 @@ T,FLTFREE,1153,float_freed
 T,SOULATK,1025,attacker_freed
 T,CHASEFRE,168,chase_freed
 T,CYBFREE,170,face_freed
+S,SHADBITE,1,2100
+M,SHADBITE,20,S_SARG_ATK1,100,100,16,18
+M,SHADBITE,28,S_SARG_ATK2,100,100,18,20
+M,SHADBITE,36,S_SARG_ATK3,100,64,20,24
+M,SHADBITE,50,S_SARG_ATK1,64,64,27,29
+M,SHADBITE,58,S_SARG_ATK2,64,64,29,31
+M,SHADBITE,66,S_SARG_ATK3,64,64,31,33
+M,SHADBITE,78,S_SARG_ATK1,64,64,37,39
+M,SHADBITE,86,S_SARG_ATK2,64,64,39,41
+M,SHADBITE,94,S_SARG_ATK3,64,52,41,45
+M,SHADBITE,104,S_SARG_ATK1,52,52,46,48
+M,SHADBITE,112,S_SARG_ATK2,52,52,48,50
+M,SHADBITE,120,S_SARG_ATK3,52,20,50,54
+S,SHADSPEC,1,2100
+M,SHADSPEC,20,S_SARG_ATK1,100,100,16,18
+M,SHADSPEC,28,S_SARG_ATK2,100,100,18,20
+M,SHADSPEC,36,S_SARG_ATK3,100,64,20,24
+M,SHADSPEC,50,S_SARG_ATK1,64,64,27,29
+M,SHADSPEC,58,S_SARG_ATK2,64,64,29,31
+M,SHADSPEC,66,S_SARG_ATK3,64,64,31,33
+M,SHADSPEC,78,S_SARG_ATK1,64,64,37,39
+M,SHADSPEC,86,S_SARG_ATK2,64,64,39,41
+M,SHADSPEC,94,S_SARG_ATK3,64,52,41,45
+M,SHADSPEC,104,S_SARG_ATK1,52,52,46,48
+M,SHADSPEC,112,S_SARG_ATK2,52,52,48,50
+M,SHADSPEC,120,S_SARG_ATK3,52,20,50,54

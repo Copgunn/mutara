@@ -14,13 +14,14 @@ replaced, in memory: every capture goes through wire32_goldens.project with leve
 carried levels through wire31_carry.levels with the same encoder), which also stops the tool where a genuine run reads a
 freed mobj that no T row names.
 
-Tic convention (owner): a session tic is the 0-based index of a G_Ticker; capture j is the state after j session tics.
+Tic convention: a session tic is the 0-based index of a G_Ticker; capture j is the state after j session tics.
 
 Output (written without --check; --check regenerates and compares, writing nothing):
   tests/reference/episode2_items_state.txt  DOOM-EPISODE2-ITEMS-STATE-v1: per item an I row and its C rows (the state
       digest of tests/reference/wire29_state.txt over DSIM49), then V rows (a variant's first differing capture and its
       digest there; place `new` for a variant e2_genuine.txt does not have, `signal` for one that dies by that signal), U
-      rows (a build's stop) and T rows (the session tic a port must refuse, read from the strict run's dumps).
+      rows (a build's stop), T rows (the session tic a port must refuse, read from the strict run's dumps) and the
+      `shadow` items' S and M rows (shadow_bite_goldens.facts, read from the strict run's dumps).
   tests/reference/episode2_carry_state.txt  DOOM-EPISODE2-CARRY-STATE-v1: the rows of wire31_carry.py over DSIM49.
 
 --selftest runs the families' own: one dump field, the episode, the player's MF_SHADOW or his strength changed in one
@@ -162,7 +163,10 @@ def items_text(recs, variants, stops):
             '#columns,V,variant,item,place,first_differing_capture,variant_state_sha256 (place: stream:place of '
             'e2_genuine.txt, - when every capture is equal; new; signal: died by the named signal before that capture)',
             '#columns,U,item,build,file:line,runtime_error,captures_written (that build\'s run ended there)',
-            '#columns,T,item,refusal_tic,fact (the PINS of wire30_goldens, wire31_goldens and wire32_goldens)']
+            '#columns,T,item,refusal_tic,fact (the PINS of wire30_goldens, wire31_goldens and wire32_goldens)',
+            '#columns,S,item,first_capture_with_MF_SHADOW_on_the_player,pw_invisibility_there',
+            '#columns,M,item,capture,melee_state_entered,health_before,health_after,prndindex_before,prndindex_after '
+            '(before: the capture before; S_SARG_ATK1 and ATK2 run A_FaceTarget, ATK3 A_SargAttack, info.c:621-623)']
     place = {'w30': 'new', 'w31': 'new', 'w32': 'new', 'w32signal': 'signal'}
     rows = []
     for family, r in recs:
@@ -173,6 +177,10 @@ def items_text(recs, variants, stops):
     rows += [f'V,{v},{n},{place.get(p, p)},{k},{d}' for v, n, p, k, d in variants]
     rows += [f'U,{n},{b},{at},{msg},{c}' for n, b, at, msg, c in stops]
     rows += [f"T,{r['name']},{r['pin'][0]},{r['pin'][1]}" for _f, r in recs if r.get('pin')]
+    for _f, r in recs:
+        if 'melee' not in r: continue
+        rows.append(f"S,{r['name']},{','.join(map(str, r['shadow']))}")
+        rows += [f"M,{r['name']},{','.join(map(str, m))}" for m in r['melee']]
     return '\n'.join(head + rows) + '\n'
 
 

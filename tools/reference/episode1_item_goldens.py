@@ -4,26 +4,31 @@ respawning and the pause, references to freed corpses, the sector-11 cap) agains
 Expected values come from the genuine linuxdoom-1.10 runners and the independent encoder level_snapshot_wire33.py, never
 from Rust output.
 
-The items are those of m6a_goldens.py (`session`), wire27_wad.py (`intercept`), wire28_wad.py (`baby`), m6b_wad.py
-(`nightmare`), wire29_stale.py (`freed`), overshoot_wad.py and wire29_wrap.py's STEPREAD (`overshoot`) and
-audit1_cap.py (`cap`; its BITE2 is `baby`'s): the committed WADs, demo bytes and parameters, unchanged. One item is
-added: `session/PROBE124`, PROBE's demo on rbx.wad with every W1 exit 52 made 124, the secret exit
-(p_spec.c:677-680, 760-763). Its WAD is made in memory and written under --work only.
+The items are those of m6a_state.py (`session`), wire27_wad.py (`intercept`), wire28_wad.py (`baby`), m6b_wad.py
+(`nightmare`), wire29_pause.py (`pause`), wire29_stale.py (`freed`), overshoot_wad.py and wire29_wrap.py's STEPREAD
+(`overshoot`) and audit1_cap.py (`cap`; its BITE2 is `baby`'s): the committed WADs, demo bytes and parameters,
+unchanged. One item is added: `session/PROBE124`, PROBE's demo on rbx.wad with every W1 exit 52 made 124, the secret
+exit (p_spec.c:677-680, 760-763). Its WAD is made in memory and written under --work only. 89 of the 90 items have
+captures: session/NOE1M2AT starts on a level whose music lump is missing and ends in I_Error before its load dump.
 
 Those tools run their items in the M6a or the M6b runner, whose output does not hold what DSIM49 needs: the active
 ceiling and plat slots (p_ceilng.c, p_plats.c) and the state after a later level's load. Each item is therefore run
 again in the Episode 2 runner with the slot observer and the later loads' dumps (wire31_carry.build), and once more in
 the strict build of its own runner. The tool fails unless both runs are the same play: the same dump files with the
 same bytes (every capture; the Episode 2 runner's later-load dumps are its own), the same exit code, and the same
-session and sound rows (the pause rows too for an M6b item), every line but #config.
+session and sound rows (the pause rows too for an M6b item), every line but #config. A later load's dump is not
+compared: neither own runner writes one, as no tic ends between a load and its level's first tic (g_game.c:617-650,
+727-729). The own runner's session rows must also be those of the item's committed stream (m6a_session, m6b_session and
+wire29_session under tests/reference), where one exists.
 
 Every item runs in the strict, overflow and address builds. All must be clean and identical, or end where the original
 does or where its source defines no result (the U rows):
   - an I_Error (the music or picture lump of a refusal item is missing);
-  - the runner's AttackerRemoved witness, where the status bar would read a removed attacker (st_stuff.c:799-813);
-  - an int overflow of the block walk's step sum (p_maputl.c:868, 873) or the key box index of a load after the first
-    (st_stuff.c:1292), which stop the sanitizer builds only: their captures are a strict prefix, and the strict build,
-    which wraps as the original's compiler did, is the claim.
+  - the runner's AttackerRemoved witness, where the status bar would read a removed attacker (st_stuff.c:800-817);
+  - an int overflow of the block walk's step sum (p_maputl.c:868, 873) or the ready weapon's ammunition count at a load
+    after the first (st_stuff.c:1292: weaponinfo's am_noammo as an index of ammo, for the fist or the chainsaw), which
+    stop the sanitizer builds only: their captures are a strict prefix, and the strict build, which wraps as the
+    original's compiler did, is the claim.
 
 --set mechanisms runs the synthetic mechanism WADs instead: m4a_manifest.json's nine (doors, floors, plats, stairs and
 donuts, exits, weapons, items, Spectres, a large map) and the eighteen of m4b_manifest.json and m4b_manifest2.json
@@ -33,8 +38,8 @@ the Episode 2 runner gets those from the resource PWADs of m6b_wad.SHARED, loade
 (without them it ends in I_Error at the first sound lump, i_sound.c:213-214, w_wad.c:405-406). The tool requires that no
 PWAD holds a map and that the texture directory in force holds every texture of the item's WAD at its height; the encoder
 and the port read the item's WAD alone. "The same play" is then the same dump
-files with the same bytes and the same exit code: those runners write no stream, and end at a rebirth (end=reborn),
-where the Episode 2 runner goes on into the reloaded level, which their items gain.
+files with the same bytes and the same exit code: those runners write no stream and no later load's dump, and end at a
+rebirth (end=reborn), where the Episode 2 runner goes on into the reloaded level, which their items gain.
 
 Output (written without --check; --check regenerates and compares, writing nothing):
   tests/reference/episode1_mechanisms_state.txt  DOOM-EPISODE1-MECHANISMS-STATE-v1, the rows below. Its T rows: the first
@@ -47,15 +52,35 @@ Output (written without --check; --check regenerates and compares, writing nothi
       digest); V rows (a planted fault in the genuine engine: the first differing capture and its digest there, `-` when
       every capture is equal, `refused` when the encoder refuses the state); U rows; T rows (the session tics a port
       must refuse: the original's first read of a freed corpse, printed by wire29_stale.py's observer, whose dumps must
-      equal the strict ones, or a body leaving the room, wire28_goldens.room_facts).
+      equal the strict ones, or a body leaving the room, wire28_goldens.room_facts); W rows (the P_InterceptVector calls
+      of an `intercept` or `overshoot` item by caller and class, wire27_goldens.witness_facts on its witness build, whose
+      play must be the item's own); O rows (what an observer build or the strict dumps show: wire29_stale.facts for a
+      `freed` item; for the others the reads of removed mobjs, A_BossDeath's floors and the cells outside the map; the
+      overflowing step sums and their later reads, wire29_wrap.OBSERVER, and the walk past its end cell,
+      overshoot_goldens.OBSERVE; the capped blow, audit1_cap.blows; the load where the stale attacker was cleared).
 
-One thing is added to the encoder's captures: at a later level's load, the sound call of a carried chainsaw
-(`load_sound`), which STATE_FORMAT.md puts in the load's capture and no golden held before.
+Two things are done to the encoder's input or output, both from the genuine run alone:
+  - `load_sound`: a carried chainsaw's sfx_sawup starts inside P_SetupLevel, before any tic. The record is in the
+    encoder's start group and first in the level's first tic; STATE_FORMAT.md puts it in events.sounds.pending of the
+    load's capture too, which the encoder writes empty. wire29_pause.later_levels does the same for the captures of a
+    paused load. The captures of an unpaused later load had no golden to hold it: m6a_state.py compares none, and
+    wire31_carry.py's two carry the plasma rifle ready. The gap was found from the port: its captures of those loads
+    differed from this projection in that list. The value is not the port's: it is the genuine stream's sfx_sawup row,
+    and the tool stops unless both lists were empty and the record is the first of the level's first tic.
+  - m6a_state.StaleAttacker: after an exit players[0].attacker still points into the freed level (g_game.c:779-792 and
+    p_mobj.c:675-683 leave it). It is never read before it is written or wiped, and is projected as NULL under that
+    tool's four conditions only. The loads where it applies must be those of m6a_stale_attacker.txt.
+
+Two load captures hold more than a level can know: G_Ticker runs a load before it writes players[0].cmd (g_game.c:617-650,
+662-667), so the load dump still has the command of the tic before. It is not zero at the second levels of session/INTCMD
+(commands in the intermission) and pause/MELTP (its pause). The captures stay as the engine has them; the Rust test
+requires that those four fields are the only difference. Nothing reads the command before it is written again.
 
 --selftest: one dump of one item changed in memory changes that capture's digest and no other; one P_Random draw more
 before a session tic makes the "same play" comparison and the digests fail there; every variant must differ where its
-table says so in any run (--set mechanisms: TELE1 for CHAIN). --emit DIR writes every capture as the
-encoder's bytes, DIR/<family>/<item>/<level>_<j>.bin.
+table says so in any run (--set mechanisms: TELE1 for CHAIN); without its load records CHAIN's digests change at the
+captures that hold them and at no other, and the same run with a load's sfx_sawup row made another sound is refused.
+--emit DIR writes every capture as the encoder's bytes, DIR/<family>/<item>/<level>_<j>.bin.
 
 Usage: episode1_item_goldens.py [--set items|mechanisms] [--check] [--selftest] [--work DIR] [--cc CC] [--emit DIR] [--only ITEM ...]
 """
@@ -74,14 +99,14 @@ import level_snapshot_wire30 as E30  # noqa: E402  texture_heights
 import level_snapshot_wire33 as E    # noqa: E402  the DSIM49 encoder
 import level_compare as K            # noqa: E402
 import m6a_goldens as SESSION        # noqa: E402  items
-import m6a_state as ST               # noqa: E402  CHAIN_ITEMS, Shifted, extra_lumps, drop_previous, p_row, UNRECORDED
+import m6a_state as ST               # noqa: E402  ITEMS, Shifted, StaleAttacker, extra_lumps, drop_previous, p_row, UNRECORDED
 import m6b_build, m6b_goldens, m6b_wad  # noqa: E401,E402
 import e2_build as B                 # noqa: E402  variant
 import e2_goldens as G               # noqa: E402  clean, body, first_diff, ENV, M5C, W27
 import m4a_build, m4a_reference, m4a_wad, m4b_build              # noqa: E401,E402
 import shadow_bite_goldens, wire30_goldens, wire31_goldens, wire32_goldens  # noqa: E401,E402  the variants
 import audit1_cap, overshoot_goldens, overshoot_wad, wire27_wad  # noqa: E401,E402
-import wire28_goldens, wire28_wad, wire29_stale, wire29_wrap     # noqa: E401,E402
+import wire28_goldens, wire28_wad, wire29_pause, wire29_stale, wire29_wrap  # noqa: E401,E402
 import wire31_carry as CARRY         # noqa: E402  build
 
 SETS = {'items': (ROOT / 'tests/reference/episode1_items_state.txt', 'DOOM-EPISODE1-ITEMS-STATE-v1'),
@@ -89,6 +114,7 @@ SETS = {'items': (ROOT / 'tests/reference/episode1_items_state.txt', 'DOOM-EPISO
 BUILDS = ('strict', 'overflow', 'address')
 STREAMS = {'m4a': (), 'm4b': (), 'm6a': ('session', 'sound'), 'm6b': ('session', 'sound', 'm6b'), 'e2': ('session', 'sound', 'm6b', 'e2', 'w30')}
 SITES = ('p_maputl.c:868', 'p_maputl.c:873', 'st_stuff.c:1292')      # the declared stops of the sanitizer builds
+COMMITTED = {'session': ('m6a_session',), 'nightmare': ('m6b_session', 'wire29_session'), 'pause': ('wire29_session',)}
 PER_ROW = 16
 SECRET_WAD = 'rbx124.wad'
 sha = lambda b: hashlib.sha256(b if isinstance(b, bytes) else b.encode()).hexdigest()
@@ -103,11 +129,12 @@ def items():
         out.append(SimpleNamespace(id=f'{family}/{name}', family=family, name=name, runner=runner, lump=lump or name, lmp=local(lmp),
                                    wads=[local(w) for w in wads]))
     chain = {it['name']: it for it in SESSION.items()}
-    for n in ST.CHAIN_ITEMS: add('session', n, 'm6a', chain[n]['lmp'], chain[n]['wads'])
+    for n in ST.ITEMS: add('session', n, 'm6a', chain[n]['lmp'], chain[n]['wads'])
     add('session', 'PROBE124', 'm6a', chain['PROBE']['lmp'], [SECRET_WAD] + chain['PROBE']['wads'][1:], 'PROBE')
     for family, W in (('intercept', wire27_wad), ('baby', wire28_wad), ('overshoot', overshoot_wad)):
         for n in W.ITEMS: add(family, n, 'm6a', f'{W.SCRIPT_DIR}/{n}.lmp', W.WADSET)
     for n in m6b_wad.ITEMS: add('nightmare', n, 'm6b', f'{m6b_wad.SCRIPT_DIR}/{n}.lmp', m6b_wad.wads(n))
+    for n, it in wire29_pause.NEW.items(): add('pause', n, 'm6b', f'{wire29_pause.DIR}/{n}.lmp', it['wads'])
     for n, it in wire29_stale.ITEMS.items():      # STEPREAD is wire29_wrap's
         add('overshoot' if n == wire29_wrap.READER else 'freed', n, 'm6b', f'{wire29_stale.DIR}/{n}.lmp',
             [f'{wire29_stale.DIR}/{it["wad"]}'] + m6b_wad.SHARED)
@@ -187,7 +214,7 @@ def files(it):
 
 
 def run(binary, it, tag, runner='e2', extra=()):
-    """One runner process: dict(code, stdout, stderr, marker, names, digests, later, dumps, the streams)."""
+    """One runner process: dict(code, stdout, stderr, marker, names, digests, later, dumps, witness, the streams)."""
     out = RUN.work / 'runs' / it.id.replace('/', '_') / tag
     if out.exists(): shutil.rmtree(out)
     (out / 'dumps').mkdir(parents=True)
@@ -197,11 +224,13 @@ def run(binary, it, tag, runner='e2', extra=()):
     if STREAMS[runner]:
         cmd += ['--game-mode', 'registered', *[x for k, v in G.M5C.RECOMMENDED.items() for x in (k, v)],
                 '--render', 'none', *[x for s in STREAMS[runner] for x in (f'--{s}-out', str(out / f'{s}.txt'))]]
-    p = subprocess.run(cmd, capture_output=True, text=True, env=G.ENV, timeout=900)
+    witness = out / 'witness.txt'              # written by the witness build only
+    p = subprocess.run(cmd, capture_output=True, text=True, env=dict(G.ENV, WIRE27_WITNESS=str(witness)), timeout=900)
     names = sorted(n for n in os.listdir(out / 'dumps') if n.startswith('tic_'))
     if (out / 'dumps/load.txt').exists(): names.insert(0, 'load.txt')
     return dict(code=p.returncode, stdout=p.stdout, stderr=p.stderr, marker=' end=marker ' in p.stdout, names=names,
                 digests=[sha((out / 'dumps' / n).read_bytes()) for n in names], dumps=out / 'dumps',
+                witness=witness.read_text() if witness.exists() else '',
                 later={q.name: sha(q.read_bytes()) for q in sorted((out / 'dumps').glob('later_*.txt'))},
                 **{s: (out / f'{s}.txt').read_text() if (out / f'{s}.txt').exists() else '' for s in STREAMS['e2']})
 
@@ -220,6 +249,16 @@ def same_play(it, own, r):
         k = G.first_diff(G.body(own[s]).splitlines(), G.body(r[s]).splitlines())
         if k is not None: return f'{s} row {k + 1}'
     return None
+
+
+def committed(it, own):
+    """Stops unless the own runner's session rows are the committed stream's, where the item has one (read-only)."""
+    paths = [ROOT / 'tests/reference' / d / f'{it.name}.session' for d in COMMITTED.get(it.family, ())]
+    paths = [q for q in paths if q.exists()]
+    if not paths and it.family in COMMITTED and it.name != 'PROBE124': sys.exit(f'{it.id}: no committed session stream')
+    for q in paths:
+        k = G.first_diff(G.body(own['session']).splitlines(), G.body(q.read_text()).splitlines())
+        if k is not None: sys.exit(f'{it.id}: the own runner and {q.relative_to(ROOT)} differ at row {k + 1}')
 
 
 def stops(it, runs):
@@ -268,27 +307,28 @@ def ending(r, names):
     return ('secret' if g['secretexit'] else 'exit') if g['gameaction'] == 6 else 'reborn' if c['playerstate'] == 2 else 'demo'
 
 
-def load_sound(it, fields, rows):
-    """The capture of a later level's load with the load's sound call pending. P_SetupPsprites brings a carried chainsaw up
-    and starts sfx_sawup inside P_SetupLevel (p_pspr.c:145-146, 831-842), before any tic: STATE_FORMAT.md's start group
-    puts that record, level.start.sounds.0, in events.sounds.pending too, and with it the call's own event in
-    events.pending (tag 12, sub-tag 3, the actor, the sound). The encoder writes both lists empty, as a level's first
-    capture was never compared. `rows`: the genuine stream's leading sfx_sawup rows of the load's G_Ticker."""
-    record = dict(fields).get('level.start.sounds.0')
-    if rows != (record is not None): sys.exit(f'{it.id}: {rows} sfx_sawup rows at a load, not {int(record is not None)}')
-    if record is None: return fields
+def load_sound(it, fields, record):
+    """A capture of a later level before its first tic with the load's sound call pending. P_SetupPsprites brings a carried
+    chainsaw up and starts sfx_sawup inside P_SetupLevel (p_pspr.c:145-146, 831-842): the record is in
+    events.sounds.pending, and with it the call's own event in events.pending (tag 12, sub-tag 3, the actor, the sound)."""
     lists = {'events.pending.': b'\x0c\x03\x01' + record[4:16] + record[1:3], 'events.sounds.pending.': record}
-    out = []
+    out, found = [], 0
     for path, value in fields:
         entry = lists.get(path.removesuffix('count')) if path.endswith('.count') else None
-        out += [(path, value)] if entry is None else [(path, struct.pack('<Q', 1)), (path.removesuffix('count') + '0', entry)]
+        if entry is None: out.append((path, value)); continue
+        if value != bytes(8): sys.exit(f'{it.id}: the encoder already wrote {path}')
+        out += [(path, struct.pack('<Q', 1)), (path.removesuffix('count') + '0', entry)]; found += 1
+    if found != 2: sys.exit(f'{it.id}: {found} pending lists in a load\'s capture')
     return out
 
 
-def levels(it, r, perturb=None, emit=None):
+def levels(it, r, perturb=None, emit=None, add_sound=True, altered=False):
     """Every level of a run over DSIM49. A later level starts carried from the last session row before its load
-    (wi_stuff.c:1470-1498 wrote its latches) or, when that row's player is not alive, reborn (g_game.c:463-467).
-    `perturb` (level, capture, function of the dump) alters one dump in memory."""
+    (wi_stuff.c:1470-1498 wrote its latches) or, when that row's player is not alive, reborn (p_user.c:227-228 or
+    g_game.c:479-480, then p_mobj.c:659-660). A level paused from its load tic on holds its load's state until its first
+    tic, whose sound rows then begin with the load's. `perturb` (level, capture, function of the dump) alters one dump in
+    memory; without `add_sound` the load's captures stay as the encoder writes them (the self-test); only the level of an
+    `altered` engine may stay paused to its end, with no first tic to hold the load's record."""
     loads, wads = S6.rows(r['session'], 'L'), files(it)
     order = [['load.txt'] if 'load.txt' in r['names'] else []] + [[f'later_{l["tic"]:05}.txt'] for l in loads[1:]]
     for n in r['names'][1:]:
@@ -313,22 +353,39 @@ def levels(it, r, perturb=None, emit=None):
                 sys.exit(f'{it.id}: the load dump of level {k} does not hold the {kind} bob and psprites')
             first = min(s for s, _ in dumps[0].serials.values())
             dumps = [ST.drop_previous(d, first) for d in dumps]
+        stale = ST.StaleAttacker(kind, last.raw_attacker if last else None)
+        dumps = [stale.apply(d) for d in dumps]
+        T, saws, sounds = max(l['tic'], 0), 0, ST.Shifted(stream, max(l['tic'], 0))
+        if k:
+            saws, held = S6.start_from_rows(r['session'], r['sound'], k, str(wads[0]))[3], sum(d.tic == 0 for d in dumps[1:])
+            if held: sounds = wire29_pause.Headed(sounds, held, stream.rows(T)[:saws])
         if perturb and perturb[0] == k: perturb[2](dumps[perturb[1]])
         proj = E.Projector(L.MapData(str(wads[0]), f'E1M{l["map"]}', lumps), min(data[1], 4), l['map'],   # g_game.c:1379-1380
-                           ST.Shifted(stream, max(l['tic'], 0)), (kind, p), data[5], data[6], textures, {}, 'registered', episode=1)
-        caps, mapg = [], None
+                           sounds, (kind, p), data[5], data[6], textures, {}, 'registered', episode=1)
+        caps, mapg, waiting, record, held = [], None, [], None, 0
         for j, d in enumerate(dumps):
             proj.slots = {d.h['tic']: marks.pop(0)}     # by dump: a later load's and its first tic's have one session tic
             fields, _ = proj.step(d, dumps[j + 1] if j + 1 < len(dumps) else None)
-            if j == 0 and k: fields = load_sound(it, fields, S6.start_from_rows(r['session'], r['sound'], k, str(wads[0]))[3])
             mapg = mapg or sha(S6.framed([x for x in fields if x[0].startswith('map.')]))
-            caps.append(digest(fields))
-            if emit:
-                (emit / it.id).mkdir(parents=True, exist_ok=True)
-                (emit / it.id / f'{k}_{j:05d}.bin').write_bytes(L.encode(fields, E.VERSION))
+            if j == 0: record = dict(fields).get('level.start.sounds.0')
+            if j == 0 and saws != (record is not None): sys.exit(f'{it.id}: {saws} sfx_sawup rows at load {k}, record {record}')
+            waiting.append(fields)
+            if record is not None:                  # the load's captures wait for the first tic, which holds the record too
+                if d.tic == 0 and j + 1 < len(dumps): continue
+                if not (altered and d.tic == 0) and (d.tic != 1 or dict(fields).get('events.sounds.last.0') != record):
+                    sys.exit(f'{it.id}: the first tic of level {k} does not begin with the load\'s sound record')
+                held = len(waiting) - (d.tic == 1)
+                if add_sound: waiting[:held] = [load_sound(it, f, record) for f in waiting[:held]]
+                record = None
+            for f in waiting:
+                if emit:
+                    (emit / it.id).mkdir(parents=True, exist_ok=True)
+                    (emit / it.id / f'{k}_{len(caps):05d}.bin').write_bytes(L.encode(f, E.VERSION))
+                caps.append(digest(f))
+            waiting = []
         last = dumps[-1]
         out.append(dict(map=l['map'], tic=max(l['tic'], 0), gametic=S6.start_gametic(r['session'], k), kind=kind, start=p,
-                        end=ending(r, names), captures=caps, mapg=mapg))
+                        end=ending(r, names), captures=caps, mapg=mapg, held=held, stale=stale.fired))
     return out
 
 
@@ -342,21 +399,60 @@ def differences(a, b):
 
 
 # ------------------------------------------------------------------ one item --------------------------------
+def observer(it, s, tag):
+    """A run of an observer build, whose dumps must be the strict ones."""
+    r = run(RUN.bins[tag], it, tag)
+    if r['digests'] != s['digests']: sys.exit(f'{it.id}: the {tag} build changed the run')
+    return r
+
+
 def observed(it, s):
-    """The T and O rows of the observer's run, whose dumps must be the strict ones: the first read of a freed corpse by
-    P_DeathThink (p_user.c:200-205), A_Chase (p_enemy.c:704-705), PIT_CheckThing (p_map.c:298-301) or P_DamageMobj
-    (p_inter.c:806-809), the reads of one removed but not yet freed, A_BossDeath's EV_DoFloor results
-    (p_enemy.c:1730-1733) and the block cells outside the map a missile tests (p_maputl.c:481-487, 520-526)."""
-    r = run(RUN.bins['observer'], it, 'observer')
-    if r['digests'] != s['digests']: sys.exit(f'{it.id}: the observer changed the run')
-    rows = wire29_stale.observed(r)
+    """The T and O rows of the observer's run: the first read of a freed corpse by P_DeathThink (p_user.c:200-205), A_Chase
+    (p_enemy.c:704-705), PIT_CheckThing (p_map.c:298-301) or P_DamageMobj (p_inter.c:806-809), the reads of one removed
+    but not yet freed, A_BossDeath's EV_DoFloor results (p_enemy.c:1730-1733) and the block cells outside the map a
+    missile tests (p_maputl.c:481-487, 520-526)."""
+    rows = wire29_stale.observed(observer(it, s, 'observer'))
     reads = [x for x in rows if x[0] == 'read']
     freed = [x for x in reads if x[4] == '1']
     pins = [(0, int(freed[0][2]), f'{freed[0][1]} read freed')] if freed else []
+    if it.family == 'freed': return pins, list(wire29_stale.facts(it.name, s, rows).items())
     facts = [('pending_reads', len(reads) - len(freed)), ('freed_reads', len(freed)),
-             ('boss_floors', ' '.join(f'{x[1]}:{x[2]}' for x in rows if x[0] == 'boss')),
+             ('boss_floors', [f'{x[1]}:{x[2]}' for x in rows if x[0] == 'boss']),
              ('cells_outside', sum(x[0] == 'oob' for x in rows))]
     return pins, [f for f in facts if f[1]]
+
+
+def walked(it, s):
+    """The O rows of an `overshoot` item: each int overflow of the block walk's step sums and each later test of one
+    (wire29_wrap.OBSERVER's columns) and, for overshoot_wad's items, the slide walk past its end cell with its line
+    intercepts (line:frac)."""
+    text = observer(it, s, 'steps')['stderr']
+    rows = lambda kind: [' '.join(l.split(',')[2:]) for l in text.splitlines() if l.startswith(f'W29,{kind},')]
+    out = [('step_overflows', ';'.join(rows('step')) or '-'), ('step_reads', ';'.join(rows('read')) or '-')]
+    if it.name not in overshoot_wad.ITEMS: return out
+    seen = overshoot_goldens.walks(observer(it, s, 'walk')['stderr'])[0]
+    w = overshoot_goldens.overshoot(seen, dict(name=it.name, tic=overshoot_wad.ITEMS[it.name][5]))
+    return out + [('overshoot_tic', w['tic']), ('overshoot_trace', list(w['trace'])),
+                  ('overshoot_lines', [f'{line}:{frac}' for line, frac in w['lines']] or '-')]
+
+
+def intercepts(it, own):
+    """The W rows of an item of the M6a runner: the witness build's calls, its play the item's own."""
+    r = run(RUN.bins['witness'], it, 'witness', it.runner)
+    differs = same_play(it, own, r)
+    if differs: sys.exit(f'{it.id}: the witness build changed the run: {differs}')
+    paths, level = files(it), S6.rows(own['session'], 'L')[0]['map']
+    counts = G.W27.witness_facts(dict(name=it.name, map=level, wads=paths, lmp_path=ROOT / it.lmp), r['witness'])['counts']
+    return [f'W,{it.id},{caller},{cls},{n}' for (caller, cls), n in sorted(counts.items())]
+
+
+def capped(it, s, alt, k):
+    """The O row of the blow the sector-11 cap stops (p_inter.c:836-842), in the tic before capture `k`, where the player
+    of the engine without the cap is dead: its session tic, the health before it (1 after it) and its attacker."""
+    hit = [h for h in audit1_cap.blows([L.Dump(str(s['dumps'] / n)) for n in s['names']]) if h[0] == k - 1]
+    dead = L.Dump(str(alt['dumps'] / alt['names'][k])).players[0]['health'] <= 0
+    if len(hit) != 1 or hit[0][2] != 1 or not dead: sys.exit(f'{it.id}: no capped blow in tic {k - 1}: {hit}, dead {dead}')
+    return 'capped_blow', [hit[0][0], hit[0][1], hit[0][3]]
 
 
 def refused(it, s):
@@ -382,11 +478,19 @@ def record(it):
     """(id, the item's rows, [(selftest, passed)], a line to print)."""
     runs = {b: run(RUN.bins[b], it, b) for b in BUILDS}
     s = runs['strict']
-    differs = same_play(it, run(RUN.bins[it.runner], it, 'own', it.runner), s)
+    own = run(RUN.bins[it.runner], it, 'own', it.runner)
+    differs = same_play(it, own, s)
     if differs: sys.exit(f'{it.id}: the {it.runner} runner and the Episode 2 runner differ: {differs}')
     ends, lv, pins, facts, tests = stops(it, runs), levels(it, s, emit=RUN.emit), [], [], []
     if RUN.set == 'mechanisms': pins = refused(it, s)
-    if it.family in ('nightmare', 'freed'): pins, facts = observed(it, s)
+    committed(it, own)
+    if it.family in ('nightmare', 'pause', 'freed'): pins, facts = observed(it, s)
+    if it.family == 'overshoot': facts = walked(it, s)
+    witnessed = intercepts(it, own) if it.family in ('intercept', 'overshoot') and it.runner == 'm6a' else []
+    fired = [(k, v['tic']) for k, v in enumerate(lv) if v['stale']]
+    want = [l.split(',')[2:] for l in ST.STALE.read_text().splitlines() if l.startswith(f'A,{it.name},')]
+    if it.family == 'session' and [[str(x) for x in f] for f in fired] != want: sys.exit(f'{it.id}: stale attacker at {fired}')
+    facts += [('stale_attacker_cleared', [f'{k}:{t}' for k, t in fired])] if fired else []
     if it.id == 'baby/ESCAPE':
         at = wire28_goldens.room_facts([L.Dump(str(s['dumps'] / n)) for n in s['names']])['escape']['tic']
         pins = [(0, at, 'a body leaves the room')]
@@ -399,13 +503,16 @@ def record(it):
         rows += [f"C,{it.id},{k},{j},{','.join(caps[j:j + PER_ROW])}" for j in range(0, len(caps), PER_ROW)]
     for v, (_reps, ids, equal) in variants().items():
         if it.id not in ids: continue
-        try: alt = levels(it, run(RUN.bins[v], it, v))
+        altered = run(RUN.bins[v], it, v)
+        try: alt = levels(it, altered, altered=True)
         except L.ProjectionError as e: rows.append(f'V,{v},{it.id},0,{e.tic},refused'); continue
         d = differences(lv, alt)
         if bool(d) != (it.id not in equal): sys.exit(f'variant {v}: {it.id} differs at {d[:3]}')
         k, j = d[0] if d else ('-', '-')
         there = alt[k]['captures'][j:j + 1] if d and k < len(alt) else []        # none: the altered run ended before
         rows.append(f"V,{v},{it.id},{k},{j}," + (there[0] if there else '-'))
+        if v == 'nocap': facts.append(capped(it, s, altered, j))
+    if RUN.selftest and it.id == 'session/CHAIN': tests += sound_selftest(it, s, lv)
     if RUN.selftest and it.id in ('session/CHAIN', 'tele/TELE1'):
         def strength(d): d.players[0]['pw1'] = 1
         k = len(lv) - 1 and 1
@@ -416,10 +523,25 @@ def record(it):
         tests.append((f'one more P_Random draw before session tic 20 of {it.id}: the runs differ at {what}, the digests from '
                       f'{d[0]}', (what, d[0]) == ('capture 21', (0, 21))))
     rows += [f'U,{it.id},{b},{at},{msg.replace(",", ";")},{n}' for b, at, msg, n in ends]
-    rows += [f'T,{it.id},{k},{t},{what}' for k, t, what in pins] + [f'O,{it.id},{what},{v}' for what, v in facts]
+    rows += [f'T,{it.id},{k},{t},{what}' for k, t, what in pins] + witnessed
+    rows += [f'O,{it.id},{what},{" ".join(map(str, v)) if isinstance(v, list) else v}' for what, v in facts]
     shutil.rmtree(RUN.work / 'runs' / it.id.replace('/', '_'))
     return it.id, rows, tests, f"{it.id}: {' '.join(str(len(v['captures'])) + ' ' + v['end'] for v in lv)}" + ''.join(
         f'; {b} {at} after {n}' for b, at, _m, n in ends) + ''.join(f'; T {t} {what}' for _k, t, what in pins)
+
+
+def sound_selftest(it, s, lv):
+    """The load's sound record can be missed (module text): [(selftest, passed)]."""
+    want = [(k, j) for k, v in enumerate(lv) for j in range(v['held'])]
+    d = differences(lv, levels(it, s, add_sound=False))
+    tests = [(f'the load records of {it.id} left out: digests changed at (level, capture) {d}', bool(want) and d == want)]
+    tic = next(v['tic'] for v in lv if v['held'])
+    row = next(l for l in s['sound'].splitlines() if l.startswith(f'S,{tic},') and f',{S6.SFX_SAWUP},' in l)
+    other = row.replace(f',{S6.SFX_SAWUP},', f',{S6.SFX_SAWUP + 1},', 1)
+    try: levels(it, dict(s, sound=s['sound'].replace(row, other, 1))); why = None
+    except SystemExit as e: why = str(e)
+    tests.append((f'the sfx_sawup row of tic {tic} of {it.id} made another sound: refused ({why})', why is not None))
+    return tests
 
 
 def by_index(i): return record(items()[i])
@@ -428,6 +550,7 @@ def by_index(i): return record(items()[i])
 HEAD = ['#generator,tools/reference/episode1_item_goldens.py: the genuine Episode 2 runner (strict build with the slot observer '
         'and the later loads\' dumps), the same play as the item\'s own M6a or M6b runner, and the independent DSIM49 encoder '
         'tools/reference/level_snapshot_wire33.py; never from Rust output',
+        '#items,every item has captures but session/NOE1M2AT, whose first load ends in I_Error',
         '#tics,a session tic is the 0-based index of a G_Ticker; capture j of a level is its state after j session tics from its load',
         '#state,the state digest of episode2_items_state.txt; map: SHA-256 of the map.* fields of the level\'s capture 0',
         '#columns,F,generated_file,sha256 (rbx.wad with every special 52 of E1M1 made 124)',
@@ -436,12 +559,15 @@ HEAD = ['#generator,tools/reference/episode1_item_goldens.py: the genuine Episod
         f'#columns,C,item,level,first_capture,state_sha256 of up to {PER_ROW} captures',
         '#columns,V,variant,item,level,first_differing_capture,variant_state_sha256',
         '#columns,U,item,build,site,message,captures_written (that build\'s run ended there; all: every build)',
-        '#columns,T,item,level,refusal_tic (a session tic),fact', '#columns,O,item,fact,value']
+        '#columns,T,item,level,refusal_tic (a session tic),fact',
+        '#columns,W,item,caller,class,intercept_calls (P_InterceptVector, p_maputl.c:231-251; wire27_goldens.CLASSES)',
+        '#columns,O,item,fact,value (the facts of wire29_stale.py for a freed item; step_overflows: site gametic flags iteration '
+        'dead; step_reads: site gametic flags iteration sum cell; capped_blow: session tic, health before it, attacker)']
 
 
 MECHANISM_HEAD = [HEAD[0].replace('goldens.py', 'goldens.py --set mechanisms', 1).replace('M6a or M6b', 'M4a or M4b'),
                   f"#resources,the PWADs the Episode 2 runner loads after the item's WAD: {';'.join(m6b_wad.SHARED)}",
-                  *[h for h in HEAD[1:] if not h.startswith(('#columns,F', '#columns,O'))]]
+                  *[h for h in HEAD[1:] if not h.startswith(('#items', '#columns,F', '#columns,W', '#columns,O'))]]
 
 
 def main():
@@ -463,8 +589,13 @@ def main():
     with contextlib.redirect_stdout(io.StringIO()):
         for name in {it.runner for it in items()}: RUN.bins[name] = own[name].build('strict', RUN.work / name, a.cc)
     wanted = {items()[i].id for i in todo}
-    observer = {'observer': (wire29_stale.OBSERVER, wanted, ())} if a.set == 'items' else {}
-    for v, (reps, ids, _equal) in {**variants(), **observer}.items():
+    walk = {'p_maputl.c': wire29_wrap.OBSERVER['p_maputl.c'][:1]          # the declarations, then the walk's rows
+            + [(m, add + m) for f, m, add in overshoot_goldens.OBSERVE if f == 'p_maputl.c']}
+    observers = {'observer': (wire29_stale.OBSERVER, wanted, ()), 'steps': (wire29_wrap.OBSERVER, wanted, ()),
+                 'walk': (walk, wanted, ())} if a.set == 'items' else {}
+    if a.set == 'items':
+        with contextlib.redirect_stdout(io.StringIO()): RUN.bins['witness'] = G.W27.build('witness', RUN.work / 'm6a', a.cc)
+    for v, (reps, ids, _equal) in {**variants(), **observers}.items():
         if wanted & set(ids): RUN.bins[v] = B.variant(v, reps, RUN.work / 'build', a.cc)
     rows, tests = [f'F,{SECRET_WAD},{sha((RUN.work / SECRET_WAD).read_bytes())}'] if a.set == 'items' else [], []
     with ProcessPoolExecutor(2, mp_context=multiprocessing.get_context('fork')) as pool:     # two C runs at a time
