@@ -1,4 +1,4 @@
-//! Wire 26 (`PlayerMonstersEpisode1V4`, M6a, owner's ruling U2 = B1): wire 25's tic
+//! Wire 26 (M6a, owner's ruling U2 = B1): wire 25's tic
 //! semantics, unchanged, plus a level start that is not always a new game.
 //!
 //! In linuxdoom-1.10 a level after the first is loaded inside a `G_Ticker`
@@ -27,28 +27,6 @@ use crate::{
 };
 use std::{error::Error, fmt};
 
-/// Explicit Episode 1 part 4 context (M6a, wire 26, DSIM42): wire 25's world with
-/// a carried level start; older contexts stay frozen.
-pub const PLAYER_EPISODE1_V4_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-4-v1";
-/// Explicit Episode 1 part 5 context (wire 27, DSIM43): wire 26's world with the
-/// wrapping `P_InterceptVector` and sight's `INT_MIN` `FixedDiv` refusal. Its own
-/// string, as every profile has; reusing wire 26's is this one line.
-pub const PLAYER_EPISODE1_V5_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-5-v1";
-/// Explicit Episode 1 part 6 context (wire 28, DSIM44): wire 27's world with
-/// skills 0 and 1 and the spawn rule S″ with the monster escape witness.
-pub const PLAYER_EPISODE1_V6_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-6-v1";
-/// Explicit Episode 1 part 7 context (wire 29, DSIM45): wire 28's world with
-/// skill 4 and the `-respawn` and `-fast` parameters.
-pub const PLAYER_EPISODE1_V7_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-7-v1";
-/// Explicit Episode 2 part 1 context (wire 30, DSIM46): wire 29's world with the
-/// Episode 2 line specials and movers.
-pub const PLAYER_EPISODE2_V1_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-1-v1";
-/// Explicit Episode 2 part 2 context (wire 31, DSIM47): wire 30's world with the
-/// Episode 2 things.
-pub const PLAYER_EPISODE2_V2_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-2-v1";
-/// Explicit context of the Episode 2 monster policy (DSIM48): the Episode 2
-/// things' world with the episode number and the Episode 2 monsters.
-pub const PLAYER_EPISODE2_V3_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-3-v1";
 /// Explicit context of `PlayerMonstersEpisode2V4` (DSIM49): the Episode 2
 /// monsters' world with a bite on a body that carries `MF_SHADOW`.
 pub const PLAYER_EPISODE2_V4_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE2-4-v1";
@@ -497,7 +475,7 @@ impl Simulation {
             LevelStart::NewGame => reborn_player(0),
             LevelStart::Reborn { p_random } => reborn_player(p_random),
             LevelStart::Carried(carried) => {
-                carried.validate_for(policy.has_things())?;
+                carried.validate_for(true)?;
                 carried
             }
         };
@@ -578,7 +556,6 @@ impl Simulation {
     /// wraps: its readers use only bits 0 to 6.
     pub fn gametic(&self) -> u64 {
         self.gametic_lead
-            .or(self.level_start.as_ref().map(|s| s.gametic))
             .map_or(self.tic, |lead| lead.wrapping_add(self.tic))
     }
     /// Wire 29: how far `gametic` is ahead of the level's tic count (DSIM45
@@ -763,21 +740,20 @@ pub(crate) const START_FIELDS: [&str; 26] = [
 ];
 
 /// DSIM42's reader rules for the start group (see
-/// [`crate::Diagnostic::decode_episode1_v4`]): every fixed field present with its
+/// [`crate::Diagnostic::decode_episode2_v4`]): every fixed field present with its
 /// width; a known kind; for a new game exactly `G_PlayerReborn`'s player with index
 /// 0, for a reborn player that player with any index, for a carried player the
 /// checks of [`CarriedStart::validate`]; the load's records exactly the
 /// `sfx_sawup` start at the player's body (unplaced, s_sound.c:304) when a carried
 /// ready weapon is the chainsaw and none otherwise; a `gametic` of at most
 /// `i32::MAX` (any kind: `G_InitNew` does not reset `gametic`, g_game.c:1365-1482);
-/// and no other `level.start.` field. `plasma` (DSIM47) admits a carried plasma
-/// rifle ([`CarriedStart::validate_for`]). `field` reads a field by name; `mo` is
+/// and no other `level.start.` field. A carried plasma rifle is admitted
+/// ([`CarriedStart::validate_for`]). `field` reads a field by name; `mo` is
 /// `original_player.0.mo`.
 pub(crate) fn validate_start_group<'a>(
     field: impl Fn(&str) -> Option<&'a [u8]>,
     mo: Option<&[u8]>,
     group_fields: usize,
-    plasma: bool,
 ) -> Result<(), DiagnosticError> {
     let get = |name: &str, width: usize| -> Result<&'a [u8], DiagnosticError> {
         let v = field(name).ok_or(DiagnosticError::Structure)?;
@@ -814,7 +790,7 @@ pub(crate) fn validate_start_group<'a>(
             points: int("level.start.armor_points")?,
         },
         weapons_owned: u16::from_le_bytes([owned[0], owned[1]]),
-        ready_weapon: Weapon::from_number_with(byte("level.start.ready_weapon")?, true, plasma)
+        ready_weapon: Weapon::from_number_with(byte("level.start.ready_weapon")?, true, true)
             .map_err(|_| DiagnosticError::Schema)?,
         ammo,
         max_ammo,
@@ -836,7 +812,7 @@ pub(crate) fn validate_start_group<'a>(
         StartKind::Reborn if player != reborn_player(player.p_random) => {
             return Err(DiagnosticError::Schema);
         }
-        StartKind::Carried if player.validate_for(plasma).is_err() => {
+        StartKind::Carried if player.validate_for(true).is_err() => {
             return Err(DiagnosticError::Schema);
         }
         _ => {}

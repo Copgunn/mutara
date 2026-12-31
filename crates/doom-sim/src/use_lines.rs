@@ -135,16 +135,14 @@ fn change_switch(
     sound_at: impl FnOnce(&Buttons, u16),
 ) -> Result<i16, SimError> {
     let after = if use_again { special } else { 0 };
-    // Decision D3 (Episode 1 policy): a front side with no episode-1 switch
-    // texture is searched in vain (p_switch.c:224–262): the special is cleared
-    // above for a non-reusable line, and there is no sound and no button. Wire 30
-    // searches the game mode's list (ruling R3).
+    // Under the vanilla profile the front side is searched in the game mode's
+    // list (ruling R3); one with no switch texture is searched in vain
+    // (p_switch.c:224–262): the special is cleared above for a non-reusable line,
+    // and there is no sound and no button. The older policies' load rule 9 gave
+    // every switch line a texture of the list.
     let found = match world.game_mode {
         Some(_) => crate::lines::switch_found(world, line)?,
-        None => {
-            world.episode1.is_none()
-                || crate::mover_rules::line_switch_match(world.map(), usize::from(line)).is_some()
-        }
+        None => true,
     };
     if !found {
         return Ok(after);
@@ -430,7 +428,7 @@ pub(crate) fn shoot_lines<A: crate::lifecycle::ActorAccess>(
             listener,
         };
         // Wire 30: a player's shot at the G1 gun line 24 (p_spec.c:982-986).
-        if special == crate::episode2_movers::LINE_GUN && starter.world.episode2_lines {
+        if special == crate::episode2_movers::LINE_GUN {
             crate::episode2_movers::shoot_gun_line(
                 &mut starter,
                 host.buttons.as_deref_mut(),

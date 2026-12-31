@@ -1,4 +1,4 @@
-//! Wire 29 (`PlayerMonstersEpisode1V7`, DSIM45): skill 4 and the `-respawn` and
+//! Wire 29 (DSIM45): skill 4 and the `-respawn` and
 //! `-fast` parameters (M6b rulings N1, N4 (a), N6 (a) and N10 of 2026-11-26;
 //! docs/M6B_REFERENCE_INVESTIGATION.md §1 to §3).
 //!
@@ -140,7 +140,7 @@ impl StaticWorld {
             den: Operand::Exact,
             num: Operand::Wrong,
         });
-        if self.parameters.is_none() || caller != InterceptCaller::Slide || refusal != num_wrong {
+        if caller != InterceptCaller::Slide || refusal != num_wrong {
             return None;
         }
         let (value, _) = classified(v2_start, v2_delta, v1_start, v1_delta).ok()?;

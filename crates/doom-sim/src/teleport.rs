@@ -1,4 +1,4 @@
-//! Teleportation under wire 24 (`PlayerMonstersEpisode1V2`, M4b step 4; decisions
+//! Teleportation under wire 24 (M4b step 4; decisions
 //! I3, I7 and I8): line special 97 (`EV_Teleport`, p_telept.c:47–131), the landing
 //! `MT_TELEPORTMAN` (doomednum 14), `P_TeleportMove` and `PIT_StompThing`
 //! (p_map.c:81–177) and the two `MT_TFOG` spawns.
@@ -466,11 +466,7 @@ impl crate::movement::MotionAccess for Motion<'_, '_, '_> {
         // lines this motion's earlier crossings cleared as 0, as the original
         // does (p_spec.c:579-583): those records head the nested host's list
         // and are taken out after the call.
-        let seeded = if self.world.episode.is_some() {
-            crate::line_triggers::seed_clears(events, &mut out)
-        } else {
-            0
-        };
+        let seeded = crate::line_triggers::seed_clears(events, &mut out);
         let mut host = LifeHost {
             statistics: self.statistics.as_deref_mut(),
             player: self.player.as_deref_mut(),

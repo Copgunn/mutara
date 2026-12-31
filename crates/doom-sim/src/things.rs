@@ -1,4 +1,4 @@
-//! Wire 31 (`PlayerMonstersEpisode2V2`, DSIM47): the Episode 2 things on top of
+//! Wire 31 (DSIM47): the Episode 2 things on top of
 //! wire 30 (M7a investigation §3; the step plan of §9, "Wire 31").
 //!
 //! The profile, the DSIM47 schema and the player's `fixedcolormap`.
@@ -32,7 +32,8 @@ pub(crate) const WIRE31_PICKUPS: [i16; 8] = [2004, 2047, 17, 40, 39, 38, 2022, 2
 /// The skull keys (`it_blueskull`, `it_yellowskull`, `it_redskull`).
 pub(crate) const WIRE31_SKULLS: [i16; 3] = [40, 39, 38];
 /// The `MF_COUNTITEM` things a wire 31 map may place (`totalitems`, p_mobj.c:
-/// 791-792): Episode 1's six (`world_pickups::COUNTED_ITEM_DOOMED_EPISODE1`) and
+/// 791-792): the two bonuses, the soulsphere, invisibility, computer map and
+/// light amplification (info.c MT_MISC12, MT_INS, MT_MISC15, MT_MISC16) and
 /// invulnerability 2022 and berserk 2023 (info.c MT_INV, MT_MISC13).
 pub(crate) const COUNTED_ITEM_DOOMED_WIRE31: [i16; 8] =
     [2014, 2015, 2013, 2024, 2026, 2045, 2022, 2023];
@@ -129,7 +130,7 @@ pub(crate) fn fixed_colormap(powers: &[i32; 6]) -> u8 {
 /// player's [`fixed_colormap`]. A dead player's think returns before it
 /// (p_user.c:258-262), so the caller runs it for a live think only.
 pub(crate) fn colormap_tick(player: Option<&mut crate::original_player::PlayerRuntime>) {
-    if let Some(p) = player.filter(|p| p.policy.has_things()) {
+    if let Some(p) = player {
         p.fixed_colormap = p.powers.map_or(0, |pw| fixed_colormap(&pw.powers));
     }
 }

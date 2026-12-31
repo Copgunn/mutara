@@ -89,7 +89,7 @@ fn textures() -> TextureHeights {
 /// a finding, not an input to skip.
 fn start(index: usize) -> Simulation {
     let map = maps()[index].clone();
-    let bounds = Episode1Bounds::from_map(&map);
+    let bounds = Episode1Bounds::from_map_v2(&map, Skill::Medium);
     let s = Simulation::original_player_episode2_v4_level_at(
         map,
         1,

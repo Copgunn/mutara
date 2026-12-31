@@ -17,7 +17,7 @@ pub const MAP_SCALE_ACTOR_SLOTS: u32 = 320;
 /// bound 337 + 39 spawns in one pass is 376, within 384, so the store never fills.
 /// Encoded as `store.max_slots` in DSIM37; every older policy keeps 320.
 pub const BARRELS_ACTOR_SLOTS: u32 = 384;
-/// Actor slots of the Episode 1 policy (`PlayerMonstersEpisode1V1`, M4a decision
+/// Actor slots of the vanilla profile (`PlayerMonstersEpisode2V4`, M4a decision
 /// H4 and plan decision D1): the store's hard cap, a constant so that
 /// `store.max_slots` is one value in DSIM39. No live-actor proof backs it: every
 /// spawn site reserves its slots before mutating, and a spawn that finds the store

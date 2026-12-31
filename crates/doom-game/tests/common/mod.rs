@@ -219,7 +219,7 @@ pub fn fields(c: &TicCommand) -> [i32; 4] {
     ]
 }
 
-/// Wire 24 (`PlayerMonstersEpisode1V2`) admission of a command, restated from the simulation's
+/// The vanilla profile's (`PlayerMonstersEpisode2V4`) admission of a command, restated from the simulation's
 /// preflight (crates/doom-sim/src/player_commands.rs, `preflight_player_commands`: under the
 /// movers policy the buttons must lie in `BT_ATTACK | BT_USE | BT_CHANGE | BT_WEAPONMASK`, and
 /// under the Episode 1 policy `forward` and `side` in −127..=127) and

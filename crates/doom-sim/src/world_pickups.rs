@@ -1488,8 +1488,6 @@ impl Simulation {
                             self.loaded_map_things(),
                             if self.player_policy().has_things() {
                                 &crate::things::COUNTED_ITEM_DOOMED_WIRE31
-                            } else if self.world.episode1.is_some() {
-                                &COUNTED_ITEM_DOOMED_EPISODE1
                             } else {
                                 &COUNTED_ITEM_DOOMED
                             },
@@ -1587,10 +1585,6 @@ pub(crate) const fn max_world_items(policy: OriginalExecutionProfile) -> usize {
 }
 /// DoomEd numbers of the COUNTITEM health/armor bonuses (info.c MT_MISC2/MT_MISC3).
 pub(crate) const COUNTED_ITEM_DOOMED: [i16; 2] = [2014, 2015];
-/// The same set under the Episode 1 policy: the bonuses plus the soulsphere,
-/// invisibility, computer map and light amplification (info.c MT_MISC12, MT_INS,
-/// MT_MISC15, MT_MISC16 carry `MF_COUNTITEM`).
-pub(crate) const COUNTED_ITEM_DOOMED_EPISODE1: [i16; 6] = [2014, 2015, 2013, 2024, 2026, 2045];
 /// DoomEd numbers of the admitted COUNTKILL monsters (info.c MT_SERGEANT,
 /// MT_POSSESSED, MT_SHOTGUY, MT_CHAINGUY).
 pub(crate) const COUNTED_KILL_DOOMED: [i16; 4] = [3002, 3004, 9, 65];

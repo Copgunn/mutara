@@ -1256,13 +1256,11 @@ fn vertical_door(
 
 /// p_plats.c `T_PlatRaise` (52–129), floor plane, `crush` false; reaching the top
 /// calls `P_RemoveActivePlat`. A `raiseToNearestAndChange` plat plays `sfx_stnmov`
-/// every eighth tic while rising, and before wire 31 a blocked rise of one refuses
-/// the tic ([`crate::MapScaleError::PlatBlocked`], decision H7: the source would
-/// turn it down to its never-written `low`). A blocked wire-30 `raiseAndChange`
-/// plat, and under wire 31 a `raiseToNearestAndChange` one (decision J14), turns
-/// down as the source does (p_plats.c:73-79), and its first down step, the first
-/// read of that `low` (p_plats.c:109, Q-p_plats-197, Q-p_plats-185), refuses the
-/// tic instead.
+/// every eighth tic while rising. A blocked `raiseAndChange` or
+/// `raiseToNearestAndChange` plat (decision J14) turns down as the source does
+/// (p_plats.c:73-79), and its first down step, the first read of its never-written
+/// `low` (p_plats.c:109, Q-p_plats-197, Q-p_plats-185), refuses the tic
+/// ([`crate::MapScaleError::PlatBlocked`]).
 fn plat_raise(
     host: &mut PlaneHost<'_, '_>,
     mut plat: Plat,
@@ -1271,7 +1269,6 @@ fn plat_raise(
     let speed = plat.speed();
     let mut removed = false;
     let nearest = plat.kind == PlatType::RaiseToNearestAndChange;
-    let wire31_nearest = nearest && host.player.as_ref().is_some_and(|p| p.policy.has_things());
     match plat.status {
         PlatStatus::Up => {
             let result = host.move_plane(plat.sector, speed, plat.high, Plane::Floor, 1)?;
@@ -1283,9 +1280,6 @@ fn plat_raise(
                 sector_sound(host, plat.sector, "sfx_stnmov");
             }
             match result {
-                MoveResult::Crushed if nearest && !wire31_nearest => {
-                    return Err(crate::MapScaleError::PlatBlocked.into());
-                }
                 // The planted `plat20up` fault keeps a blocked 20 or 22 going up.
                 #[cfg(test)]
                 MoveResult::Crushed
@@ -1311,7 +1305,7 @@ fn plat_raise(
             }
         }
         PlatStatus::Down => {
-            if plat.kind == PlatType::RaiseAndChange || wire31_nearest {
+            if plat.kind == PlatType::RaiseAndChange || nearest {
                 return Err(crate::MapScaleError::PlatBlocked.into());
             }
             if host.move_plane(plat.sector, speed, plat.low, Plane::Floor, -1)?

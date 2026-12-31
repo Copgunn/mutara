@@ -1,6 +1,6 @@
 //! Canonical sound records of the Episode 1 part 3 policy (wire 25, M5c decision T3).
 //!
-//! Under `OriginalExecutionProfile::PlayerMonstersEpisode1V3` the simulation
+//! Under `OriginalExecutionProfile::PlayerMonstersEpisode2V4` the simulation
 //! records, in the C call order within a tic, every `S_StartSound` a level tic makes
 //! and every `S_StopSound` made by `P_RemoveMobj` (p_mobj.c:565-566). The records
 //! are the canonical DSIM41 group `events.sounds`; they leave `events.last` and

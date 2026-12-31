@@ -676,9 +676,7 @@ impl Simulation {
                 // Wire 31: a decoration likewise, a hanging one at its ceiling
                 // (p_mobj.c:524-525, 779-780), however low the sector.
                 let unfit_monster = self.player_policy().has_nightmare()
-                    && (info.flags() & world_pickups::MF_COUNTKILL != 0
-                        || (landing && self.player_policy().has_lines())
-                        || (decoration && self.player_policy().has_things()))
+                    && (info.flags() & world_pickups::MF_COUNTKILL != 0 || landing || decoration)
                     && {
                         let sectors = self.sector_view();
                         let s = sectors[usize::from(self.world.locate_validated(position).sector)];

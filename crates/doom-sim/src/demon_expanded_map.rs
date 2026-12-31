@@ -26,13 +26,10 @@ pub(crate) struct ExpandedSelection {
     /// Line special 97 and the landing (wire 24, a superset of the Episode 1
     /// policy: `episode1` is set too); false under every other policy.
     pub teleport: bool,
-    /// The walk exits 52 and 124 (wire 26 alone, a superset of wire 24's rules:
-    /// `teleport` is set too); false under every other policy.
-    pub walk_exits: bool,
     /// Skill 4 (wire 29 alone, ruling N1); false under every other policy.
     pub nightmare: bool,
     /// The Episode 2 line specials (wire 30 alone, a superset of wire 29's rules:
-    /// `walk_exits` and `nightmare` are set too); false under every other policy.
+    /// `teleport` and `nightmare` are set too); false under every other policy.
     pub lines: bool,
 }
 impl Simulation {
@@ -62,7 +59,6 @@ impl Simulation {
                 e1m1: false,
                 episode1: None,
                 teleport: false,
-                walk_exits: false,
                 nightmare: false,
                 lines: false,
             },
@@ -86,7 +82,6 @@ impl Simulation {
             e1m1,
             episode1,
             teleport,
-            walk_exits,
             nightmare,
             lines,
         } = selection;
@@ -104,14 +99,8 @@ impl Simulation {
         if !real_map && map.things().len() > MAX_DEMON_MAP_THINGS {
             return Err(MapSpawnError::WorkLimit.into());
         }
-        let movers = if episode1.is_some() && lines {
+        let movers = if episode1.is_some() {
             Some(mover_rules::validate_episode2_lines(&map)?)
-        } else if episode1.is_some() && walk_exits {
-            Some(mover_rules::validate_episode1_walk_exits(&map)?)
-        } else if episode1.is_some() && teleport {
-            Some(mover_rules::validate_episode1_teleport(&map)?)
-        } else if episode1.is_some() {
-            Some(mover_rules::validate_episode1(&map)?)
         } else if e1m1 {
             Some(mover_rules::validate_e1m1(&map)?)
         } else if movers {

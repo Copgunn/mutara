@@ -1,4 +1,4 @@
-//! `A_BossDeath` under wire 24 (`PlayerMonstersEpisode1V2`, M4b step 5; decision
+//! `A_BossDeath` (M4b step 5; decision
 //! I9): p_enemy.c:1609–1757 for the registered/retail branch, episode 1.
 //!
 //! The action runs on the Baron's entry into `S_BOSS_DIE7` (info.c:684; tics −1,
@@ -72,42 +72,8 @@ fn boss_death_checked<A: ActorAccess>(
     if !player.policy.has_boss_death() {
         return Err(PlayerBodyError::Unsupported.into());
     }
-    if player.policy.has_episode2_monsters() {
-        let health = player.health;
-        return episode_rule(h, id, health);
-    }
-    let map = h.world.map_number.ok_or(PlayerBodyError::Profile)?;
-    let life = h
-        .access
-        .get(id)
-        .and_then(crate::Actor::life)
-        .ok_or(PlayerBodyError::Invariant)?;
-    let ty = life.actor_type;
-    if ty.0 != OriginalActorType::MT_BRUISER.ordinal() {
-        // Only `S_BOSS_DIE7` names the action among the admitted types.
-        return Err(PlayerBodyError::Unsupported.into());
-    }
     let health = player.health;
-    let outcome = decide(map, health, || other_alive(h, id, ty))?;
-    if outcome == Outcome::FloorCalled {
-        let listener = h.listener();
-        let store = h.access.movers().ok_or(StoreError::UnsupportedThinker)?;
-        let mut starter = crate::movers::Starter {
-            world: h.world,
-            sectors: h.sectors,
-            store,
-            events: &mut *h.events,
-            specials: None,
-            player: None,
-            listener,
-        };
-        starter.boss_floor()?;
-    }
-    h.events.push(Event::Mover(MoverEvent::BossDeath {
-        actor: id,
-        outcome: outcome as u8,
-    }));
-    Ok(outcome)
+    episode_rule(h, id, health)
 }
 
 /// `A_BossDeath` under the Episode 2 monster policy, `player_health` being the
@@ -223,25 +189,6 @@ fn other_boss_alive<A: ActorAccess>(
         }
     }
     other_alive(h, id, ty)
-}
-
-/// The source's checks in order (p_enemy.c:1629–1705): the map, then the live
-/// player (`players[0].health`), then the thinker walk, run only when the first
-/// two pass, as the source returns before it.
-fn decide(
-    map: u8,
-    player_health: i32,
-    other_alive: impl FnOnce() -> Result<bool, SimError>,
-) -> Result<Outcome, SimError> {
-    Ok(if map != BOSS_MAP {
-        Outcome::NotBossMap
-    } else if player_health <= 0 {
-        Outcome::NoLivePlayer
-    } else if other_alive()? {
-        Outcome::OtherBossAlive
-    } else {
-        Outcome::FloorCalled
-    })
 }
 
 /// Whether a mobj other than `id` of type `ty` with `health > 0` is in the

@@ -1,6 +1,6 @@
 //! The Episode 2 monsters: the Cacodemon, the Lost Soul and the Cyberdemon with
 //! their missiles, and the episode number they bring into the simulation
-//! (`OriginalExecutionProfile::PlayerMonstersEpisode2V3`).
+//! (`OriginalExecutionProfile::PlayerMonstersEpisode2V4`).
 //!
 //! The episode is `gameepisode`, which `G_InitNew` stores (g_game.c:1448) and no
 //! level changes (only `G_DoLoadGame` writes it too, 1221); play code reads it

@@ -152,10 +152,9 @@ pub(crate) const EPISODE1_SWITCHES: [[&[u8]; 2]; 19] = [
     [b"SW1STRTN", b"SW2STRTN"],
 ];
 /// The registered-episode (2 and 3) and commercial entries of `alphSwitchList`
-/// (p_switch.c:71–95), first columns then second, in table order. Under the
-/// Episode 1 policy a switch line whose front side matches one of these and no
-/// episode-1 entry is refused (decision D3): which of them `P_InitSwitchList`
-/// keeps depends on the game mode (p_switch.c:107–148).
+/// (p_switch.c:71–95), first columns then second, in table order. Which
+/// of them `P_InitSwitchList` keeps depends on the game mode
+/// (p_switch.c:107–148; `crate::lines`).
 pub(crate) const LATER_EPISODE_SWITCHES: [[&[u8]; 2]; 21] = [
     [b"SW1BLUE", b"SW2BLUE"],
     [b"SW1CMT", b"SW2CMT"],
@@ -178,24 +177,6 @@ pub(crate) const LATER_EPISODE_SWITCHES: [[&[u8]; 2]; 21] = [
     [b"SW1TEK", b"SW2TEK"],
     [b"SW1MARB", b"SW2MARB"],
     [b"SW1SKULL", b"SW2SKULL"],
-];
-/// The line specials whose `P_UseSpecialLine` or `P_ShootSpecialLine` arm calls
-/// `P_ChangeSwitchTexture` (p_switch.c:276–653, p_spec.c:959–1000) among the
-/// specials the Episode 1 policy admits or will admit (decision H1): the S1, SR
-/// and G1-style switch lines. Rule 9 (D3) reads the front texture of each.
-pub(crate) const EPISODE1_SWITCH_SPECIALS: [i16; 12] = [
-    LINE_EXIT,
-    LINE_DOOR_SR,
-    7,
-    9,
-    18,
-    20,
-    23,
-    46,
-    51,
-    62,
-    70,
-    103,
 ];
 /// Whether a sidedef texture name resolves to the same texture as `candidate`:
 /// `R_CheckTextureNumForName` (r_data.c:696–710) maps a name starting with `-` to
@@ -235,25 +216,6 @@ pub(crate) fn switch_match(textures: &[doom_types::LumpName; 3]) -> Option<(usiz
                 .find(|(texture, _)| same_texture(texture, name))
                 .map(|(_, part)| (slot, part))
         })
-}
-
-/// Whether a front side's textures match a registered-episode or commercial
-/// switch entry ([`LATER_EPISODE_SWITCHES`]), in either column.
-fn later_episode_switch(textures: &[doom_types::LumpName; 3]) -> bool {
-    LATER_EPISODE_SWITCHES
-        .iter()
-        .flatten()
-        .any(|name| textures.iter().any(|t| same_texture(t, name)))
-}
-/// The switch slot `P_ChangeSwitchTexture` finds for `line`'s front side under the
-/// Episode 1 policy (decision D3): `None` when its front textures match no
-/// episode-1 entry, which the source handles as a texture search that finds
-/// nothing (no texture change, no sound, no button; a non-reusable line's
-/// special is still cleared, p_switch.c:211–263). The load rule has already
-/// refused a front side that matches only a later-episode entry.
-pub(crate) fn line_switch_match(map: &Map, line: usize) -> Option<(usize, u8)> {
-    let side = map.linedefs().get(line)?.sides[0]?;
-    switch_match(&map.sidedefs().get(usize::from(side))?.textures)
 }
 
 /// What the movers admission derived from the loaded map; immutable, never
@@ -389,25 +351,29 @@ pub(crate) fn validate_movers(map: &Map) -> Result<MoverAdmission, SimError> {
 pub(crate) fn validate_e1m1(map: &Map) -> Result<MoverAdmission, SimError> {
     validate_movers_with(map, Rules::E1M1)
 }
-/// The Episode 1 policy's load rules (M4a decision H3, plan §B.4): every rule of
-/// [`validate_e1m1`] except that
+/// The vanilla profile's load rules (M4a decision H3, M7a ruling K2): every rule
+/// of [`validate_e1m1`] except that
 ///
+/// - rule 1's set is every line special of episodes 1 and 2
+///   (`crate::lines::admitted`);
 /// - rule 2 (one family per sector) is not a load rule: `EV_DoDoor`,
 ///   `EV_DoPlat` and `EV_DoFloor` skip a busy sector as the source does, and a
 ///   DR line whose back sector holds a non-door thinker refuses its tic with
 ///   [`MapScaleError::MoverFamily`] (the per-tic witness of `movers.rs`);
+/// - rule 3 does not apply to a sector only the floors 19, 102, 37, 30, 58 and
+///   59 move;
 /// - rule 4's reachable-height fixpoint is still computed for the vertical
 ///   invariant V′ (saturated at the `short` map-unit range so it terminates) but
 ///   its ±512 bound ([`MapScaleError::MoverHeights`]) and the inverting-door rule
 ///   ([`MapScaleError::InvertingDoor`]) refuse nothing: heights beyond ±512 are
 ///   covered by the checked trace arithmetic and the per-tic vertical witnesses;
+/// - rule 5 counts neither the plats 10, 21, 14 and 87 (a 31st plat is a per-tic
+///   witness, ruling K6) nor the reusable switch lines;
 /// - rule 6 (the 2 × 2 `spechit` window) is replaced by the ninth-`spechit`
 ///   witness [`MapScaleError::SpecialCross`], already a per-tic refusal;
 /// - rule 8 (sky movers) is dropped: both sky bodies read runtime heights;
-/// - rule 9 is generalised (decision D3): a switch line whose front side matches
-///   no episode-1 switch is admitted (the source's texture search finds nothing:
-///   see [`line_switch_match`]), and one that matches only a registered-episode or
-///   commercial entry is refused ([`MapScaleError::SwitchTexture`]);
+/// - rule 9 refuses no front texture: the game mode's switch list decides at the
+///   press (ruling R3, `crate::lines::switch_found`);
 /// - rule 10 (a defined `blockbox`) holds for every sector, since stair and
 ///   donut sectors are not tagged;
 /// - and every sector tagged by a donut line (special 9) passes
@@ -415,33 +381,7 @@ pub(crate) fn validate_e1m1(map: &Map) -> Result<MoverAdmission, SimError> {
 ///
 /// The `ML_TWOSIDED`-implies-a-back-side rule `getNextSector` and
 /// `EV_BuildStairs` rely on is already the diagonal geometry rule
-/// (`MapScaleError::Geometry`). Rule 1's special set is the E1M1 policy's.
-pub(crate) fn validate_episode1(map: &Map) -> Result<MoverAdmission, SimError> {
-    validate_movers_with(map, Rules::Episode1)
-}
-/// Wire 24's load rules (M4b step 4): those of [`validate_episode1`] plus line
-/// special 97 (WR teleport, p_spec.c:904–907), which moves no tagged family: its
-/// `EV_Teleport` (p_telept.c:47–131) only searches the tagged sectors for a
-/// landing. 39, 125 and 126 stay refused (decision I1).
-pub(crate) fn validate_episode1_teleport(map: &Map) -> Result<MoverAdmission, SimError> {
-    validate_movers_with(map, Rules::Episode1Teleport)
-}
-/// Wire 26's load rules (M6a): those of [`validate_episode1_teleport`] plus the
-/// walk exits 52 (`G_ExitLevel`, p_spec.c:677-680) and 124 (`G_SecretExitLevel`,
-/// 760-763), which move no sector and are never cleared.
-pub(crate) fn validate_episode1_walk_exits(map: &Map) -> Result<MoverAdmission, SimError> {
-    validate_movers_with(map, Rules::Episode1WalkExits)
-}
-/// Wire 30's load rules (M7a ruling K2, pull request 2): those of
-/// [`validate_episode1_walk_exits`] plus the 23 Episode 2 line specials
-/// (`crate::lines::admitted`). The built ones join the mover families and the
-/// reachable heights: the crushers (no family), the crushing floor (floor), the
-/// close and switch doors (door), the plats 10, 21, 14 and 87 (plat, not
-/// counted by rule 5: a 31st plat is a per-tic witness, ruling K6) and the floors
-/// 19, 102, 37, 30, 58 and 59 (floor; rule 3 does not apply to a sector only they
-/// move) and the gun line 24 (floor, as `raiseFloor`'s 5). The lights 13 and
-/// 104, the stop lines and the -1 line move no plane. Rule 9 refuses no front texture: the game mode's
-/// switch list decides at the press (ruling R3, `crate::lines::switch_found`).
+/// (`MapScaleError::Geometry`).
 pub(crate) fn validate_episode2_lines(map: &Map) -> Result<MoverAdmission, SimError> {
     validate_movers_with(map, Rules::Episode2Lines)
 }
@@ -452,13 +392,7 @@ enum Rules {
     Movers,
     /// The E1M1 policy and its supersets up to the level policy (wires 20–22).
     E1M1,
-    /// The Episode 1 policy (wire 23).
-    Episode1,
-    /// Wire 24: the Episode 1 rules plus line special 97.
-    Episode1Teleport,
-    /// Wire 26: wire 24's rules plus line specials 52 and 124.
-    Episode1WalkExits,
-    /// Wire 30: wire 26's rules plus the 23 Episode 2 line specials.
+    /// The vanilla profile.
     Episode2Lines,
 }
 /// The donut load rule of decision H8 for every sector `s1` tagged by a line with
@@ -498,20 +432,12 @@ pub(crate) fn donut_geometry(map: &Map) -> Result<(), SimError> {
     Ok(())
 }
 /// [`validate_movers`] under `rules`: a two-sided 48 is admitted from the E1M1
-/// policy on, and the Episode 1 policy runs the rules of [`validate_episode1`].
+/// policy on, and the vanilla profile runs the rules of [`validate_episode2_lines`].
 fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimError> {
     use crate::sector_thinkers::{MAX_LINE_ANIMS, SCROLLING_WALL};
     let two_sided_scrollers = rules != Rules::Movers;
-    let episode1 = matches!(
-        rules,
-        Rules::Episode1 | Rules::Episode1Teleport | Rules::Episode1WalkExits | Rules::Episode2Lines
-    );
-    let teleport = matches!(
-        rules,
-        Rules::Episode1Teleport | Rules::Episode1WalkExits | Rules::Episode2Lines
-    );
-    let walk_exits = matches!(rules, Rules::Episode1WalkExits | Rules::Episode2Lines);
-    let lines = rules == Rules::Episode2Lines;
+    let episode1 = rules == Rules::Episode2Lines;
+    let lines = episode1;
     crate::demon_expanded_map::validate_sector_specials_for(map, episode1)?;
     let sectors = map.sectors().len();
     let mut kinds = vec![Kinds::default(); sectors];
@@ -519,20 +445,9 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
     for line in map.linedefs() {
         let back = line.sides[1].map(|s| usize::from(map.sidedefs()[usize::from(s)].sector));
         // Rule 9: every switch line finds its front texture in `switchlist`;
-        // under the Episode 1 policy, no front texture is a later-episode switch
-        // without being an episode-1 one (decision D3); wire 30 searches the
-        // game mode's list at the press instead (ruling R3), so it refuses none
-        // (neither branch: an 11 or 63 line too, P_InitSwitchList p_switch.c:113-119).
-        if episode1 && !lines && EPISODE1_SWITCH_SPECIALS.contains(&line.special) {
-            let front = line.sides[0].ok_or(MapScaleError::SwitchTexture)?;
-            let side = map
-                .sidedefs()
-                .get(usize::from(front))
-                .ok_or(MapScaleError::SwitchTexture)?;
-            if switch_match(&side.textures).is_none() && later_episode_switch(&side.textures) {
-                return Err(MapScaleError::SwitchTexture.into());
-            }
-        } else if !lines && matches!(line.special, LINE_EXIT | LINE_DOOR_SR) {
+        // the vanilla profile searches the game mode's list at the press instead
+        // (ruling R3), so it refuses none (P_InitSwitchList p_switch.c:113-119).
+        if !lines && matches!(line.special, LINE_EXIT | LINE_DOOR_SR) {
             let front = line.sides[0].ok_or(MapScaleError::SwitchTexture)?;
             let side = map
                 .sidedefs()
@@ -549,9 +464,9 @@ fn validate_movers_with(map: &Map, rules: Rules) -> Result<MoverAdmission, SimEr
             // bounded below by `reachable` and checked by `donut_geometry`).
             35 | 51 | 7 | 8 | 9 if episode1 => {}
             // Wire 24: the WR teleport moves no sector (M4b step 4).
-            crate::teleport::LINE_TELEPORT if teleport => {}
+            crate::teleport::LINE_TELEPORT if episode1 => {}
             // Wire 26: the walk exits move no sector (p_spec.c:677-680, 760-763).
-            LINE_WALK_EXIT | LINE_WALK_SECRET_EXIT if walk_exits => {}
+            LINE_WALK_EXIT | LINE_WALK_SECRET_EXIT if episode1 => {}
             // Wire 30: the crushers and the crushing floor (the stop lines 74
             // and 89 move nothing), then the specials not built yet (no family).
             special @ (56 | 73 | 77) if lines => {

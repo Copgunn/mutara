@@ -38,16 +38,6 @@ pub const PLAYER_BARRELS_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-BARRELS-1-MED
 /// Explicit level context (the barrels world plus the body at its THINGS record,
 /// the `damagecount` decay and `P_DeathThink`); older contexts stay frozen.
 pub const PLAYER_LEVEL_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-LEVEL-1-MEDIUM-v1";
-/// Explicit Episode 1 context (the level world with per-map bounds, 1,024 actor
-/// slots and the H3 per-tic witnesses, M4a); older contexts stay frozen.
-pub const PLAYER_EPISODE1_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-1-MEDIUM-v1";
-/// Explicit Episode 1 part 2 context (M4b, wire 24, DSIM40): no skill word,
-/// because the skill is the canonical `actors.options` field; older contexts stay
-/// frozen.
-pub const PLAYER_EPISODE1_V2_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-2-v1";
-/// Explicit Episode 1 part 3 context (M5c, wire 25, DSIM41): wire 24's world
-/// with canonical sound records; older contexts stay frozen.
-pub const PLAYER_EPISODE1_V3_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-3-v1";
 /// The Episode 1 map numbers a load admits (`E1M1`–`E1M9`).
 pub const EPISODE1_MAP_NUMBERS: std::ops::RangeInclusive<u8> = 1..=9;
 

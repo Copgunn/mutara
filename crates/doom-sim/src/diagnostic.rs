@@ -695,8 +695,6 @@ impl<'a> Diagnostic<'a> {
             OriginalExecutionProfile::DemonNormalV1
         }
     }
-    /// DSIM41: the two record lists of `events.sounds` (see
-    /// [`Self::decode_episode1_v3`]).
     /// DSIM42 only: the start group against the level it started, where the capture
     /// still shows it. At level tic 0 (the load capture) the live player's health
     /// is the start's (`mobj->health = p->health`, p_mobj.c:673; a new or reborn
@@ -969,7 +967,6 @@ impl<'a> Diagnostic<'a> {
                     .iter()
                     .filter(|f| f.path.starts_with("level.start."))
                     .count(),
-                self.things,
             )?;
             self.validate_start_against_level()?;
         }

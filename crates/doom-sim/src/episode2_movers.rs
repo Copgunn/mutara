@@ -227,7 +227,7 @@ pub(crate) fn cross<M: MoverAccess + ?Sized>(
             .and_then(crate::Actor::life)
             .is_some_and(|l| {
                 crate::lines::moving_blood(
-                    crate::OriginalExecutionProfile::PlayerMonstersEpisode2V1,
+                    crate::OriginalExecutionProfile::PlayerMonstersEpisode2V4,
                     l.actor_type,
                 )
             })

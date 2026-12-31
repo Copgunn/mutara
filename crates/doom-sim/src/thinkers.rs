@@ -529,7 +529,6 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                 }
                 *context.get_mut(id).expect("same live thinker handle") = actor;
                 if let Some(registry) = registry {
-                    let mark = events.len();
                     lifecycle::LifeHost {
                         specials: specials.as_deref(),
                         buttons: buttons.as_deref_mut(),
@@ -549,9 +548,8 @@ pub(crate) fn run(actors: &mut ThinkerStore<Actor>, input: Inputs<'_>) {
                     .tick_at(id, Some(leveltime));
                     // Wire 30: a monster's crossing of 10 in its turn clears the line.
                     if world.episode2_lines {
-                        let from = if world.episode.is_some() { turn } else { mark };
                         if let Err(error) = crate::episode2_movers::stage_clears(
-                            &events[from..],
+                            &events[turn..],
                             writes,
                             committed_lines,
                         ) {

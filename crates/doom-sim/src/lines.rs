@@ -1,4 +1,4 @@
-//! Wire 30 (`PlayerMonstersEpisode2V1`, DSIM46): the Episode 2 line specials and
+//! Wire 30 (DSIM46): the Episode 2 line specials and
 //! movers on top of wire 29 (M7a investigation §4, §6.3; rulings K2, K6 and K8).
 //!
 //! The profile, the DSIM46 schema, the load admission of the 23 line specials

@@ -1,5 +1,4 @@
-//! Per-map bounds of the Episode 1 policy (`PlayerMonstersEpisode1V1`, M4a
-//! decision H4).
+//! Per-map bounds of the vanilla profile (M4a decision H4).
 //!
 //! Every older map policy fixed its roster, pickup, decoration and barrel bounds
 //! as constants and proved from them that the actor store never fills. Episode 1
@@ -10,8 +9,8 @@
 //! skill bit (2) is required), and classified by DoomEd number. A spawn site that
 //! finds the 1,024-slot store full refuses the tic with `StoreError::Capacity`
 //! instead (the store-full witness). The bounds are immutable, never canonical
-//! state, and the DSIM39 reader derives the same values from `map.things`
-//! (`Episode1Bounds::from_thing_records`).
+//! state, and the DSIM49 reader derives the same values from `map.things`
+//! (`Episode1Bounds::from_thing_records_wire31`).
 use crate::identity::OriginalActorType;
 use crate::lifecycle::Skill;
 use doom_map::{Map, Thing};
@@ -45,9 +44,6 @@ pub(crate) const LANDING: i16 = 14;
 pub(crate) const BARON: i16 = 3003;
 /// `BONUSADD` (p_inter.c): the `bonuscount` one pickup adds.
 const BONUS_ADD: usize = 6;
-/// The THING option bit of the medium skill (`MTF_NORMAL`, doomdef.h:140–145):
-/// the bit every policy before wire 24 counts with.
-const MEDIUM_BIT: u16 = 2;
 
 /// The THING option bit `P_SpawnMapThing` requires at `skill` in single player
 /// (p_mobj.c:743–751): 1 for baby and easy, `1<<(gameskill−1)` = 2 for medium,
@@ -84,17 +80,9 @@ pub struct Episode1Bounds {
     pub countitems: usize,
 }
 impl Episode1Bounds {
-    /// Count the bounds of a loaded map.
-    pub fn from_map(map: &Map) -> Self {
-        Self::from_things(map.things().iter().map(|t: &Thing| (t.kind, t.options)))
-    }
-    /// The bounds of wire 24 at `skill` (M4b steps 5 and 6): those of
-    /// [`Self::from_map`], counted with the option bit of `skill`
-    /// (`skill_bit`: 2 for medium, 4 for hard; p_mobj.c:743–751) instead of the
-    /// fixed medium bit, and with the Baron of Hell (doomednum 3003) counted in
-    /// `K` as a monster that drops nothing. Wire 23 refuses doomednum 3003 at
-    /// spawn and any skill but medium at load, and keeps [`Self::from_map`], so
-    /// its bounds and the DSIM39 reader's are unchanged.
+    /// The bounds of a map at `skill` (M4b steps 5 and 6), counted with the option
+    /// bit of `skill` (`skill_bit`; p_mobj.c:743–751) and with the Baron of Hell
+    /// (doomednum 3003) in `K` as a monster that drops nothing.
     pub fn from_map_v2(map: &Map, skill: Skill) -> Self {
         Self::from_loaded_v2(map.things(), skill)
     }
@@ -108,8 +96,9 @@ impl Episode1Bounds {
             skill_bit(skill),
         )
     }
-    /// [`Self::from_thing_records`] for the DSIM40 reader: the wire-24 count of
-    /// [`Self::from_map_v2`] at `skill`.
+    /// [`Self::from_map_v2`] over a raw THINGS lump in the DSIM `map.things` layout
+    /// (ten bytes per record: x, y, angle, type and options as little-endian
+    /// `i16`); `None` when the length is not a whole number of records.
     pub fn from_thing_records_v2(records: &[u8], skill: Skill) -> Option<Self> {
         if records.len() % 10 != 0 {
             return None;
@@ -175,30 +164,10 @@ impl Episode1Bounds {
             .count();
         b
     }
-    /// Count the bounds of a raw THINGS lump in the DSIM `map.things` layout (ten
-    /// bytes per record: x, y, angle, type and options as little-endian `i16`);
-    /// `None` when the length is not a whole number of records.
-    pub fn from_thing_records(records: &[u8]) -> Option<Self> {
-        if records.len() % 10 != 0 {
-            return None;
-        }
-        Some(Self::from_things(records.chunks_exact(10).map(|r| {
-            (
-                i16::from_le_bytes([r[6], r[7]]),
-                u16::from_le_bytes([r[8], r[9]]),
-            )
-        })))
-    }
-    /// The teleport landings (doomednum 14) a map spawns under wire 24 at
+    /// The teleport landings (doomednum 14) the loaded THINGS records spawn at
     /// `skill`, counted with the same single-player filter and skill bit as
-    /// [`Self::from_map_v2`] (M4b steps 4 and 6). Wire 23 refuses doomednum 14 at
-    /// spawn and never counts it, so the bounds of the struct stay those of wire
-    /// 23.
-    pub fn landings(map: &Map, skill: Skill) -> usize {
-        Self::loaded_landings(map.things(), skill)
-    }
-    /// [`Self::landings`] over the THINGS records a policy loads (see
-    /// [`Self::from_loaded_v2`]).
+    /// [`Self::from_loaded_v2`] (M4b steps 4 and 6). No bound of the struct counts
+    /// them.
     pub(crate) fn loaded_landings(things: &[Thing], skill: Skill) -> usize {
         let bit = skill_bit(skill);
         things
@@ -222,9 +191,6 @@ impl Episode1Bounds {
             + self.statics
             + landings;
         slots.checked_sub(placed)
-    }
-    fn from_things(things: impl IntoIterator<Item = (i16, u16)>) -> Self {
-        Self::from_things_with(things, MEDIUM_BIT)
     }
     fn from_things_with(things: impl IntoIterator<Item = (i16, u16)>, bit: u16) -> Self {
         let mut b = Self::default();
@@ -371,7 +337,7 @@ pub(crate) fn powers_tick(
     let Some(powers) = p.powers.as_mut() else {
         return Ok(());
     };
-    validate_powers_for(powers, p.policy)?;
+    validate_powers_for(powers)?;
     // `deadstr`: strength counts up while dead (p_user.c:187).
     #[cfg(test)]
     if !think_live && powers.powers[1] != 0 && crate::lines::planted(crate::lines::Fault::Deadstr) {
@@ -407,23 +373,15 @@ pub(crate) fn powers_tick(
     }
     Ok(())
 }
-/// The Episode 1 domains of the power counters (no invulnerability or berserk in
-/// Episode 1 single player; `pw_allmap` 0 or 1). The cards are booleans; the
-/// skull keys, absent from Episode 1, are read by the locked doors as the source
-/// reads them and checked by the DSIM39 reader. Under `policy` wire 31 also
-/// admits invulnerability up to `INVULNTICS` (p_inter.c:294-298) and any
-/// nonnegative strength (p_inter.c:319-323, p_user.c:339-340).
-pub(crate) fn validate_powers_for(
-    p: &crate::PlayerPowers,
-    policy: crate::OriginalExecutionProfile,
-) -> Result<(), crate::SimError> {
+/// The domains of the power counters (`pw_allmap` 0 or 1): invulnerability up to
+/// `INVULNTICS` (p_inter.c:294-298) and any nonnegative strength
+/// (p_inter.c:319-323, p_user.c:339-340). The cards are booleans.
+pub(crate) fn validate_powers_for(p: &crate::PlayerPowers) -> Result<(), crate::SimError> {
     use crate::world_pickups::{
         INFRATICS, INVISTICS, IRONTICS, POWER_INVULNERABILITY, POWER_STRENGTH,
     };
-    let things = policy.has_things();
-    if !(0..=if things { crate::things::INVULNTICS } else { 0 })
-        .contains(&p.powers[POWER_INVULNERABILITY])
-        || !(0..=if things { i32::MAX } else { 0 }).contains(&p.powers[POWER_STRENGTH])
+    if !(0..=crate::things::INVULNTICS).contains(&p.powers[POWER_INVULNERABILITY])
+        || !(0..=i32::MAX).contains(&p.powers[POWER_STRENGTH])
         || !(0..=INVISTICS).contains(&p.powers[2])
         || !(0..=IRONTICS).contains(&p.powers[3])
         || !(0..=1).contains(&p.powers[4])

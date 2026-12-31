@@ -52,16 +52,6 @@ impl Simulation {
                 | OriginalExecutionProfile::PlayerMonstersE1M1V1
                 | OriginalExecutionProfile::PlayerMonstersBarrelsV1
                 | OriginalExecutionProfile::PlayerMonstersLevelV1
-                | OriginalExecutionProfile::PlayerMonstersEpisode1V1
-                | OriginalExecutionProfile::PlayerMonstersEpisode1V2
-                | OriginalExecutionProfile::PlayerMonstersEpisode1V3
-                | OriginalExecutionProfile::PlayerMonstersEpisode1V4
-                | OriginalExecutionProfile::PlayerMonstersEpisode1V5
-                | OriginalExecutionProfile::PlayerMonstersEpisode1V6
-                | OriginalExecutionProfile::PlayerMonstersEpisode1V7
-                | OriginalExecutionProfile::PlayerMonstersEpisode2V1
-                | OriginalExecutionProfile::PlayerMonstersEpisode2V2
-                | OriginalExecutionProfile::PlayerMonstersEpisode2V3
                 | OriginalExecutionProfile::PlayerMonstersEpisode2V4
         )
     }
@@ -156,16 +146,6 @@ impl PerceptionRoster<'_> {
                     | OriginalExecutionProfile::PlayerMonstersE1M1V1
                     | OriginalExecutionProfile::PlayerMonstersBarrelsV1
                     | OriginalExecutionProfile::PlayerMonstersLevelV1
-                    | OriginalExecutionProfile::PlayerMonstersEpisode1V1
-                    | OriginalExecutionProfile::PlayerMonstersEpisode1V2
-                    | OriginalExecutionProfile::PlayerMonstersEpisode1V3
-                    | OriginalExecutionProfile::PlayerMonstersEpisode1V4
-                    | OriginalExecutionProfile::PlayerMonstersEpisode1V5
-                    | OriginalExecutionProfile::PlayerMonstersEpisode1V6
-                    | OriginalExecutionProfile::PlayerMonstersEpisode1V7
-                    | OriginalExecutionProfile::PlayerMonstersEpisode2V1
-                    | OriginalExecutionProfile::PlayerMonstersEpisode2V2
-                    | OriginalExecutionProfile::PlayerMonstersEpisode2V3
                     | OriginalExecutionProfile::PlayerMonstersEpisode2V4
             )
         )
