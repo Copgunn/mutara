@@ -94,18 +94,20 @@ fn setup(index: usize) -> &'static Setup {
 }
 
 fn start(index: usize) -> Simulation {
-    let mut s = Simulation::original_player_episode1_v2_map(
-        setup(index).map.clone(),
+    let s = setup(index);
+    Simulation::original_player_episode2_v4_level_at(
+        s.map.clone(),
+        1,
         1,
         Skill::Medium,
+        GameParameters::default(),
+        s.res.textures.iter().map(|t| (t.name, t.height)).collect(),
+        doom_sim::GameMode::Registered,
         MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
     )
-    .expect("a committed room loads under wire 24");
-    s.spawn_map_things().expect("its THINGs spawn");
-    s.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
-        .expect("the default inventory");
-    s.spawn_level_specials().expect("its specials start");
-    s
+    .expect("a committed room loads under wire 24")
 }
 
 fn display(index: usize) -> Display {
