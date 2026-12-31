@@ -14,8 +14,9 @@ map; --matrix prints the run matrix with counts and runs nothing.
 
 --episode 1: the 61 Episode 1 recordings of episode_real.py --episode 1 (tests/reference/m4b_real_results.json) in the
 same kinds. Both episodes run through the episode session of DSES 6 (Configuration::EpisodeSessionBiteOnShadowedBody),
-which plays episodes 1 and 2; the Rust side is crates/doom-game/tests/episode_session_play_check.rs (two play checks
-over that session on the demo's episode, read by EpisodeDemo::parse_episode_1_or_2). Two more sets, kind `own` only,
+which plays episodes 1 and 2; the Rust side is crates/doom-game/tests/episode_session/play_check.rs (the
+target episode_session_play_check: two play checks over that session on the demo's episode, read by
+EpisodeDemo::parse_episode_1_or_2). Two more sets, kind `own` only,
 each run in its own mode and logged as session_chain_<mode>_e<episode>.jsonl and session_hand_<mode>_e<episode>.jsonl:
   --set chains   (--episode 1) the nine chains of M6a (tools/local/m6a_session_real.py CHAINS, CH1 to CH9: a map's walk to its
                  exit, the intermission, the next map's walk), each spliced in each mode by its build_chain with the M6a
@@ -29,7 +30,7 @@ Per run, the comparison core of tools/local/m7a_play_check.py (imported, never e
 Episode 2 runner with the slot observer, every level projected by the independent DSIM48 encoder, and the runner
 rendered at screen size 10 for the session, sound, E2, frame and pause streams), here also the runner rendered at screen
 size 11 (its session, sound and E2 streams must equal size 10's; its frame and pause streams are size 11's), written as one play-check directory; then two ignored
-tests of crates/doom-game/tests/episode_session_play_check.rs (release, one thread), play_check_recordings_equal_the_genuine_engine and
+tests of the target episode_session_play_check (release, one thread), play_check_recordings_equal_the_genuine_engine and
 play_check_recordings_at_screen_size_11_equal_the_genuine_engine, drive the episode session over it and print the counts
 compared equal and the first difference by tic. A frame with columns of undefined reads (the runner's U rows) is
 compared by its digest with those columns zeroed; one the runner excludes whole or refuses, or whose switch parity the

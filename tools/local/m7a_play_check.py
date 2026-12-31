@@ -11,19 +11,21 @@ every copy stays in --work.
 Genuine: tools/local/episode_genuine.py's Episode 2 runner (the slot observer, the later loads' dumps) with
 --render none, every level projected by the independent DSIM48 encoder level_snapshot_wire32.py (cut at the victory,
 as there), and the same runner at screenblocks 10 for the session, sound, E2 and frame streams (golden rows of
-m6a_goldens) and the pause stream (the M6b stream's B rows of paused tics and MP music calls). The goldens go under --out in the layout of tests/reference/m7a_session; then
+m6a_goldens) and the pause stream (the M6b stream's B rows of paused tics and MP music calls); the E2 stream ends with
+the X row of tools/reference/demo_end_state.py (what the demo's end left). The goldens go under --work in the layout of
+tests/reference/m7a_session; then
 
-    M7A_PLAY_CHECK=OUT cargo test --release -p doom-game --test m7a_session -- --ignored --exact \\
+    M7A_PLAY_CHECK=OUT cargo test --release -p doom-game --test episode_session_play_check -- --ignored --exact \\
         play_check_recordings_equal_the_genuine_engine --nocapture
 
-drives each recording through the episode session and prints a PLAYCHECK line per recording: its counts and the first
+drives each recording through the session doom-play runs and prints a PLAYCHECK line per recording: its counts and the first
 difference by tic. Expected values come from the genuine engine and the independent encoder, never from Rust output.
 
 --selftest proves the check can fail, on the first recording only (it needs 2 tics or more), at K = min(20, half its
 tics): one command changed at tic K (the Rust side must first differ at K) and the genuine runs with
 --selftest-extra-draw K (one more P_Random before session tic K; first difference at K). A recording of zero tics
 compares only its load: the verdict is then ZERO TICS, not PASS. --work must be empty or hold the tool's marker file
-.m7a_play_check (written into an empty one); only folders under it are replaced. --record builds a recording of ours first: the scripted session of the m7a_session test
+.m7a_play_check (written into an empty one); only folders under it are replaced. --record builds a recording of ours first: the scripted session of that target's
 record_a_scripted_episode_session through the app, as doom-play records it (--record MAP,SKILL,TICS,MODE).
 --synthetic uses the generated Episode 2 WADs (tools/reference/e2_wad.py and m7a_session_wad.py: PAUSE2's set, E2M1
 and E2M2 with a sky and M_PAUSE) in place of --wad. Only counts, tics and pass/fail are printed.
@@ -44,6 +46,8 @@ import episode_real as ER          # noqa: E402  (read-only: merged_wad)
 import m6a_goldens as G6           # noqa: E402  (read-only: golden_frames, golden_sound)
 import e2_wad as WAD               # noqa: E402  (read-only: the synthetic inputs)
 import m7a_session_wad as M7       # noqa: E402  (read-only: the synthetic inputs)
+import demo_end_state              # noqa: E402  (install: the E2 stream's X row, which the Rust side reads)
+demo_end_state.install()
 GEN.KEYED = frozenset(GEN.READ | GEN.module_files())
 GEN.sources_sha.cache_clear()
 GEN.CACHE.update(on=False)
@@ -64,7 +68,7 @@ exec(EGEN._patched(GEN._SRC, PATCHES), EGEN.ST.__dict__)
 
 MARKER = '.m7a_play_check'
 NAME = re.compile(r'E2M([1-9])-skill([0-9])-(retail|registered)-[0-9]{8}-[0-9]{6}(-[0-9]+)?\.lmp$')
-TEST = ['cargo', 'test', '--release', '-p', 'doom-game', '--test', 'm7a_session', '--', '--ignored', '--exact']
+TEST = ['cargo', 'test', '--release', '-p', 'doom-game', '--test', 'episode_session_play_check', '--', '--ignored', '--exact']
 COLUMNS = ['#schema,DOOM-M7A-SESSION-v1', '#generator,tools/local/m7a_play_check.py (local only)',
            '#columns,I,item,mode,skill,episode_byte,map_byte,tics,captures,end,dumps_sha256,session_sha256,sound_sha256,'
            'm6b_sha256,e2_sha256,frames10_sha256,frames11_sha256,rows_as,e2_pinned',
