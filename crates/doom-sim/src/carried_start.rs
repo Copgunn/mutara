@@ -401,264 +401,31 @@ pub struct LevelFinish {
 }
 
 impl Simulation {
-    /// Episode 1, part 4 (M6a, wire 26, ruling U2 = B1): one whole level load,
-    /// `P_SetupLevel` with the given start, ready for tic 0. The world is wire 25's
-    /// ([`Simulation::original_player_episode1_v3_map`]) byte for byte in every
-    /// state field and its tic semantics are unchanged; captures are DSIM42, read
-    /// by [`crate::Diagnostic::decode_episode1_v4`]: DSIM41 under policy 26 and the
-    /// [`PLAYER_EPISODE1_V4_CONTEXT_SCHEMA`] context plus the start group.
+    /// The map `E<episode>M<map_number>` at `skill` with `parameters` and the
+    /// game mode, loaded by `P_SetupLevel` with the given start and ready for tic
+    /// 0. Captures are DSIM49, read by [`crate::Diagnostic::decode_episode2_v4`],
+    /// under [`PLAYER_EPISODE2_V4_CONTEXT_SCHEMA`].
     ///
-    /// The load runs wire 25's setup calls in their order: the THINGS in lump
-    /// order (each non-player thing's `P_Random` draws, the player's body at its
-    /// record: p_setup.c:313-346, p_mobj.c:506, 787-788), `P_SetupPsprites`, then
-    /// `P_SpawnSpecials`, all from the start's `P_Random` index. `P_SetupPsprites`
+    /// The load spawns the THINGS in lump order (each non-player thing's
+    /// `P_Random` draws, the player's body at its record: p_setup.c:313-346,
+    /// p_mobj.c:506, 787-788), then runs `P_SetupPsprites` and `P_SpawnSpecials`,
+    /// all from the start's `P_Random` index. `P_SetupPsprites`
     /// runs inside `P_LoadThings` in the C (p_mobj.c:686) and after it here; it
     /// draws no random number (`A_Raise`, p_pspr.c:429-434) and the load makes no
     /// other sound, so neither the draws nor the records move. A carried chainsaw
-    /// records `sfx_sawup` (p_pspr.c:145-146) in the start group and, as every
-    /// setup call's record does under wire 25, in `events.sounds.pending`, from
+    /// records `sfx_sawup` (p_pspr.c:145-146) in the start group and in
+    /// `events.sounds.pending`, from
     /// where it is published first with tic 0's records: the genuine stream has it
     /// in the load's `G_Ticker`, before tic 0's sounds.
     ///
     /// `context.initial_rng` must be the default: the start alone gives the index
-    /// (0 for a new game, `M_ClearRandom`). A refused start constructs nothing.
-    ///
-    /// The level is loaded at `gametic` 0 (the first `G_Ticker` of a session; a
-    /// new game is wire 25's start exactly): [`Self::original_player_episode1_v4_level_at`]
-    /// with 0.
-    pub fn original_player_episode1_v4_level(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        context: MapContextOptions,
-        start: LevelStart,
-    ) -> Result<Self, LevelStartError> {
-        Self::original_player_episode1_v4_level_at(map, map_number, skill, context, start, 0)
-    }
-    /// [`Self::original_player_episode1_v4_level`] for a load in the `G_Ticker`
-    /// whose `gametic` is `gametic` (`levelstarttic`, g_game.c:470; DSIM42
-    /// `level.start.gametic`): the turbo test of level tic `t` reads `gametic + t`
-    /// (g_game.c:671-679). At most `i32::MAX` (`int gametic`, g_game.c:123), else
-    /// [`LevelStartError::Gametic`].
-    pub fn original_player_episode1_v4_level_at(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        context: MapContextOptions,
-        start: LevelStart,
-        gametic: u64,
-    ) -> Result<Self, LevelStartError> {
-        Self::episode1_level_at(
-            OriginalExecutionProfile::PlayerMonstersEpisode1V4,
-            map,
-            map_number,
-            skill,
-            context,
-            start,
-            gametic,
-        )
-    }
-    /// Wire 27 (`PlayerMonstersEpisode1V5`, owner's ruling of 2026-11-24):
-    /// [`Self::original_player_episode1_v4_level`] under wire 27, which is wire 26
-    /// except for the traces' wrapping `P_InterceptVector` and the refusal of an
-    /// `INT_MIN` `FixedDiv` operand in sight's checked `P_InterceptVector2`
-    /// (`crate::intercept_vector`).
-    /// Captures are DSIM43, read by [`crate::Diagnostic::decode_episode1_v5`]:
-    /// the DSIM42 layout under policy 27 and [`PLAYER_EPISODE1_V5_CONTEXT_SCHEMA`].
-    pub fn original_player_episode1_v5_level(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        context: MapContextOptions,
-        start: LevelStart,
-    ) -> Result<Self, LevelStartError> {
-        Self::original_player_episode1_v5_level_at(map, map_number, skill, context, start, 0)
-    }
-    /// [`Self::original_player_episode1_v4_level_at`] under wire 27.
-    pub fn original_player_episode1_v5_level_at(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        context: MapContextOptions,
-        start: LevelStart,
-        gametic: u64,
-    ) -> Result<Self, LevelStartError> {
-        Self::episode1_level_at(
-            OriginalExecutionProfile::PlayerMonstersEpisode1V5,
-            map,
-            map_number,
-            skill,
-            context,
-            start,
-            gametic,
-        )
-    }
-    /// Wire 28 (`PlayerMonstersEpisode1V6`, rulings U12 (iii) and §1.17 option
-    /// 1): [`Self::original_player_episode1_v5_level`] under wire 28, which is
-    /// wire 27 plus skills 0 and 1 (`sk_baby`'s double ammunition and halved
-    /// player damage) and the spawn rule S″ with the monster escape witness.
-    /// Captures are DSIM44, read by [`crate::Diagnostic::decode_episode1_v6`]:
-    /// the DSIM43 layout under policy 28 and [`PLAYER_EPISODE1_V6_CONTEXT_SCHEMA`].
-    pub fn original_player_episode1_v6_level(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        context: MapContextOptions,
-        start: LevelStart,
-    ) -> Result<Self, LevelStartError> {
-        Self::original_player_episode1_v6_level_at(map, map_number, skill, context, start, 0)
-    }
-    /// [`Self::original_player_episode1_v4_level_at`] under wire 28.
-    pub fn original_player_episode1_v6_level_at(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        context: MapContextOptions,
-        start: LevelStart,
-        gametic: u64,
-    ) -> Result<Self, LevelStartError> {
-        Self::episode1_level_at(
-            OriginalExecutionProfile::PlayerMonstersEpisode1V6,
-            map,
-            map_number,
-            skill,
-            context,
-            start,
-            gametic,
-        )
-    }
-    /// Wire 29 (`PlayerMonstersEpisode1V7`, rulings N1 and N10):
-    /// [`Self::original_player_episode1_v6_level_at`] under wire 29, which is wire
-    /// 28 plus skill 4 (`sk_nightmare`) and the `-respawn` and `-fast`
-    /// `parameters`, at any skill. Captures are DSIM45, read by
-    /// [`crate::Diagnostic::decode_episode1_v7`]: DSIM44 under policy 29 and
-    /// [`PLAYER_EPISODE1_V7_CONTEXT_SCHEMA`], plus `actors.parameters` and
-    /// `level.gametic_lead`.
-    pub fn original_player_episode1_v7_level_at(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        parameters: GameParameters,
-        context: MapContextOptions,
-        start: LevelStart,
-        gametic: u64,
-    ) -> Result<Self, LevelStartError> {
-        Self::episode1_level_with(
-            OriginalExecutionProfile::PlayerMonstersEpisode1V7,
-            (map, map_number, skill),
-            Some(parameters),
-            context,
-            start,
-            gametic,
-        )
-    }
-    /// Wire 30 (`PlayerMonstersEpisode2V1`, M7a ruling K2):
-    /// [`Self::original_player_episode1_v7_level_at`] under wire 30, which is wire
-    /// 29 plus the Episode 2 line specials, with the map's texture table
-    /// (`textures`, `R_InitTextures` order). `map_number` is the slot's `gamemap`
-    /// (1-9); the episode is not simulation state. `game_mode` picks the switch
-    /// list (ruling R3, `P_InitSwitchList`, p_switch.c:107-148): registered or
-    /// retail, else refused, as is a mode switch or sidedef texture missing from
-    /// `textures` (`LevelStartError::Setup` with [`crate::Wire30Stop`]). Captures
-    /// are DSIM46, read by [`crate::Diagnostic::decode_episode2_v1`]: DSIM45 under
-    /// policy 30 and [`PLAYER_EPISODE2_V1_CONTEXT_SCHEMA`], with the wire-30 mover
-    /// records, `actors.game_mode` and `map.texture_heights`.
+    /// (0 for a new game, `M_ClearRandom`). `gametic` is the `gametic` of the
+    /// load's `G_Ticker` (0 for the first of a session). `textures` names every
+    /// sidedef texture and the mode's switch textures with their heights. A
+    /// refused load constructs nothing.
     #[expect(
         clippy::too_many_arguments,
-        reason = "wire 29's arguments plus the texture table and the game mode"
-    )]
-    pub fn original_player_episode2_v1_level_at(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        parameters: GameParameters,
-        textures: crate::TextureHeights,
-        game_mode: crate::GameMode,
-        context: MapContextOptions,
-        start: LevelStart,
-        gametic: u64,
-    ) -> Result<Self, LevelStartError> {
-        Self::episode2_level_with(
-            OriginalExecutionProfile::PlayerMonstersEpisode2V1,
-            (map, map_number, skill, parameters),
-            (textures, game_mode),
-            context,
-            start,
-            gametic,
-        )
-    }
-    /// Wire 31 (`PlayerMonstersEpisode2V2`, M7a pull request 3):
-    /// [`Self::original_player_episode2_v1_level_at`] under wire 31, which is wire
-    /// 30 plus the Episode 2 things. Captures are DSIM47, read by
-    /// [`crate::Diagnostic::decode_episode2_v2`]: DSIM46 under policy 31 and
-    /// [`PLAYER_EPISODE2_V2_CONTEXT_SCHEMA`], with
-    /// `original_player.0.fixed_colormap`.
-    #[expect(clippy::too_many_arguments, reason = "wire 30's arguments")]
-    pub fn original_player_episode2_v2_level_at(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        parameters: GameParameters,
-        textures: crate::TextureHeights,
-        game_mode: crate::GameMode,
-        context: MapContextOptions,
-        start: LevelStart,
-        gametic: u64,
-    ) -> Result<Self, LevelStartError> {
-        Self::episode2_level_with(
-            OriginalExecutionProfile::PlayerMonstersEpisode2V2,
-            (map, map_number, skill, parameters),
-            (textures, game_mode),
-            context,
-            start,
-            gametic,
-        )
-    }
-    /// [`Self::original_player_episode2_v2_level_at`] under the Episode 2
-    /// monster policy (`PlayerMonstersEpisode2V3`), with the run's `episode`
-    /// (`gameepisode`, g_game.c:1448: 1 or 2, else
-    /// [`LevelStartError::Episode`] before anything is built). Captures are
-    /// DSIM48, read by [`crate::Diagnostic::decode_episode2_v3`]: DSIM47 under
-    /// policy 32 and [`PLAYER_EPISODE2_V3_CONTEXT_SCHEMA`], with `level.episode`.
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the Episode 2 things' arguments plus the episode"
-    )]
-    pub fn original_player_episode2_v3_level_at(
-        map: Map,
-        episode: u8,
-        map_number: u8,
-        skill: Skill,
-        parameters: GameParameters,
-        textures: crate::TextureHeights,
-        game_mode: crate::GameMode,
-        context: MapContextOptions,
-        start: LevelStart,
-        gametic: u64,
-    ) -> Result<Self, LevelStartError> {
-        if !crate::episode2_monsters::EPISODES.contains(&episode) {
-            return Err(LevelStartError::Episode(episode));
-        }
-        let mut sim = Self::episode2_level_with(
-            OriginalExecutionProfile::PlayerMonstersEpisode2V3,
-            (map, map_number, skill, parameters),
-            (textures, game_mode),
-            context,
-            start,
-            gametic,
-        )?;
-        sim.world.episode = Some(episode);
-        Ok(sim)
-    }
-    /// [`Self::original_player_episode2_v3_level_at`] under
-    /// `PlayerMonstersEpisode2V4`, which also plays a Demon's or Spectre's bite
-    /// on a player body that carries `MF_SHADOW` (p_enemy.c:935-948,
-    /// p_inter.c:300-305). Captures are DSIM49, read by
-    /// [`crate::Diagnostic::decode_episode2_v4`]: the DSIM48 layout under policy
-    /// 33 and [`PLAYER_EPISODE2_V4_CONTEXT_SCHEMA`].
-    #[expect(
-        clippy::too_many_arguments,
-        reason = "the Episode 2 monster policy's arguments"
+        reason = "the start, the parameters, the texture table and the game mode of a load"
     )]
     pub fn original_player_episode2_v4_level_at(
         map: Map,
@@ -686,7 +453,7 @@ impl Simulation {
         sim.world.episode = Some(episode);
         Ok(sim)
     }
-    /// The level load of wires 30 and 31 (`policy`).
+    /// The level load under `policy`.
     fn episode2_level_with(
         policy: OriginalExecutionProfile,
         (map, map_number, skill, parameters): (Map, u8, Skill, GameParameters),
@@ -700,7 +467,7 @@ impl Simulation {
         let mut sim = Self::episode1_level_with(
             policy,
             (map, map_number, skill),
-            Some(parameters),
+            parameters,
             context,
             start,
             gametic,
@@ -711,31 +478,11 @@ impl Simulation {
         sim.world.game_mode = Some(game_mode);
         Ok(sim)
     }
-    /// The level load of wires 26 to 28 (`policy`).
-    fn episode1_level_at(
-        policy: OriginalExecutionProfile,
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        context: MapContextOptions,
-        start: LevelStart,
-        gametic: u64,
-    ) -> Result<Self, LevelStartError> {
-        Self::episode1_level_with(
-            policy,
-            (map, map_number, skill),
-            None,
-            context,
-            start,
-            gametic,
-        )
-    }
-    /// The level load of wires 26 to 29; `parameters` is wire 29's (`None` for
-    /// every older wire).
+    /// The part of the load before the texture table and the game mode.
     fn episode1_level_with(
         policy: OriginalExecutionProfile,
         (map, map_number, skill): (Map, u8, Skill),
-        parameters: Option<GameParameters>,
+        parameters: GameParameters,
         context: MapContextOptions,
         start: LevelStart,
         gametic: u64,
@@ -760,10 +507,8 @@ impl Simulation {
         };
         let mut sim = Self::episode1_v2_with(policy, map, map_number, skill, context)
             .map_err(LevelStartError::Registry)?;
-        if policy.has_nightmare() {
-            sim.world.parameters = parameters;
-            sim.gametic_lead = Some(gametic);
-        }
+        sim.world.parameters = Some(parameters);
+        sim.gametic_lead = Some(gametic);
         let setup = |e: SimError| LevelStartError::Setup(e);
         if let LevelStart::Carried(carried) = start {
             let p = sim

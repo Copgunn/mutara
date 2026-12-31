@@ -48,7 +48,7 @@ pub const PLAYER_EPISODE1_V2_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-
 /// Explicit Episode 1 part 3 context (M5c, wire 25, DSIM41): wire 24's world
 /// with canonical sound records; older contexts stay frozen.
 pub const PLAYER_EPISODE1_V3_CONTEXT_SCHEMA: &[u8] = b"PLAYER-MONSTERS-EPISODE1-3-v1";
-/// The Episode 1 map numbers the wire-24 constructor admits (`E1M1`–`E1M9`).
+/// The Episode 1 map numbers a load admits (`E1M1`–`E1M9`).
 pub const EPISODE1_MAP_NUMBERS: std::ops::RangeInclusive<u8> = 1..=9;
 
 impl Simulation {
@@ -272,91 +272,6 @@ impl Simulation {
         )
         .map_err(Into::into)
     }
-    /// Episode 1, part 1 (M4a, wire 23): the level world of
-    /// [`Simulation::original_player_level_map`] with the bounds of decision H4
-    /// derived from the map's own THINGS lump (monsters, pickups, drops,
-    /// decorations and barrels, counted with the `P_SpawnMapThing` skill and mode
-    /// filter) and [`crate::EPISODE1_ACTOR_SLOTS`] actor slots, the store-full
-    /// refusal (`StoreError::Capacity`) standing in for the older policies'
-    /// "the store never fills" proof; and the load proofs of decision H3 that
-    /// refuse Episode 1 maps replaced by per-tic witnesses: the arithmetic
-    /// certificate keeps only its clauses (iii)–(vi) and (viii), clauses (i), (ii)
-    /// and (vii) and the ±512 height rule becoming checked arithmetic on the
-    /// traced intercepts and heights; the one-sided boundary is optional; the
-    /// mover rules are those of `mover_rules::validate_episode1`. Captures are
-    /// DSIM39. As for the level policy, call [`Simulation::spawn_map_things`],
-    /// [`Simulation::initialize_player_weapons`] and
-    /// [`Simulation::spawn_level_specials`] once before the first tic.
-    pub fn original_player_episode1_map(
-        map: Map,
-        context: MapContextOptions,
-    ) -> Result<Self, OriginalRegistryError> {
-        let policy = OriginalExecutionProfile::PlayerMonstersEpisode1V1;
-        Self::with_original_registry(
-            map,
-            crate::player_map_scale::actor_slots(policy),
-            OriginalExecutionRegistry::new(policy)?,
-            ActorOptions::default(),
-            context,
-        )
-        .map_err(Into::into)
-    }
-    /// Episode 1, part 2 (M4b, wire 24, decision I2): the world of
-    /// [`Simulation::original_player_episode1_map`] for the map `E1M<map_number>`
-    /// at `skill`, plus what M4b admits. The map number (1–9,
-    /// [`EPISODE1_MAP_NUMBERS`]) is held for the run and captured as DSIM40
-    /// `level.map`; the skill is `actors.options[0]`. Captures are DSIM40, read by
-    /// [`crate::Diagnostic::decode_episode1_v2`].
-    ///
-    /// Admitted so far: teleportation (line special 97, the landing doomednum 14,
-    /// the fog and the telefrag; M4b step 4), the Baron of Hell (doomednum 3003,
-    /// `A_BruisAttack` and its fireball) and `A_BossDeath` with the E1M8 tag-666
-    /// floor (step 5), and hard skill (step 6, decision I4): `skill` is
-    /// [`Skill::Medium`] or [`Skill::Hard`], and the per-map bounds, the landing
-    /// count and the item total's cross-check count the THINGs with that skill's
-    /// option bit (2 or 4, p_mobj.c:743–751), as the spawner does. The per-map
-    /// bounds count the Baron as a monster. Refused at load, each explicitly: a map
-    /// number outside 1–9 and any skill but medium or hard
-    /// (`SimError::PlayerBody(PlayerBodyError::Unsupported)`, as every older
-    /// player policy refuses non-default options). As for
-    /// wire 23, call [`Simulation::spawn_map_things`],
-    /// [`Simulation::initialize_player_weapons`] and
-    /// [`Simulation::spawn_level_specials`] once before the first tic.
-    pub fn original_player_episode1_v2_map(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        context: MapContextOptions,
-    ) -> Result<Self, OriginalRegistryError> {
-        Self::episode1_v2_with(
-            OriginalExecutionProfile::PlayerMonstersEpisode1V2,
-            map,
-            map_number,
-            skill,
-            context,
-        )
-    }
-    /// Episode 1, part 3 (M5c, wire 25, decisions T3, T4 and T12): the world of
-    /// [`Simulation::original_player_episode1_v2_map`], byte for byte in every
-    /// state field, plus only what sound needs. Captures are DSIM41, read by
-    /// [`crate::Diagnostic::decode_episode1_v3`]: the DSIM40 layout under policy 25
-    /// and the [`PLAYER_EPISODE1_V3_CONTEXT_SCHEMA`] context, plus the group
-    /// `events.sounds` ([`Simulation::sound_records`]). The setup calls are wire
-    /// 24's.
-    pub fn original_player_episode1_v3_map(
-        map: Map,
-        map_number: u8,
-        skill: Skill,
-        context: MapContextOptions,
-    ) -> Result<Self, OriginalRegistryError> {
-        Self::episode1_v2_with(
-            OriginalExecutionProfile::PlayerMonstersEpisode1V3,
-            map,
-            map_number,
-            skill,
-            context,
-        )
-    }
     pub(crate) fn episode1_v2_with(
         policy: OriginalExecutionProfile,
         map: Map,
@@ -379,11 +294,9 @@ impl Simulation {
         )?;
         sim.level_map = Some(map_number);
         sim.world.map_number = Some(map_number);
-        if policy.has_sound_records() {
-            // Wire 25: `P_GroupLines`'s sector sound origins, once at load
-            // (p_setup.c:536-557); a sum that overflows `int` refuses the map.
-            sim.world.sound_origins = Some(crate::sound::sector_sound_origins(sim.world.map())?);
-        }
+        // `P_GroupLines`'s sector sound origins, once at load
+        // (p_setup.c:536-557); a sum that overflows `int` refuses the map.
+        sim.world.sound_origins = Some(crate::sound::sector_sound_origins(sim.world.map())?);
         Ok(sim)
     }
 }
