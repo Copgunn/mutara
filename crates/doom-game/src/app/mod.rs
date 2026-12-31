@@ -45,11 +45,10 @@
 //! over wire 28, skills 0 to 3). [`GameData::load_wire29_session`] runs it in the wire 29
 //! configuration (M6b rulings N1, N4 and N7): skills 0 to 4 with the `-respawn` and `-fast`
 //! parameters, and the Pause key sends the original's pause command ([`App::key`]).
-//! [`GameData::load_episode_session`] runs the same app in the episode session (Episode 2: its
-//! maps, intermission, sky, finale and music, the demo's episode byte and its file name), and
-//! [`GameData::load_episode_session_bite_on_shadowed_body`] the same over the policy that also
-//! plays a bite on a shadowed player body; doom-play plays Episode 1 in the wire 29
-//! configuration and Episode 2 in the latter.
+//! [`GameData::load_episode_session_bite_on_shadowed_body`] runs the same app in the episode
+//! session (Episode 1 or 2: its maps, intermission, sky, finale and music, the demo's episode byte
+//! and its file name), whose policy also plays a bite on a shadowed player body. What doom-play
+//! plays.
 
 mod audio;
 mod finale_melt;
@@ -524,30 +523,13 @@ impl GameData {
         Self::load_session_with(wads, setting, map, skill, config, parameters)
     }
 
-    /// The episode session ([`crate::session::Session::new_episode`]): `wads` loaded for episode
-    /// `episode` (2 only; [`SessionData::load_episode`]), every session a new game on
-    /// `E<episode>M<map>` at `skill` with `parameters`, as [`Self::load_wire29_session`] runs
-    /// Episode 1 (the same pause, finale, melt, sound and restart), its demo written with the
-    /// episode byte ([`Recorder::new_episode`]) under
-    /// [`crate::session::demo::episode_session_name`].
-    pub fn load_episode_session(
-        wads: &[&[u8]],
-        setting: ModeSetting,
-        episode: u8,
-        map: u8,
-        skill: u8,
-        parameters: GameParameters,
-    ) -> Result<Self, LoadError> {
-        let data = SessionData::load_episode(wads, &[], setting, episode);
-        let config = Configuration::EpisodeSession;
-        Self::with_data(data, map, skill, config, parameters)
-    }
-
-    /// [`Self::load_episode_session`] in the episode session that plays a bite on a shadowed
-    /// player body ([`crate::session::Session::new_episode_bite_on_shadowed_body`]): the same
-    /// app and recorder, the levels over `PlayerMonstersEpisode2V4`, for episode 1 or 2
-    /// ([`SessionData::load_episode_1_or_2`]). Episode 1's demo, written with the episode byte 1,
-    /// has the bytes of [`Self::load_wire29_session`]'s (doom-sim's `write_demo_episode`) and its
+    /// The episode session ([`crate::session::Session::new_episode_bite_on_shadowed_body`]):
+    /// `wads` loaded for episode `episode`, 1 or 2 ([`SessionData::load_episode_1_or_2`]), every
+    /// session a new game on `E<episode>M<map>` at `skill` with `parameters`, over
+    /// `PlayerMonstersEpisode2V4`, as [`Self::load_wire29_session`] runs Episode 1 (the same pause,
+    /// finale, melt, sound and restart), its demo written with the episode byte
+    /// ([`Recorder::new_episode`]) under [`crate::session::demo::episode_session_name`]. Episode
+    /// 1's demo, written with the episode byte 1, has the bytes of [`Self::load_wire29_session`]'s (doom-sim's `write_demo_episode`) and its
     /// file name the same `E1M<map>-skill<n>-<mode>-<time>.lmp`
     /// ([`crate::session::demo::session_mode_name`]). What doom-play plays.
     pub fn load_episode_session_bite_on_shadowed_body(
@@ -657,7 +639,8 @@ impl GameData {
         self.session.is_some() && self.config.pauses()
     }
 
-    /// `gameepisode` of every session: [`Self::load_episode_session`]'s, otherwise 1.
+    /// `gameepisode` of every session: [`Self::load_episode_session_bite_on_shadowed_body`]'s,
+    /// otherwise 1.
     pub fn episode(&self) -> u8 {
         self.session.as_ref().map_or(1, |d| d.episode())
     }
@@ -674,7 +657,11 @@ impl GameData {
 
     /// Loads `E1M<map>` at `skill` from `wads` (the IWAD first, then extra WADs; later files
     /// take precedence, as `W_AddFile` order does) in game `mode`: a new game in the vanilla
-    /// profile, without a sound session, under doom-render's sound-free, wipe-free contract.
+    /// profile, without a sound session, under doom-render's sound-free, wipe-free contract. The
+    /// profile takes the registered and retail modes only, and needs every texture of the mode's
+    /// switch list (`P_InitSwitchList`, p_switch.c:144-145; `R_TextureNumForName`,
+    /// r_data.c:718-728) and every side texture of the map (`P_LoadSideDefs`, p_setup.c:456-458):
+    /// shareware, or data without one of them, is [`LoadError::Admission`].
     pub fn load(wads: &[&[u8]], mode: GameMode, map: u8, skill: u8) -> Result<Self, LoadError> {
         Self::load_inner(wads, mode, map, skill, false)
     }
@@ -1142,10 +1129,6 @@ fn new_session(
         Configuration::FinaleAndMeltWire28 => Session::new_finale_and_melt_wire28(data, settings),
         Configuration::FinaleAndMeltWire29 => {
             Session::new_finale_and_melt_wire29(data, settings, parameters)
-        }
-        Configuration::EpisodeSession => {
-            let episode = data.episode();
-            Session::new_episode(data, settings, parameters, episode)
         }
         Configuration::EpisodeSessionBiteOnShadowedBody => {
             let episode = data.episode();

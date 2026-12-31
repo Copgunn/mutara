@@ -215,7 +215,7 @@ impl Display {
     }
 
     /// [`Self::session_state_v5`] with the reason for a refusal named. An episode display
-    /// ([`Self::new_session_pause_episode`]) saves `DDSP` version 6 only.
+    /// ([`Self::new_session_pause_episode_1_or_2`]) saves `DDSP` version 6 only.
     pub fn session_state_v5_checked(&self) -> Result<SessionDisplayStateV5, SessionStateRefusal> {
         if self.session.as_deref().is_some_and(|s| s.episode_display()) {
             return Err(SessionStateRefusal::EpisodeSavesVersion6);

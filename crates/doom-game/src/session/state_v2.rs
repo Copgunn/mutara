@@ -41,6 +41,7 @@ use super::state::{
 use super::{
     CarriedPlayer, DeclaredMode, ModeSource, Session, SessionData, SessionMode, SessionSettings,
 };
+use doom_render::d_display::session::episode::DISPLAY_EPISODES_1_OR_2;
 use doom_render::{
     DisplayConfig, FinaleView, Frame, GameState, SessionDisplayStateV4, SessionDisplayStateV5,
     SessionDisplayStateV6,
@@ -74,12 +75,7 @@ pub(super) enum Layout {
     V3,
     /// `DSES` version 4.
     V4,
-    /// `DSES` version 5 of an episode session ([`super::state_v5`]), with its episode.
-    V5 {
-        /// `gameepisode`.
-        episode: u8,
-    },
-    /// `DSES` version 6 ([`super::state_v6`]): version 5 with the level read as DSIM49.
+    /// `DSES` version 6 of an episode session ([`super::state_v6`]), with its episode.
     V6 {
         /// `gameepisode`.
         episode: u8,
@@ -107,30 +103,20 @@ impl Layout {
             Self::V2 => VERSION,
             Self::V3 => super::state_v3::VERSION,
             Self::V4 => super::state_v4::VERSION,
-            Self::V5 { .. } => super::state_v5::VERSION,
             Self::V6 { .. } => super::state_v6::VERSION,
         }
     }
 
-    /// Whether the layout holds [`V4Fields`] (versions 4 to 6).
+    /// Whether the layout holds [`V4Fields`] (versions 4 and 6).
     fn pauses(self) -> bool {
-        matches!(self, Self::V4 | Self::V5 { .. } | Self::V6 { .. })
+        matches!(self, Self::V4 | Self::V6 { .. })
     }
 
-    /// The episode of an episode session's layout (versions 5 and 6).
+    /// The episode of an episode session's layout (version 6).
     fn episode_session(self) -> Option<u8> {
         match self {
-            Self::V5 { episode } | Self::V6 { episode } => Some(episode),
+            Self::V6 { episode } => Some(episode),
             _ => None,
-        }
-    }
-
-    /// The episodes an episode session's layout admits: 2 for version 5; 1 and 2 for version 6,
-    /// whose configuration admits Episode 1 ([`Configuration::admits`]).
-    fn admitted_episodes(self) -> &'static [u8] {
-        match self {
-            Self::V6 { .. } => &doom_render::d_display::session::episode::DISPLAY_EPISODES_1_OR_2,
-            _ => &[2],
         }
     }
 
@@ -144,20 +130,18 @@ impl Layout {
             Self::V2 => Configuration::FinaleAndMelt,
             Self::V3 => Configuration::FinaleAndMeltWire28,
             Self::V4 => Configuration::FinaleAndMeltWire29,
-            Self::V5 { .. } => Configuration::EpisodeSession,
             Self::V6 { .. } => Configuration::EpisodeSessionBiteOnShadowedBody,
         }
     }
 
     /// The embedded level's reader: DSIM43 alone for version 2, DSIM44 alone for version 3,
-    /// DSIM45 alone for version 4, DSIM48 alone for version 5, DSIM49 alone for version 6.
+    /// DSIM45 alone for version 4, DSIM49 alone for version 6.
     fn level(self, bytes: &[u8]) -> Result<Diagnostic<'_>, DsesError> {
         let limits = DiagnosticLimits::default();
         match self {
             Self::V2 => Diagnostic::decode_episode1_v5(bytes, limits),
             Self::V3 => Diagnostic::decode_episode1_v6(bytes, limits),
             Self::V4 => Diagnostic::decode_episode1_v7(bytes, limits),
-            Self::V5 { .. } => Diagnostic::decode_episode2_v3(bytes, limits),
             Self::V6 { .. } => Diagnostic::decode_episode2_v4(bytes, limits),
         }
         .map_err(|e| DsesError::Level(format!("{e:?}")))
@@ -350,7 +334,7 @@ impl SessionStateV2 {
                 w.blob(&self.sound.encode());
             }
             Some(v) if layout.episode_session().is_some() => {
-                w.u8(super::state_v5::DISPLAY_DDSP6);
+                w.u8(super::state_v6::DISPLAY_DDSP6);
                 let d = SessionDisplayStateV6 {
                     display: self.display.clone(),
                     pause: v.display,
@@ -403,7 +387,7 @@ impl SessionStateV2 {
         Self::decode_layout(bytes, layout).map(|(s, v4, _)| (s, v4))
     }
 
-    /// [`Self::decode_with`], with the layout as read: version 5's with the episode it holds.
+    /// [`Self::decode_with`], with the layout as read: version 6's with the episode it holds.
     pub(super) fn decode_layout(
         bytes: &[u8],
         mut layout: Layout,
@@ -448,10 +432,9 @@ impl SessionStateV2 {
         } else {
             None
         };
-        let admitted = layout.admitted_episodes();
-        if let Layout::V5 { episode: e } | Layout::V6 { episode: e } = &mut layout {
+        if let Layout::V6 { episode: e } = &mut layout {
             let episode = r.u8()?;
-            if !admitted.contains(&episode) {
+            if !DISPLAY_EPISODES_1_OR_2.contains(&episode) {
                 return Err(DsesError::Value("episode"));
             }
             *e = episode;
@@ -493,17 +476,9 @@ impl SessionStateV2 {
             Some(v) => {
                 let kind = r.u8()?;
                 let d = match layout {
-                    Layout::V5 { episode } | Layout::V6 { episode }
-                        if kind == super::state_v5::DISPLAY_DDSP6 =>
-                    {
-                        let bytes = r.blob()?;
-                        let d = match layout {
-                            Layout::V6 { .. } => {
-                                SessionDisplayStateV6::decode_episode_1_or_2(bytes)
-                            }
-                            _ => SessionDisplayStateV6::decode(bytes),
-                        }
-                        .map_err(DsesError::Display)?;
+                    Layout::V6 { episode } if kind == super::state_v6::DISPLAY_DDSP6 => {
+                        let d = SessionDisplayStateV6::decode_episode_1_or_2(r.blob()?)
+                            .map_err(DsesError::Display)?;
                         if d.episode != episode {
                             return Err(DsesError::Inconsistent("the display's episode"));
                         }
@@ -621,7 +596,7 @@ impl SessionStateV2 {
             return Err(DsesError::Inconsistent("version 4 fields"));
         }
         if let Some(episode) = layout.episode_session() {
-            value(layout.admitted_episodes().contains(&episode), "episode")?;
+            value(DISPLAY_EPISODES_1_OR_2.contains(&episode), "episode")?;
             rule(
                 level.field("level.episode") == Some(&[episode][..]),
                 "the level capture's episode",
@@ -858,7 +833,7 @@ impl SessionStateV2 {
 
     /// Version 1's intermission rules (`SessionState::check`), for a session of the layout's
     /// episode: `wminfo.epsd`, `next` and `partime` are the episode's (g_game.c:1065,
-    /// 1084-1119); version 5 adds [`Self::check_statics_v5`].
+    /// 1084-1119); version 6 adds [`Self::check_statics_v5`].
     fn check_intermission(&self, layout: Layout) -> Result<(), DsesError> {
         let rule = |ok: bool, name| {
             if ok {
@@ -964,13 +939,14 @@ impl Session {
         }
         let (display, sound, pause) = if layout.pauses() {
             let d = match layout {
-                Layout::V5 { .. } | Layout::V6 { .. } => self
-                    .display
-                    .session_state_v6_checked()
-                    .map(|d| SessionDisplayStateV5 {
-                        display: d.display,
-                        pause: d.pause,
-                    }),
+                Layout::V6 { .. } => {
+                    self.display
+                        .session_state_v6_checked()
+                        .map(|d| SessionDisplayStateV5 {
+                            display: d.display,
+                            pause: d.pause,
+                        })
+                }
                 _ => self.display.session_state_v5_checked(),
             }
             .map_err(|_| DsesError::NotSaveable)?;

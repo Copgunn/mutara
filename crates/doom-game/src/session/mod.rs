@@ -116,7 +116,6 @@ pub mod state;
 pub mod state_v2;
 pub mod state_v3;
 pub mod state_v4;
-pub mod state_v5;
 pub mod state_v6;
 
 use doom_map::Map;
@@ -240,7 +239,6 @@ pub enum DataError {
     Resources(ResourceError),
     /// The sound data could not be loaded.
     SoundData(SoundLoadError),
-    /// [`SessionData::load_episode`]: an episode other than 2;
     /// [`SessionData::load_episode_1_or_2`]: an episode other than 1 or 2.
     Episode(u8),
 }
@@ -264,14 +262,11 @@ pub struct SessionData {
     sound_set: Arc<SoundSet>,
     textures: u32,
     music: MusicLumps,
-    /// `gameepisode` of the maps: 1, or [`Self::load_episode`]'s.
+    /// `gameepisode` of the maps: 1, or [`Self::load_episode_1_or_2`]'s.
     episode: Episode,
     /// The textures' names and heights in `numtextures` order (r_data.c:480, 530, 533, 556),
     /// which the Episode 2 levels read (`raiseToTexture`, p_floor.c:376-400).
     heights: doom_sim::TextureHeights,
-    /// The sky was chosen by another mode's rule ([`Self::load_episode_with_sky_of`]): a planted
-    /// fault, so no session over this data is saved or restored.
-    planted_sky: bool,
     /// Loaded by [`Self::load_episode_1_or_2`]: the data of the episode session that admits
     /// Episode 1, its sky looked up as every load of the declared mode looks it up.
     episode_1_or_2: bool,
@@ -291,48 +286,15 @@ impl SessionData {
         lumps: &[(&str, &[u8])],
         setting: ModeSetting,
     ) -> Result<Self, DataError> {
-        Self::load_in(wads, lumps, setting, Episode::One, None)
+        Self::load_in(wads, lumps, setting, Episode::One)
     }
 
-    /// [`Self::load_with`] for episode `episode` (2 only, else [`DataError::Episode`]): the maps
-    /// `E2M1` to `E2M9`, the music `D_E2M1` to `D_E2M9` (s_sound.c:235-236), and the sky of
-    /// `G_InitNew` and `G_DoLoadLevel` in the declared mode (g_game.c:458-464, 1464-1478;
-    /// doom-render's `Resources::select_episode2_sky`).
-    pub fn load_episode(
-        wads: &[&[u8]],
-        lumps: &[(&str, &[u8])],
-        setting: ModeSetting,
-        episode: u8,
-    ) -> Result<Self, DataError> {
-        if episode != 2 {
-            return Err(DataError::Episode(episode));
-        }
-        Self::load_in(wads, lumps, setting, Episode::Two, None)
-    }
-
-    /// [`Self::load_episode`] with the sky selected by `sky`'s rule instead of the declared
-    /// mode's: the evidence self-tests' planted faults `sky2` (registered given `SKY1`,
-    /// g_game.c:1471) and `plut` (retail keeping `SKY2`, g_game.c:458). Never used by the app; a
-    /// session over this data refuses `save_v5` ([`state::DsesError::NotSaveable`]) and a restore over
-    /// it is refused ([`state::DsesError::PlantedData`]).
-    #[doc(hidden)]
-    pub fn load_episode_with_sky_of(
-        wads: &[&[u8]],
-        lumps: &[(&str, &[u8])],
-        setting: ModeSetting,
-        episode: u8,
-        sky: SessionMode,
-    ) -> Result<Self, DataError> {
-        if episode != 2 {
-            return Err(DataError::Episode(episode));
-        }
-        Self::load_in(wads, lumps, setting, Episode::Two, Some(sky))
-    }
-
-    /// The data of the episode session that admits Episode 1
-    /// ([`Session::new_episode_bite_on_shadowed_body`]): [`Self::load_episode`] for episode 1 or 2
-    /// (another is [`DataError::Episode`]). Episode 2's data is [`Self::load_episode`]'s. Episode
-    /// 1's is [`Self::load_with`]'s maps `E1M1` to `E1M9`, music `D_E1M1` to `D_E1M9`
+    /// The data of the episode session ([`Session::new_episode_bite_on_shadowed_body`]):
+    /// [`Self::load_with`] for episode 1 or 2 (another is [`DataError::Episode`]). Episode 2's is
+    /// the maps `E2M1` to `E2M9`, the music `D_E2M1` to `D_E2M9` (s_sound.c:235-236), and the sky
+    /// of `G_InitNew` and `G_DoLoadLevel` in the declared mode (g_game.c:458-464, 1464-1478;
+    /// doom-render's `Resources::select_episode2_sky`). Episode 1's is
+    /// [`Self::load_with`]'s maps `E1M1` to `E1M9`, music `D_E1M1` to `D_E1M9`
     /// (s_sound.c:235-236) and sky `SKY1` (`G_InitNew`, g_game.c:1465-1469), with the lookup
     /// every retail load makes: `G_DoLoadLevel` tests `gamemode == pack_plut`, whose value is
     /// `retail`'s (doomdef.h:38-57), and looks up `SKY3`, then `SKY1` below map 12
@@ -349,7 +311,7 @@ impl SessionData {
             2 => Episode::Two,
             e => return Err(DataError::Episode(e)),
         };
-        let mut data = Self::load_in(wads, lumps, setting, episode, None)?;
+        let mut data = Self::load_in(wads, lumps, setting, episode)?;
         if episode == Episode::One && data.mode.mode == SessionMode::Retail {
             data.res
                 .texture_num_for_name(b"SKY3")
@@ -364,7 +326,6 @@ impl SessionData {
         lumps: &[(&str, &[u8])],
         setting: ModeSetting,
         episode: Episode,
-        sky: Option<SessionMode>,
     ) -> Result<Self, DataError> {
         let iwad = wads.first().ok_or(DataError::NoWad)?;
         let mode = match setting {
@@ -401,7 +362,7 @@ impl SessionData {
             Arc::new(SoundSet::load(&dir, SoundCaps::default()).map_err(DataError::SoundData)?);
         let mut res = Resources::load(dir, mode.mode.game_mode()).map_err(DataError::Resources)?;
         if episode == Episode::Two {
-            res.select_episode2_sky(sky.unwrap_or(mode.mode).game_mode())
+            res.select_episode2_sky(mode.mode.game_mode())
                 .map_err(DataError::Resources)?;
         }
         let heights = res.textures.iter().map(|t| (t.name, t.height)).collect();
@@ -431,12 +392,11 @@ impl SessionData {
             music,
             episode,
             heights,
-            planted_sky: sky.is_some(),
             episode_1_or_2: false,
         })
     }
 
-    /// `gameepisode` of the maps (1, or [`Self::load_episode`]'s).
+    /// `gameepisode` of the maps (1, or [`Self::load_episode_1_or_2`]'s).
     pub fn episode(&self) -> u8 {
         self.episode.number()
     }
@@ -462,11 +422,6 @@ impl SessionData {
     /// The music lumps present.
     pub fn music(&self) -> MusicLumps {
         self.music
-    }
-
-    /// Whether the data holds a planted sky ([`Self::load_episode_with_sky_of`]).
-    pub(crate) fn planted_sky(&self) -> bool {
-        self.planted_sky
     }
 
     pub(crate) fn map(&self, n: u8) -> Result<&(Map, Arc<Level>), MapLoadError> {

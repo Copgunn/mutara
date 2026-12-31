@@ -149,8 +149,9 @@ pub fn mode_of_session_name(name: &str) -> Option<SessionMode> {
     }
 }
 
-/// A session demo of the episode session ([`Session::new_episode`]): the game `G_DoPlayDemo`
-/// starts from its header in a game mode, after `G_InitNew`'s clamps (g_game.c:1379-1412).
+/// A session demo of the episode session ([`Session::new_episode_bite_on_shadowed_body`]): the
+/// game `G_DoPlayDemo` starts from its header in a game mode, after `G_InitNew`'s clamps
+/// (g_game.c:1379-1412).
 #[derive(Clone, Debug, Default, Eq, PartialEq)]
 pub struct EpisodeDemo {
     /// `gameepisode` after the clamp.
@@ -165,47 +166,30 @@ pub struct EpisodeDemo {
     pub commands: Vec<TicCommand>,
 }
 
-/// Why [`EpisodeDemo::parse`] refused a demo.
+/// Why [`EpisodeDemo::parse_episode_1_or_2`] refused a demo.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum EpisodeDemoError {
     /// doom-sim's reader refused the bytes.
     Demo(DemoError),
-    /// The clamped episode is one the episode session does not play (Episode 2 only, or for
-    /// [`EpisodeDemo::parse_episode_1_or_2`] Episodes 1 and 2): the original plays it, the port
-    /// refuses instead.
+    /// The clamped episode is one the episode session does not play (it plays Episodes 1 and 2):
+    /// the original plays it, the port refuses instead.
     Episode(u8),
 }
 
 impl EpisodeDemo {
     /// Reads a demo of any episode (doom-sim's `parse_demo_episode`) and starts it as
-    /// `G_DoPlayDemo` does in `mode`: the clamps of `G_InitNew` (g_game.c:1379-1412), then an
-    /// episode other than 2 refused ([`EpisodeDemoError::Episode`]). A header episode byte 0 is
-    /// episode 1 after the clamp and refused as such.
-    pub fn parse(bytes: &[u8], mode: SessionMode) -> Result<Self, EpisodeDemoError> {
-        Self::parse_admitting(bytes, mode, &[2])
-    }
-
-    /// [`Self::parse`] for the episode session that admits Episode 1
-    /// ([`Session::new_episode_bite_on_shadowed_body`]): after `G_InitNew`'s clamps
+    /// `G_DoPlayDemo` does in `mode`: after `G_InitNew`'s clamps
     /// (g_game.c:1379-1412: a skill above 4 is 4, an episode byte 0 is episode 1, above 3 in
     /// registered 3 and above 4 in retail 4, a map byte 0 is map 1 and above 9 map 9), an episode
     /// other than 1 or 2 is refused ([`EpisodeDemoError::Episode`]).
     pub fn parse_episode_1_or_2(bytes: &[u8], mode: SessionMode) -> Result<Self, EpisodeDemoError> {
-        Self::parse_admitting(bytes, mode, &[1, 2])
-    }
-
-    fn parse_admitting(
-        bytes: &[u8],
-        mode: SessionMode,
-        episodes: &[u8],
-    ) -> Result<Self, EpisodeDemoError> {
         let (h, demo) = parse_demo_episode(bytes).map_err(EpisodeDemoError::Demo)?;
         let mode = match mode {
             SessionMode::Registered => doom_sim::GameMode::Registered,
             SessionMode::Retail => doom_sim::GameMode::Retail,
         };
         let start = h.start(mode);
-        if !episodes.contains(&start.episode) {
+        if !matches!(start.episode, 1 | 2) {
             return Err(EpisodeDemoError::Episode(start.episode));
         }
         Ok(Self {

@@ -1,16 +1,15 @@
 //! The display of an episode session, saved as `DDSP` version 6 ([`SessionDisplayStateV6`]).
 //!
-//! An episode display ([`Display::new_session_pause_episode`]) is a pause display
-//! ([`super::pause`]) of an episode other than 1: its intermission graphics are those of
+//! An episode display ([`Display::new_session_pause_episode_1_or_2`]) is a pause display
+//! ([`super::pause`]) of episode 1 or 2: its intermission graphics are those of
 //! `wbs->epsd`, `gameepisode - 1` (g_game.c:1065; wi_stuff.c:1548-1620), on a restore too, and
 //! its HUD may hold the eight Episode 2 pickup messages (p_inter.c:447, 455, 463, 491, 498, 568,
 //! 574, 633), which `DDSP` version 5's reader refuses.
 //!
 //! **`DDSP` version 6** is version 5's layout ([`SessionDisplayStateV5::encode`]) with the version
 //! 6 and one byte inserted at offset 17, after version 5's fields: u8 the episode, which must be
-//! 2, or 1 or 2 for an episode display that admits Episode 1
-//! ([`Display::new_session_pause_episode_1_or_2`], read by
-//! [`SessionDisplayStateV6::decode_episode_1_or_2`]). The HUD's stored message is read from
+//! 1 or 2 ([`SessionDisplayStateV6::decode_episode_1_or_2`]), or 2 for the Episode 2 reader
+//! ([`SessionDisplayStateV6::decode`]). The HUD's stored message is read from
 //! [`crate::hu_stuff::ALL_MESSAGES_EPISODE2`]. Rules: version 5's. Versions 1 to 5 keep their
 //! bytes and readers; each refuses version 6, and this reader refuses them.
 use super::SessionRestoreError;
@@ -25,7 +24,7 @@ use std::sync::Arc;
 
 /// `DDSP` version 6: the session display state of an episode display.
 pub const VERSION_EPISODES: u32 = 6;
-/// The episode an episode display admits.
+/// The episode [`SessionDisplayStateV6::decode`] admits.
 pub const DISPLAY_EPISODE: u8 = 2;
 /// The episodes an episode display made by [`Display::new_session_pause_episode_1_or_2`] admits.
 pub const DISPLAY_EPISODES_1_OR_2: [u8; 2] = [1, 2];
@@ -57,29 +56,10 @@ pub struct SessionDisplayStateV6 {
 }
 
 impl Display {
-    /// A pause display of game mode `mode` for episode `episode` (module documentation); an
-    /// episode other than [`DISPLAY_EPISODE`] is refused as [`ResourceError::SkyEpisode`].
-    pub fn new_session_pause_episode(
-        res: Arc<Resources>,
-        level: Arc<Level>,
-        cfg: DisplayConfig,
-        mode: GameMode,
-        episode: u8,
-    ) -> Result<Self, ResourceError> {
-        if episode != DISPLAY_EPISODE {
-            return Err(ResourceError::SkyEpisode(episode));
-        }
-        let mut d = Self::new_session_pause(res, level, cfg, mode)?;
-        if let Some(s) = d.session.as_deref_mut() {
-            s.episode = episode;
-        }
-        Ok(d)
-    }
-
-    /// [`Self::new_session_pause_episode`] for episode 1 or 2 ([`DISPLAY_EPISODES_1_OR_2`]; another
-    /// is refused as [`ResourceError::SkyEpisode`]): an episode display in every respect, Episode
-    /// 1's included, which saves `DDSP` version 6 with its episode and restores only a version 6
-    /// state of it. Episode 1's intermission graphics are `wbs->epsd` 0's (wi_stuff.c:1548-1620)
+    /// A pause display of game mode `mode` for episode 1 or 2 ([`DISPLAY_EPISODES_1_OR_2`]; another
+    /// is refused as [`ResourceError::SkyEpisode`]): an episode display (module documentation),
+    /// Episode 1's included, which saves `DDSP` version 6 with its episode and restores only a
+    /// version 6 state of it. Episode 1's intermission graphics are `wbs->epsd` 0's (wi_stuff.c:1548-1620)
     /// and its finale `E1TEXT` on `FLOOR4_8` (f_finale.c:117-120).
     pub fn new_session_pause_episode_1_or_2(
         res: Arc<Resources>,

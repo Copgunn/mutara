@@ -94,20 +94,16 @@ pub enum Configuration {
     /// and `-fast` parameters (rulings N1, N10), and the original's pause (rulings N5, N6:
     /// the session owns `paused`; module documentation of [`super`] and [`Session::paused`]).
     FinaleAndMeltWire29,
-    /// An episode session ([`Session::new_episode`], [`Session::tic_finale_and_melt`],
-    /// [`Session::melt_step`], `DSES` version 5 in [`super::state_v5`]): [`Self::FinaleAndMeltWire29`]'s
-    /// session, skills, parameters, pause, display and sound on Episode 2's maps
-    /// ([`SessionData::load_episode`]), over doom-sim's `PlayerMonstersEpisode2V3` (captures
-    /// DSIM48) in the declared mode. The episode names the maps, the level music, `wminfo.epsd`,
-    /// its `next` after map 9, the par times (g_game.c:1065, 1084-1119; s_sound.c:235-236) and the
-    /// finale's flat, text and art screen (`finale::start_episode`; f_finale.c:122-124, 722-725).
-    EpisodeSession,
-    /// [`Self::EpisodeSession`] in every respect over doom-sim's `PlayerMonstersEpisode2V4`
-    /// (captures DSIM49), which also plays a Demon's or Spectre's bite on a player body that
-    /// carries the partial-invisibility sphere's `MF_SHADOW` (p_enemy.c:935-948,
-    /// p_inter.c:300-305), where `PlayerMonstersEpisode2V3` refuses the tic
-    /// ([`Session::new_episode_bite_on_shadowed_body`], `DSES` version 6 in [`super::state_v6`]),
-    /// and which also runs Episode 1 ([`SessionData::load_episode_1_or_2`]).
+    /// The episode session ([`Session::new_episode_bite_on_shadowed_body`],
+    /// [`Session::tic_finale_and_melt`], [`Session::melt_step`], `DSES` version 6 in
+    /// [`super::state_v6`]): [`Self::FinaleAndMeltWire29`]'s session, skills, parameters, pause,
+    /// display and sound on the maps of Episode 1 or 2 ([`SessionData::load_episode_1_or_2`]),
+    /// over doom-sim's `PlayerMonstersEpisode2V4` (captures DSIM49) in the declared mode, which
+    /// also plays a Demon's or Spectre's bite on a player body that carries the
+    /// partial-invisibility sphere's `MF_SHADOW` (p_enemy.c:935-948, p_inter.c:300-305). The
+    /// episode names the maps, the level music, `wminfo.epsd`, its `next` after map 9, the par
+    /// times (g_game.c:1065, 1084-1119; s_sound.c:235-236) and the finale's flat, text and art
+    /// screen (`finale::start_episode`; f_finale.c:117-125, 712-725).
     EpisodeSessionBiteOnShadowedBody,
 }
 
@@ -119,40 +115,32 @@ impl Configuration {
             Self::FinaleAndMelt
             | Self::FinaleAndMeltWire28
             | Self::FinaleAndMeltWire29
-            | Self::EpisodeSession
             | Self::EpisodeSessionBiteOnShadowedBody => ChainMode::FinaleAndMelt,
         }
     }
 
-    /// Whether a session of this configuration runs over `data`: Episode 2's data for
-    /// [`Self::EpisodeSession`]; Episode 2's, or Episode 1's of
-    /// [`SessionData::load_episode_1_or_2`], for [`Self::EpisodeSessionBiteOnShadowedBody`];
-    /// Episode 1's for every other configuration.
+    /// Whether a session of this configuration runs over `data`: Episode 2's data, or Episode
+    /// 1's of [`SessionData::load_episode_1_or_2`], for
+    /// [`Self::EpisodeSessionBiteOnShadowedBody`]; Episode 1's for every other configuration.
     pub(crate) fn admits(self, data: &SessionData) -> bool {
         match (self, data.episode()) {
-            (Self::EpisodeSession, e) => e == 2,
             (Self::EpisodeSessionBiteOnShadowedBody, 2) => true,
             (Self::EpisodeSessionBiteOnShadowedBody, e) => e == 1 && data.episode_1_or_2,
             (_, e) => e == 1,
         }
     }
 
-    /// Whether this is one of the two episode sessions, whose demo carries the episode byte and
-    /// whose state holds the episode (`DSES` versions 5 and 6).
+    /// Whether this is the episode session, whose demo carries the episode byte and whose state
+    /// holds the episode (`DSES` version 6).
     pub(crate) fn episode_session(self) -> bool {
-        matches!(
-            self,
-            Self::EpisodeSession | Self::EpisodeSessionBiteOnShadowedBody
-        )
+        self == Self::EpisodeSessionBiteOnShadowedBody
     }
 
     /// Whether the session runs `G_Ticker`'s special buttons and the pause.
     pub(crate) fn pauses(self) -> bool {
         matches!(
             self,
-            Self::FinaleAndMeltWire29
-                | Self::EpisodeSession
-                | Self::EpisodeSessionBiteOnShadowedBody
+            Self::FinaleAndMeltWire29 | Self::EpisodeSessionBiteOnShadowedBody
         )
     }
 
@@ -163,17 +151,17 @@ impl Configuration {
     }
 
     /// The skill of the settings' skill byte in this configuration: 2 and 3 in every one, 0
-    /// (`sk_baby`) and 1 (`sk_easy`) under wires 28 and 29 and the episode sessions only; the two
+    /// (`sk_baby`) and 1 (`sk_easy`) under wires 28 and 29 and the episode session only; the two
     /// older configurations refuse them as before (`NotYet::EasySkill`); 4 (`sk_nightmare`) under
-    /// wire 29 and the episode sessions only, and
+    /// wire 29 and the episode session only, and
     /// every other configuration refuses 4 and above (`StartError::Domain`). A byte above 4 is the
     /// demo reader's to clamp (g_game.c:1379-1380), not the session's.
     pub(crate) fn skill(self, byte: u8) -> Result<Skill, StartError> {
-        use Configuration::{EpisodeSession as E, EpisodeSessionBiteOnShadowedBody as S};
+        use Configuration::EpisodeSessionBiteOnShadowedBody as S;
         match (self, byte) {
-            (Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29 | E | S, 0) => Ok(Skill::Baby),
-            (Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29 | E | S, 1) => Ok(Skill::Easy),
-            (Self::FinaleAndMeltWire29 | E | S, 4) => Ok(Skill::Nightmare),
+            (Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29 | S, 0) => Ok(Skill::Baby),
+            (Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29 | S, 1) => Ok(Skill::Easy),
+            (Self::FinaleAndMeltWire29 | S, 4) => Ok(Skill::Nightmare),
             _ => super::skill_of(byte),
         }
     }
@@ -184,9 +172,8 @@ impl Configuration {
     /// (`PlayerMonstersEpisode1V6`, DSIM44) for [`Self::FinaleAndMeltWire28`] and wire 29
     /// (`PlayerMonstersEpisode1V7`, DSIM45, with `parameters`) for [`Self::FinaleAndMeltWire29`];
     /// the older configurations take no parameters (always the default).
-    /// [`Self::EpisodeSession`] builds `PlayerMonstersEpisode2V3` (DSIM48) with `data`'s
-    /// episode, texture heights and declared mode, and
-    /// [`Self::EpisodeSessionBiteOnShadowedBody`] `PlayerMonstersEpisode2V4` (DSIM49) with the same.
+    /// [`Self::EpisodeSessionBiteOnShadowedBody`] builds `PlayerMonstersEpisode2V4` (DSIM49) with
+    /// `data`'s episode, texture heights and declared mode.
     pub(crate) fn level_at(
         self,
         data: &SessionData,
@@ -197,17 +184,12 @@ impl Configuration {
         gametic: u64,
     ) -> Result<Simulation, LevelStartError> {
         let build = match self {
-            Self::EpisodeSession | Self::EpisodeSessionBiteOnShadowedBody => {
+            Self::EpisodeSessionBiteOnShadowedBody => {
                 let mode = match data.mode.mode {
                     super::SessionMode::Registered => doom_sim::GameMode::Registered,
                     super::SessionMode::Retail => doom_sim::GameMode::Retail,
                 };
-                let level_at = if self == Self::EpisodeSession {
-                    Simulation::original_player_episode2_v3_level_at
-                } else {
-                    Simulation::original_player_episode2_v4_level_at
-                };
-                return level_at(
+                return Simulation::original_player_episode2_v4_level_at(
                     map,
                     data.episode.number(),
                     map_number,
@@ -252,7 +234,6 @@ impl Configuration {
             Self::FinaleAndMelt
             | Self::FinaleAndMeltWire28
             | Self::FinaleAndMeltWire29
-            | Self::EpisodeSession
             | Self::EpisodeSessionBiteOnShadowedBody => {
                 doom_render::SessionConfig::FinaleAndMelt { mode }
             }
@@ -272,13 +253,6 @@ impl Configuration {
             Self::FinaleAndMeltWire29 => {
                 Display::new_session_pause(data.res.clone(), level, cfg, mode)
             }
-            Self::EpisodeSession => Display::new_session_pause_episode(
-                data.res.clone(),
-                level,
-                cfg,
-                mode,
-                data.episode.number(),
-            ),
             Self::EpisodeSessionBiteOnShadowedBody => Display::new_session_pause_episode_1_or_2(
                 data.res.clone(),
                 level,
@@ -301,7 +275,7 @@ impl Configuration {
         let config = doom_sound::chain::ChainConfig::fresh(data.textures);
         match self {
             Self::FinaleAndMeltWire29 => ChainSound::new_pause(set, music, config, map),
-            Self::EpisodeSession | Self::EpisodeSessionBiteOnShadowedBody => {
+            Self::EpisodeSessionBiteOnShadowedBody => {
                 ChainSound::new_pause_episode(set, music, config, map, data.episode.number())
             }
             _ => ChainSound::new_with(set, music, config, map, self.chain_mode()),
@@ -461,25 +435,11 @@ impl Session {
         )
     }
 
-    /// A new game of episode `episode` in [`Configuration::EpisodeSession`] over `data` loaded by
-    /// [`SessionData::load_episode`] for that episode (another is [`StartError::Domain`]): as
-    /// [`Session::new_finale_and_melt_wire29`] on map `settings.map` of the episode.
-    pub fn new_episode(
-        data: Arc<SessionData>,
-        settings: SessionSettings,
-        parameters: GameParameters,
-        episode: u8,
-    ) -> Result<Self, StartError> {
-        if data.episode() != episode {
-            return Err(StartError::Domain);
-        }
-        Self::new_in_with(data, settings, Configuration::EpisodeSession, parameters)
-    }
-
-    /// [`Session::new_episode`] in [`Configuration::EpisodeSessionBiteOnShadowedBody`]: the same
-    /// game over `PlayerMonstersEpisode2V4`, saved as `DSES` version 6, of Episode 2 over
-    /// [`SessionData::load_episode`]'s data or of episode 1 or 2 over
-    /// [`SessionData::load_episode_1_or_2`]'s (other data is [`StartError::Domain`]). Episode 1
+    /// A new game of episode `episode`, 1 or 2, in
+    /// [`Configuration::EpisodeSessionBiteOnShadowedBody`] over
+    /// [`SessionData::load_episode_1_or_2`]'s data for that episode (other data is
+    /// [`StartError::Domain`]): as [`Session::new_finale_and_melt_wire29`] on map `settings.map` of
+    /// the episode, over `PlayerMonstersEpisode2V4`, saved as `DSES` version 6. Episode 1
     /// runs every episode-dependent part from its episode: maps `E1M1` to `E1M9` and their music
     /// (s_sound.c:235-236), the E1M8 victory and its finale (g_game.c:1033-1038, `A_BossDeath`'s
     /// Barons of Hell, p_enemy.c:1609-1756; f_finale.c:116-120), E1M3's secret exit to E1M9 and
@@ -498,14 +458,14 @@ impl Session {
         Self::new_in_with(data, settings, config, parameters)
     }
 
-    /// `respawnparm` and `fastparm` (the default outside [`Configuration::FinaleAndMeltWire29`],
-    /// [`Configuration::EpisodeSession`] and [`Configuration::EpisodeSessionBiteOnShadowedBody`]).
+    /// `respawnparm` and `fastparm` (the default outside [`Configuration::FinaleAndMeltWire29`]
+    /// and [`Configuration::EpisodeSessionBiteOnShadowedBody`]).
     pub fn parameters(&self) -> GameParameters {
         self.parameters
     }
 
-    /// `paused` after the last tic (always false outside [`Configuration::FinaleAndMeltWire29`],
-    /// [`Configuration::EpisodeSession`] and [`Configuration::EpisodeSessionBiteOnShadowedBody`]).
+    /// `paused` after the last tic (always false outside [`Configuration::FinaleAndMeltWire29`]
+    /// and [`Configuration::EpisodeSessionBiteOnShadowedBody`]).
     pub fn paused(&self) -> bool {
         self.paused
     }
@@ -789,9 +749,7 @@ impl Session {
         // configurations, the episode's in an episode session.
         let episode = i32::from(self.data.episode());
         let view = match self.config {
-            Configuration::EpisodeSession | Configuration::EpisodeSessionBiteOnShadowedBody => {
-                finale::start_episode(episode)
-            }
+            Configuration::EpisodeSessionBiteOnShadowedBody => finale::start_episode(episode),
             _ => finale::start(episode),
         }
         .map_err(SessionWitness::Finale)?;
