@@ -2,7 +2,7 @@
 //! 26 M5a rooms and the 22 M4b synthetic scripts), the genuine global lump list of each run
 //! (map WAD, `m5a_gfx.wad`, the demo as a single lump: the M5a runner's `--wad` order,
 //! `tools/reference/m5a_reference.py` `run`), the simulation set-up of the existing M4b script
-//! runner (`doom-sim`'s `episode1_mechanisms_genuine_tests`), and readers of the
+//! runner (`crates/doom-sim/tests/episode1v2_mechanism_goldens.rs`), and readers of the
 //! committed genuine goldens (`tests/reference/m5a_views/*.view`, DOOM-M5A-VIEW-v1, and
 //! `tests/reference/m5a_frames/*.frames`, DOOM-M5A-FRAMES-v1).
 #![allow(dead_code, reason = "each test target uses a subset")]

@@ -7,7 +7,7 @@
 //! player's clip picks up is unlinked and not visited after (p_map.c:536). No
 //! genuine engine runs here; the walk that a slam's relink leads along a new
 //! cell is compared with the genuine engine by SOULNEST and SOULWCLP
-//! (`episode2_items_genuine_tests`).
+//! (`wire32_genuine_tests`).
 use super::tests::{setup, with_planes};
 use super::*;
 use crate::*;

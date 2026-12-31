@@ -2,7 +2,7 @@
 //! `tests/reference/wire31_frames.txt` (`tools/reference/wire31_frames.py`, the e2 runner's
 //! frame stream at screen size 10; KEYBOTH, INVUL, E2START and E2STARTR are e2's, their streams
 //! hashing to `tests/reference/e2_genuine.txt`'s frames digests), drawn by [`Display`] over the
-//! wire 31 simulation (`Simulation::original_player_episode2_v4_level_at`). No Rust output feeds
+//! wire 31 simulation (`Simulation::original_player_episode2_v2_level_at`). No Rust output feeds
 //! an expectation.
 //!
 //! Per frame: the whole digest, the face-zeroed digest (the Q row's rectangle), the F row's
@@ -16,7 +16,7 @@
 //! at the variant's first differing frame with the variant's frame record there.
 //!
 //! **Inputs.** The items' WADs and demos are generated, not committed (as
-//! `doom-sim`'s `episode2_items_genuine_tests`): `WIRE31_INPUTS` names the directory written by
+//! `doom-sim`'s `wire31_genuine_tests`): `WIRE31_INPUTS` names the directory written by
 //! `e2_wad.py --out DIR` and `wire31_wad.py --out DIR`; the tests are `#[ignore]`d without it.
 use crate::{
     Display, DisplayConfig, Frame, GameMode, Level, LumpDirectory, RandomContract, Resources,
