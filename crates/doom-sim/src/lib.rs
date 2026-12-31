@@ -1786,6 +1786,8 @@ mod ceilings_alias_tests;
 #[cfg(test)]
 mod ceilings_mutant_tests;
 #[cfg(test)]
+mod episode2_items_genuine_tests;
+#[cfg(test)]
 mod episode2_service_tests;
 #[cfg(test)]
 mod m4p_elision_tests;
