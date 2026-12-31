@@ -17,8 +17,8 @@ differences:
 
 Everything else (every field, its path, width, position and source column) is the DSIM39
 projection, so a state reachable under wire 23 projects to DSIM39 bytes except for those
-four fields; `level_snapshot_m4b.py --compare39` and m4b_snapshot_goldens.py --selftest
-check exactly that on every snapshot.
+four fields; `level_snapshot_m4b.py --compare39` checks
+exactly that on every snapshot.
 
 What the projection adds to fail loudly (no silent drops):
 

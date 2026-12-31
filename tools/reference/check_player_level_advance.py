@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Validate the timing caller's final state against independent DSIM38/39 goldens.
+"""Validate the timing caller's final state against independent DSIM38 goldens.
 
 This checks state, successful-call counts and the refusal boundary, not speed.
 Expected hashes come from the frozen genuine-C projections and fixtures, never
@@ -17,7 +17,6 @@ HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(HERE))
 import level_snapshot as L
-from check_player_episode1 import expectation
 from level_compare import stripped
 
 
@@ -45,15 +44,6 @@ def main():
         cases.append(('level', 'tests/reference/m3h9c_synthetic.wad', 'E1M1',
                       f'tests/reference/m3h9c_scripts/{script}.lmp',
                       script, level, last, refusal))
-    episode = json.loads((ROOT / 'tests/reference/m4a_synthetic_goldens.json').read_text())
-    manifest = json.loads((ROOT / 'tests/reference/m4a_manifest.json').read_text())
-    for wad in manifest['wads']:
-        for script in wad['scripts']:
-            name = script['lump']
-            last, refusal, informational = expectation(script['rust'], episode['scripts'][name])
-            assert not informational
-            cases.append(('episode1', wad['file'], wad['slot'], script['lmp'],
-                          name, episode, last, refusal[0] if refusal else None))
     passed = 0
     for policy, wad, slot, demo, script, goldens, last, refusal in cases:
         result = subprocess.run([args.binary, '--wad', str(ROOT / wad), '--map', slot,

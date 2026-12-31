@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Wire 31 against the genuine engine over a level exit: DSIM47 state digests of the two-level item CARRY
+"""A level exit in the genuine engine, projected to DSIM47: the two-level item CARRY
 (tools/reference/wire31_wad.py), which takes invulnerability, berserk, the blue skull, the plasma rifle and cells on
 E2M1, leaves by its exit switch and plays E2M2 with what G_PlayerFinishLevel kept (weapons, ammunition, health) and
 cleared (powers, cards, the colour map, extralight; g_game.c:779-792; P_SpawnPlayer, p_mobj.c:675-683). Expected
 values come from the genuine runner and the independent DSIM47 encoder level_snapshot_wire31.py, never from Rust.
-CARRYR is the same demo in retail (ruling Q5 of 2026-12-02); the tool prints whether the two modes' dump sets and
-captures are equal.
+CARRYR is the same demo in retail (ruling Q5 of 2026-12-02).
 
 The runner is wire30_goldens.py's (the Episode 2 runner with its slot observer) with the M6a state variant's dump of
 a later load (tools/reference/m6a_state.py DRIVER_PATCH and SESSION_PATCHES, read-only), its file named
@@ -20,19 +19,8 @@ level_snapshot_m6a.carried_from of the session C row of tic T - 1 with the L row
 psprite fields from level 1's last dump (m6a_state.UNRECORDED; the load dump must hold the same). Capture j of a level
 is its state after j level tics (capture 0 the load).
 
-Output (written without --check; --check regenerates and compares, writing nothing):
-  tests/reference/wire31_carry.txt  DOOM-WIRE31-CARRY-v1, per item (CARRY, then CARRYR): an I row (item, game mode,
-      skill, session tics, dumps, digest of the strict run's dump set, the WAD list), per level an L row (level, map,
-      load session tic, start gametic, P_Random index, attackdown and usedown after the intermission, captures, map
-      digest, sequence digest) and its C rows (wire31_goldens.digest), then V rows of VARIANTS (level and capture of
-      the first difference).
-
---selftest plants keepstr's state in memory, strength 1 in E2M2's load dump (P.pw1, g_game.c:785), and requires that
-capture's digest, and only it, to change: the comparison can fail.
-
-    wire31_carry.py [--check] [--selftest] [--work DIR] [--cc CC]
-"""
-import argparse, shutil, sys
+A library: tools/reference/episode2_item_goldens.py plays these items and holds their goldens, over DSIM49."""
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -50,9 +38,8 @@ import e2_goldens as G               # noqa: E402  (read-only: run, clean, STREA
 import e2_wad as WAD                 # noqa: E402  (read-only)
 import wire30_goldens as W30G        # noqa: E402  (read-only: driver_text, game_mode)
 import wire31_goldens as W31G        # noqa: E402  (read-only: digest, sha, BUILDS)
-import wire31_wad as W31             # noqa: E402
 
-OUT, SCHEMA = ROOT / 'tests/reference/wire31_carry.txt', 'DOOM-WIRE31-CARRY-v1'
+SCHEMA = 'DOOM-WIRE31-CARRY-v1'
 SESSION = [(old, new.replace('loads/load_%05d.txt', 'later_%05d.txt')) for old, new in ST.SESSION_PATCHES]
 VARIANTS = {
     'keepstr': G.v('g_game.c', 785, 'memset (p->powers, 0, sizeof (p->powers));',
@@ -144,68 +131,3 @@ def text(items):
             rows += [f'C,{n},{k},{j},{d}' for j, d in enumerate(v['captures'])]
         rows += [f'V,{name},{n},{k},{j},{d}' for name, k, j, d in variants]
     return '\n'.join(head + rows) + '\n'
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--check', action='store_true'); ap.add_argument('--selftest', action='store_true')
-    ap.add_argument('--work', type=Path, default=Path.home() / 'scratch' / 'm7a' / 'wire31_carry')
-    ap.add_argument('--cc', default='cc')
-    a = ap.parse_args()
-    work = a.work.resolve()
-    if work == ROOT or ROOT in work.parents: sys.exit('--work must lie outside the repository')
-    inputs = work / 'inputs'
-    if inputs.exists(): shutil.rmtree(inputs)
-    inputs.mkdir(parents=True)
-    for n, b in {**WAD.files(), **W31.files()}.items(): (inputs / n).write_bytes(b)
-    W31.install()
-    bins = {b: build(work, a.cc, b) for b in W31G.BUILDS}
-    vbins = {name: B.variant(name, reps, work / 'build', a.cc) for name, (reps, _items, _what) in VARIANTS.items()}
-    items = {}
-    for n in W31.CARRY:
-        runs = {b: run(bins[b], inputs, work, f'_{b}', n) for b in W31G.BUILDS}
-        s = runs['strict']
-        bad = [b for b, r in runs.items() if not G.clean(r) or r['digests'] != s['digests'] or any(r[k] != s[k] for k in G.STREAMS)]
-        if bad: sys.exit(f'{n}: not clean or not identical to the strict run in {bad}: {runs[bad[0]]["stderr"][-300:]}')
-        data, tics = WAD.lump(n)
-        rec = dict(mode=W30G.game_mode(s), skill=data[1], tics=tics, run_captures=len(s['digests']),
-                   dumps=sha(''.join(s['digests'])))
-        lv = levels(s, inputs, name=n)
-        for k, v in enumerate(lv):
-            print(f"{n} ({rec['mode']}) level {k}: E2M{v['map']} from session tic {v['tic']}, {len(v['captures'])} captures; "
-                  f"start { {f: v['start'][f] for f in ('health', 'owned', 'ready', 'ammo', 'p_random', 'attack_down', 'use_down')} }")
-        if a.selftest and not items:
-            def keep(d): d.players[0]['pw1'] = 1
-            alt = levels(s, inputs, (1, 0, keep), n)
-            changed = [(k, j) for k in range(2) for j, (x, y) in enumerate(zip(lv[k]['captures'], alt[k]['captures'])) if x != y]
-            print(f'selftest {"pass" if changed == [(1, 0)] else "FAIL"}: strength 1 in the E2M2 load dump: digests changed at '
-                  f'(level, capture) {changed}')
-            if changed != [(1, 0)]: return 1
-        variants = []
-        for name, binary in vbins.items():
-            alt = levels(run(binary, inputs, work, f'_{name}', n), inputs, name=n)
-            first = next(((k, j) for k in range(2) for j, (x, y) in enumerate(zip(lv[k]['captures'], alt[k]['captures']))
-                          if x != y), None)
-            if first is None: sys.exit(f'variant {name}: {n} equals the genuine run over DSIM47')
-            variants.append((name, *first, alt[first[0]]['captures'][first[1]]))
-            print(f'variant {name}: {n} first differs at level {first[0]} capture {first[1]}')
-        items[n] = (rec, lv, variants)
-        shutil.rmtree(work / 'runs', ignore_errors=True)
-    (r0, l0, v0), (r1, l1, v1) = items.values()
-    pairs = [(x, y) for a, b in zip(l0, l1) for x, y in zip(a['captures'], b['captures'])]
-    print(f"registered and retail: dump sets {'equal' if r0['dumps'] == r1['dumps'] else 'DIFFERENT'}; "
-          f"{sum(x != y for x, y in pairs)} of {len(pairs)} DSIM47 captures differ (DSIM47 holds the mode, actors.game_mode)")
-    out = text(items)
-    total = sum(len(v['captures']) for _r, lv, _v in items.values() for v in lv)
-    nvar = sum(len(v) for _r, _l, v in items.values())
-    if a.check:
-        if not OUT.exists() or OUT.read_text() != out: print(f'{OUT.relative_to(ROOT)} differs from the regenerated text'); return 1
-        print(f'{OUT.name} matches ({len(items)} items, 2 levels each, {total} captures, {nvar} variant rows)')
-    else:
-        OUT.write_text(out)
-        print(f'wrote {OUT.relative_to(ROOT)} ({total} captures, {nvar} variant rows)')
-    return 0
-
-
-if __name__ == '__main__':
-    sys.exit(main())

@@ -710,15 +710,9 @@ Commands are in [TESTING](../../docs/TESTING.md#m4a-synthetic-mechanism-wads-and
   tic, and writes or `--check`s
   [m4a_synthetic_results.json](../../tests/reference/m4a_synthetic_results.json).
   `--only WAD` and `--selftest TIC` are described in its docstring.
-- [m4a_snapshot_goldens.py](m4a_snapshot_goldens.py) projects the strict dumps to DSIM39
-  (policy 23) with [level_snapshot.py](level_snapshot.py) and writes or `--check`s
-  [m4a_synthetic_goldens.json](../../tests/reference/m4a_synthetic_goldens.json) and the 18
-  `m4a_episode1_*.bin` fixtures. `level_snapshot.py` and [level_compare.py](level_compare.py)
+- [level_snapshot.py](level_snapshot.py) and [level_compare.py](level_compare.py)
   take `--profile level|episode1` (default `level`, DSIM38/policy 22; `episode1` is
   DSIM39/policy 23); a capture whose version differs from the profile's is a divergence.
-- [check_player_episode1.py](check_player_episode1.py) runs the Rust example on every script
-  (`--binary`, or reads captures with `--rust-root`) and compares them with the goldens;
-  it skips with exit 0 when the example lacks wire 23, unless `--require`.
 - [m4a_driver.c](m4a_driver.c) is the M4a fork of the merged [m3h9c_driver.c](m3h9c_driver.c),
   which stays as merged (frozen wire-22 evidence). The fork appends columns, read by name so
   M3h9c-driver dumps still parse: `secretexit` on the `H` row, the removed mover's kind and
@@ -762,11 +756,6 @@ observations in [validation/M4B.md](../../docs/validation/M4B.md#synthetic-mecha
   closure. `--compare39` checks that DSIM40 equals DSIM39 outside the declared delta.
   [test_level_snapshot_m4b.py](test_level_snapshot_m4b.py) checks its tables against
   `info.h`/`info.c` and its column contract against `m4a_driver.c`.
-- [m4b_snapshot_goldens.py](m4b_snapshot_goldens.py) projects the kept strict dumps of
-  `m4b_reference.py` and writes or `--check`s
-  [m4b_synthetic_goldens.json](../../tests/reference/m4b_synthetic_goldens.json) and the
-  `m4b_episode1v2_*.bin` fixtures; `--selftest` proves the encoder can fail
-  ([observations](../../docs/validation/M4B.md#independent-projection)).
 
 ## M5c sound effects: the genuine sound logic and mixer
 
@@ -787,8 +776,7 @@ Sound lumps and rooms:
 - [m5c_wad.py](m5c_wad.py) writes four rooms ([m5c_wads](../../tests/reference/m5c_wads)) and five scripts
   ([m5c_scripts](../../tests/reference/m5c_scripts)) and the manifest
   [m5c_manifest.json](../../tests/reference/m5c_manifest.json), through the frozen M5a and M4b framing and script
-  format. [m5c_rust_check.py](m5c_rust_check.py) runs the existing wire-24 comparison on them unchanged (frozen
-  M4b runner, `player_level_run`, `level_compare_m4b.py`).
+  format. [synthetic_item_state.py](synthetic_item_state.py) compares them with the Rust simulation.
 
 The sound-logic runner:
 
@@ -843,7 +831,7 @@ DOOM2.WAD).
   [wire27_state.txt](../../tests/reference/wire27_state.txt) (DSIM43 state digests per tic through the independent
   encoder [level_snapshot_wire27.py](level_snapshot_wire27.py), the witness counts per caller and class, and wire 27's
   decision for every caller and class) and [wire27_results.json](../../tests/reference/wire27_results.json). The Rust
-  side is `cargo test -p doom-sim --test wire27_intercept`.
+  side is `cargo test -p doom-sim --lib episode1_items_genuine_tests` (the `intercept/` items) and `intercept_vector_tests`.
 
 ## Wire 28: the easy skills and the monster escape witness against the genuine engine
 
@@ -853,17 +841,12 @@ DOOM2.WAD).
   four versions: imps embedded below spawn rule S''s dropped margin, a barrel and the player embedded) and the twelve
   demo scripts under [wire28_scripts](../../tests/reference/wire28_scripts); `--check` compares them. The skill byte of
   each demo header is patched after the frozen script format, as `m6a_wad.SKILL_OVERRIDE` does.
-- [wire28_goldens.py](wire28_goldens.py) builds the M6a runner through `wire27_goldens.build` (read-only) in three
-  builds (strict, the claim; overflow and address, whose streams must equal strict's; address runs use
-  `detect_leaks=0`, so not LeakSanitizer coverage) and four variants (the strict build with one rule of p_inter.c
+- [wire28_goldens.py](wire28_goldens.py) is a library: the four variants (the strict build with one rule of p_inter.c
   removed or moved, made in memory: no doubling, no halving, the halving after the thrust, the halving after the
-  sector-11 cap). It writes or `--check`s [wire28_state.txt](../../tests/reference/wire28_state.txt) (DSIM44 state
-  digests per tic through the independent encoder [level_snapshot_wire28.py](level_snapshot_wire28.py), each item's
-  end, and each variant's first differing capture), [wire28_skill_state.txt](../../tests/reference/wire28_skill_state.txt)
-  (the M6a items SKILL0 and SKILL1 through `m6a_state.py`'s state variant, read-only, over DSIM44) and
-  [wire28_results.json](../../tests/reference/wire28_results.json) (the observed pickups, hits, the escape and the stuck
-  imps). Two in-process overrides are declared in its `OVERRIDES`. The Rust side is
-  `cargo test -p doom-sim --lib wire28_genuine` and `cargo test -p doom-game --test genuine_committed_sessions the_easiest_skills`.
+  sector-11 cap) and the room facts (the observed pickups, hits, the escape and the stuck imps).
+  [episode1_item_goldens.py](episode1_item_goldens.py) runs the items with them (`baby/`), over `DSIM` 49.
+- [wire28_fin.py](wire28_fin.py) writes or `--check`s [wire28_fin](../../tests/reference/wire28_fin), FIN0 and FIN1 to the victory.
+  The Rust side is `cargo test -p doom-game --test genuine_committed_sessions the_easiest_skills`.
 
 ## M6b phase 1: Nightmare and the original's pause against the genuine engine
 

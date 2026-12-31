@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""The Episode 2 monster policy (policy 32, DSIM48) against the genuine linuxdoom-1.10 engine on recordings of the real
+"""The policy of the episode session (policy 33) against the genuine linuxdoom-1.10 engine on recordings of the real
 maps of an episode, at the simulation level; on the IWAD local only (scratch copies, never committed), and on generated
 synthetic maps (--synthetic) in CI. Explained in docs/TESTING.md, "The nine maps of Episode 2".
 
@@ -9,7 +9,7 @@ Runs (--episode N):
       names of m6a_session_real.IWAD_NAME in --iwad-dir; the game mode is the runner's --game-mode and the Rust
       side's GameMode);
   1   the 61 Episode 1 recordings of tests/reference/m4b_real_results.json (tools/local/m5a_real.py's runs and demos):
-      policy 32 on Episode 1, the control, or with --policy 33 the episode session's policy on Episode 1;
+      the episode session's policy on Episode 1;
   and with --episode 2 the IWAD's second demo, played locally from the IWAD copy (never committed) if its header
       names episode 2;
   --synthetic: the two-level items CHAIN2 (E2M1 to E2M2) and SECRET2 (E2M5's secret exit to E2M9, back to E2M6, on to
@@ -26,11 +26,10 @@ respawn (byte 5 1), fast (byte 6 1), both (5 and 6 1); skills above 4 play as 4 
 
 Genuine: tools/local/episode_genuine.py (the Episode 2 runner with the slot observer and the later loads' dumps, every
 level projected by the independent DSIM48 encoder, kept digests in --work/g/digests). Rust:
-crates/doom-sim/examples/episode_real.rs (release) plays the same demo under policy 32, takes the genuine load tics
-after the first, and prints its levels and capture digests (--policy 33: under policy 33, the example's --policy 33,
-from G_InitNew's start of the header, g_game.c:1379-1412, each DSIM49 capture's digest taken with policy 32's profile
-and context.schema put back, so the same DSIM48 projection is the expectation; --policy 32, the default, passes no
-switch); tools/local/wire29_real.compare compares them level by
+crates/doom-sim/examples/episode_real.rs (release) plays the same demo under policy 33 from G_InitNew's
+start of the header (g_game.c:1379-1412), takes the genuine load tics after the first, and prints its levels and capture
+digests (each DSIM49 capture's digest taken with DSIM48's profile and context.schema put back, so the DSIM48 projection
+is the expectation); tools/local/wire29_real.compare compares them level by
 level, capture by capture. On the real maps a Rust refusal is no failure: it is a typed stop, counted by its error (a
 freed read by its kind, FreedReadOf(kind)), by the map at the stop, the skill played and the mode, with the fraction of
 the run reached (on --synthetic it is a failure). Failures: a differing capture or level, a complete run whose levels
@@ -38,9 +37,8 @@ are not the genuine engine's, a projection refusal, an unclean genuine run, a fa
 line. Playing past a
 freed read is not built: a run ends there and every capture before it is compared.
 
-Per-run records go to --work/logs/<kind>_<mode>_e<episode>.jsonl (with --policy 33 <kind>_<mode>_e<episode>_p33.jsonl,
-each record holding policy 33), and those of --synthetic to
---work/logs/<kind>_synthetic_es.jsonl (IWAD-derived digests, scratch only); the printed lines and --summary (markdown
+Per-run records go to --work/logs/<kind>_<mode>_e<episode>_p33.jsonl (each record holding policy 33), and those of --synthetic to
+--work/logs/<kind>_synthetic_es_p33.jsonl (IWAD-derived digests, scratch only); the printed lines and --summary (markdown
 tables from the real-map logs, not the synthetic ones: the last record of each run) hold counts only. --load-table runs
 crates/doom-sim/examples/episode_load_probe.rs on each mode's IWAD copy. --check-scripts regenerates every committed
 recording from its script and compares bytes and manifest digests (no IWAD; CI). Before every batch the tool refuses
@@ -169,8 +167,8 @@ def iwad_of(a, mode):
 
 
 def policy_args(a):
-    """The example's switch for --policy 33; none for policy 32, whose command line is as it was."""
-    return ('--policy', '33') if a.policy == 33 else ()
+    """The example's policy switch."""
+    return ('--policy', str(a.policy))
 
 
 def rust(example, item, sched, at=None, extra=()):
@@ -228,7 +226,7 @@ def once(kind, mode, a, binary, work, kr, flip=None, extra=(), rust_extra=()):
     name = run['name']
     item = dict(SR.item_for(name, lmp, mode, run['wads'][0] if run['wads'] else iwad_of(a, mode), min(data[1], 4), data[3]))
     rec = dict(kind=kind, mode=mode, name=name, map=item['map'], episode=data[2], skill=min(data[1], 4),
-               session_tics=(len(data) - 14) // 4, **({'policy': 33} if a.policy == 33 else {}))
+               session_tics=(len(data) - 14) // 4, policy=a.policy)
     g = EGEN.genuine(binary, item, work / 'g' / f'{kind}_{mode}_{name}', respawn, fast, extra=extra)
     if 'fail' in g: return dict(rec, fail=g['fail'])
     sched = work / 'g' / f'{kind}_{mode}_{name}.sched'
@@ -398,15 +396,15 @@ def stop_name(text):
 
 
 def summary(work):
-    """Markdown tables from the real-map logs (not --synthetic's *_es.jsonl): the last record of every (kind, mode,
+    """Markdown tables from the real-map logs (not --synthetic's): the last record of every (kind, mode,
     run)."""
     last = {}
-    for f in sorted(f for f in (work / 'logs').glob('*.jsonl') if not f.name.endswith('_es.jsonl')):
+    for f in sorted(f for f in (work / 'logs').glob('*.jsonl') if not f.name.endswith(('_es.jsonl', '_es_p33.jsonl'))):
         for line in f.read_text().splitlines():
             r = json.loads(line)
             last[(r['episode'], r.get('policy', 32), r['kind'], r['mode'], r['name'])] = r
     recs = list(last.values())
-    # the Episode column names policy 33's runs apart from the default's
+    # the Episode column names policy 33's runs apart from older logs of policy 32
     ep = lambda r: f"{r['episode']}" + (' (policy 33)' if r.get('policy') == 33 else '')
     print('| Episode | Mode | Kind | Runs | Captures equal | Complete | End at a typed stop | Failures |\n'
           '| ---: | --- | --- | ---: | ---: | ---: | ---: | ---: |')
@@ -462,8 +460,8 @@ def main():
     ap.add_argument('--load-table', action='store_true'); ap.add_argument('--check-scripts', action='store_true')
     ap.add_argument('--summary', action='store_true'); ap.add_argument('--min-free-gb', type=float, default=20)
     ap.add_argument('--measure', action='store_true'); ap.add_argument('--cap-trial', action='store_true')
-    ap.add_argument('--policy', type=int, default=32, choices=(32, 33),
-                    help="the Rust side's policy: 32 (the default) or 33, the episode session's")
+    ap.add_argument('--policy', type=int, default=33, choices=(33,),
+                    help="the Rust side's policy: 33, the episode session's")
     a = ap.parse_args()
     if a.check_scripts: return check_scripts()
     if a.work is None: sys.exit('--work is required')
@@ -495,8 +493,7 @@ def main():
     for kind in kinds:
         for mode in modes:
             guard(a, work)
-            p33 = '_p33' if a.policy == 33 else ''
-            log = (work / 'logs' / f"{kind}_{mode or 'synthetic'}_e{'s' if a.synthetic else a.episode}{p33}.jsonl").open('a')
+            log = (work / 'logs' / f"{kind}_{mode or 'synthetic'}_e{'s' if a.synthetic else a.episode}_p33.jsonl").open('a')
             recs = []
             with cf.ProcessPoolExecutor(jobs, mp_context=mp.get_context('fork')) as ex:
                 for rec in ex.map(functools.partial(job, kind, mode), range(len(runs))):

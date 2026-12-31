@@ -1,4 +1,4 @@
-"""Local-only: the genuine side of tools/local/wire29_real.py (never in CI: it reads the commercial IWAD): the M6b strict
+"""Local-only: a genuine run of the real-map checks (tools/local/episode_real.py; never in CI: it reads the commercial IWAD): the M6b strict
 runner's build, a run of it, the independent DSIM45 projection of every level of the run, and the kept digests.
 
 The kept digests (--work/g/digests, scratch only, never committed): what genuine_run returns for a run, the per-capture
@@ -6,7 +6,7 @@ digests and per-tic G columns, is kept under a key of everything that determines
 IWAD's content and file name, the recording, the mode, skill, parameters and switches, and the content of the keyed set.
 The keyed set is made as this module loads, by an audit hook: every repository file opened for reading while it and its
 imports load (the C text and tables the projection parses among them) and the source of every repository module then
-loaded but the main script's (wire29_real.py passes arguments only, each a key field or a hashed file; a bytecode file
+loaded but the main script's (episode_real.py passes arguments only, each a key field or a hashed file; a bytecode file
 stands for its source). This module is therefore imported before any other repository module. The hook stays: a
 repository file outside the keyed set that genuine_run opens for reading, or a module it loads, makes that run a
 failure naming the file, which is never kept. Not covered: the system's libc and libm and the Python standard library

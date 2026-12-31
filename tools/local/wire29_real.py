@@ -1,76 +1,22 @@
 #!/usr/bin/env python3
-"""Local-only: wire 29 against the genuine linuxdoom-1.10 engine on the 61 real runs, at the simulation level (M6b
-phase 2 step 5; docs/M6B_REFERENCE_INVESTIGATION.md section 6.2 item 2; never in CI: it reads the commercial IWAD).
+"""Local-only: the level-by-level comparison and the pause insertion of the real-map checks. A library:
+tools/local/episode_real.py and tools/local/episode_session_real.py compare and insert with it.
 
-Kinds (--kind; each a demo of ours written under --work from the committed command recordings of
-tests/reference/m4b_real_results.json, the E1M1-E1M9 scripts and DEMO1, tools/local/m5a_real.demo_path):
-  skill4    the header's skill byte set to 4 (sk_nightmare);
-  respawn   the respawnparm byte (5) set, the recording's own skill;
-  fast      the fastparm byte (6) set, the recording's own skill;
-  both      both bytes set, the recording's own skill;
-  own       the recording unchanged, played under wire 29: the control, with Rust wire 28 played alongside (the example's
-            --twin28: every capture DSIM44's but for the profile, context and the two DSIM45 fields);
-Each demo is played to its last command: a player who now dies or misses the exit is still a valid input.
+compare: a genuine run's levels against the port's, level by level, capture by capture.
 
-with_pauses inserts pause pairs and a lone 0x80 into a demo, for tools/local/episode_session_real.py, which checks the
-session doom-play runs. What an insertion replaces: a pair is inserted before level tic t of the unpaused run (t ran a
+with_pauses inserts pause pairs and a lone 0x80 into a demo. What an insertion replaces: a pair is inserted before level tic t of the unpaused run (t ran a
 level tic: in a level before and after it, leveltime one higher, the same level start; and t's command has buttons 0): a
 toggling byte with no movement, K paused tics of t's movement with BT_ATTACK, then t's own command with a toggling
 byte for its buttons, which runs the level as t did (a live player's special byte
 is zeroed, p_user.c:280-281; a dead one's raw byte has no BT_USE, p_user.c:227); a lone 0x80 replaces the buttons of
-such a tic t. Paused tics run no level (p_tick.c:135).
-
-Genuine: the M6b runner (tools/reference/m6b_build.py, read-only), strict build (the genuine text, -fwrapv), with
-tools/reference/m6a_state.py's two exact-once state patches applied in memory (the dumps of the later loads), --render
-none with dumps, session, sound and M6b streams. The M6b stream's T row of the demo's G_InitNew must name the skill and
-parameters (wire29_goldens.check_table). Every level of the run (m6a_state.levels: a reborn reload and a carried load
-are levels; a run is cut at the E1M8 victory) is projected by the independent DSIM45 encoder level_snapshot_wire29.py.
-Rust: crates/doom-sim/examples/wire29_real.rs (release) plays the same demo under wire 29, takes only the genuine load
-tics after the first (the intermission's length is the session's), and prints its levels and capture digests; every
-capture after a level tic is compared with the genuine one, level by level. A Rust refusal is no failure: it is
-counted by witness and by the fraction of the run's session tics it reached. Failures: a differing capture, differing
-levels, a projection refusal, an unclean genuine run, a failed Rust run (reader, twin, load).
-
-Per-run lines and logs go to --work/logs (IWAD-derived digests, scratch only); only counts are printed for the record.
-
-The genuine side (the runner's build, its run, the projection) is tools/local/wire29_genuine.py, which keeps what a
-run returns between passes (--work/g/digests, scratch only, never committed) under a key of everything that determines
-it; this file is not in the key. A later pass then runs only the Rust side. A run that fails on kept digests is run
-again in full, as without them, and that result is the one reported; a kept entry that a fresh genuine run does not
-reproduce is a failure of its own. --no-cache neither reads nor writes entries.
-
-    python3 tools/local/wire29_real.py --iwad PATH --work DIR --kind KIND[,KIND] [--only NAME,..] [--jobs N] [--cc CC]
-"""
-import argparse, concurrent.futures as cf, functools, json, multiprocessing as mp, random, subprocess, sys
-from collections import Counter
+such a tic t. Paused tics run no level (p_tick.c:135)."""
+import random, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools/reference')); sys.path.insert(0, str(ROOT / 'tools/local'))
 sys.dont_write_bytecode = True
-import wire29_genuine as GEN          # noqa: E402  first: it records what the genuine side reads as it loads
-import m6a_session_real as SR         # noqa: E402  (read-only: item_for)
-from m5a_real import runs_selected, demo_path   # noqa: E402
-from wire29_genuine import CACHE, genuine       # noqa: E402
 
-KINDS = {'skill4': (4, 0, 0), 'respawn': (None, 1, 0), 'fast': (None, 0, 1), 'both': (None, 1, 1), 'own': (None, 0, 0)}
-
-
-def rust(example, item, sched, twin, at=None):
-    """The example's levels [(load, tic, map, kind, [(leveltime, digest)])] and its end (kind, tic, detail); with `at`
-    the fields of that capture as a third value."""
-    p = subprocess.run([str(example), '--wad', str(item['wads'][0]), '--demo', str(item['lmp_path']), '--schedule',
-                        str(sched), *(['--twin28'] if twin else []), *(['--fields', f'{at[0]},{at[1]}'] if at else [])],
-                       capture_output=True, text=True)
-    if p.returncode: return [], ('failed', -1, f'exit {p.returncode}: {p.stderr[-300:]}')
-    lv, end = [], None
-    for line in p.stdout.splitlines():
-        f = line.split(',', 4)
-        if f[0] == 'L': lv.append((int(f[1]), int(f[2]), int(f[3]), f[4], []))
-        elif f[0] == 'C': lv[int(f[1])][4].append((int(f[2]), f[3]))
-        elif f[0] == 'E': end = (f[1], int(f[2]), ','.join(f[3:]))
-    fields = [tuple(l.split(',')[1:3]) for l in p.stdout.splitlines() if l.startswith('F,')]
-    return (lv, end, fields) if at else (lv, end)
 
 
 def compare(g, r):
@@ -109,128 +55,3 @@ def with_pauses(data, gs, seed, bad=False):
         out += (bytes(3) if bad and a is not None else c[:3]) + bytes([b])
         last = t + 1
     return bytes(out + data[13 + 4 * last:]), len(plan)
-
-
-def one(kind, a, binary, example, work, kr, **faults):
-    """once, on the kept genuine digests where there are any; a run that fails on them is run again in full (the
-    genuine engine and its projection, as with --no-cache) and that result is the one reported."""
-    CACHE.update(on=not a.no_cache, read=True, hits=0, stored=0, stale=0)
-    rec = once(kind, a, binary, example, work, kr, **faults)
-    used = ('part' if CACHE['stored'] else 'kept') if CACHE['hits'] else 'stored' if CACHE['stored'] else 'off'
-    if 'fail' in rec and CACHE['hits']:
-        CACHE.update(read=False)
-        rec, used = once(kind, a, binary, example, work, kr, **faults), 'full'
-        if CACHE['stale']: rec = dict(rec, fail=f"kept genuine digests differ from a fresh run ({CACHE['stale']} replaced)"
-                                      + (f"; {rec['fail']}" if 'fail' in rec else ''))
-    return dict(rec, genuine_side=used)
-
-
-def once(kind, a, binary, example, work, kr, flip=None, extra=()):
-    """One run of a kind; `flip` (a session tic: the Rust demo's command there changed) and `extra` (the genuine
-    runner's switches) are the self-test's faults."""
-    k, run = kr
-    skill, respawn, fast = KINDS[kind]
-    d = work / 'demos' / kind; d.mkdir(parents=True, exist_ok=True)
-    name, mode = f"{run['map']}_{Path(run['script']).stem.upper()}", 'retail'
-    data = bytearray(Path(demo_path(run, d, a.iwad)).read_bytes())
-    if skill is not None: data[1] = skill
-    data[5], data[6] = respawn, fast
-    lmp = d / f'W{k:02}.lmp'; lmp.write_bytes(bytes(data))
-    item = dict(SR.item_for(name, lmp, mode, a.iwad, min(data[1], 4), data[3]))
-    rec = dict(kind=kind, name=name, map=item['map'], skill=data[1])
-    rec['session_tics'] = (len(data) - 14) // 4
-    g = genuine(binary, item, work / 'g' / f'{kind}_{name}', respawn, fast, extra=extra)
-    if 'fail' in g: return dict(rec, fail=g['fail'])
-    sched = work / 'g' / f'{kind}_{name}.sched'
-    sched.write_text(''.join(f'{v[1]},{v[2]}\n' for v in g['levels'][1:]))
-    ritem = item
-    if flip is not None:
-        x = bytearray(data); x[13 + 4 * flip] = 0 if x[13 + 4 * flip] else 25
-        ritem = dict(item, lmp_path=d / f'F{k:02}.lmp'); ritem['lmp_path'].write_bytes(bytes(x))
-    r, end = rust(example, ritem, sched, kind == 'own')
-    equal, diff = compare(g['levels'], r)
-    gcaps = sum(len(v[4]) for v in g['levels'])
-    rec.update(genuine_captures=gcaps, respawns=g['respawns'], genuine_levels=[f'{v[3]}@{v[1]}' for v in g['levels']], victory=g['victory'],
-               rust_levels=[f'{v[3]}@{v[1]}' for v in r], equal=equal, diff=diff, end=end, first=compare.at)
-    if end is None or end[0] == 'failed': rec['fail'] = f'Rust run failed: {end}'
-    elif diff: rec['fail'] = f'differs: {diff}'
-    elif end[0] == 'refused':
-        rec['witness'] = end[2]
-    elif equal != gcaps: rec['fail'] = f'{equal} of {gcaps} genuine captures compared without a refusal'
-    if a.diagnose and compare.at:
-        at = compare.at
-        gf = genuine(binary, item, work / 'g' / f'{kind}_{name}_d', respawn, fast, at)['fields']
-        sched.write_text(''.join(f'{v[1]},{v[2]}\n' for v in g['levels'][1:]))
-        rf = dict(rust(example, item, sched, kind == 'own', at)[2])
-        gd = {p: v.hex() for p, v in gf if not p.startswith('map.')}
-        rec['fields'] = [(p, gd.get(p), rf.get(p)) for p in dict.fromkeys([*gd, *rf]) if gd.get(p) != rf.get(p)]
-    sched.unlink(missing_ok=True)
-    return rec
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--iwad', type=Path, required=True); ap.add_argument('--work', type=Path, required=True)
-    ap.add_argument('--kind', required=True); ap.add_argument('--only'); ap.add_argument('--maps')
-    ap.add_argument('--example', type=Path, default=ROOT / 'target/release/examples/wire29_real')
-    ap.add_argument('--jobs', type=int, default=2); ap.add_argument('--cc', default='cc')
-    ap.add_argument('--diagnose', action='store_true', help='at a differing capture, rerun both sides and log the fields')
-    ap.add_argument('--selftest', action='store_true', help='faults on the first run of the first kind must be caught')
-    ap.add_argument('--no-cache', action='store_true', help='neither read nor keep genuine digests (--work/g/digests)')
-    a = ap.parse_args()
-    kinds = a.kind.split(',')
-    if any(k not in KINDS for k in kinds): sys.exit(f'--kind: one of {", ".join(KINDS)}')
-    if not a.iwad.is_file(): print(f'skip: no IWAD at {a.iwad} (local-only check)'); return 0
-    work = a.work.resolve()
-    if work == ROOT or ROOT in work.parents: sys.exit('--work must lie outside the repository')
-    if not a.example.is_file(): sys.exit(f'build it first: cargo build --release -p doom-sim --example wire29_real')
-    binary = GEN.build(work / 'runner', a.cc)
-    only = {x.upper() for x in a.only.split(',')} if a.only else None
-    runs = [r for r in runs_selected(a.maps.split(',') if a.maps else None, None)
-            if not only or f"{r['map']}_{Path(r['script']).stem.upper()}" in only]
-    (work / 'logs').mkdir(parents=True, exist_ok=True)
-    GEN.sources_sha()   # before the pool forks: every worker keys on the same content of the keyed set
-    fails = []
-    for kind in kinds:
-        log = (work / 'logs' / f'{kind}.jsonl').open('a')
-        recs = []
-        with cf.ProcessPoolExecutor(max(1, min(a.jobs, 5)), mp_context=mp.get_context('fork')) as ex:
-            for rec in ex.map(functools.partial(one, kind, a, binary, a.example, work), enumerate(runs)):
-                recs.append(rec); log.write(json.dumps(rec) + '\n'); log.flush()
-                at = f"{rec['end'][0]} at session tic {rec['end'][1]} of {rec['session_tics']}" if rec.get('end') else '-'
-                print(f"{kind} {rec['name']}: {'FAIL ' + rec['fail'] if 'fail' in rec else 'ok'}; {rec.get('equal', 0)} of "
-                      f"{rec.get('genuine_captures', '?')} captures equal; Rust {at}"
-                      + (f"; witness {rec['witness']}" if 'witness' in rec else ''), flush=True)
-                for path, gv, rv in rec.get('fields', []): print(f'  field {path}: genuine {gv} Rust {rv}')
-        ok = [r for r in recs if 'fail' not in r]
-        done = [r for r in ok if 'witness' not in r]
-        wit = Counter(r['witness'] for r in ok if 'witness' in r)
-        print(f"{kind}: {len(recs)} runs, {sum(r.get('equal', 0) for r in recs)} captures compared equal, {len(done)} complete, "
-              f"{sum(r.get('respawns', 0) for r in recs)} genuine respawns in {sum(1 for r in recs if r.get('respawns'))} runs, "
-              f"{sum(wit.values())} end at a refusal, {len(recs) - len(ok)} fail")
-        side = Counter(r['genuine_side'] for r in recs)
-        assert sum(side.values()) == len(recs)
-        print(f"  genuine side: {side['kept']} runs on kept digests, {side['part']} partly (some of the genuine runs kept, the "
-              f"others run and kept), {side['stored']} run and kept, {side['full']} run again in full after a failure on kept "
-              f"digests, {side['off']} without (--no-cache or a failed genuine run)")
-        for w, n in wit.most_common():
-            fr = [r['end'][1] / r['session_tics'] for r in ok if r.get('witness') == w]
-            print(f"  {w}: {n} runs, at {min(fr):.0%} to {max(fr):.0%} of the run (median {sorted(fr)[len(fr) // 2]:.0%})")
-        fails += [f"{r['kind']} {r['name']}: {r['fail']}" for r in recs if 'fail' in r]
-    if a.selftest:
-        # the harness can fail: a changed Rust command at session tic 100, and an extra genuine P_Random draw before
-        # session tic 200, must each first differ in the first level at the capture after that tic or later
-        for what, kw, t in (('a changed Rust command', dict(flip=100), 100),
-                            ('an extra genuine P_Random draw', dict(extra=('--selftest-extra-draw', '200')), 200)):
-            rec = one(kinds[0], a, binary, a.example, work, (0, runs[0]), **kw)
-            ok = rec.get('first') is not None and rec['first'][0] == 0
-            ok = ok and rec['first'][1] >= t + 1
-            print(f"selftest {'pass' if ok else 'FAIL'}: {what} at session tic {t} ({kinds[0]} {rec['name']}): first "
-                  f"difference at (level, leveltime) {rec.get('first')} [genuine side {rec['genuine_side']}]")
-            if not ok: fails.append(f'selftest: {what}')
-    print(f'{len(fails)} failures'); [print(f) for f in fails]
-    return 1 if fails else 0
-
-
-if __name__ == '__main__':
-    sys.exit(main())

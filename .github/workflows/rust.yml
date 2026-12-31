@@ -143,52 +143,29 @@ jobs:
       - name: Release deterministic checks
         if: env.DOCS_ONLY != 'true'
         run: cargo +stable test -p doom-sim -p doom-types --release --locked
-      - name: Rust wire-30 run of the Episode 2 special items against the DSIM46 goldens (inputs generated and checked by digest)
-        if: env.DOCS_ONLY != 'true'
-        shell: bash
-        run: |
-          python3 tools/reference/e2_wad.py --check
-          python3 tools/reference/wire30_wad.py --check
-          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire30_inputs"
-          python3 tools/reference/wire30_wad.py --out "$RUNNER_TEMP/wire30_inputs"
-          WIRE30_INPUTS="$RUNNER_TEMP/wire30_inputs" cargo +stable test -p doom-sim --release --locked wire30_genuine -- --ignored
-      - name: Rust wire-31 run of the Episode 2 thing items against the DSIM47 goldens (inputs generated and checked by digest)
-        if: env.DOCS_ONLY != 'true'
-        shell: bash
-        run: |
-          python3 tools/reference/wire31_wad.py --check
-          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire31_inputs"
-          python3 tools/reference/wire31_wad.py --out "$RUNNER_TEMP/wire31_inputs"
-          WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +stable test -p doom-sim --release --locked wire31_genuine -- --ignored
-      - name: Rust wire-32 run of the Episode 2 monster items against the DSIM48 goldens and the planted Cacodemon and floating faults caught (inputs generated and checked by digest)
-        if: env.DOCS_ONLY != 'true'
-        shell: bash
-        run: |
-          python3 tools/reference/wire32_wad.py --check
-          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire32_inputs"
-          python3 tools/reference/wire32_wad.py --out "$RUNNER_TEMP/wire32_inputs"
-          WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv wire32_genuine_tests::the_bite wire32_genuine_tests::the_float_branch wire32_genuine_tests::the_head_attack wire32_genuine_tests::the_press wire32_genuine_tests::the_killfloat wire32_genuine_tests::the_floatlow wire32_genuine_tests::the_null_target wire32_genuine_tests::the_lost_soul wire32_genuine_tests::the_target_sweep wire32_genuine_tests::the_soul_item_faults wire32_genuine_tests::the_wake_clear wire32_genuine_tests::the_cyberdemon_faults wire32_genuine_tests::the_boss wire32_genuine_tests::the_berserk wire32_wake_genuine_tests::
-      - name: Rust wire-33 run of the shadow-bite items against their DSIM48 and DSIM49 goldens with the planted shadow faults caught, policies 23 to 32 refusing them at the first bite, and wire 32's items under wire 33 (inputs generated and checked by digest)
+      - name: Rust wire-33 run of the shadow-bite items against their DSIM49 goldens with the planted shadow faults caught (inputs generated and checked by digest)
         if: env.DOCS_ONLY != 'true'
         shell: bash
         run: |
           python3 tools/reference/shadow_bite_wad.py --check
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire33_inputs"
           python3 tools/reference/shadow_bite_wad.py --out "$RUNNER_TEMP/wire33_inputs"
-          SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire33_genuine_tests::wire_33_equals wire33_genuine_tests::the_shadow_faults wire33_genuine_tests::policies_23_to_32
-          WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire33_on_wire32_items_tests::
+          SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +stable test -p doom-sim --release --locked --lib -- --ignored shadow_bite_genuine_tests::wire_33_equals shadow_bite_genuine_tests::the_shadow_faults
       - name: Rust run of the Episode 2 items under the vanilla profile (136 single-level items and two over a level exit equal to their genuine DSIM49 goldens up to each refusal, every planted fault caught at its variant's capture or, for four, refused in the tic before it; inputs generated and checked by digest)
         if: env.DOCS_ONLY != 'true'
         shell: bash
         run: |
+          python3 tools/reference/wire30_wad.py --check
+          python3 tools/reference/wire31_wad.py --check
+          python3 tools/reference/wire32_wad.py --check
           python3 tools/reference/episode2_item_goldens.py --inputs "$RUNNER_TEMP/episode2_item_inputs"
           EPISODE2_ITEM_INPUTS="$RUNNER_TEMP/episode2_item_inputs" cargo +stable test -p doom-sim --release --locked --lib episode2_items_genuine_tests:: -- --ignored --skip the_reader_reads_every_genuine_capture
-      - name: Rust run of the stale spechit item STALESPC on E1M1 under the episode session's constructor with episode 1 (equal to its genuine DSIM49 goldens at every capture) and under wire 29's (equal to its genuine DSIM45 goldens up to the wake, then to the planted staleuse build at every capture) (inputs generated and checked by digest)
+      - name: Rust run of the stale spechit item STALESPC on E1M1 under the episode session's constructor with episode 1 (equal to its genuine DSIM49 goldens at every capture) (inputs generated and checked by digest)
         if: env.DOCS_ONLY != 'true'
         shell: bash
         run: |
           python3 tools/reference/stale_spechit_goldens.py --out "$RUNNER_TEMP/stale_spechit_inputs"
-          STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +stable test -p doom-sim --release --locked --test stale_spechit -- --ignored
+          STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +stable test -p doom-sim --release --locked --test spent_use_line -- --ignored
       - name: Rust run of the woken monster of STALESPC under the vanilla profile (equal to its genuine DSIM49 goldens at every capture; inputs from the step above)
         if: env.DOCS_ONLY != 'true'
         shell: bash
@@ -196,7 +173,10 @@ jobs:
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams, and the planted presentation faults caught (inputs generated and checked by digest)
         if: env.DOCS_ONLY != 'true'
         shell: bash
-        run: WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +stable test -p doom-render --release --locked --lib wire31_frames -- --ignored
+        run: |
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire31_inputs"
+          python3 tools/reference/wire31_wad.py --out "$RUNNER_TEMP/wire31_inputs"
+          WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +stable test -p doom-render --release --locked --lib wire31_frames -- --ignored
       - name: Rust session of doom-play against the genuine engine from its own harness (Episode 2 and Episode 1 items over DSIM49 goldens, and the demos' ends; restored before every tic, the planted faults caught; inputs generated and checked by digest)
         if: env.DOCS_ONLY != 'true'
         shell: bash
@@ -368,27 +348,6 @@ jobs:
       - name: Genuine whole-engine runs of the M4a mechanism WADs (strict, UBSan and ASan/UBSan dumps identical) and self-test
         if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
         run: python3 tools/reference/m4a_reference.py --check --keep-dumps --selftest 300 --work "$RUNNER_TEMP/m4a"
-      - name: Independent DSIM39 projection of the M4a runs
-        if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
-        run: python3 tools/reference/m4a_snapshot_goldens.py --dumps "$RUNNER_TEMP/m4a/runs" --check
-      - name: Rust Episode 1 run of the M4a synthetic scripts against the encoder goldens
-        if: env.DOCS_ONLY != 'true'
-        shell: bash
-        run: |
-          cargo +stable build -p doom-sim --release --locked --example player_level_run
-          EXE=target/release/examples/player_level_run
-          if [ -f "$EXE.exe" ]; then EXE="$EXE.exe"; fi
-          python3 tools/reference/check_player_episode1.py --binary "$EXE" --out "$RUNNER_TEMP/m4a_rust" --example-args "--policy episode1" --require
-      - name: Independent DSIM40 projection of the M4a runs (wire 24 goldens)
-        if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
-        run: python3 tools/reference/m4b_m4a_goldens.py --dumps "$RUNNER_TEMP/m4a/runs" --check
-      - name: Rust wire-24 run of the M4a and admitted M4b synthetic scripts against the DSIM40 goldens
-        if: env.DOCS_ONLY != 'true'
-        shell: bash
-        run: |
-          EXE=target/release/examples/player_level_run
-          if [ -f "$EXE.exe" ]; then EXE="$EXE.exe"; fi
-          python3 tools/reference/check_player_episode1v2.py --binary "$EXE" --out "$RUNNER_TEMP/m4b_rust" --require
       - name: M4b runner contract, synthetic mechanism WADs, their invariants and demo scripts
         if: env.DOCS_ONLY != 'true'
         shell: bash
@@ -401,15 +360,9 @@ jobs:
       - name: Genuine whole-engine runs of the M4b mechanism WADs (strict, UBSan and ASan/UBSan dumps identical), spechit overrun probe and self-test
         if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
         run: python3 tools/reference/m4b_reference.py --check --keep-dumps --selftest 30 --work "$RUNNER_TEMP/m4b"
-      - name: Independent DSIM40 projection of the M4b runs and its self-test
-        if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
-        run: python3 tools/reference/m4b_snapshot_goldens.py --dumps "$RUNNER_TEMP/m4b/runs" --check --selftest
       - name: Genuine whole-engine runs of the second M4b set (two teleports in one tic; strict, UBSan and ASan/UBSan dumps identical)
         if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
         run: python3 tools/reference/m4b_reference.py --set 2 --check --keep-dumps --work "$RUNNER_TEMP/m4b2"
-      - name: Independent DSIM40 projection of the second M4b set
-        if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
-        run: python3 tools/reference/m4b_snapshot_goldens.py --set 2 --dumps "$RUNNER_TEMP/m4b2/runs" --check
       - name: Original bonus sustained combat debug/release comparison
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/check_player_bonuses.py
@@ -520,31 +473,12 @@ jobs:
       - name: Test minimum supported Rust
         if: env.DOCS_ONLY != 'true'
         run: cargo +1.85.0 test --workspace --locked
-      - name: Rust wire-30 run of the Episode 2 special items against the DSIM46 goldens (minimum supported Rust)
-        if: env.DOCS_ONLY != 'true'
-        run: |
-          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire30_inputs"
-          python3 tools/reference/wire30_wad.py --out "$RUNNER_TEMP/wire30_inputs"
-          WIRE30_INPUTS="$RUNNER_TEMP/wire30_inputs" cargo +1.85.0 test -p doom-sim --locked wire30_genuine -- --ignored
-      - name: Rust wire-31 run of the Episode 2 thing items against the DSIM47 goldens (minimum supported Rust)
-        if: env.DOCS_ONLY != 'true'
-        run: |
-          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire31_inputs"
-          python3 tools/reference/wire31_wad.py --out "$RUNNER_TEMP/wire31_inputs"
-          WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +1.85.0 test -p doom-sim --locked wire31_genuine -- --ignored
-      - name: Rust wire-32 run of the Episode 2 monster items against the DSIM48 goldens (minimum supported Rust)
-        if: env.DOCS_ONLY != 'true'
-        run: |
-          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire32_inputs"
-          python3 tools/reference/wire32_wad.py --out "$RUNNER_TEMP/wire32_inputs"
-          WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +1.85.0 test -p doom-sim --locked --lib -- --ignored wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv wire32_genuine_tests::the_bite wire32_genuine_tests::the_float_branch wire32_genuine_tests::the_head_attack wire32_genuine_tests::the_press wire32_genuine_tests::the_killfloat wire32_genuine_tests::the_floatlow wire32_genuine_tests::the_null_target wire32_genuine_tests::the_lost_soul wire32_genuine_tests::the_target_sweep wire32_genuine_tests::the_soul_item_faults wire32_genuine_tests::the_wake_clear wire32_genuine_tests::the_cyberdemon_faults wire32_genuine_tests::the_boss wire32_genuine_tests::the_berserk wire32_wake_genuine_tests::
-      - name: Rust wire-33 run of the shadow-bite items and of wire 32's items under wire 33 (minimum supported Rust)
+      - name: Rust wire-33 run of the shadow-bite items (minimum supported Rust)
         if: env.DOCS_ONLY != 'true'
         run: |
           python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire33_inputs"
           python3 tools/reference/shadow_bite_wad.py --out "$RUNNER_TEMP/wire33_inputs"
-          SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +1.85.0 test -p doom-sim --locked --lib -- --ignored wire33_genuine_tests::wire_33_equals wire33_genuine_tests::the_shadow_faults wire33_genuine_tests::policies_23_to_32
-          WIRE32_INPUTS="$RUNNER_TEMP/wire32_inputs" cargo +1.85.0 test -p doom-sim --locked --lib -- --ignored wire33_on_wire32_items_tests::
+          SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +1.85.0 test -p doom-sim --locked --lib -- --ignored shadow_bite_genuine_tests::wire_33_equals shadow_bite_genuine_tests::the_shadow_faults
       - name: Rust run of the Episode 2 items under the vanilla profile (minimum supported Rust)
         if: env.DOCS_ONLY != 'true'
         run: |
@@ -554,14 +488,17 @@ jobs:
         if: env.DOCS_ONLY != 'true'
         run: |
           python3 tools/reference/stale_spechit_goldens.py --out "$RUNNER_TEMP/stale_spechit_inputs"
-          STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +1.85.0 test -p doom-sim --locked --test stale_spechit -- --ignored
+          STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +1.85.0 test -p doom-sim --locked --test spent_use_line -- --ignored
       - name: Rust run of the woken monster of STALESPC under the vanilla profile (minimum supported Rust)
         if: env.DOCS_ONLY != 'true'
         shell: bash
         run: STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +1.85.0 test -p doom-sim --locked --lib episode1_items_genuine_tests::a_monster_woken_after_a_spent_use -- --ignored
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams (minimum supported Rust)
         if: env.DOCS_ONLY != 'true'
-        run: WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +1.85.0 test -p doom-render --locked --lib wire31_frames -- --ignored
+        run: |
+          python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/wire31_inputs"
+          python3 tools/reference/wire31_wad.py --out "$RUNNER_TEMP/wire31_inputs"
+          WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +1.85.0 test -p doom-render --locked --lib wire31_frames -- --ignored
       - name: Rust session of doom-play against the genuine engine from its own harness (Episode 2 and Episode 1 items over DSIM49 goldens, and the demos' ends; restored before every tic, the planted faults caught; inputs generated and checked by digest) (minimum supported Rust)
         if: env.DOCS_ONLY != 'true'
         run: |
@@ -697,12 +634,6 @@ jobs:
       - name: Genuine mixer runs (strict, overflow and address variants identical; address runs with leak detection DISABLED, detect_leaks=0) of 23 scenarios and 64 session lists, goldens and self-test
         if: env.DOCS_ONLY != 'true'
         run: ASAN_OPTIONS=detect_leaks=0 python3 tools/reference/m5c_mixer_reference.py --check --selftest --jobs 4 --work "$RUNNER_TEMP/m5c_mixer"
-      - name: Build the release wire-24 example the room check needs
-        if: env.DOCS_ONLY != 'true'
-        run: cargo +stable build -p doom-sim --release --locked --example player_level_run
-      - name: M5c rooms and scripts, genuine engine against the Rust wire-24 simulation
-        if: env.DOCS_ONLY != 'true'
-        run: python3 tools/reference/m5c_rust_check.py --binary target/release/examples/player_level_run --work "$RUNNER_TEMP/m5c_rust"
       - name: Build the release example the sound-record checks need
         if: env.DOCS_ONLY != 'true'
         run: cargo +stable build -p doom-sim --release --locked --example sound_records_run
@@ -772,9 +703,9 @@ jobs:
     # wi_stuff.c, the level change and the reborn reload compiled whole), against the committed
     # synthetic goldens, Linux only. No IWAD is read: tools/local runs here only in episode_real.py's
     # synthetic form (--synthetic, --check-scripts) on generated maps. The Rust side of most
-    # comparisons runs in the Stable and Minimum Rust jobs as part of `--workspace`; two steps
-    # here run Rust themselves: the wire 32 DSIM48 reader step and the real-map harness step,
-    # which builds the episode_real example.
+    # comparisons runs in the Stable and Minimum Rust jobs as part of `--workspace`; the
+    # DSIM49 reader steps and the real-map harness step, which builds the episode_real example,
+    # run Rust here.
     # The address variants run with leak detection DISABLED (detect_leaks=0, set by the tools).
     name: M6a genuine session
     runs-on: ubuntu-latest
@@ -819,15 +750,14 @@ jobs:
         run: |
           python3 tools/reference/wire27_wad.py --check
           python3 tools/reference/wire27_goldens.py --work "$RUNNER_TEMP/wire27" --check --selftest
-      - name: Wire 28 synthetic map slots, easy-skill and escape-witness items, p_inter.c variants and DSIM44 state goldens, SKILL0 and SKILL1 over DSIM44, FIN0 and FIN1 to the victory (strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0), and self-test
+      - name: Wire 28 synthetic map slots, and FIN0 and FIN1 to the victory (strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0)
         if: env.DOCS_ONLY != 'true'
         run: |
           python3 tools/reference/wire28_wad.py --check
-          python3 tools/reference/wire28_goldens.py --work "$RUNNER_TEMP/wire28" --check --selftest
           python3 tools/reference/wire28_fin.py --work "$RUNNER_TEMP/wire28_fin" --check
-      - name: Certificate audit 1 (the sector-11 cap per damage path, eleven synthetic items on strict, overflow, address and cap-removed builds; address with leak detection DISABLED, detect_leaks=0)
+      - name: Certificate audit 1 (the rooms and scripts of the sector-11 cap items, regenerated and compared)
         if: env.DOCS_ONLY != 'true'
-        run: python3 tools/reference/audit1_cap.py --check --work "$RUNNER_TEMP/audit1_cap"
+        run: python3 tools/reference/audit1_cap.py --check
       - name: Certificate audit 1 (block-walk overshoot items SLIDE and WRAP; strict, overflow, address, witness, observer and planted-fault builds; address with leak detection DISABLED, detect_leaks=0)
         if: env.DOCS_ONLY != 'true'
         run: |
@@ -857,40 +787,25 @@ jobs:
       - name: The end of a session demo in the genuine engine (twenty-two items, twenty that end with a game action or a reborn pending and two with nothing pending, one paused and one in a running intermission, both episodes, the state the end leaves observed, with the planted-fault variant; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0)
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/demo_end_goldens.py --work "$RUNNER_TEMP/demo_end" --check
-      - name: Wire 30 against the genuine engine (the Episode 2 line and sector special items in the strict Episode 2 runner with the slot observer, dump sets equal to e2_genuine.txt, DSIM46 state goldens and the planted-fault variants), and self-test
-        if: env.DOCS_ONLY != 'true'
-        run: python3 tools/reference/wire30_goldens.py --work "$RUNNER_TEMP/wire30" --check --selftest
-      - name: Wire 31 against the genuine engine (the Episode 2 thing items in the strict Episode 2 runner with the slot observer, dump sets equal to e2_genuine.txt, DSIM47 state goldens and the e2 variants caught at their captures), and self-test
-        if: env.DOCS_ONLY != 'true'
-        run: |
-          python3 tools/reference/wire31_wad.py --check
-          python3 tools/reference/wire31_goldens.py --work "$RUNNER_TEMP/wire31" --check --selftest
       - name: Wire 31 frames in the genuine engine (nine rendered Episode 2 items at screen size 10 in the strict Episode 2 runner, four of them pinned to e2_genuine.txt, the presentation variants caught at their frames), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/wire31_frames.py --work "$RUNNER_TEMP/wire31_frames" --check --selftest
-      - name: Wire 31 across a level exit in the genuine engine (the two-level item CARRY in the Episode 2 runner with the slot observer and the later-load dump; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0; DSIM47 goldens of both levels and the keepstr and keepcard variants), and self-test
-        if: env.DOCS_ONLY != 'true'
-        run: python3 tools/reference/wire31_carry.py --work "$RUNNER_TEMP/wire31_carry" --check --selftest
       - name: Wire 32 against the genuine engine (the Episode 2 monster items in the strict Episode 2 runner with the slot observer, dump sets equal to e2_genuine.txt, DSIM48 state goldens, the e2 variants caught at their captures and SKULLFRE's first freed read pinned; the floating items in the strict, overflow and address builds, address with leak detection DISABLED, detect_leaks=0, with their variants), and self-test
         if: env.DOCS_ONLY != 'true'
         run: |
           python3 tools/reference/wire32_wad.py --check
-          python3 tools/reference/wire32_goldens.py --work "$RUNNER_TEMP/wire32" --check --selftest --emit "$RUNNER_TEMP/wire32_captures"
-          python3 tools/reference/wire32_wake_goldens.py --work "$RUNNER_TEMP/wire32_wake" --check --selftest
+          python3 tools/reference/wire32_goldens.py --work "$RUNNER_TEMP/wire32" --check --selftest
           python3 tools/reference/shadow_bite_wad.py --check
           python3 tools/reference/shadow_bite_goldens.py --work "$RUNNER_TEMP/shadow_bite" --check --selftest
-      - name: Install the stable Rust toolchain for the wire 32 reader check
+      - name: Install the stable Rust toolchain for the reader checks
         if: env.DOCS_ONLY != 'true'
         run: rustup toolchain install stable --profile minimal
-      - name: Wire 32 DSIM48 reader on every genuine-encoded capture of the Episode 2 monster items (the encoder's bytes from the step above)
-        if: env.DOCS_ONLY != 'true'
-        run: WIRE32_CAPTURES="$RUNNER_TEMP/wire32_captures" cargo +stable test -p doom-sim --release --locked --lib wire32_genuine_tests::the_dsim48_reader_reads -- --ignored
       - name: Wire 33 against the genuine engine (the shadow-bite items in the strict Episode 2 runner with the slot observer, dump sets and DSIM48 digests equal to shadow_bite_state.txt, DSIM49 goldens equal to DSIM48 but for the version, profile and context at every capture, the faceshadow and shadowmiss variants), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/wire33_goldens.py --work "$RUNNER_TEMP/wire33" --check --selftest --emit "$RUNNER_TEMP/wire33_captures"
       - name: Wire 33 DSIM49 reader on every genuine-encoded capture of the shadow-bite items (the encoder's bytes from the step above)
         if: env.DOCS_ONLY != 'true'
-        run: WIRE33_CAPTURES="$RUNNER_TEMP/wire33_captures" cargo +stable test -p doom-sim --release --locked --lib wire33_genuine_tests::the_dsim49_reader_reads -- --ignored
+        run: WIRE33_CAPTURES="$RUNNER_TEMP/wire33_captures" cargo +stable test -p doom-sim --release --locked --lib shadow_bite_genuine_tests::the_dsim49_reader_reads -- --ignored
       - name: The Episode 2 items against the genuine engine over DSIM49 (line and sector specials, things, monsters, shadow bites and two items over a level exit in the strict Episode 2 runner with the slot observer, dump sets equal to e2_genuine.txt or identical in the strict, overflow and address builds, address with leak detection DISABLED, detect_leaks=0; every variant caught, every refusal tic pinned), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/episode2_item_goldens.py --work "$RUNNER_TEMP/episode2_items" --check --selftest --emit "$RUNNER_TEMP/episode2_item_captures"
@@ -915,7 +830,7 @@ jobs:
       - name: The stale spechit item against the genuine engine (STALESPC on E1M1 in the strict Episode 2 runner with the slot observer; the witness build's dumps equal to the strict ones, its observer showing the woken Demon's blocked move with no special line and movedir kept; DSIM49 and DSIM45 goldens; the planted staleuse build caught at the wake), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/stale_spechit_goldens.py --work "$RUNNER_TEMP/stale_spechit" --check --selftest
-      - name: The real-map harness of the Episode 2 monster policy on the synthetic two-level items CHAIN2 and SECRET2 (tools/local/episode_real.py --synthetic, no IWAD; both levels' DSIM48 captures against the genuine engine, the merged WAD's dump sets equal to e2_genuine.txt, three planted faults caught), and the Episode 2 recordings regenerated from their scripts
+      - name: The real-map harness of the episode session's policy on the synthetic two-level items CHAIN2 and SECRET2 (tools/local/episode_real.py --synthetic, no IWAD; both levels' captures, over DSIM48, against the genuine engine, the merged WAD's dump sets equal to e2_genuine.txt, three planted faults caught), and the Episode 2 recordings regenerated from their scripts
         if: env.DOCS_ONLY != 'true'
         run: |
           cargo +stable build --release -p doom-sim --example episode_real --locked

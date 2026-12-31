@@ -13,7 +13,7 @@ changed since the previous tic (red). Every 2nd tic at real speed.
 
 What is and is not shown equal. Before writing anything this script requires Rust's health and random index to equal the
 golden's at every M row of the item. The state equality of every capture (the golden's digests, over DSIM49 and DSIM48) is
-proved by wire33_genuine_tests, not recomputed here. No genuine frame stream exists for the item, so the frames are NOT
+proved by shadow_bite_genuine_tests, not recomputed here. No genuine frame stream exists for the item, so the frames are NOT
 shown equal to the original's pictures, and the display's sound-draw index is not the original's; the numbers in the
 readout are the original's and Rust's, and they agree. The palette is the PLAYPAL of the synthetic WADs. The file has no
 timestamp or path, so a rerun writes the same bytes. --check compares with the committed file (a local check: it runs

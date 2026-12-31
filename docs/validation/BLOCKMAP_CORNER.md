@@ -82,7 +82,7 @@ sliding and use. In-game use and pistol traces exercise their normal callers.
 ## Historical endpoint policy
 
 Canonical wires 2–6 and historical profiles 2–6 use different numbering.
-The [Rust regression](../../crates/doom-sim/tests/blockmap_corner.rs) checked
+The [Rust regression](https://github.com/Copgunn/mutara/blob/wires-1-33/crates/doom-sim/tests/blockmap_corner.rs) checked
 both numbering schemes. Canonical wires 2–6 refuse the attack command with
 `UnsupportedButtons` and explicit aim and attack with `Combat(Profile)`.
 Historical profiles 2–4 refuse the explicit aim and attack with

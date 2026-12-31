@@ -8,7 +8,7 @@ dumps projected by the independent DSIM40 encoder level_snapshot_m4b.py (profile
 `episode1v2`: version 40, policy 24, context PLAYER-MONSTERS-EPISODE1-2-v1, `level.map`),
 whose skill and map number come from the demo header (bytes 1 and 3) and whose map slot is
 E1M<map>. DUMP_DIR holds the genuine runner's dumps (`load.txt`, `tic_NNNNN.txt`), RUST_DIR
-the captures of `player_level_run --policy episode1v2 --captures`; Rust capture N is the
+the captures of a DSIM40 writer (`tic_NNNNN.bin`); Rust capture N is the
 dump of tic N - 1 (`load.txt` for 0). Both are compared without the `map.*` and `events.*`
 groups; the `map.*` group of the load capture is compared once (the lump check), and `match`
 needs it equal. The first differing tic and field path are reported; `--values` prints both

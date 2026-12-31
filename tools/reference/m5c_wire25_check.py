@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Wire 25 against the genuine engine on every synthetic item, tic for tic, with its sound records (M5c step 3b).
+"""The genuine side of the synthetic items with their sound records (M5c step 3b), and the planted faults of its comparison.
+A library: tools/reference/synthetic_item_state.py runs the port and compares.
 
 For each of the 64 synthetic items of the M5c sound goldens (tools/reference/m5c_reference.py items(): the M5a
 rooms, the M4b scripts, the M5b rooms, the bespoke M5CHEAT and the M5c rooms; one tests/reference/m5c_sound/
@@ -13,30 +14,11 @@ rooms, the M4b scripts, the M5b rooms, the bespoke M5CHEAT and the M5c rooms; on
             through the golden's last tic (render on and off do not change a sound call). The golden of M5CHEAT
             was recorded with its cheat keys (idbeholds, iddqd), which neither the M4b runner nor the
             simulation sees: its comparison is recorded, not required. A golden that ends in a renderer
-            I_Error (M5VPLAN, M5OPEN) is compared through that tic; the fresh stream runs on;
-  Rust      `sound_records_run --captures` (wire 25, crates/doom-sim, built by the caller: --binary);
-  compare   tools/reference/level_compare_m5c.py: the independent DSIM41 encoder (level_snapshot_m5c.py)
-            on the dumps and the fresh genuine stream, against the Rust captures: the whole engine without
-            map.* and events.* and the map group once, and every sound record (order, tic, sfx, origin kind
-            and identity, the placement of every positional start, every stop). Every item must match.
+            I_Error (M5VPLAN, M5OPEN) is compared through that tic; the fresh stream runs on.
 
-Results (tests/reference/m5c_wire25_results.json, schema DOOM-M5C-WIRE25-RESULTS-v1; written with --write,
-compared with --check): per item counts, pass/fail facts and genuine/encoder digests only (the dump set, the S
-and T rows of the fresh stream, the encoder's stripped-capture and sound-group sequences); never a Rust digest.
-
---selftest proves the encoder and the comparator can fail: on every item the DSIM41 projection equals the DSIM40
-projection outside DELTA_FIELDS and events.sounds (M4b's method); on BARON1 a changed sfx in one S row changes
-the encoder's sound group at exactly that tic, and an unknown serial, a mobj start without its position, a stop
-of a sector origin and a stream cut short are refused; planted faults in BARON1's Rust records (one position
-bit, two records of one tic swapped, a stop dropped, an actor origin turned into a NULL one) are each reported at
-exactly that tic with the expected attribute, and nowhere else; and two planted faults in a BARON1 Rust frame's
-layout (the events.sounds group moved to the front; at the load capture, whose pending list is not empty, the group
-put before the pending records) are each reported as a frame layout difference at exactly that tic.
-
-    m5c_wire25_check.py --binary PATH [--work DIR] [--only LUMP[,LUMP]] [--write | --check] [--selftest]
-                        [--jobs N] [--cc CC]
-"""
-import argparse, concurrent.futures as cf, hashlib, json, os, shutil, subprocess, sys
+tests/reference/m5c_wire25_results.json (schema DOOM-M5C-WIRE25-RESULTS-v1) holds the items' genuine digests (the dump
+set, the S and T rows of the fresh stream), which synthetic_item_state.py requires."""
+import hashlib, shutil, subprocess, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -51,7 +33,6 @@ import level_snapshot_m5c as S    # noqa: E402
 import level_compare_m5c as K     # noqa: E402
 
 RESULTS = ROOT / 'tests/reference/m5c_wire25_results.json'
-SCHEMA = 'DOOM-M5C-WIRE25-RESULTS-v1'
 RECORDED_ONLY = {'M5CHEAT'}       # golden recorded with cheat keys the simulation never sees
 SELFTEST_ITEM = 'BARON1'
 sha = lambda b: hashlib.sha256(b).hexdigest()
@@ -218,62 +199,3 @@ def selftest_item(cdir, rdir, mapdata, skill, number, text):
         assert result['tics_compared'] == at + 1, (what, result['tics_compared'])
         out.append(f"{what} at DSIM tic {at}: reported there ({d['field']})")
     return out
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--binary', type=Path, required=True, help='sound_records_run (release)')
-    ap.add_argument('--work', type=Path, default=Path.home() / 'scratch/doom-m5c-wire25')
-    ap.add_argument('--only'); ap.add_argument('--jobs', type=int, default=2); ap.add_argument('--cc', default='cc')
-    ap.add_argument('--selftest', action='store_true')
-    g = ap.add_mutually_exclusive_group(); g.add_argument('--write', action='store_true'); g.add_argument('--check', action='store_true')
-    a = ap.parse_args()
-    work = a.work.resolve()
-    if work == ROOT or ROOT in work.parents: sys.exit('--work must lie outside the repository')
-    if (a.write or a.check) and a.only: sys.exit('--write and --check cover every item (no --only)')
-    if '--capture-stream' not in subprocess.run([str(a.binary), '--help'], capture_output=True, text=True).stdout:
-        sys.exit(f'{a.binary} is not sound_records_run with --capture-stream')
-    with open(os.devnull, 'w') as q:
-        so, sys.stdout = sys.stdout, q
-        try: bins = dict(m4b=m4b_build.build('strict', work / 'm4bbuild', a.cc), m5c=m5c_build.build('strict', work / 'm5cbuild', a.cc))
-        finally: sys.stdout = so
-    todo = C.items(a.only)
-    if not a.only:
-        names = sorted(i['lmp'].stem.upper() for i in todo)
-        if len(names) != 64 or names != sorted(p.stem for p in C.SOUND_DIR.glob('*.sound')):
-            sys.exit('the items are not the 64 of tests/reference/m5c_sound')
-    if a.selftest and SELFTEST_ITEM not in {i['lmp'].stem.upper() for i in todo}: sys.exit(f'--selftest needs {SELFTEST_ITEM}')
-    recs, fails, tests = {}, [], []
-    with cf.ProcessPoolExecutor(max(1, a.jobs)) as pool:
-        futs = [pool.submit(run_item, i, bins, a.binary.resolve(), work, a.selftest) for i in todo]
-        for fut in futs:
-            lump, rec, f, t = fut.result()
-            recs[lump] = rec; fails += f; tests += t
-            print(f"{lump}: tics {rec['tics_compared']}/{rec['snapshots']} match {rec['match']}; records {rec['starts']} starts "
-                  f"({rec['placed']} placed), {rec['stops']} stops; golden rows equal {rec['golden_rows_equal']}; "
-                  f"C end {rec['c_end']['kind']}, Rust end {rec['rust_end']['kind']}", flush=True)
-    totals = dict(items=len(recs), matching=sum(r['match'] for r in recs.values()),
-                  tics=sum(r['tics_compared'] for r in recs.values()),
-                  starts=sum(r['starts'] for r in recs.values()), placed=sum(r['placed'] for r in recs.values()),
-                  stops=sum(r['stops'] for r in recs.values()),
-                  golden_rows_equal=sum(r['golden_rows_equal'] for r in recs.values()))
-    print('totals:', json.dumps(totals))
-    for t in tests: print('selftest:', t)
-    if a.selftest: print(f'selftest passed: {len(tests)} checks')
-    if fails: print('FAILED:\n  ' + '\n  '.join(fails)); return 1
-    doc = dict(schema=SCHEMA, note='Wire 25 (sound_records_run) against the genuine engine on the M5c synthetic items: the frozen '
-               'M4b runner dumps and the M5c runner sound stream (linuxdoom-1.10 built with its in-process sound code, one define '
-               'removed) projected to DSIM41 by tools/reference/level_snapshot_m5c.py and compared by level_compare_m5c.py. '
-               'Counts, pass/fail facts and genuine or encoder digests only.',
-               switches=C.RECOMMENDED, recorded_only=sorted(RECORDED_ONLY), totals=totals, items=dict(sorted(recs.items())))
-    text = json.dumps(doc, indent=1) + '\n'
-    if a.check:
-        if not RESULTS.exists() or RESULTS.read_text() != text: print(f'{RESULTS.relative_to(ROOT)} differs'); return 1
-        print(f'{RESULTS.relative_to(ROOT)} matches ({len(recs)} items)')
-    elif a.write:
-        RESULTS.write_text(text); print(f'wrote {RESULTS.relative_to(ROOT)}')
-    return 0
-
-
-if __name__ == '__main__':
-    sys.exit(main())

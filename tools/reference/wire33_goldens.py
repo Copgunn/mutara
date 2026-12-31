@@ -27,7 +27,7 @@ Output (written without --check; --check regenerates and compares, writing nothi
 --selftest clears MF_SHADOW from the player's body in the dump of each item's first bite in memory and requires that
 capture's DSIM49 digest, and only it, to change; and requires compare48 to refuse a DSIM49 capture with one more byte
 changed. --emit DIR writes every DSIM49 capture of the genuine runs as DIR/<item>/<capture:05>.bin, for
-wire33_genuine_tests' reader check.
+shadow_bite_genuine_tests' reader check.
 
     wire33_goldens.py [--check] [--selftest] [--work DIR] [--cc CC] [--emit DIR]
 """

@@ -59,7 +59,7 @@ listed as `unrecorded` in the results; a comparison with the genuine dumps of la
 them (not committed). The load's sawup is the leading S row of the load's G_Ticker with sfx_sawup and
 okind player (no other S_StartSound call is reached by a load: P_SetupLevel's S_Start only stops
 channels, and a weapon brought up at the load is still rising at tic 0, so no tic-0 call names
-sfx_sawup); `--check` requires that row exactly when a carried ready weapon is the chainsaw. The
+sfx_sawup); that row must be there exactly when a carried ready weapon is the chainsaw. The
 player's handle is (the number of things P_LoadThings spawns before the player's record, generation 1):
 in lump order, stopping at the first Doom II type (p_setup.c:317-337), a type-11 record or a start
 record 2-4 spawns nothing, a record with options & 16 or without the skill bit spawns nothing
@@ -71,20 +71,11 @@ declared rule: the C's `secretexit` (g_game.c:999) is a session global, rewritte
 (1004, 1014-1016) and read only between an exit and the next load (1071, 1087, 1151, 1160), so a level
 after a secret exit holds the previous value; the simulation's `level.secret_exit` is this level's
 request, so a dump whose gameaction is not ga_completed projects secretexit 0 (the frozen projection
-would refuse it as 'secretexit without the exit request').
-
-CLI:
-    level_snapshot_m6a.py [--check | --write] [--selftest]
-        the start group of every load of every committed M6a item (tests/reference/m6a_manifest.json,
-        m6a_session, m6a_sound), compared with or written to tests/reference/m6a_dsim42_starts.txt
-    level_snapshot_m6a.py DUMP_DIR --wad WAD --demo LMP --sound STREAM --session SESSION --load K [--out DIR]
-        one level's dumps projected (local; nothing committed from an IWAD run)
-"""
-import argparse, hashlib, json, struct, sys
+would refuse it as 'secretexit without the exit request')."""
+import struct, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE.parents[1]
 if str(HERE) not in sys.path: sys.path.insert(0, str(HERE))
 import level_snapshot as L
 import level_snapshot_m5c as M5C
@@ -97,9 +88,6 @@ POLICY = 26
 CONTEXT = b'PLAYER-MONSTERS-EPISODE1-4-v1'
 EPISODE1V4 = L.Profile('episode1v4', VERSION, POLICY, CONTEXT, 1024, L.EPISODE1_MESSAGES, True)
 START = 'level.start.'
-RESULTS = ROOT / 'tests/reference/m6a_dsim42_starts.txt'
-RESULTS_SCHEMA = 'DOOM-M6A-DSIM42-STARTS-v1'
-MANIFEST = ROOT / 'tests/reference/m6a_manifest.json'
 MAXAMMO = (200, 50, 300, 50)                                    # p_inter.c:58
 MAXBOB = 0x100000                                               # p_local.h MAXBOB
 MAX_FLASH_TICS = 7                                              # S_PISTOLFLASH, info.c:153
@@ -108,7 +96,6 @@ WP_CHAINSAW = 7                                                 # doomdef.h weap
 SFX_SAWUP = enum_index('sfxenum_t', 'sfx_sawup', 'sounds.h')
 DOOM2_ONLY = (68, 64, 88, 89, 69, 67, 71, 65, 66, 84)           # p_setup.c:322-331
 KINDS = {'new': 0, 'carried': 1, 'reborn': 2}
-UNRECORDED = ('bob', 'weapon_x', 'flash_tics', 'flash_x', 'flash_y')
 
 
 def fresh(p_random):
@@ -250,36 +237,6 @@ def start_gametic(session, load_index):
     return rows(session, 'L')[load_index]['levelstarttic']
 
 
-def items():
-    man = json.loads(MANIFEST.read_text())
-    out = []
-    for it in man['items']:
-        session = ROOT / f'tests/reference/m6a_session/{it["name"]}.session'
-        if session.exists():
-            out.append((it['name'], ROOT / man['wadsets'][it['wadset']][0], session,
-                        ROOT / f'tests/reference/m6a_sound/{it["name"]}.sound'))
-    return out
-
-
-def results():
-    """The results text: one line per load of every committed M6a item."""
-    lines = [f'#schema,{RESULTS_SCHEMA}',
-             '#generator,tools/reference/level_snapshot_m6a.py (from the genuine session and sound goldens)',
-             f'#unrecorded,{" ".join(UNRECORDED)} (not in the genuine C rows; written 0)',
-             '#columns,item,load,tic,map,skill,kind,p_random,player_slot,load_sawups,start_group_hex']
-    for name, wad, session_path, sound_path in items():
-        session, sound = session_path.read_text(), sound_path.read_text()
-        for k, l in enumerate(rows(session, 'L')):
-            kind, p, handle, saws = start_from_rows(session, sound, k, wad)
-            fields = start_fields(kind, p, handle, start_gametic(session, k))
-            want = int(kind == 'carried' and p['ready'] == WP_CHAINSAW)
-            if saws != want:
-                raise ProjectionError('Unadmitted', l['tic'], f'{name}: {saws} load sawup rows, expected {want}')
-            lines.append(f'{name},{k},{l["tic"]},{l["map"]},{l["skill"]},{kind},{p["p_random"]},{handle[0]},{saws},'
-                         f'{framed(fields).hex()}')
-    return '\n'.join(lines) + '\n'
-
-
 class Projector(M5C.Projector):
     """The DSIM42 projector of one level's dumps: the DSIM41 projection with the DSIM42 header, the
     secretexit rule of the module text and the start group `start` = (kind, player) appended after the
@@ -304,88 +261,3 @@ class Projector(M5C.Projector):
         k = 1 + max(i for i, (p, _) in enumerate(fields) if p.startswith('events.sounds.'))
         kind, p = self.start
         return fields[:k] + start_fields(kind, p, self.actors.handles[player.serial], self.gametic) + fields[k:], report
-
-
-def compare41(f42, f41):
-    """Raise AssertionError unless the DSIM42 fields are the DSIM41 fields plus the start group, with
-    profile 26 and the wire-26 context."""
-    rest = [(p, v) for p, v in f42 if not p.startswith(START) and p not in ('profile', 'context.schema')]
-    assert rest == [(p, v) for p, v in f41 if p not in ('profile', 'context.schema')]
-    d42, d41 = dict(f42), dict(f41)
-    assert (d41['profile'], d42['profile']) == (n('I', 25), n('I', 26))
-    assert (d41['context.schema'], d42['context.schema']) == (M5C.CONTEXT, CONTEXT)
-
-
-def selftest():
-    """The encoder's own refusals and the check's sensitivity."""
-    checks = 0
-    base = dict(fresh(9), health=150, armor_points=200, armor_type=1, owned=0b10001111, ready=7,
-                ammo=[400, 7, 0, 3], max_ammo=[400, 100, 600, 100], backpack=1, attack_down=0, flash_tics=7)
-    f = start_fields('carried', base, (3, 1), 7)
-    assert len(f) == 27 and f[-2] == (START + 'sounds.0', sawup_record((3, 1))) and f[-1] == (START + 'gametic', n('Q', 7))
-    checks += 1
-    assert len(start_fields('carried', dict(base, ready=1), (3, 1), 0)) == 26; checks += 1
-    for g in (-1, 0x80000000):
-        try: start_fields('carried', base, (3, 1), g)
-        except ProjectionError: checks += 1
-        else: raise AssertionError(f'not refused: start gametic {g}')
-    for change in [dict(health=0), dict(health=201), dict(armor_type=0), dict(armor_points=201), dict(owned=0b10001101),
-                   dict(ready=5), dict(ammo=[401, 7, 0, 3]), dict(max_ammo=list(MAXAMMO)), dict(cheats=1),
-                   dict(bob=MAXBOB + 1), dict(flash_tics=8), dict(weapon_x=18 * 65536)]:
-        try: start_fields('carried', dict(base, **change), (3, 1), 0)
-        except ProjectionError: checks += 1
-        else: raise AssertionError(f'not refused: {change}')
-    for kind, p in [('new', fresh(1)), ('reborn', dict(fresh(4), health=99))]:
-        try: start_fields(kind, p, (0, 1), 0)
-        except AssertionError: checks += 1
-        else: raise AssertionError(f'not refused: {kind}')
-    things = b''.join(struct.pack('<hhhhh', 0, 0, 0, t, o) for t, o in [(11, 7), (2, 7), (3001, 16 | 7), (3001, 4),
-                                                                         (3001, 2), (2014, 7), (1, 7), (3001, 7)])
-    assert player_slot(things, 2) == 2 and player_slot(things, 3) == 2 and player_slot(things, 1) == 1; checks += 1
-    text = results()
-    lines = text.splitlines()
-    k = next(i for i, l in enumerate(lines) if l.startswith('CHAIN,2,'))
-    bent = lines[:k] + [lines[k][:-1] + ('0' if lines[k][-1] != '0' else '1')] + lines[k + 1:]
-    assert '\n'.join(bent) + '\n' != text; checks += 1
-    print(f'selftest passed: {checks} checks')
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('dump', nargs='?')
-    ap.add_argument('--check', action='store_true'); ap.add_argument('--write', action='store_true')
-    ap.add_argument('--selftest', action='store_true')
-    ap.add_argument('--wad'); ap.add_argument('--demo'); ap.add_argument('--sound'); ap.add_argument('--session')
-    ap.add_argument('--load', type=int); ap.add_argument('--out')
-    a = ap.parse_args()
-    if a.dump:
-        skill, _ = M5C.M.demo_header(a.demo)
-        session, sound = Path(a.session).read_text(), Path(a.sound).read_text()
-        l = rows(session, 'L')[a.load]
-        kind, p, _h, _s = start_from_rows(session, sound, a.load, a.wad)
-        mapdata = L.MapData(a.wad, f'E1M{l["map"]}', L.demo_lumps(a.demo))
-        proj = Projector(mapdata, skill, l['map'], M5C.SoundStream(text=sound), (kind, p))
-        count, seq = 0, hashlib.sha256()
-        try:
-            for dump, following in M5C.snapshots(a.dump):
-                fields, _ = proj.step(dump, following)
-                data = L.encode(fields, VERSION); count += 1; seq.update(hashlib.sha256(data).digest())
-                if a.out: Path(a.out, f'tic_{dump.tic:05}.bin').write_bytes(data)
-        except ProjectionError as err:
-            print(f'projection stopped: {err.kind} at tic {err.tic}: {err.text}; projected {count}'); return 1
-        print(f'projected {count} snapshots; sequence sha256 {seq.hexdigest()}')
-        return 0
-    if a.selftest: selftest()
-    text = results()
-    loads = sum(1 for l in text.splitlines() if not l.startswith('#'))
-    if a.write:
-        RESULTS.write_text(text); print(f'wrote {RESULTS.relative_to(ROOT)} ({loads} loads)')
-    elif a.check:
-        if not RESULTS.exists() or RESULTS.read_text() != text:
-            print(f'{RESULTS.relative_to(ROOT)} differs from the regenerated start groups'); return 1
-        print(f'{RESULTS.relative_to(ROOT)} matches ({loads} loads)')
-    return 0
-
-
-if __name__ == '__main__':
-    sys.exit(main())

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Local-only census of one episode of the owner's IWAD (never in CI: it reads the commercial IWAD).
 
-    python3 -I tools/local/episode2_census.py --iwad IWAD [--episode 2] [--against 1] [--admission BINARY] [--json OUT]
+    python3 -I tools/local/episode2_census.py --iwad IWAD [--episode 2] [--against 1] [--json OUT]
 
 Prints counts only: no coordinate, no texture or flat name of a map, no digest, and no lump byte but the 13 header
 bytes of each DEMO lump (as the M4b note records DEMO1's). What it prints:
@@ -19,15 +19,13 @@ bytes of each DEMO lump (as the M4b note records DEMO1's). What it prints:
   P rows  whether lumps and textures an Episode 2 session looks up are present, and how many WIA<e-1>* and
           D_E<e>M* lumps there are (names of id's own constants only)
   D rows  the IWAD's DEMO lumps: length, the 13 header bytes (g_game.c:1590-1601) and the tic count
-  A rows  with --admission (crates/doom-sim's example `episode2_admission`, built first): what today's wire 29
-          load does with each map on each skill, its first refusal or `loads`
 
 "Admitted" is the wire 29 rule set as read from the Rust source on 2026-11-29 (ADMITTED_* below, each with the
-file it was read from); it is a reading, and the A rows are the run. The self-check: every type and special that a
+file it was read from); it is a reading. The self-check: every type and special that a
 map of the --against episode (1) spawns must be in the admitted sets, because those maps load today; the tool exits 1
 if one is not.
 """
-import argparse, collections, json, re, struct, subprocess, sys
+import argparse, collections, json, re, struct, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -177,7 +175,6 @@ def main():
     p.add_argument('--iwad', required=True)
     p.add_argument('--episode', type=int, default=2)
     p.add_argument('--against', type=int, default=1)
-    p.add_argument('--admission', help='the built example episode2_admission')
     p.add_argument('--json')
     a = p.parse_args()
     wad, names = Wad(a.iwad), mobj_names()
@@ -187,7 +184,7 @@ def main():
     bad = [f'thing {t}' for t, rows in base_things.items() if t not in ADMITTED_THINGS and any(sum(r[1:]) for r in rows)]
     bad += [f'line special {s}' for s in base_lines if s not in ADMITTED_LINES]
     bad += [f'sector special {s}' for s in base_sectors if s not in ADMITTED_SECTORS]
-    out = dict(episode=a.episode, things={}, lines={}, sectors={}, demos={}, admission=[])
+    out = dict(episode=a.episode, things={}, lines={}, sectors={}, demos={})
     print(f'# episode {a.episode}; "also E{a.against}" = a map of episode {a.against} places it')
     print('T,type,name,admitted,also E%d,maps,placed,easy,medium,hard' % a.against)
     for t in sorted(things):
@@ -229,11 +226,6 @@ def main():
         tics = body // 4 if body % 4 == 0 and d[-1] == 0x80 else None
         out['demos'][name] = dict(bytes=len(d), header=list(d[:13]), tics=tics)
         print(f'D,{name},{len(d)},{" ".join(map(str, d[:13]))},{tics},{d[2]},{d[3]},{d[1]}')
-    if a.admission:
-        run = subprocess.run([a.admission, '--wad', a.iwad, '--episode', str(a.episode)], capture_output=True, text=True)
-        if run.returncode: sys.exit(f'{a.admission} failed: {run.stderr[-400:]}')
-        sys.stdout.write(run.stdout)
-        out['admission'] = [l.split(',', 4)[1:] for l in run.stdout.splitlines() if l.startswith('A,')]
     if a.json: Path(a.json).write_text(json.dumps(out, indent=1, sort_keys=True))
     if bad:
         print('self-check FAILED, episode %d spawns what the admitted sets lack: %s' % (a.against, ', '.join(bad)))

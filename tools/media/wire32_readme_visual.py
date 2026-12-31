@@ -11,7 +11,7 @@ release build). Panels: the frame, a readout (the player's and the Cyberdemon's 
 exit request) and the pixels that changed since the previous tic (red). Every 2nd tic at real speed.
 
 What is and is not shown equal. The simulation behind each picture equals the genuine engine at every capture of the
-item (the goldens tests/reference/wire32_state.txt, compared by wire32_genuine_tests): that is the evidence, and it is
+item (the goldens tests/reference/episode2_items_state.txt, compared by episode2_items_genuine_tests): that is the evidence, and it is
 about the state, not about these pixels. No genuine frame stream exists for either item, so the frames are NOT shown
 equal to the genuine engine's (as wire 31's PLASVIS and GODVIS were), and the display's sound-draw index is not the
 original's. In BOSSE2M8 the player stands inside the telefragged Cyberdemon, so the 3D view shows only the arena wall;

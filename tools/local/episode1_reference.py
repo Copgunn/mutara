@@ -41,8 +41,7 @@ them). --work must lie outside the repository; delete it once the results are re
     DOOM_IWAD_DIR=/path tools/local/episode1_reference.py [--work DIR] [--map E1Mn]...
                        [--script NAME]... [--strict32] [--jobs 1|2] [--keep-dumps] [--lmp PATH]...
 
---lmp (M4b) runs uncommitted demos kept outside the repository (for example an idle demo
-written by `player_level_run --write-idle` into scratch) instead of the committed scripts;
+--lmp (M4b) runs uncommitted demos kept outside the repository instead of the committed scripts;
 the header names the map, E1M5, E1M8 and E1M9 included, which use the M4b runner
 (tools/reference/m4b_build.py: the M4a driver plus the declared telefrag adapter).
 
@@ -53,10 +52,6 @@ M4b step 7 adds:
   - --e1m1-driver m4a: run E1M1 on the M4a driver fork instead of the merged M3h9c driver
     (whose dumps the DSIM40 projection refuses: M4B note section 7, finding 12); the default
     stays m3h9c, the frozen wire-22 evidence;
-  - --compare-rust BINARY: after the variant check, run `BINARY --policy episode1v2` (wire 24)
-    on the same demo with --captures and compare it with the strict dumps through
-    tools/reference/level_compare_m4b.py (DSIM40, counts-only result added to the record as
-    `rust_compare`); the captures are deleted with the dumps;
   - --summary PATH: write the counts-only records of this invocation (no timing) as one JSON
     file (schema DOOM-M4B-REAL-RESULTS-v1), sorted by map and script.
   - two more counts in every record: teleport_fog_spawns (the sum of the increases of the live
@@ -74,9 +69,6 @@ import m3h9c_build            # noqa: E402
 import m4a_build              # noqa: E402
 import m4b_build              # noqa: E402
 import m3h9c_dump as dump    # noqa: E402
-import level_snapshot as LS   # noqa: E402
-import level_snapshot_m4b as LS4   # noqa: E402
-import level_compare_m4b as LC4    # noqa: E402
 
 MAPS = ['E1M1', 'E1M2', 'E1M3', 'E1M4', 'E1M6', 'E1M7']
 # The maps M4b admits (teleporters, the Baron): no committed scripts yet; --lmp runs an external demo.
@@ -189,22 +181,6 @@ def events(out):
               snapshots=len(names))
     return load, ev
 
-def rust_compare(binary, iwad, mapname, lmp, dump_dir, rust_dir):
-    """Wire 24 on the same demo, compared with the strict dumps over DSIM40 (counts only)."""
-    shutil.rmtree(rust_dir, ignore_errors=True); rust_dir.mkdir(parents=True)
-    p = subprocess.run([str(binary), '--wad', str(iwad), '--map', mapname, '--demo', str(lmp), '--out', str(rust_dir),
-                        '--captures', '--policy', 'episode1v2'], capture_output=True, text=True)
-    if p.returncode: return dict(match=False, rust_failed=f'exit status {p.returncode}')
-    skill, map_number = LS4.demo_header(lmp)
-    mapdata = LS.MapData(str(iwad), f'E1M{map_number}', LS.demo_lumps(str(lmp)))
-    result, text = LC4.compare(str(dump_dir), str(rust_dir), mapdata, skill, map_number)
-    refused = rust_dir / 'refused.txt'
-    if refused.exists():
-        words = refused.read_text().split()
-        result['rust_refusal'] = re.sub(r'[^A-Za-z(){}:, _]', '', ' '.join(words[1:]))[:120]
-    for line in text: print(f'  {line}')
-    return result
-
 def header_map(lmp):
     b = lmp.read_bytes()[:4]
     return f'E{b[2]}M{b[3]}' if len(b) == 4 and b[0] == 110 else None
@@ -222,8 +198,6 @@ def main():
                          'which may also be E1M5, E1M8 or E1M9); replaces the committed scripts')
     ap.add_argument('--e1m1-driver', choices=sorted(E1M1_DRIVER), default='m3h9c',
                     help='driver for E1M1 (default m3h9c, the frozen wire-22 evidence; m4a for DSIM40)')
-    ap.add_argument('--compare-rust', type=Path, metavar='BINARY',
-                    help='player_level_run binary: also run wire 24 and compare over DSIM40')
     ap.add_argument('--summary', type=Path, help='write the counts-only records of this run to PATH')
     a = ap.parse_args()
     global e1m1_builder
@@ -289,21 +263,12 @@ def main():
         if a.strict32:
             result.update(strict32_identical_to_strict=per['strict32']['dumps_sha256'] == per['strict']['dumps_sha256'],
                           strict32_note='strict flags plus -m32, genuine text without any adapter (decision G3)')
-        if a.compare_rust and identical:
-            result['rust_compare'] = rust_compare(a.compare_rust.resolve(), iwad, m, lmp, dirs['strict'], work / 'rust' / name)
-            shutil.rmtree(work / 'rust' / name, ignore_errors=True)
-            if not result['rust_compare'].get('match'): failed = True
         (work / 'results' / f'{name}.json').write_text(json.dumps(result, indent=1) + '\n')
         records.append(result)
         print(f"{name}: tics {result['tics']} end={result['end']} at tic {result['end_tic']} "
               f"prndindex load {result['prndindex_after_load']} end {result['prndindex_end']} "
               f"thinkers {result['thinkers_at_load']} mobjs {result['mobjs_at_load']} peak {result['thinker_peak']} "
               f"variants_identical {'yes' if identical else 'NO'} dumps_sha256 {per['strict']['dumps_sha256']}")
-        if 'rust_compare' in result:
-            rc = result['rust_compare']
-            print(f"  wire 24: tics compared {rc.get('tics_compared')} match {'yes' if rc.get('match') else 'NO'} "
-                  f"C sequence {rc.get('c_sequence_sha256', '')[:16]} Rust sequence {rc.get('rust_sequence_sha256', '')[:16]}"
-                  f" Rust end {rc.get('rust_end')}")
         if not identical: failed = True
         elif not a.keep_dumps:
             for d in dirs.values(): shutil.rmtree(d, ignore_errors=True)
@@ -317,11 +282,6 @@ def main():
         for r in sorted(records, key=lambda r: (r['map'], r['script'])):
             row = {k: r[k] for k in keep if k in r}
             row['kills'] = len(row.pop('kill_tics', []))
-            if 'rust_compare' in r:
-                rc = r['rust_compare']
-                row['rust_compare'] = {k: rc[k] for k in ('tics_compared', 'complete', 'match', 'first_divergence',
-                                       'projection_stop', 'map_group_equal', 'c_end', 'rust_end', 'rust_refusal',
-                                       'c_sequence_sha256', 'rust_sequence_sha256', 'final', 'rust_failed') if k in rc}
             out.append(row)
         a.summary.write_text(json.dumps(dict(schema='DOOM-M4B-REAL-RESULTS-v1', runs=out), indent=1) + '\n')
     if failed: sys.exit('FAILED: see the lines above (non-identical dumps keep their directories)')

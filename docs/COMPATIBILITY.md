@@ -4185,7 +4185,7 @@ line clears only from its own turn in the thinker list, so two cases differ from
   (p_inter.c:912-914), takes its first `A_Chase` step there. When that step crosses a W1 10, the original starts the plat and clears the
   line at once (p_spec.c:579-583); these wires start the plat and leave the line's special in place, so a later crossing can start the
   plat again. Run against the genuine engine with the items `WAKEHIT` and `WAKEROCK`
-  ([goldens](../tests/reference/wire32_wake_state.txt)): wires 30 and 31 first differ at captures 35 and 94, equal there to the
+  ([goldens](https://github.com/Copgunn/mutara/blob/wires-1-33/tests/reference/wire32_wake_state.txt)): wires 30 and 31 first differ at captures 35 and 94, equal there to the
   `platkeep` variant (the line kept), and never equal the genuine engine again; wire 32 equals it at every capture
   (quirk Q-p_spec-582 on the [p_spec.c page](quirks/p_spec.c.md)).
 - A line the player used (S1, D1) or shot (the gun line 24) earlier in the players phase (p_switch.c:211-212, p_doors.c:477-482,

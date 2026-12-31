@@ -7,7 +7,7 @@ DUMP_DIR holds the genuine whole-engine runner's dumps (`load.txt`, `tic_NNNNN.t
 M4b runner, tools/reference/m4b_build.py), STREAM the genuine sound stream of the same run
 (DOOM-M5C-SOUND-v1, the M5c runner: linuxdoom-1.10 built with its in-process sound code, one
 define removed), RUST the wire-25 captures of `sound_records_run --captures DIR` (a directory)
-or `--capture-stream FILE` (a stream file; a pipe in tools/local/m5c_wire25_real.py). Rust
+or `--capture-stream FILE` (a stream file). Rust
 capture N is the state after N tics and the dump of tic N - 1 (`load.txt` for 0).
 
 Every dump is projected to DSIM41 by the independent encoder level_snapshot_m5c.py (the frozen

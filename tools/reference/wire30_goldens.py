@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Wire 30 against the genuine engine: DSIM46 state digests of the Episode 2 line and sector special items. Expected
+"""The Episode 2 line and sector special items in the genuine engine, projected to DSIM46. Expected
 values come from the genuine linuxdoom-1.10 runner and the independent DSIM46 encoder level_snapshot_wire30.py, never
 from Rust output.
 
@@ -23,23 +23,8 @@ item of wire30_wad.STOPS, where both sanitizer builds must stop at a runtime err
 strict run's first ones (a U row), and an item of wire30_wad.ERRORS, which ends in I_Error in all three builds with
 identical dumps and streams (a U row per build). Its own variants are NEW_VARIANTS.
 
-Tic convention (owner): a session tic is the 0-based index of a G_Ticker; capture j is the state after j session tics.
-
-Output (written without --check; --check regenerates and compares, writing nothing):
-  tests/reference/wire30_state.txt   DOOM-WIRE30-STATE-v1: per item an I row (game mode, map, skill, session tics, the run's
-                                     captures and dump set digest as in e2_genuine.txt, the projected captures, the
-                                     WAD list, the map digest, the sequence digest), a C row per projected capture
-                                     (the state digest of tests/reference/wire29_state.txt over DSIM46), and V rows:
-                                     where each e2_goldens.VARIANTS variant of an item here first differs over DSIM46
-                                     (then NEW_VARIANTS, place `w30`); U rows: a sanitizer build's stop; T rows: the
-                                     session tic at which a port must refuse an item of PINS, from the genuine dumps.
-
---selftest perturbs one dump field of a capture in memory (a sector's light level, read by the encoder) and requires
-that capture's digest, and only it, to change: the harness can fail.
-
-    wire30_goldens.py [--check] [--selftest] [--only ITEM[,ITEM]] [--work DIR] [--cc CC]
-"""
-import argparse, hashlib, shutil, sys
+A library: tools/reference/episode2_item_goldens.py plays these items and holds their goldens, over DSIM49."""
+import hashlib, shutil, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -57,7 +42,6 @@ import e2_wad as WAD                 # noqa: E402  (read-only)
 import wire27_goldens as W27         # noqa: E402  (read-only: UB)
 import wire30_wad as W30             # noqa: E402
 
-STATE, SCHEMA = ROOT / 'tests/reference/wire30_state.txt', 'DOOM-WIRE30-STATE-v1'
 ITEMS = ['MINUS1', 'CLOSE3', 'CLOSE75', 'SW29', 'PLAT10', 'PLAT14', 'PERP87', 'LOWER19', 'RAISE30', 'LAC37', 'RAISE58',
          'CRUSH73', 'CRUSH77', 'STOP74', 'CRUSH56', 'LIGHT13', 'GUN24', 'SECT45', 'DRCRUSH', 'SWBLUE', 'SWBLUER']
 NEW = list(W30.ITEMS)
@@ -382,97 +366,3 @@ def variant_rows(work, cc, inputs, recs):
             out.append((v, name, 'w30', k, caps[k]))
             shutil.rmtree(work / 'runs', ignore_errors=True)
     return out
-
-
-def state_text(recs, variants, stops):
-    head = [f'#schema,{SCHEMA}',
-            '#generator,tools/reference/wire30_goldens.py: the genuine Episode 2 runner (strict build) with the wire 30 '
-            'slot observer and the independent DSIM46 encoder tools/reference/level_snapshot_wire30.py; never from Rust output',
-            f'#runner,sha256 of the generated driver text {sha(driver_text())}',
-            '#tics,a session tic is the 0-based index of a G_Ticker; capture j is the state after j session tics',
-            '#state,SHA-256 of the DSIM46 capture without map.* and events.* (level_compare.stripped framing) followed by '
-            'its events.sounds.* fields (per-field framing); map: SHA-256 of the map.* fields of capture 0',
-            '#dumps,the dumps_sha256 of the item\'s I row in tests/reference/e2_genuine.txt',
-            '#columns,I,item,game_mode,map,skill,tics,run_captures,dumps_sha256,captures,wads,map_sha256,sequence_sha256',
-            '#columns,C,item,capture,state_sha256',
-            '#columns,V,variant,item,e2_place,first_differing_capture,variant_state_sha256 (e2_place: stream:place of '
-            'e2_genuine.txt; - when every capture is equal; refused and the encoder\'s refusal when outside DSIM46)',
-            '#new,the items after DSIM46\'s first 19 are tools/reference/wire30_wad.py\'s (digests in '
-            'tests/reference/wire30_inputs.txt): dumps_sha256 is their strict run\'s, the overflow and address runs '
-            'identical (or a U row); their V rows have e2_place w30 (wire30_goldens.NEW_VARIANTS)',
-            '#columns,U,item,build,file:line,runtime_error,captures_written (the sanitizer build stopped there; its '
-            'dumps equal the strict run\'s first ones)',
-            '#ierror,an item of wire30_wad.ERRORS ends in I_Error in all three builds, their dumps and streams identical: a U '
-            'row per build with runtime_error I_Error at the call\'s file:line; the run\'s captures are all projected',
-            '#columns,T,item,refusal_tic,fact (the session tic at which a wire 30 port must refuse, read from the strict run\'s '
-            'dumps, wire30_goldens.PINS: mover_gone:S the first without a live floor mover on sector S, cleared:N the first '
-            'with a line of special N cleared, plat_lowered:S the first whose plat lowers sector S\'s floor)']
-    rows = []
-    for r in recs:
-        seq = sha(b''.join(bytes.fromhex(c) for c in r['captures']))
-        rows.append(f"I,{r['name']},{r['mode']},{r['map']},{r['skill']},{r['tics']},{r['run_captures']},{r['dumps']},"
-                    f"{len(r['captures'])},{r['wads']},{r['mapg']},{seq}")
-        rows += [f"C,{r['name']},{j},{d}" for j, d in enumerate(r['captures'])]
-    rows += [f'V,{v},{n},{p},{k},{d}' for v, n, p, k, d in variants]
-    rows += [f'U,{n},{b},{at},{msg},{c}' for n, b, at, msg, c in stops]
-    rows += [f"T,{r['name']},{r['pin'][0]},{r['pin'][1]}" for r in recs if r.get('pin')]
-    return '\n'.join(head + rows) + '\n'
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--check', action='store_true'); ap.add_argument('--selftest', action='store_true')
-    ap.add_argument('--only', help='authoring: these items only (nothing is written or compared)')
-    ap.add_argument('--work', type=Path, default=Path.home() / 'scratch' / 'm7a' / 'wire30_goldens')
-    ap.add_argument('--cc', default='cc')
-    a = ap.parse_args()
-    work = a.work.resolve()
-    if work == ROOT or ROOT in work.parents: sys.exit('--work must lie outside the repository')
-    only = a.only.split(',') if a.only else None
-    if only and set(only) - set(ITEMS) - set(NEW): sys.exit(f'not wire 30 items: {sorted(set(only) - set(ITEMS) - set(NEW))}')
-    inputs = work / 'inputs'
-    if inputs.exists(): shutil.rmtree(inputs)
-    inputs.mkdir(parents=True)
-    for n, b in {**WAD.files(), **W30.files()}.items(): (inputs / n).write_bytes(b)
-    W30.install()
-    binary = build(work, a.cc)
-    pin, recs, tests = pinned(), [], []
-    for name in ITEMS:
-        if only and name not in only: continue
-        r, t = item_record(name, binary, inputs, work, pin[name], a.selftest and not tests)
-        recs.append(r)
-        if t: tests.append(t)
-        print(f"{name}: {r['mode']}, E2M{r['map']}, skill {r['skill']}, {r['tics']} tics, {len(r['captures'])} captures "
-              f"(DSIM46), dump set equal to e2_genuine.txt" + (f"; {r['facts']}" if r['facts'] else ''))
-    stops, todo = [], [n for n in NEW if not only or n in only]
-    if todo:
-        bins = {'strict': binary, **{b: build(work, a.cc, b) for b in BUILDS[1:]}}
-        for name in todo:
-            r, u = new_record(name, bins, inputs, work)
-            recs.append(r); stops += u
-            print(f"{name}: {r['mode']}, E2M{r['map']}, {r['tics']} tics, {len(r['captures'])} captures (DSIM46), three builds; "
-                  f"sector {W30.FACT_SECTORS[name]}: {r['facts']}")
-        for n, b, at, msg, c in stops: print(f'stop {n}: {b} build at {at} ({msg}) after {c} captures')
-        for r in recs:
-            if r.get('pin'): print(f"pin {r['name']}: refusal tic {r['pin'][0]} ({r['pin'][1]})")
-    for name, j, changed in tests:
-        ok = changed == [j]
-        print(f'selftest {"pass" if ok else "FAIL"}: a light level of capture {j} of {name} perturbed: digests changed at {changed}')
-        if not ok: return 1
-    if only: print('--only: nothing written or compared'); return 0
-    variants = variant_rows(work, a.cc, inputs, {r['name']: r for r in recs})
-    for v, n, p, k, _d in variants: print(f'variant {v}: {n} first differs at {p} (e2), DSIM46 capture {k}')
-    text = state_text(recs, variants, stops)
-    total = sum(len(r['captures']) for r in recs)
-    if a.check:
-        if not STATE.exists() or STATE.read_text() != text:
-            print(f'{STATE.relative_to(ROOT)} differs from the regenerated text'); return 1
-        print(f'{STATE.name} matches ({len(recs)} items, {total} captures, {len(variants)} variant rows)')
-    else:
-        STATE.write_text(text)
-        print(f'wrote {STATE.relative_to(ROOT)} ({len(recs)} items, {total} captures, {len(variants)} variant rows)')
-    return 0
-
-
-if __name__ == '__main__':
-    sys.exit(main())

@@ -6,7 +6,7 @@ set to 0 or 1; FIN0 has 128 empty ticcmds inserted before session tic 263 (the s
 floor damage (p_inter.c:799-800) delays the exit by 128 tics, and its finale then runs command for command as FINRET's.
 The goldens are made as SKILL0's and SKILL1's by the same tools, imported read-only (m6a_goldens.item_record: every build,
 both screen sizes; m6a_melt_steps; m6a2_goldens.melt11_record; m5c_mixer_reference.run_sessions; the DSIM44 rows of
-wire28_goldens.OVERRIDES[0], whose state run must give the goldens' streams), under tests/reference/wire28_fin/ in the
+m6a_state.py with level_snapshot_wire28's encoder, whose state run must give the goldens' streams), under tests/reference/wire28_fin/ in the
 layout of those sets, with results.json (per item the skill, tics, end, victory tic, records). --check compares.
 
     wire28_fin.py [--check] [--work DIR] [--cc CC]

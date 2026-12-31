@@ -43,9 +43,9 @@ pinned skills 0 and 1 or E1M7 on skill 3 as refused, each named (section 8); the
 ## 3. The twelve synthetic genuine items (CI)
 
 One WAD, [wire28.wad](../../tests/reference/wire28_wads) (nine map slots built with the M6a room builder), twelve demo scripts
-under [wire28_scripts](../../tests/reference/wire28_scripts), digests in [wire28_state.txt](../../tests/reference/wire28_state.txt)
+under [wire28_scripts](../../tests/reference/wire28_scripts), digests in [wire28_state.txt](https://github.com/Copgunn/mutara/blob/wires-1-33/tests/reference/wire28_state.txt)
 (DSIM44, through the independent encoder `tools/reference/level_snapshot_wire28.py`, never Rust output) and data in
-[wire28_results.json](../../tests/reference/wire28_results.json). **Three genuine builds** (strict, overflow, address; the
+[wire28_results.json](https://github.com/Copgunn/mutara/blob/wires-1-33/tests/reference/wire28_results.json). **Three genuine builds** (strict, overflow, address; the
 address build runs with `detect_leaks=0`: leak detection disabled, not LeakSanitizer coverage) gave identical streams. Wire 28
 equals the strict build at every capture of every item: **2,985 captures** (ESCAPE counts the 78 before the refusal).
 
