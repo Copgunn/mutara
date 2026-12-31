@@ -5,12 +5,12 @@
 
 The same recorded commands (tests/reference/m6a_scripts/SKILL0.lmp and SKILL1.lmp, which differ only in the skill
 byte) on our synthetic episode WAD and generated art (tests/reference/m6a_wads/episode.wad, m5b_gfx.wad, ...; no
-IWAD), played by the Rust wire 28 session (crates/doom-game/examples/wire28_skill_frames.rs, screenblocks 10), every
+IWAD), played by the Rust session doom-play runs (crates/doom-game/examples/wire28_skill_frames.rs, screenblocks 10), every
 4th tic at real speed. Panels: skill 0, skill 1, and their per-pixel difference (red where they differ).
 
 Only the Rust frames are drawn; no genuine-engine run is made here. What backs them: every level frame of both runs
 (348 each) must hash to the F row of the committed genuine stream tests/reference/m6a_frames/ITEM.sb10.frames, the
-digests the gate `skills_0_and_1_against_every_genuine_stream` compares with the Rust session at every tic; the demos
+digests the test `the_easiest_skills_equal_the_genuine_engine` compares with the Rust session at every tic; the demos
 must match the manifest's lmp_sha256; the first tic at which the two runs differ must be 32 (docs/validation/WIRE28.md
 section 4). The palette is the PLAYPAL of the synthetic WADs. The file has no timestamp or path, so a rerun writes
 the same bytes. --check compares with the committed file (a local check: it runs cargo). --work must be outside the

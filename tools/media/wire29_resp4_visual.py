@@ -6,7 +6,7 @@
 Item RESP4 (Nightmare, tests/reference/m6b_scripts/RESP4.lmp on our synthetic WADs and generated art; no IWAD): the player
 kills two respawning demons, one of them twice, so the kills exceed the level's total of 5 and the intermission counts the
 kill percentage past 100 (ruling N10). Panels as m6a2_readme_visual.py draws them: the genuine linuxdoom-1.10 frame, the
-Rust wire 29 session frame and their difference (red where pixels differ, so black is identical), every 4th tic of the
+Rust session frame and their difference (red where pixels differ, so black is identical), every 4th tic of the
 intermission (tics 1316 to 1515) at half speed, each caption with the genuine kill counter of that tic.
 
 Needs a C compiler and cargo (a local check, not in CI): the strict M6b runner of tools/reference/m6b_build.py is built under

@@ -3162,16 +3162,9 @@ cargo test -p doom-game --test m6a_session --test m6a_session_rules --test m6a_s
 - **The played session** (`m6a_play`): `GameData::load_session` driven by key presses through the headless `App`; its demo
   is compared byte for byte or by prefix with the committed genuine demos, every tic's picture and `G` columns against the
   genuine goldens, and a replay through a fresh session must reach the same `DSES` bytes or refusal. Set `M6A_PLAY_OUT=DIR`
-  to write the secret-exit session's demo there. To check a session `doom-play` (or that test) wrote against the genuine
-  engine, local only:
-
-  ```sh
-  python3 tools/local/m6a_play_check.py --wad IWAD [--wad PWAD ..] --demo FILE --out DIR [--mode retail|registered] [--work DIR]
-  M6A_REFERENCE_DIR=DIR cargo test --release -p doom-game --test m6a_session --test m6a_state -- --ignored real_maps
-  ```
-
-  `--wad` takes the files `doom-play` was given in its order (the IWAD first, copied under the mode's name in `--work`; never
-  written). The mode is the demo file name's token. Sessions that reach E1M8's exit are compared up to the finale's first tic.
+  to write the secret-exit session's demo there.
+  A session `doom-play` recorded is checked against the genuine engine by `tools/local/episode_session_real.py --recording`
+  (local only).
 
 ### Part 2: the finale and the melt
 
@@ -3190,17 +3183,6 @@ M6A2_FUZZ_SEEDS=DIR cargo test --release -p doom-game --test m6a2_session_rules 
 cargo +nightly fuzz run TARGET DIR/TARGET --sanitizer address -- -runs=0   # seed replay, per TARGET: m6a2_dses2, m6a_ddsp4, m6a_dsnd3
 cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=240 -max_len=300000 -seed=1 -timeout=20 -rss_limit_mb=2048   # a campaign on a copy of the seeds (-max_len above the largest seed, about 213 KB)
 ```
-
-Local only, on the owner's IWAD (never in CI): sessions `doom-play` recorded, and the same with idle tics added, against
-the genuine engine through the finale and every melt, which `m6a_play_check.py` cuts off:
-
-```sh
-python3 tools/local/m6a2_play_check.py --wad IWAD --recording FILE [--recording FILE ..] [--idle N] --out DIR [--work DIR]
-M6A_REFERENCE_DIR=DIR cargo test --release -p doom-game --test m6a2_session -- --ignored real_maps --nocapture
-```
-
-The second command runs the comparison and its planted-fault self-test; results are in the
-[record](validation/M6A.md#7-part-2-on-wire-27-the-owners-e1m8-sessions-through-the-whole-session-2026-11-24-evening).
 
 `m6a2_session` drives every drivable item of both golden sets (the 29 part 1 items, FULLREG and FULLRET) through
 `Session::new_finale_and_melt` at screenblocks 10 and 11 and compares every session row (G, C, I, J, F), frame, melt step,
@@ -3348,7 +3330,6 @@ cargo test -p doom-sim wire27_tests
 # local only (read the owner's IWAD in place, never in CI)
 python3 tools/local/e1_blockmap_listings.py --iwad IWAD --check docs/validation/wire27_e1_blockmap.json
 python3 tools/local/e1_blockmap_listings.py --selftest
-python3 tools/local/wire27_session_real.py --iwad IWAD --work DIR --recording FILE [--construction FILE] [--idle N] --selftest
 ```
 
 - **Timing the witness (reported, not gated).** `wire28_witness_timing` replays one demo under wire 27 and wire 28, alternating, and prints ns per tic and the difference; run it alone on an idle machine from an ext4 build directory (section 1.17 condition 3).
@@ -3365,9 +3346,8 @@ python3 tools/local/wire27_session_real.py --iwad IWAD --work DIR --recording FI
   equals the checked value where that exists (the 131 genuine C rows of `m3d3a_fractions.csv` and a sweep, with a 128-bit
   reference); hand vectors of each wrap class; each refusal named; each caller's wrapping or checking (aim and shoot against a thing stay checked); the DSIM43 identity; sight's `INT_MIN` refusal; the admitted classes against the `T` rows; the four sign pairs of a
   wrapped saturation.
-- **Local real-map checks.** `e1_blockmap_listings.py` writes counts and PASS/FAIL only (`--verbose` prints bound magnitudes
-  to the terminal for local review and never to a file); `wire27_session_real.py` compares recordings and constructions
-  with the genuine strict build after every tic (its `--selftest` flips a ticcmd and adds a `P_Random` draw).
+- **Local real-map check.** `e1_blockmap_listings.py` writes counts and PASS/FAIL only (`--verbose` prints bound magnitudes
+  to the terminal for local review and never to a file).
 - **Fuzzing the DSIM43 reader (a fifth target beside the four above, `wire27_dsim43`).** Decoder only. Build
   `cargo +nightly fuzz build --sanitizer address`. Seeds are regenerated from the repository:
   `WIRE27_FUZZ_SEEDS=DIR cargo test --release -p doom-sim --test wire27_fuzz_seeds -- --ignored write_fuzz_seeds` writes
@@ -3382,7 +3362,7 @@ python3 tools/local/wire27_session_real.py --iwad IWAD --work DIR --recording FI
 
 ### Wire 28: the easy skills and E1M7 on skill 3
 
-Commands for the synthetic items, the independent encoder, the Rust side, the fuzz targets and the local real-map tool. The rule is in
+Commands for the synthetic items, the independent encoder, the Rust side and the fuzz targets. The rule is in
 [COMPATIBILITY](COMPATIBILITY.md#wire-28-the-easy-skills-and-e1m7-on-skill-3), the formats in
 [STATE_FORMAT](STATE_FORMAT.md#dsim-v44--wire-28-the-easy-skills-and-e1m7-on-skill-3), the C facts in the
 [M6a note §8](M6A_REFERENCE_INVESTIGATION.md#8-wire-28-the-easy-skills-and-e1m7-on-skill-3-source-investigation-2026-11-25), observations in the
@@ -3404,9 +3384,6 @@ python3 tools/media/wire28_readme_visual.py --work DIR
 cargo test -p doom-play wire28
 # fuzz (nightly, cargo-fuzz; targets wire28_dsim44, wire28_dses3, wire28_demo3)
 cargo +nightly fuzz build --sanitizer address
-# local only (reads the owner's IWAD in place, never in CI; sets: e1m7, sessions, skill0, skill1, own)
-python3 -u tools/local/wire28_real.py --iwad IWAD --work DIR --set e1m7 --selftest
-python3 -u tools/local/wire28_real.py --iwad IWAD --work DIR --set sessions --wire27 --recording FILE [--recording FILE ...]
 ```
 
 - **Genuine items (CI).** `wire28_goldens.py` writes or `--check`s `wire28_state.txt`, `wire28_skill_state.txt` and `wire28_results.json`; its
@@ -3438,10 +3415,6 @@ python3 -u tools/local/wire28_real.py --iwad IWAD --work DIR --set sessions --wi
   `-max_len` 131072 (`wire28_dsim44`), 300000 (`wire28_dses3`) and 4096 (`wire28_demo3`): `cargo +nightly fuzz run TARGET CORPUS --sanitizer none --
   OPTIONS` for the coverage-guided campaign, `--sanitizer address` for the sanitizer campaign (leak detection **on**, default options) and
   `-runs=0` for the seed replay. A leak plant to confirm that detection works is in [the record](validation/WIRE28.md#7-fuzzing-by-type).
-- **`wire28_real.py` is local-only.** It runs every demo through the whole session path against the genuine build at screenblocks 10 and 11
-  (rows, frames, sound, melt steps, mixer buffers and the DSIM44 state after every level tic) and `--selftest` flips a ticcmd and adds a draw. A
-  finished demo leaves `done/NAME.json` under `--work/ref`, so a rerun skips it; never run two on one `--work`. The goldens are IWAD-derived and stay
-  in scratch.
 
 ### Certificate audit 1
 
@@ -3556,19 +3529,15 @@ cargo test -p doom-sim --lib nightmare_tests            # Rust-only rules, plant
 cargo test -p doom-game --test wire29_display --test wire29_restore --test wire29_session --test wire29_frames
 cargo test -p doom-sound --test dsnd4_reader
 cargo test -p doom-play wire29                          # the Pause key, P under modern bindings, skill 4 and the flags, a Pause key held through a melt, the freed-read end screen
-# local only: reads the owner's IWAD in place (a scratch copy), never in CI. Build the two examples first.
-cargo build --release -p doom-sim --example wire29_real -p doom-game --example wire29_session_real
+# local only: reads the owner's IWAD in place (a scratch copy), never in CI. Build the example first.
+cargo build --release -p doom-sim --example wire29_real
 python3 tools/local/wire29_real.py --iwad IWAD --work DIR --kind skill4,respawn,fast,both,own --jobs 5 --selftest
-python3 tools/local/wire29_real.py --iwad IWAD --work DIR --kind pause,skill4 --session --selftest --jobs 5
-# the hand-test check (ruling N8): recordings doom-play saved, read only; exit 0 = every one equal at both levels
-python3 tools/local/wire29_real.py --iwad IWAD --work DIR --kind sessions --recording FILE [--recording FILE ...] --selftest
 ```
 
-- **What `wire29_real.py` compares.** Each recording or inserted-pause run against the genuine M6b runner: the simulation level (every level
-  projected by the `DSIM` 45 encoder, capture by capture) and, with `--session`, the session as `doom-play` plays it (every session tic's G
-  columns and every level capture, paused tics included). `--selftest` must catch a changed command and an extra `P_Random` draw (and, for
-  the pause kind, commands that replace meaningful input). It does **not** compare frames, sound or mixer buffers on real maps; the synthetic
-  items do that in CI. `--selftest-recording TICS` makes a recording headlessly through `doom-play`'s own app for a self-run.
+- **What `wire29_real.py` compares.** Each recording against the genuine M6b runner at the simulation level: every level projected by the
+  `DSIM` 45 encoder, capture by capture. `--selftest` must catch a changed command and an extra `P_Random` draw. The session as `doom-play`
+  plays it, its pauses and its recordings are checked by `tools/local/episode_session_real.py`. It does **not** compare frames, sound or
+  mixer buffers on real maps; the synthetic items do that in CI.
 - **Kept genuine digests.** The genuine engine never changes, so the genuine side of each run (per-capture digests and per-tic G columns) is
   kept under `DIR/g/digests`, outside the repository and never committed. The genuine side is its own module, `tools/local/wire29_genuine.py`
   (the runner's build, its run, the projection and the kept entries); `wire29_real.py` (the command line, the Rust side, the comparison and

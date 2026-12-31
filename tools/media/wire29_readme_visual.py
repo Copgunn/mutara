@@ -5,13 +5,13 @@
 
 The committed recording tests/reference/m6b_scripts/PAUSE.lmp (a pause command at session tic 72, the original's
 byte 0x81) on our synthetic WADs and generated art (tests/reference/m6b_wads/m6b.wad and the shared synthetic
-WADs; no IWAD), played by the Rust wire 29 session (crates/doom-game/examples/wire29_pause_frames.rs,
+WADs; no IWAD), played by the Rust session doom-play runs (crates/doom-game/examples/wire29_pause_frames.rs,
 screenblocks 10), every 2nd tic at half speed. Panels: the frame, a readout of the session, and the pixels that
 changed since the previous tic (red).
 
 Only the Rust frames are drawn; no genuine-engine run is made here. What backs them: every frame of the run (341)
 must hash to the F row of the committed genuine stream tests/reference/m6b_frames/PAUSE.sb10.frames, the digests the
-test `wire_29_frames_sound_and_mixer_equal_the_genuine_engine` compares at every tic; every paused tic must be the
+test `every_pause_equals_the_genuine_engine` compares at every tic; every paused tic must be the
 genuine B row of tests/reference/m6b_pause/PAUSE.sb10.txt (214 of them) and no other. The palette is the PLAYPAL of the synthetic WADs. The file has no timestamp or
 path, so a rerun writes the same bytes. --check compares with the committed file (a local check: it runs cargo).
 --work must be outside the repository.

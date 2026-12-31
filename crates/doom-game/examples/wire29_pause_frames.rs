@@ -1,11 +1,11 @@
-//! Frames of a wire 29 session item for `tools/media/wire29_readme_visual.py`.
+//! Frames of a pause or Nightmare session item for `tools/media/wire29_readme_visual.py`.
 //!
 //! `--wad FILE`... `--demo LMP --mode registered|retail --screenblocks N --out DIR` plays the demo
-//! through the wire 29 session as the frame test `wire_29_frames_sound_and_mixer_equal_the_genuine_engine`
-//! does (melt steps taken and dropped) and writes `t_TIC.raw` (320x200 palette indices) for every
-//! tic, paused ones included, and `index.txt` lines `tic,palette,paused,leveltime,gametic`.
+//! through the session doom-play runs as the test `every_pause_equals_the_genuine_engine` does (melt
+//! steps taken and dropped) and writes `t_TIC.raw` (320x200 palette indices) for every tic,
+//! paused ones included, and `index.txt` lines `tic,palette,paused,leveltime,gametic`.
 
-use doom_game::session::demo::SessionDemo;
+use doom_game::session::demo::EpisodeDemo;
 use doom_game::session::{ModeSetting, Session, SessionData, SessionMode, SessionSettings};
 use doom_render::Frame;
 use std::fmt::Write as _;
@@ -36,17 +36,19 @@ fn main() -> Res<()> {
     }
     let out = out.ok_or("--out DIR is required")?;
     let lmp = demo.ok_or("--demo LMP is required")?;
-    let (demo, parameters) = SessionDemo::parse_v4(&lmp).map_err(|e| format!("{e:?}"))?;
+    let demo = EpisodeDemo::parse_episode_1_or_2(&lmp, mode).map_err(|e| format!("{e:?}"))?;
     let refs: Vec<&[u8]> = wads.iter().map(Vec::as_slice).collect();
-    let data = SessionData::load_with(&refs, &[("DEMO", &lmp)], ModeSetting::Force(mode))
-        .map_err(|e| format!("{e:?}"))?;
+    let data =
+        SessionData::load_episode_1_or_2(&refs, &[("DEMO", &lmp)], ModeSetting::Force(mode), 1)
+            .map_err(|e| format!("{e:?}"))?;
     let settings = SessionSettings {
         map: demo.map,
         skill: demo.skill,
         screenblocks: sb,
     };
-    let mut s = Session::new_finale_and_melt_wire29(Arc::new(data), settings, parameters)
-        .map_err(|e| format!("{e:?}"))?;
+    let mut s =
+        Session::new_episode_bite_on_shadowed_body(Arc::new(data), settings, demo.parameters, 1)
+            .map_err(|e| format!("{e:?}"))?;
     std::fs::create_dir_all(&out)?;
     let (mut index, mut picture) = (String::new(), Frame::new());
     for &cmd in &demo.commands {

@@ -1,12 +1,12 @@
 //! Frames of an M6a part 2 item for the README animations (`tools/media/m6a2_readme_visual.py`).
 //!
-//! `--wad FILE`... `--demo LMP --mode registered|retail --screenblocks N --out DIR` drives the finale-and-melt
-//! session through the demo as the committed gate does (a tic per command, then every step of the melt the
+//! `--wad FILE`... `--demo LMP --mode registered|retail --screenblocks N --out DIR` drives the session
+//! doom-play runs through the demo as the committed gate does (a tic per command, then every step of the melt the
 //! tic's display started) and writes, in the layout of the genuine runner's tap (`tools/media/m6a2_pixel_tap.c`):
 //! `d_TIC.raw` (the tic's frame, 320x200 palette indices), `ms_TIC.raw` and `me_TIC.raw` (a melt's start and end
 //! screens), `m_TIC_STEP.raw` (each melt step) and `index.txt` (`D,tic,palette` and `M,tic,step,palette,done`).
 
-use doom_game::session::demo::SessionDemo;
+use doom_game::session::demo::EpisodeDemo;
 use doom_game::session::{ModeSetting, Session, SessionData, SessionMode, SessionSettings};
 use doom_render::Frame;
 use std::fmt::Write as _;
@@ -38,17 +38,19 @@ fn main() -> Res<()> {
     }
     let out = out.ok_or("--out DIR is required")?;
     let lmp = demo.ok_or("--demo LMP is required")?;
-    let demo = SessionDemo::parse(&lmp).map_err(|e| format!("{e:?}"))?;
+    let demo = EpisodeDemo::parse_episode_1_or_2(&lmp, mode).map_err(|e| format!("{e:?}"))?;
     let refs: Vec<&[u8]> = wads.iter().map(Vec::as_slice).collect();
-    let data = SessionData::load_with(&refs, &[("DEMO", &lmp)], ModeSetting::Force(mode))
-        .map_err(|e| format!("{e:?}"))?;
+    let data =
+        SessionData::load_episode_1_or_2(&refs, &[("DEMO", &lmp)], ModeSetting::Force(mode), 1)
+            .map_err(|e| format!("{e:?}"))?;
     let settings = SessionSettings {
         map: demo.map,
         skill: demo.skill,
         screenblocks: sb,
     };
     let mut s =
-        Session::new_finale_and_melt(Arc::new(data), settings).map_err(|e| format!("{e:?}"))?;
+        Session::new_episode_bite_on_shadowed_body(Arc::new(data), settings, demo.parameters, 1)
+            .map_err(|e| format!("{e:?}"))?;
     std::fs::create_dir_all(&out)?;
     let (mut index, mut picture) = (String::new(), Frame::new());
     for &cmd in &demo.commands {

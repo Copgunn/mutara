@@ -30,9 +30,8 @@ typed NotYet(Victory) refusal there): every stream and the mixer's start list en
 under --out in the layout of tests/reference (m6a_manifest.json, m6a_results.json, m6a_session/, m6a_sound/,
 m6a_frames/, m6a_mixer/goldens/, m6a_state.txt): IWAD-derived, scratch only; --out and --work must not exist (each
 set is written fresh), and the manifest and results are rewritten after every finished run, so a stopped set leaves
-an index of the runs it finished. The Rust gates then read it:
-
-    M6A_REFERENCE_DIR=OUT cargo test --release -p doom-game --test m6a_session --test m6a_state -- --ignored real_maps
+an index of the runs it finished. The Rust tests that read it are at the tag wires-1-33 (m6a_session, m6a_state);
+other tools import this one for its runs, chains and builds.
 
 Prints one line per run (counts) and writes nothing in the repository.
 

@@ -11,7 +11,7 @@ every 30th tic) and its stage-1 wipe at finale tic 1,571. Pictures:
 * genuine: the M6a runner of tools/reference/m6a_build.py (strict, built under --work, sources untouched), run with
   --melt-clock unit as the goldens were, relinked with tools/media/m6a2_pixel_tap.c, an observer that writes screens[0]
   after each genuine F_Drawer, WI_Drawer and wipe_ScreenWipe call (the runner itself dumps no melt or finale pixels);
-* Rust: crates/doom-game/examples/m6a2_melt_frames.rs, the session the gate m6a2_run drives.
+* Rust: crates/doom-game/examples/m6a2_melt_frames.rs, the session doom-play runs.
 
 Nothing is drawn that was not checked: every genuine tapped picture must hash to its committed digest (the G rows of
 tests/reference/m6a_frames and m6a2_frames, the Y and V rows of tests/reference/m6a2_melt), every Rust picture of the

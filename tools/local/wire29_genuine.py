@@ -63,7 +63,7 @@ TL = threading.local()        # per genuine run: the parameters, the capture to 
 
 
 def projector(mapdata, skill, map_number, sounds, start):
-    """m6a_state.levels' projector, over DSIM45 (the declared override, as wire28_real.py's over DSIM44)."""
+    """m6a_state.levels' projector, over DSIM45 (the declared override)."""
     pr = E.Projector(mapdata, skill, map_number, sounds, start, *TL.parameters)
     step, k, TL.made = pr.step, TL.made, TL.made + 1
 
