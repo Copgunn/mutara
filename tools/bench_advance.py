@@ -16,7 +16,8 @@ and never run from /mnt/* (decision P7).  Output is counts, timings,
 instruction counts and digests only: no IWAD content is read except DEMO1's
 lump, which is patched in the output directory exactly as M4b recorded.
 
-timing  Local, needs an IWAD copy.  Runs `player_level_advance --policy episode1v2`
+timing  Runs in a checkout of the tag wires-1-33 only; here it exits at once.
+        Local, needs an IWAD copy.  There it runs `player_level_advance --policy episode1v2`
         over the 61 real-map cases of tests/reference/m4b_real_results.json in
         rotated order, N repetitions, behind an idle gate; every final digest and
         admitted-tic count must equal the recorded one.
@@ -318,6 +319,7 @@ def not_evidence_reasons(args, fs_ok):
 
 
 def timing_mode(args):
+    die("timing runs --policy episode1v2, which left master in fold step 3: run it in a checkout of the tag wires-1-33")
     binary = args.binary or os.path.join(
         os.environ.get("CARGO_TARGET_DIR", os.path.join(REPO, "target")), "release", "examples", "player_level_advance"
     )

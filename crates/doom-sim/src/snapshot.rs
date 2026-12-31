@@ -1326,9 +1326,9 @@ pub(crate) fn capture(sim: &Simulation) -> Snapshot {
         }
     }
     if schema == 48 {
-        // DSIM42's reader requires the start group, so a wire-26 simulation with
-        // no recorded start is never written: no public constructor builds one
-        // (`with_original_registry` refuses wire 26), and one built inside the
+        // The reader requires the start group, so a simulation with no recorded
+        // start is never written: no public constructor builds one
+        // (`with_original_registry` refuses this policy), and one built inside the
         // crate stops here instead of emitting a snapshot its reader rejects.
         let start = sim
             .level_start
