@@ -3933,6 +3933,16 @@ None is fixed. "Reproduced" means the session does what the C does and the genui
 | 12 | A reborn and an exit in the same tic reload the map (g_game.c:611-623, 929-931) | ruled inferred, then observed in a genuine run of the synthetic items `USEAT131` and its controls; the Rust session equals those goldens. Not observed on the owner's IWAD |
 | (13) | The carried status-bar face `STFST00` after a level change (st_stuff.c:384, 757-758) | reproduced; found by the display work, not among the twelve |
 
+**Quirk 12 and the single-level call (added 2026-12-30).** The session follows the genuine engine here: it reads the
+reborn request before the exit and reloads the map (`tic_wire29` in `crates/doom-game/src/session/finale_melt.rs`, lines
+603 to 606; at a demo's end `pending_action` in `demo_end.rs`). The simulation's own `advance`, which plays one level and
+no transition, only names what stopped it: when a dead body crosses an exit in the tic of the reborn request, both requests
+are kept, `advance` refuses the next tic, and the vanilla profile reports `LevelExited`, the exit first
+(`crates/doom-sim/src/lib.rs`, lines 1440 to 1445). In the original the reborn wins: `G_Ticker` runs `G_DoReborn` before the
+`gameaction` loop (g_game.c:611-613, then 616-652), and `G_DoReborn` replaces the exit's `ga_completed` with `ga_loadlevel`
+(g_game.c:924-932). A caller of `advance` that goes on to another level must therefore read `reborn_requested` first, as the
+session does.
+
 The rows are in the [quirk register](QUIRKS.md).
 
 ## Wire 27: the wrapping `P_InterceptVector`
