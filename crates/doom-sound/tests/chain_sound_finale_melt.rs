@@ -983,6 +983,7 @@ fn finale_and_melt_against_the_genuine_goldens() {
             }
             Err(e) => panic!("{name}: {e}"),
         };
+        assert!(!d.carrier, "{name}: refused at its load, its exit cleared");
         let o = d.run();
         compare_stream(name, &d.rows, &d.genuine_rows(), &mut counts)
             .unwrap_or_else(|e| panic!("{e}"));

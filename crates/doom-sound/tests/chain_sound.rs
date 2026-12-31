@@ -740,6 +740,8 @@ fn chain_rows_against_the_genuine_sound_goldens() {
     }
     eprintln!("chain sound: {items} items driven, {total:?}, rows {counts:?}, skipped {skipped:?}");
     assert_eq!(items, 23);
+    // No map was refused at its load and run with its exit line cleared.
+    assert_eq!(total.projected_boundaries, 0);
     assert!(total.intermission_tics > 1000 && total.finale_tics > 1000 && total.loads >= 5);
 }
 
