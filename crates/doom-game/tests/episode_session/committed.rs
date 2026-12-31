@@ -2,8 +2,8 @@
 //!
 //! The streams of an item are the genuine linuxdoom-1.10 runner's: the session rows, the frames at
 //! each screen size, the sound rows, every melt's screens and step pictures, the paused frames and
-//! music calls, and the genuine mixer's buffers on that sound stream. The state digests are the
-//! independent DSIM49 encoder's over the genuine dumps. An item is compared with every stream it
+//! music calls, and the genuine mixer's buffers on that sound stream. The state digests, and each
+//! load's map digest and kind of start, are the independent DSIM49 encoder's over the genuine dumps. An item is compared with every stream it
 //! has; [`equal`] checks that each genuine row is compared.
 use super::*;
 
@@ -180,6 +180,36 @@ pub fn item(name: &str) -> Item {
     Item { state, ..i }
 }
 
+/// FINREG with a lump of the finale's text renamed in its WAD, as the genuine run `name` of
+/// `m6a2_victory_stops/stops.json` had it, and that run's record: it ends in `I_Error` at the
+/// record's `stop_tic`, -1 before tic 0.
+pub fn victory_stop(name: &str) -> (Item, serde_json::Value) {
+    let stops: serde_json::Value =
+        serde_json::from_str(&reference("m6a2_victory_stops/stops.json")).expect("JSON");
+    let rec = stops["items"][name].clone();
+    let renamed = match name {
+        "NOFLAT" => "FLOOR4_8",
+        "NOGLYPH" => "STCFN079",
+        "NOFONT" => "STCFN",
+        n => panic!("{n}: no such run"),
+    };
+    let mut finreg = item("FINREG");
+    let wad = finreg.wads.iter().position(|w| rec["wad"] == **w).unwrap();
+    let mut b = finreg.files()[wad].clone();
+    let word = |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
+    let (count, directory) = (word(&b, 4), word(&b, 8));
+    for at in (0..count).map(|k| directory + 16 * k + 8) {
+        if b[at..at + 8].starts_with(renamed.as_bytes()) {
+            b[at] = b'_';
+        }
+    }
+    let run = rec["wad_sha256"].as_str();
+    assert_eq!(run, Some(&*sha256(&b)), "{name}: the genuine run's WAD");
+    let (tic, stop) = (rec["stop_tic"].as_i64(), rec["stop"].as_str());
+    finreg.change(wad, b, tic.unwrap().max(0) as usize, stop.unwrap());
+    (finreg, rec)
+}
+
 impl Item {
     /// The tics and the message of a genuine run that ends in `I_Error`.
     pub fn stop(&self) -> Option<(usize, &str)> {
@@ -239,6 +269,7 @@ impl Item {
         let rows = |t: String| t.lines().filter(device).map(String::from).collect();
         Golden {
             captures: self.captures(),
+            loads: self.loads(),
             frames: some(&self.frames).map(|t| parse_frames(&self.frames, &t)),
             sound_rows: sound.values().map(Vec::len).sum(),
             sound,
@@ -259,6 +290,29 @@ impl Item {
             return BTreeMap::new();
         };
         state_digests(&reference(file), name)
+    }
+
+    /// Each load of the item, where a file of state digests has the item (its L rows: item, level,
+    /// map, load tic, the start's `gametic` and kind; the map digest is the twelfth column).
+    fn loads(&self) -> BTreeMap<i64, Load> {
+        let Some((file, name)) = &self.state else {
+            return BTreeMap::new();
+        };
+        let (text, mut out) = (reference(file), BTreeMap::new());
+        for l in text.lines() {
+            let f: Vec<&str> = l.split(',').collect();
+            if f[0] == "L" && f[1] == *name {
+                let n = |i: usize| f[i].parse::<i64>().expect(l);
+                let load = Load {
+                    map: n(3),
+                    start: f[6].into(),
+                    map_sha256: f[12].into(),
+                };
+                out.insert(load_tic(n(2), n(4)), load);
+            }
+        }
+        assert!(!out.is_empty(), "{name}: no loads");
+        out
     }
 }
 
@@ -309,6 +363,8 @@ pub struct Totals {
     pub tics: usize,
     pub session_rows: usize,
     pub loads: usize,
+    /// The loads whose map digest and kind of start a file of state digests gives.
+    pub map_digests: usize,
     pub captures: usize,
     pub frames: usize,
     pub sound_rows: usize,
@@ -359,6 +415,7 @@ pub fn equal<'a>(runs: impl IntoIterator<Item = (&'a str, u8)>) -> Totals {
         t.tics += d.tics;
         t.session_rows += d.session_rows;
         t.loads += d.l_rows;
+        t.map_digests += d.loads;
         t.captures += d.captures;
         t.frames += d.frames;
         t.sound_rows += d.sound_rows;

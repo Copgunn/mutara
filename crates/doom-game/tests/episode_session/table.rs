@@ -68,6 +68,14 @@ impl Rows {
     }
 }
 
+impl Rows {
+    /// The row of a kind at a tic, to change it.
+    pub fn at_mut(&mut self, kind: &str, tic: i64) -> Option<&mut Row> {
+        let at = *self.by_tic.get(&(kind.to_owned(), tic))?;
+        self.by_kind.get_mut(kind)?.get_mut(at)
+    }
+}
+
 /// A row's column `name` as an integer.
 pub fn int(row: &Row, name: &str) -> i64 {
     let text = &row[name];

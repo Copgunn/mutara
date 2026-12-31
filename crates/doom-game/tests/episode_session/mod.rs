@@ -4,7 +4,7 @@
 //!
 //! Each stream against its golden: the session rows (`ITEM.session`: G, C, I, J, F and a load's L),
 //! the level's state digest (the capture of that session tic; a later level's capture 0 is inside its
-//! load tic and not seen by the session), the frame (`ITEM.sbN.frames`: a level frame's F, M, P and Q
+//! load tic and not seen by the session), each load's map digest and kind of start, the frame (`ITEM.sbN.frames`: a level frame's F, M, P and Q
 //! rows, another's G row), the sound rows (`ITEM.sound`), the sky and music (`ITEM.e2`: an E row at
 //! tic 0 and at each load or game-state change, an MU row at each change of the music, the start's at
 //! tic -1), the paused frames and music calls (`ITEM.sbN.pause`) and, where the suite says so, what
@@ -114,6 +114,19 @@ pub fn digest_with(
     sha256(&body)
 }
 
+/// The digest of a capture's `map.*` fields, each a path and a value after their lengths: the
+/// geometry and special lines the level was loaded with, which the state digests leave out.
+pub fn map_digest(s: &Snapshot) -> String {
+    let mut body = Vec::new();
+    for f in s.fields().filter(|f| f.path().starts_with("map.")) {
+        body.extend((f.path().len() as u32).to_le_bytes());
+        body.extend(f.path().as_bytes());
+        body.extend((f.value().len() as u64).to_le_bytes());
+        body.extend(f.value());
+    }
+    sha256(&body)
+}
+
 /// The digest of a DSIM49 capture.
 pub fn dsim49(s: &Snapshot) -> String {
     assert_eq!(s.version(), 49, "a DSIM49 capture");
@@ -183,6 +196,21 @@ impl Suite {
             }
         }
         (out, count)
+    }
+
+    /// Each load of the item, from the index's L rows.
+    fn loads(&self, name: &str) -> BTreeMap<i64, Load> {
+        let rows = self.index_rows();
+        let of = rows.of("L").iter().filter(|r| r["item"] == name);
+        of.map(|r| {
+            let load = Load {
+                map: int(r, "map"),
+                start: r["kind"].clone(),
+                map_sha256: r["map_sha256"].clone(),
+            };
+            (load_tic(int(r, "level"), int(r, "load_tic")), load)
+        })
+        .collect()
     }
 
     /// The genuine captures the session sees: every one but a later level's capture 0.
@@ -444,6 +472,11 @@ fn tic_rows(
             ("maxkills", i64::from(w.maxkills)),
             ("maxitems", i64::from(w.maxitems)),
             ("maxsecret", i64::from(w.maxsecret)),
+            // One player and no frags (g_game.c:1115-1130); `score` is never written.
+            ("maxfrags", 0),
+            ("pnum", 0),
+            ("in", 1),
+            ("score", 0),
             ("partime", i64::from(w.partime)),
             ("didsecret", i64::from(w.didsecret)),
             ("skills", i64::from(p.skills)),
@@ -460,6 +493,9 @@ fn tic_rows(
         &[
             ("state", i64::from(wi.state)),
             ("acceleratestage", i64::from(wi.acceleratestage)),
+            // `wbs` is `&wminfo` and `me` its `pnum` (g_game.c:1140; wi_stuff.c:1799, 1821).
+            ("me", 0),
+            ("wbs_is_wminfo", 1),
             ("cnt", i64::from(wi.cnt)),
             ("bcnt", i64::from(wi.bcnt)),
             ("firstrefresh", i64::from(wi.firstrefresh)),
@@ -496,6 +532,37 @@ fn l_row(s: &Session, g: &Rows, tic: i64) -> Result<usize, String> {
         ("levelstarttic", s.levelstarttic() as i64),
     ];
     check(g.at("L", tic), "L", &got).map(|()| 1)
+}
+
+/// A load in a file of state digests (an L row): the map loaded, how its player started (`new`,
+/// `carried` or `reborn`) and the digest of the level's `map.*` fields.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Load {
+    pub map: i64,
+    pub start: String,
+    pub map_sha256: String,
+}
+
+/// The tic of a load in the session's rows: the first level is loaded before tic 0.
+pub fn load_tic(level: i64, tic: i64) -> i64 {
+    if level == 0 { -1 } else { tic }
+}
+
+/// The level just loaded against the genuine load of tic `tic`, where the goldens have the loads:
+/// the number compared.
+fn load_row(s: &Session, g: &Golden, tic: i64, start: &str) -> Result<usize, String> {
+    if g.loads.is_empty() {
+        return Ok(0);
+    }
+    let port = Load {
+        map: i64::from(s.map()),
+        start: start.into(),
+        map_sha256: map_digest(&s.level().snapshot()),
+    };
+    match g.loads.get(&tic) {
+        Some(l) if *l == port => Ok(1),
+        l => Err(format!("{port:?} genuine {l:?}")),
+    }
 }
 
 /// A frame of a frames golden: the F row (or the G row's columns), the M, P, Q and U rows.
@@ -645,6 +712,8 @@ pub struct Golden {
     pub session: Rows,
     /// Each session tic's state digest, with its level and capture.
     pub captures: BTreeMap<i64, (i64, i64, String)>,
+    /// Each load by its tic.
+    pub loads: BTreeMap<i64, Load>,
     pub frames: Option<BTreeMap<i64, GoldenFrame>>,
     sound: BTreeMap<i64, Vec<String>>,
     pub sound_rows: usize,
@@ -712,6 +781,7 @@ pub fn golden(suite: &Suite, name: &str, sb: u8) -> Golden {
     Golden {
         session: Rows::parse(&session),
         captures: suite.captures(name).0,
+        loads: suite.loads(name),
         frames: read_frames(suite, name, sb),
         sound_rows: sound.values().map(Vec::len).sum(),
         sound,
@@ -754,6 +824,8 @@ pub struct Drive {
     pub paused_frames: usize,
     pub music_calls: usize,
     pub l_rows: usize,
+    /// Loads whose map digest and kind of start are equal.
+    pub loads: usize,
     pub z_totals: usize,
     /// Melts whose screens, palette and every step's picture are equal, and those steps.
     pub melts: usize,
@@ -790,6 +862,7 @@ impl Drive {
         assert_eq!(self.e2_rows, g.e2.len(), "{run}: E2 rows");
         // The load at a demo's end has an L row too.
         assert_eq!(self.l_rows, g.session.of("L").len(), "{run}: L rows");
+        assert_eq!(self.loads, g.loads.len(), "{run}: loads");
         assert_eq!(self.sound_rows, g.sound_rows, "{run}: sound rows");
         assert_eq!(self.paused_frames, g.paused_frames(), "{run}: paused");
         assert_eq!(self.music_calls, g.music_calls(), "{run}: music calls");
@@ -814,6 +887,7 @@ impl Drive {
         let tics = usize::try_from(int(&suite.index_row(name), "tics")).unwrap();
         self.assert_equals(&g, tics, &format!("{name} sb{sb}"));
         assert_eq!(self.captures, suite.seen_captures(name), "{name}: captures");
+        assert_eq!(self.loads, self.l_rows, "{name}: a load without its digest");
         assert_eq!(self.z_totals, 5, "{name}: Z totals");
         assert_eq!(self.end_rows, usize::from(suite.demo_end), "{name}: end");
         let frames = if suite.unrendered.contains(&name) {
@@ -1270,6 +1344,7 @@ fn drive_run(
     };
     compare(&mut d, -1, &s);
     d.l_rows += d.judge("session", -1, l_row(&s, &g.session, -1));
+    d.loads += d.judge("load", -1, load_row(&s, g, -1, "new"));
     let (mut music, mut last_e) = (String::new(), [-1i64; 5]);
     let mut e2 = e2_rows(&s, -1, None, &mut music);
     let mut run = SoundRun::default();
@@ -1300,8 +1375,10 @@ fn drive_run(
         draws[3] += i64::from(r.wi_draws);
         let n = tic_rows(&s, &g.session, tic, &draws, counts);
         d.session_rows += d.judge("session", tic, n);
-        if load {
+        if let Kind::Load { start, .. } = r.kind {
             d.l_rows += d.judge("session", tic, l_row(&s, &g.session, tic));
+            let start = format!("{start:?}").to_lowercase();
+            d.loads += d.judge("load", tic, load_row(&s, g, tic, &start));
         }
         if level {
             compare(&mut d, tic, &s);
@@ -1371,6 +1448,11 @@ fn drive_run(
                 e2.extend(e2_rows(&s, tic, None, &mut music));
                 if load {
                     d.l_rows += d.judge("session", tic, l_row(&s, &g.session, tic));
+                    let start = match r.kind {
+                        DemoEndKind::Reborn => "reborn",
+                        _ => "carried",
+                    };
+                    d.loads += d.judge("load", tic, load_row(&s, g, tic, start));
                     let got = digest(&s.level().snapshot());
                     if g.captures
                         .get(&tic)

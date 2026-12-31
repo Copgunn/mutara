@@ -78,7 +78,10 @@ fn an_exit_and_a_reborn_of_one_tic_are_both_kept_and_the_exit_is_named() {
     let (map, number, skill, commands) = item("m6a_wads/rbx.wad", "m6a_scripts/USEAT131.lmp");
     let mut requests = Vec::new();
     let run = wire25::run_alone(&map, number, skill, &commands, |_, s| {
-        requests.push((s.level_exit_request(), s.reborn_requested()));
+        requests.push((
+            s.level_exit_request(),
+            s.level_finish().expect("a player").reborn,
+        ));
     });
     let run = run.expect("the level");
     assert_eq!(run.refused, Some((133, "LevelExited".into())));

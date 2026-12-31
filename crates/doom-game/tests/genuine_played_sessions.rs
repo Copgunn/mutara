@@ -8,12 +8,12 @@ mod episode_session;
 
 use doom_game::app::{App, Ending, FinaleMeltSessionTicReport, GameData, Host, Mode};
 use doom_game::app::{SessionConfig, Timestamp};
-use doom_game::input::keys::{KEY_RCTRL, KEY_UPARROW};
+use doom_game::input::keys::{KEY_ESCAPE, KEY_RCTRL, KEY_UPARROW};
 use doom_game::session::finale_melt::FinaleMeltTicKind;
 use doom_game::session::{ModeSetting, SessionMode};
 use doom_render::GameState;
 use doom_test_evidence::sha256;
-use episode_session::committed::{Item, item, reference};
+use episode_session::committed::{Item, item, reference, victory_stop};
 use episode_session::table::int;
 
 /// The up arrow, the space bar and the Ctrl key held in a tic.
@@ -225,17 +225,65 @@ fn the_art_screen_stays() {
     assert!(shown[shown.len() - 1001..].iter().all(|p| *p == art));
 }
 
+/// The app's own pause on the art screen shows and keeps the genuine art screen, before and after the
+/// first tic that follows it; a restart from there shows first the genuine first step of the melt the
+/// session starts with (d_main.c:320-344).
+#[test]
+fn a_pause_on_the_art_screen_keeps_it_and_a_restart_shows_the_first_melt_step() {
+    let item = item("FINRET");
+    let (keys, g) = (script(&item), item.golden(10));
+    let (frames, melts) = (g.frames.expect("frames"), g.melts.expect("melts"));
+    let last = &frames[&(keys.len() as i64 - 1)];
+    let art = (last.sha256.clone(), last.status[0]);
+    let step = (melts[&0].steps[0].0.clone(), melts[&0].palette);
+    assert_ne!(art, step);
+    let (mut app, mut host, shown) = play(&item, 10, &keys);
+    assert_eq!(app.art_screen_began(), finale_tic(&item, 1));
+    let picture = |app: &App| {
+        let (pixels, palette) = app.frame().expect("a picture");
+        (sha256(pixels), i64::from(palette))
+    };
+    let at = |tics: usize| (tics as u64 * 1_000_000).div_ceil(35);
+    app.key(KEY_ESCAPE, true, &mut host);
+    app.key(KEY_ESCAPE, false, &mut host);
+    assert_eq!(app.mode(), &Mode::Paused);
+    let mut now = at(shown.len() + 2100);
+    assert_eq!(
+        (app.update(now, &mut host).ran, picture(&app)),
+        (0, art.clone())
+    );
+    // The clock starts again with the first update after a pause or a restart.
+    app.key(KEY_ESCAPE, true, &mut host);
+    assert_eq!(app.mode(), &Mode::Playing);
+    assert_eq!(app.update(now, &mut host).ran, 0);
+    now += at(1);
+    assert_eq!((app.update(now, &mut host).ran, picture(&app)), (1, art));
+    app.key(KEY_ESCAPE, true, &mut host);
+    app.key(b'r', true, &mut host);
+    assert_eq!(app.mode(), &Mode::Playing);
+    assert_eq!(app.update(now, &mut host).ran, 0);
+    assert_eq!(keys[0], [true, false, false], "the script's first tic");
+    app.key(KEY_UPARROW, true, &mut host);
+    let u = app.update(now + at(1), &mut host);
+    assert_eq!(((u.ran, u.melt_steps), picture(&app)), ((1, 1), step));
+}
+
 /// Runs the genuine engine ends in `I_Error`: the app ends at the same tic with the engine's message,
 /// every row and picture before it the engine's. The demo holds that tic's command where the engine
-/// had read it (the art screen's picture is loaded by the display after the tic) and not where the
-/// load stops it first (g_game.c:617-650, 662-667).
+/// had read it (the finale's flat and the art screen's picture are loaded by the display after the
+/// tic) and not where the load stops it first (g_game.c:617-650, 662-667). The app names the tic the
+/// finale began, and the art screen's as refused where its picture is the missing lump.
 #[test]
 fn a_missing_lump_ends_the_played_session_where_the_genuine_engine_stops() {
-    for (name, read, says) in [("NOHELP2", 1, "HELP2"), ("NOE1M2", 0, "D_E1M2")] {
-        let item = item(name);
+    let finreg = victory_stop("NOFLAT").0;
+    for (name, item, sb, read, says) in [
+        ("NOHELP2", item("NOHELP2"), 11, 1, "HELP2"),
+        ("NOE1M2", item("NOE1M2"), 11, 0, "D_E1M2"),
+        ("NOFLAT", finreg, 10, 1, "FLOOR4_8"),
+    ] {
         let (tic, message) = item.stop().expect("an I_Error");
         assert!(message.to_uppercase().contains(says), "{message}");
-        let (app, host, shown) = play(&item, 11, &script(&item));
+        let (app, host, shown) = play(&item, sb, &script(&item));
         let Mode::Ended(Ending::Refused { tic: at, witness }) = app.mode() else {
             panic!("{name}: {:?}", app.mode());
         };
@@ -245,9 +293,17 @@ fn a_missing_lump_ends_the_played_session_where_the_genuine_engine_stops() {
             text.contains(says) && text.contains("original stops here too"),
             "{text}"
         );
-        against(&item, 11, tic, &host, &shown);
+        against(&item, sb, tic, &host, &shown);
         let end = 13 + 4 * (tic + read);
         assert_eq!(host.demo[..end], item.demo()[..end], "{name}");
         assert_eq!(host.demo.len(), end + 1, "{name}");
+        // FINREG's finale begins at the tic NOFLAT ends at, the first that draws the flat.
+        let began = finale_tic(&item, 0);
+        assert_eq!(began.is_some(), read == 1, "{name}");
+        assert!(name != "NOFLAT" || began == Some(tic as u64));
+        assert_eq!(app.finale_began(), began, "{name}");
+        let refused = (says == "HELP2").then_some(tic as u64);
+        assert_eq!(app.art_screen_refused(), refused, "{name}");
+        assert_eq!(app.art_screen_began(), None, "{name}");
     }
 }

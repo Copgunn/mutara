@@ -16,10 +16,10 @@ use doom_sim::GameParameters;
 use doom_sound::chain::ChainRefusal;
 use doom_test_evidence::sha256;
 use episode_session::committed::{
-    Totals, compare, drive_item, equal, item, reference, state_variant,
+    Totals, compare, drive_item, equal, item, reference, state_variant, victory_stop,
 };
-use episode_session::table::int;
-use episode_session::{Drive, Golden, Opts};
+use episode_session::table::{Rows, int};
+use episode_session::{Drive, Golden, Load, Opts};
 
 /// The level chain: every exit and secret exit, the intermission skipped, idle and held, a reborn
 /// in between, the exit and reborn requests of one tic, a song missing at a load, at the
@@ -63,6 +63,7 @@ fn every_level_chain_equals_the_genuine_engine() {
         tics: 24590,
         session_rows: 65048,
         loads: 138,
+        map_digests: 126,
         captures: 12450,
         frames: 24590,
         sound_rows: 33532,
@@ -81,6 +82,7 @@ fn every_finale_and_the_whole_crawl_equal_the_genuine_engine() {
         tics: 15608,
         session_rows: 44256,
         loads: 8,
+        map_digests: 0,
         captures: 0,
         frames: 15608,
         sound_rows: 17648,
@@ -100,6 +102,7 @@ fn the_easiest_skills_equal_the_genuine_engine() {
         tics: 9516,
         session_rows: 25680,
         loads: 12,
+        map_digests: 12,
         captures: 2940,
         frames: 9516,
         sound_rows: 11836,
@@ -118,6 +121,7 @@ fn nightmare_and_the_respawning_monsters_equal_the_genuine_engine() {
         tics: 9069,
         session_rows: 19338,
         loads: 15,
+        map_digests: 15,
         captures: 8484,
         frames: 3032,
         sound_rows: 7409,
@@ -137,6 +141,7 @@ fn every_pause_equals_the_genuine_engine() {
         tics: 6340,
         session_rows: 16094,
         loads: 20,
+        map_digests: 20,
         captures: 3016,
         frames: 6340,
         sound_rows: 9115,
@@ -350,7 +355,8 @@ fn the_pause_picture_has_the_genuine_place_at_the_smaller_screen_sizes() {
 }
 
 /// The comparison fails on what it compares: the skill 1 demo against skill 0's streams, one changed
-/// melt picture, mixer row and state digest, and a buffer mixed during a melt.
+/// melt picture, mixer row, state digest, map digest, kind of start and constant of the intermission,
+/// and a buffer mixed during a melt.
 #[test]
 fn a_changed_stream_is_caught_where_it_is_changed() {
     let mut other = item("SKILL0");
@@ -368,6 +374,35 @@ fn a_changed_stream_is_caught_where_it_is_changed() {
     assert!(e["mixer"].1.starts_with("row 6: ") && e.len() == 1, "{e:?}");
     let e = caught(|g| g.captures.get_mut(&20).unwrap().2.push('0'));
     assert!(e["capture"].0 == 20 && e.len() == 1, "{e:?}");
+    let load = secret.golden(10).loads.keys().copied().nth(1).unwrap();
+    let changes: [fn(&mut Load); 2] = [|l| l.map_sha256.push('0'), |l| l.start = "reborn".into()];
+    for change in changes {
+        let e = compare(&secret, 10, |g| change(g.loads.get_mut(&load).unwrap())).unwrap_err();
+        assert!(e["load"].0 == load && e.len() == 1, "{e:?}");
+    }
+    let text = reference("m6a_session/SECRET.session");
+    let rows = |kind: &str| Rows::parse(&text).of(kind)[0].clone();
+    for (kind, columns) in [
+        ("I", &["maxfrags", "pnum", "in", "score"][..]),
+        ("J", &["me", "wbs_is_wminfo"]),
+    ] {
+        let tic = int(&rows(kind), "tic");
+        for column in columns {
+            let e = compare(&secret, 10, |g| {
+                *g.session
+                    .at_mut(kind, tic)
+                    .unwrap()
+                    .get_mut(*column)
+                    .unwrap() = "7".into();
+            });
+            let e = e.unwrap_err();
+            assert_eq!(e["session"].0, tic, "{e:?}");
+            assert!(
+                e["session"].1.starts_with(&format!("{kind} {column} ")),
+                "{e:?}"
+            );
+        }
+    }
     let d = planted("SECRET", PlantedFault::MixInMelt);
     assert!(d.first.contains_key("mixer"), "{:?}", d.first);
 }
@@ -378,32 +413,9 @@ fn a_changed_stream_is_caught_where_it_is_changed() {
 /// session does not start (`HU_Init`, hu_stuff.c:404-410).
 #[test]
 fn a_finale_without_its_flat_or_font_ends_where_the_genuine_engine_does() {
-    let stops: serde_json::Value =
-        serde_json::from_str(&reference("m6a2_victory_stops/stops.json")).expect("JSON");
-    for (name, renamed) in [
-        ("NOFLAT", "FLOOR4_8"),
-        ("NOGLYPH", "STCFN079"),
-        ("NOFONT", "STCFN"),
-    ] {
-        let rec = &stops["items"][name];
-        let (mut finreg, stop) = (item("FINREG"), rec["stop"].as_str().unwrap());
-        let wad = finreg.wads.iter().position(|w| rec["wad"] == **w).unwrap();
-        let mut b = finreg.files()[wad].clone();
-        let word =
-            |b: &[u8], o: usize| u32::from_le_bytes(b[o..o + 4].try_into().unwrap()) as usize;
-        let (count, directory) = (word(&b, 4), word(&b, 8));
-        for at in (0..count).map(|k| directory + 16 * k + 8) {
-            if b[at..at + 8].starts_with(renamed.as_bytes()) {
-                b[at] = b'_';
-            }
-        }
-        assert_eq!(
-            rec["wad_sha256"],
-            sha256(&b),
-            "{name}: the genuine run's WAD"
-        );
-        let tic = rec["stop_tic"].as_i64().unwrap();
-        finreg.change(wad, b, tic.max(0) as usize, stop);
+    for name in ["NOFLAT", "NOGLYPH", "NOFONT"] {
+        let (finreg, rec) = victory_stop(name);
+        let (tic, stop) = (rec["stop_tic"].as_i64().unwrap(), &rec["stop"]);
         if name == "NOFLAT" {
             let d = compare(&finreg, 10, |g| g.keep_before(tic)).expect("equal to the stop");
             assert_eq!(rec["tics_run"], tic);
@@ -419,7 +431,7 @@ fn a_finale_without_its_flat_or_font_ends_where_the_genuine_engine_does() {
         assert!(matches!(e, LoadError::SessionStart(StartError::Display(_))));
         assert_eq!(
             e.to_string(),
-            format!("the display could not be built: {stop}")
+            format!("the display could not be built: {}", stop.as_str().unwrap())
         );
     }
 }

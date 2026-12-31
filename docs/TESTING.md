@@ -3745,10 +3745,13 @@ STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --tes
 - **The committed genuine streams through the same session** (plain `cargo test`, no generated input). `genuine_committed_sessions`
   plays every item of the older genuine session evidence (the level chains, both finales, the whole crawl, the easiest skills, Nightmare
   and respawning, the pauses) and compares the session rows, frames, melt steps, sound rows, mixer buffers and pause rows of
-  `tests/reference/m6a_*`, `m6a2_*`, `wire28_*` and `wire29_*`; the level states are the DSIM49 goldens `episode1_items_state.txt` and
-  `episode1_skills_state.txt`. The totals each test asserts are counts of genuine rows. The altered engines' V rows and planted stream
-  changes show that each comparison can fail. `genuine_played_sessions` plays four of the items by keys through the app, and compares the
-  pictures it shows and the demo it records. `genuine_shadow_bite_session` compares the level state after every tic of SHADBITE and
+  `tests/reference/m6a_*`, `m6a2_*`, `m6b_*`, `wire28_*` and `wire29_*`; the level states, and each load's map digest and kind of start,
+  are the DSIM49 goldens `episode1_items_state.txt` and `episode1_skills_state.txt`. The totals each test asserts are counts of genuine
+  rows. The altered engines' V rows and planted changes show that the comparisons of the session rows, state and map digests, frames, melt
+  pictures, mixer rows and paused frames can fail; no sound row, music call or melt screen (a Y row's column) is planted here.
+  `genuine_played_sessions` plays seven items by keys through the app (`CHAIN`, `REBHELD`, `FINRET`, `FULLREG`, and `NOHELP2`, `NOE1M2`
+  and `NOFLAT`, which end in `I_Error`), and compares the pictures it shows, also after a pause and a restart on the art screen, and the
+  demo it records. `genuine_shadow_bite_session` compares the level state after every tic of SHADBITE and
   SHADSPEC; its inputs are generated. The shared pieces are in `tests/episode_session/` (`committed.rs` names the items):
 
 ```sh
