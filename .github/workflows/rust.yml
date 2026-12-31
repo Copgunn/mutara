@@ -227,6 +227,16 @@ jobs:
         run: |
           python3 tools/reference/demo_end_goldens.py --inputs "$RUNNER_TEMP/demo_end_inputs"
           DEMO_END_INPUTS="$RUNNER_TEMP/demo_end_inputs" cargo +stable test -p doom-game --release --locked --test episode_demo_end -- --ignored
+      - name: Rust session of doom-play against the genuine engine from its own harness (Episode 2 and Episode 1 items over DSIM49 goldens, and the demos' ends; restored before every tic, the planted faults caught; inputs generated and checked by digest)
+        if: env.DOCS_ONLY != 'true'
+        shell: bash
+        run: |
+          python3 tools/reference/episode2_session_goldens.py --inputs "$RUNNER_TEMP/episode2_session_inputs"
+          EPISODE2_SESSION_INPUTS="$RUNNER_TEMP/episode2_session_inputs" cargo +stable test -p doom-game --release --locked --test genuine_episode2_session -- --ignored
+          python3 tools/reference/episode1_session_goldens.py --inputs "$RUNNER_TEMP/episode1_session_inputs"
+          EPISODE1_SESSION_INPUTS="$RUNNER_TEMP/episode1_session_inputs" cargo +stable test -p doom-game --release --locked --test genuine_episode1_session -- --ignored
+          python3 tools/reference/demo_end_goldens.py --inputs "$RUNNER_TEMP/demo_end_inputs"
+          DEMO_END_INPUTS="$RUNNER_TEMP/demo_end_inputs" cargo +stable test -p doom-game --release --locked --test genuine_demo_end -- --ignored
       - name: Reproduce isolated reference vectors and snapshot goldens
         if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
         run: |
@@ -603,6 +613,15 @@ jobs:
         run: |
           python3 tools/reference/demo_end_goldens.py --inputs "$RUNNER_TEMP/demo_end_inputs"
           DEMO_END_INPUTS="$RUNNER_TEMP/demo_end_inputs" cargo +1.85.0 test -p doom-game --locked --test episode_demo_end -- --ignored
+      - name: Rust session of doom-play against the genuine engine from its own harness (Episode 2 and Episode 1 items over DSIM49 goldens, and the demos' ends; restored before every tic, the planted faults caught; inputs generated and checked by digest) (minimum supported Rust)
+        if: env.DOCS_ONLY != 'true'
+        run: |
+          python3 tools/reference/episode2_session_goldens.py --inputs "$RUNNER_TEMP/episode2_session_inputs"
+          EPISODE2_SESSION_INPUTS="$RUNNER_TEMP/episode2_session_inputs" cargo +1.85.0 test -p doom-game --locked --test genuine_episode2_session -- --ignored
+          python3 tools/reference/episode1_session_goldens.py --inputs "$RUNNER_TEMP/episode1_session_inputs"
+          EPISODE1_SESSION_INPUTS="$RUNNER_TEMP/episode1_session_inputs" cargo +1.85.0 test -p doom-game --locked --test genuine_episode1_session -- --ignored
+          python3 tools/reference/demo_end_goldens.py --inputs "$RUNNER_TEMP/demo_end_inputs"
+          DEMO_END_INPUTS="$RUNNER_TEMP/demo_end_inputs" cargo +1.85.0 test -p doom-game --locked --test genuine_demo_end -- --ignored
       - name: Documentation-only fast path
         if: env.DOCS_ONLY == 'true'
         run: echo "documentation-only change, so the build, test, evidence and example steps were skipped and the documentation check ran"
@@ -885,6 +904,9 @@ jobs:
         run: |
           python3 tools/reference/m7a_session_wad.py --check
           python3 tools/reference/m7a_session_goldens.py --work "$RUNNER_TEMP/m7a_session" --check --selftest
+      - name: The Episode 2 session items over DSIM49 in the genuine engine (the digests of every level, BOSSE2M8's equal to episode2_items_state.txt, and the committed session, sound, E2, frame and pause streams regenerated; planted-fault variants; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0), and self-test
+        if: env.DOCS_ONLY != 'true'
+        run: python3 tools/reference/episode2_session_goldens.py --work "$RUNNER_TEMP/episode2_session" --check --selftest
       - name: Episode 1 in the episode session in the genuine engine (session, sound, E2, frame and pause rows and the DSIM49 digests of every level of nine Episode 1 session items, the inputs checked by digest; planted-fault variants; strict, overflow and address builds; address with leak detection DISABLED, detect_leaks=0), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/episode1_session_goldens.py --work "$RUNNER_TEMP/episode1_session" --check --selftest
