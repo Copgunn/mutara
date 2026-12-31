@@ -46,7 +46,7 @@ fn every_mechanism_equals_the_genuine_engine_up_to_its_end() {
     let captures = g.items.iter().map(|i| i.captures().count()).sum::<usize>();
     let levels = g.items.iter().map(|i| i.levels.len()).sum::<usize>();
     assert_eq!((g.items.len(), levels, captures), (52, 56, 20_457));
-    assert!(g.every_dump_is_compared());
+    assert!(g.every_dump_is_compared() && g.every_input_is_the_genuine_runs());
     let ends = |end: &str| {
         let last = |i: &&Item| i.levels[0].end == end;
         g.items.iter().filter(last).count()

@@ -36,8 +36,8 @@ donuts, exits, weapons, items, Spectres, a large map) and the eighteen of m4b_ma
 own runners (m4a_build.py, m4b_build.py) have no renderer, status bar or music, and their WADs no lumps for them:
 the Episode 2 runner gets those from the resource PWADs of m6b_wad.SHARED, loaded after the item's unchanged WAD
 (without them it ends in I_Error at the first sound lump, i_sound.c:213-214, w_wad.c:405-406). The tool requires that no
-PWAD holds a map and that the texture directory in force holds every texture of the item's WAD at its height; the encoder
-and the port read the item's WAD alone. "The same play" is then the same dump
+PWAD holds a map and that the texture directory in force holds every texture of the item's WAD at its height (RESOURCE_MAP
+and RESOURCE_TEXTURE, each shown to stop by the self-test); the encoder and the port read the item's WAD alone. "The same play" is then the same dump
 files with the same bytes and the same exit code: those runners write no stream and no later load's dump, and end at a
 rebirth (end=reborn), where the Episode 2 runner goes on into the reloaded level, which their items gain.
 
@@ -49,7 +49,8 @@ Output (written without --check; --check regenerates and compares, writing nothi
       the manifest names
   tests/reference/episode1_items_state.txt  DOOM-EPISODE1-ITEMS-STATE-v1. Per item an I row; per level an L row (how it
       starts and ends, from the session rows) and its C rows, 16 captures to a row (episode2_items_state.txt's state
-      digest); V rows (a planted fault in the genuine engine: the first differing capture and its digest there, `-` when
+      digest); a D row (the SHA-256 of the item's demo and WADs, and the genuine engine's `gameskill`, which every dump of the
+      run must hold and which must be the demo header's skill, at most 4, g_game.c:1379-1380); V rows (a planted fault in the genuine engine: the first differing capture and its digest there, `-` when
       every capture is equal, `refused` when the encoder refuses the state); U rows; T rows (the session tics a port
       must refuse: the original's first read of a freed corpse, printed by wire29_stale.py's observer, whose dumps must
       equal the strict ones, or a body leaving the room, wire28_goldens.room_facts); W rows (the P_InterceptVector calls
@@ -79,7 +80,8 @@ requires that those four fields are the only difference. Nothing reads the comma
 --selftest: one dump of one item changed in memory changes that capture's digest and no other; one P_Random draw more
 before a session tic makes the "same play" comparison and the digests fail there; every variant must differ where its
 table says so in any run (--set mechanisms: TELE1 for CHAIN); without its load records CHAIN's digests change at the
-captures that hold them and at no other, and the same run with a load's sfx_sawup row made another sound is refused.
+captures that hold them and at no other, and the same run with a load's sfx_sawup row made another sound is refused. For
+--set mechanisms, a resource PWAD with a map's marker and one with a texture of an item's WAD made taller are refused.
 --emit DIR writes every capture as the encoder's bytes, DIR/<family>/<item>/<level>_<j>.bin.
 
 Usage: episode1_item_goldens.py [--set items|mechanisms] [--check] [--selftest] [--work DIR] [--cc CC] [--emit DIR] [--only ITEM ...]
@@ -144,24 +146,56 @@ def items():
     return out
 
 
-def mechanisms():
-    """Every script of the mechanism manifests (module documentation), its manifest row with it."""
-    out, shared = [], [str(ROOT / x) for x in m6b_wad.SHARED]
-    if any(re.fullmatch('E.M.', n) for n in ST.extra_lumps(dict(wads=[None, *shared], lmp_path=''))):
-        sys.exit('a map in a resource PWAD')
+RESOURCE_MAP, RESOURCE_TEXTURE = 'a map in a resource PWAD', 'a texture the resource PWADs change'
+
+
+def mechanisms(more=()):
+    """Every script of the mechanism manifests (module documentation), its manifest row with it. The resource PWADs, and
+    `more` after them (the self-test's), must hold no map and leave every texture of an item's WAD its height."""
+    out, shared = [], [str(ROOT / x) for x in m6b_wad.SHARED] + [str(x) for x in more]
+    if any(re.fullmatch('E.M.', n) for n in ST.extra_lumps(dict(wads=[None, *shared], lmp_path=''))): sys.exit(RESOURCE_MAP)
     height = dict(struct.iter_unpack('<8sh', E30.texture_heights(shared)))
     for name, runner in (('m4a_manifest', 'm4a'), ('m4b_manifest', 'm4b'), ('m4b_manifest2', 'm4b')):
         for w in json.loads((ROOT / f'tests/reference/{name}.json').read_text())['wads']:
             family = w['name'].lower()
             own = struct.iter_unpack('<8sh', E30.texture_heights([str(ROOT / w['file'])]))
-            if any(height.get(n) != h for n, h in own): sys.exit(f'{w["file"]}: a texture the resource PWADs change')
+            if any(height.get(n) != h for n, h in own): sys.exit(f'{w["file"]}: {RESOURCE_TEXTURE}')
             out += [SimpleNamespace(id=f'{family}/{s["lump"]}', family=family, name=s['lump'], runner=runner, lump=s['lump'],
                                     lmp=s['lmp'], wads=[w['file']], row=s) for s in w['scripts']]
     return out
 
 
-# The variants of the Episode 2 generators that change a mechanism item's play where the port has the same fault, and the
-# items each is run on.
+def resource_selftest():
+    """A resource PWAD more, with a map's marker or with a texture of the first item's WAD one unit taller, stops
+    `mechanisms`: [(selftest, passed)]."""
+    def pwad(name, lump, data):
+        path = RUN.work / name
+        path.write_bytes(struct.pack('<4sii', b'PWAD', 1, 12 + len(data)) + data + struct.pack('<ii8s', 12, len(data), lump))
+        return path
+    own = ROOT / mechanisms()[0].wads[0]
+    data = own.read_bytes()
+    count, at = struct.unpack_from('<ii', data, 4)
+    pos, size, _ = next(l for l in struct.iter_unpack('<ii8s', data[at:at + 16 * count]) if l[2] == b'TEXTURE1')
+    taller = bytearray(data[pos:pos + size])
+    height = struct.unpack_from('<i', taller, 4)[0] + 14                         # maptexture_t.height (r_data.c)
+    struct.pack_into('<h', taller, height, struct.unpack_from('<h', taller, height)[0] + 1)
+    out = []
+    for name, lump, body, want in (('map.wad', b'E1M1', b'', RESOURCE_MAP), ('taller.wad', b'TEXTURE1', bytes(taller),
+                                    f'{own.relative_to(ROOT)}: {RESOURCE_TEXTURE}')):
+        try: mechanisms([pwad(name, lump, body)]); why = None
+        except SystemExit as e: why = str(e)
+        out.append((f'a resource PWAD more with {lump.decode()}: refused ({why})', why == want))
+    return out
+
+
+# The variants of the Episode 2 generators run on the mechanism items: those that change an item's play and whose fault the
+# port plants at the same place in the C, each on a selection of the items it changes (`solidpass`, `telemom`, `airfrict`,
+# `slot1` and `faceshadow` change more). Three more change an item's play and are left out, because the port plants its fault
+# in a narrower place that these items do not reach: `ceil` (floors/FLOORS2 at capture 130; the variant keeps every mobj's
+# upward momentum at a ceiling, p_mobj.c:331-332, the port's fault a flying skull's), `berclamp` (weapons/SAW1 at 46; the
+# variant takes P_GiveBody's early return from every caller, p_inter.c:233-234, the port's fault from the berserk pack) and
+# `drpun` (doors/DOORS1 at 542; the variant drops the player's reversal of any door, p_doors.c:433, the port's fault of a
+# ceiling reused as a door). The Episode 2 items catch those three.
 MECHANISM_VARIANTS = {
     'slot1': ['floors/FLOORS1', 'plats/PLATS1'], 'plat20up': ['plats/PLATS2'], 'ownsec': ['stairs/STAIRS1'],
     'zbelow': ['stairs/STAIRS1'], 'sawthrust': ['weapons/SAW1', 'sawbite/SAWBITE'], 'headsky': ['weapons/ROCKET1'],
@@ -362,11 +396,13 @@ def levels(it, r, perturb=None, emit=None, add_sound=True, altered=False):
         if perturb and perturb[0] == k: perturb[2](dumps[perturb[1]])
         proj = E.Projector(L.MapData(str(wads[0]), f'E1M{l["map"]}', lumps), min(data[1], 4), l['map'],   # g_game.c:1379-1380
                            sounds, (kind, p), data[5], data[6], textures, {}, 'registered', episode=1)
-        caps, mapg, waiting, record, held = [], None, [], None, 0
+        caps, maps, waiting, record, held = [], None, [], None, 0
         for j, d in enumerate(dumps):
             proj.slots = {d.h['tic']: marks.pop(0)}     # by dump: a later load's and its first tic's have one session tic
             fields, _ = proj.step(d, dumps[j + 1] if j + 1 < len(dumps) else None)
-            mapg = mapg or sha(S6.framed([x for x in fields if x[0].startswith('map.')]))
+            here = [x for x in fields if x[0].startswith('map.')]
+            maps = maps or here
+            if here != maps: sys.exit(f'{it.id}: the map fields of level {k} change at capture {j}')
             if j == 0: record = dict(fields).get('level.start.sounds.0')
             if j == 0 and saws != (record is not None): sys.exit(f'{it.id}: {saws} sfx_sawup rows at load {k}, record {record}')
             waiting.append(fields)
@@ -385,7 +421,7 @@ def levels(it, r, perturb=None, emit=None, add_sound=True, altered=False):
             waiting = []
         last = dumps[-1]
         out.append(dict(map=l['map'], tic=max(l['tic'], 0), gametic=S6.start_gametic(r['session'], k), kind=kind, start=p,
-                        end=ending(r, names), captures=caps, mapg=mapg, held=held, stale=stale.fired))
+                        end=ending(r, names), captures=caps, mapg=sha(S6.framed(maps)), held=held, stale=stale.fired))
     return out
 
 
@@ -474,6 +510,14 @@ def refused(it, s):
     return [(0, at, 'a blocked stair step')]
 
 
+def inputs(it, s):
+    """The D row: the input files' digests and the `gameskill` of every dump of the run, the demo header's."""
+    data = (ROOT / it.lmp).read_bytes()
+    skills = {L.Dump(str(q)).h['gameskill'] for q in s['dumps'].iterdir() if q.name.startswith(('load', 'later_', 'tic_'))}
+    if skills - {min(data[1], 4)}: sys.exit(f'{it.id}: gameskill {skills}, demo skill {data[1]}')
+    return f"D,{it.id},{sha(data)},{min(data[1], 4) if skills else '-'},{';'.join(sha(f.read_bytes()) for f in files(it))}"
+
+
 def record(it):
     """(id, the item's rows, [(selftest, passed)], a line to print)."""
     runs = {b: run(RUN.bins[b], it, b) for b in BUILDS}
@@ -495,7 +539,7 @@ def record(it):
         at = wire28_goldens.room_facts([L.Dump(str(s['dumps'] / n)) for n in s['names']])['escape']['tic']
         pins = [(0, at, 'a body leaves the room')]
     data = (ROOT / it.lmp).read_bytes()
-    rows = [f"I,{it.id},{it.runner},{(len(data) - 14) // 4},{len(s['names'])},{sha(''.join(s['digests']))},{';'.join(it.wads)},{it.lmp}"]
+    rows = [f"I,{it.id},{it.runner},{(len(data) - 14) // 4},{len(s['names'])},{sha(''.join(s['digests']))},{';'.join(it.wads)},{it.lmp}", inputs(it, s)]
     for k, v in enumerate(lv):
         p, caps = v['start'], v['captures']
         rows.append(f"L,{it.id},{k},{v['map']},{v['tic']},{v['gametic']},{v['kind']},{p['p_random']},{p['attack_down']},"
@@ -552,9 +596,11 @@ HEAD = ['#generator,tools/reference/episode1_item_goldens.py: the genuine Episod
         'tools/reference/level_snapshot_wire33.py; never from Rust output',
         '#items,every item has captures but session/NOE1M2AT, whose first load ends in I_Error',
         '#tics,a session tic is the 0-based index of a G_Ticker; capture j of a level is its state after j session tics from its load',
-        '#state,the state digest of episode2_items_state.txt; map: SHA-256 of the map.* fields of the level\'s capture 0',
+        '#state,the state digest of episode2_items_state.txt; map: SHA-256 of the map.* fields of the level\'s capture 0, the same '
+        'in each of its captures',
         '#columns,F,generated_file,sha256 (rbx.wad with every special 52 of E1M1 made 124)',
         '#columns,I,item,runner,tics,run_captures,dumps_sha256,wads,demo',
+        '#columns,D,item,demo_sha256,gameskill (of every dump; - without one),wads_sha256',
         '#columns,L,item,level,map,load_tic,start_gametic,start,p_random,attack_down,use_down,end,captures,map_sha256,sequence_sha256',
         f'#columns,C,item,level,first_capture,state_sha256 of up to {PER_ROW} captures',
         '#columns,V,variant,item,level,first_differing_capture,variant_state_sha256',
@@ -602,6 +648,7 @@ def main():
         for _id, more, t, line in pool.map(by_index, todo):
             rows += more; tests += t
             print(line, flush=True)
+    if a.selftest and a.set == 'mechanisms': tests += resource_selftest()
     for what, ok in tests: print(f'selftest {"pass" if ok else "FAIL"}: {what}')
     if a.selftest and not (tests and all(ok for _w, ok in tests)): return 1
     if a.only: return 0

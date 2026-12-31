@@ -101,7 +101,7 @@ fn the_golden_pins_every_refusal_and_every_variant() {
     let captures = g.items.iter().map(|i| i.captures().count()).sum::<usize>();
     let levels = g.items.iter().map(|i| i.levels.len()).sum::<usize>();
     assert_eq!((g.items.len(), levels, captures), (90, 138, 35_538));
-    assert!(g.every_dump_is_compared());
+    assert!(g.every_dump_is_compared() && g.every_input_is_the_genuine_runs());
     let empty: Vec<_> = g
         .items
         .iter()
@@ -289,11 +289,10 @@ fn a_barrel_or_player_embedded_in_a_wall_is_refused_at_the_load() {
         (9, PlayerBodyError::Binding.into()),
     ] {
         let mut item = Item {
-            name: String::new(),
             wads: from.wads.clone(),
             demo: from.demo.clone(),
-            run_captures: 0,
             levels: golden().items.swap_remove(0).levels,
+            ..Item::default()
         };
         item.levels[0].map = map;
         let got = load(&item, 0, LevelStart::NewGame).map(|_| ());
@@ -460,6 +459,19 @@ fn the_genuine_engine_shows_what_each_item_is_made_for() {
     for r in refused {
         assert_eq!(g.fact(r.0, "first_freed_read"), r.1.to_string());
     }
+    // The block cells outside the map that a missile's move tests: `P_BlockLinesIterator`
+    // and `P_BlockThingsIterator` pass them by (p_maputl.c:481-487, 520-526).
+    let outside = |f: &&Vec<String>| f[0] == "O" && f[2] == "cells_outside";
+    let cells = g.facts.iter().filter(outside);
+    let cells: Vec<_> = cells.map(|f| (f[1].as_str(), f[3].as_str())).collect();
+    let want = [
+        ("nightmare/AMMO4", "36"),
+        ("nightmare/REACT4", "58"),
+        ("nightmare/REACT3F", "54"),
+        ("nightmare/FAST4", "51"),
+        ("nightmare/FAST3F", "10"),
+    ];
+    assert_eq!(cells, want);
     let cleared = |f: &&Vec<String>| f[2] == "stale_attacker_cleared";
     assert_eq!(
         g.facts

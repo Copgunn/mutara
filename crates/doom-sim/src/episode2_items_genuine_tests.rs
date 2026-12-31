@@ -147,6 +147,8 @@ struct Play {
     refusal: Option<(usize, SimError)>,
     /// The first capture the DSIM49 reader refuses.
     unread: Option<usize>,
+    /// Whether every capture's map fields are the golden's.
+    maps: bool,
 }
 fn play(item: &Item, past: usize) -> Play {
     let (mut s, commands) = level(item);
@@ -155,12 +157,14 @@ fn play(item: &Item, past: usize) -> Play {
         difference: None,
         refusal: None,
         unread: None,
+        maps: true,
     };
     let take = |s: &Simulation, p: &mut Play| {
         let snap = s.snapshot();
         if p.unread.is_none() && read(&snap.canonical_bytes()) != Ok(49) {
             p.unread = Some(p.digests.len());
         }
+        p.maps &= map_digest_of(&snap) == item.map_sha256;
         p.digests.push(digest(&snap));
     };
     take(&s, &mut p);
@@ -259,7 +263,7 @@ fn refused(item: &str) -> Option<(usize, SimError)> {
 }
 
 /// Every item equals the genuine engine at every capture up to its end, its map
-/// fields at the load included, each capture read by the DSIM49 reader; and the
+/// fields at each included, each capture read by the DSIM49 reader; and the
 /// refusals are [`REFUSED`], each with the state before it kept.
 #[test]
 #[ignore = "needs EPISODE2_ITEM_INPUTS from tools/reference/episode2_item_goldens.py --inputs DIR"]
@@ -274,9 +278,8 @@ fn every_item_equals_the_genuine_engine_up_to_its_end() {
         let end = refused(&item.name);
         let taken = end.map_or(item.captures.len(), |(tic, _)| tic + 1);
         let what = (p.digests.len(), p.refusal, p.difference, p.unread);
-        let maps = map_digest(&level(item).0) == item.map_sha256;
-        (what != (taken, end, None, None) || !maps)
-            .then(|| format!("{}: {what:?}, map fields equal: {maps}", item.name))
+        (what != (taken, end, None, None) || !p.maps)
+            .then(|| format!("{}: {what:?}, map fields equal: {}", item.name, p.maps))
     });
     assert!(wrong.is_empty(), "{wrong:#?}");
     let lost = |r: &(&str, usize, SimError)| g.item(r.0).captures.len() - r.1 - 1;

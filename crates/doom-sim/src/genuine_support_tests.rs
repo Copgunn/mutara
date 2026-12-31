@@ -1,6 +1,7 @@
 //! What the vanilla profile's comparisons with the genuine engine share: the
 //! goldens' rows, `R_InitTextures`' table, the DSIM49 state digest and reader, and
-//! the planted faults (`episode1_items_genuine_tests`, `episode2_items_genuine_tests`).
+//! the planted faults (`episode1_items_genuine_tests`,
+//! `episode1_mechanisms_genuine_tests`, `episode2_items_genuine_tests`).
 use crate::*;
 use doom_test_evidence::sha256;
 use std::path::{Path, PathBuf};
@@ -118,7 +119,10 @@ pub(crate) fn digest_of(bytes: &[u8]) -> String {
     sha256(&body)
 }
 pub(crate) fn map_digest(s: &Simulation) -> String {
-    let (snap, mut body) = (s.snapshot(), Vec::new());
+    map_digest_of(&s.snapshot())
+}
+pub(crate) fn map_digest_of(snap: &Snapshot) -> String {
+    let mut body = Vec::new();
     framed(
         &mut body,
         snap.fields().filter(|f| f.path().starts_with("map.")),
@@ -207,10 +211,16 @@ pub(crate) struct Level {
     pub(crate) map_sha256: String,
     pub(crate) captures: Vec<String>,
 }
+#[derive(Default)]
 pub(crate) struct Item {
     pub(crate) name: String,
     pub(crate) wads: Vec<String>,
     pub(crate) demo: String,
+    /// The `D` row: the SHA-256 of the demo and of each WAD, and the `gameskill` of
+    /// every dump of the genuine run (none without a dump).
+    pub(crate) demo_sha256: String,
+    pub(crate) wads_sha256: Vec<String>,
+    pub(crate) gameskill: Option<u8>,
     /// The strict run's load and tic dumps (a later level's load is not among them).
     pub(crate) run_captures: usize,
     pub(crate) levels: Vec<Level>,
@@ -245,9 +255,19 @@ pub(crate) fn golden_set(set: &str) -> Golden {
                 name: f[1].clone(),
                 wads: f[6].split(';').map(str::to_owned).collect(),
                 demo: f[7].clone(),
+                demo_sha256: String::new(),
+                wads_sha256: Vec::new(),
+                gameskill: None,
                 run_captures: int(4),
                 levels: Vec::new(),
             }),
+            "D" => {
+                let item = g.items.last_mut().expect("an I row");
+                assert_eq!(item.name, f[1]);
+                item.demo_sha256.clone_from(&f[2]);
+                item.gameskill = f[3].parse().ok();
+                item.wads_sha256 = f[4].split(';').map(str::to_owned).collect();
+            }
             "L" => g.items.last_mut().expect("an I row").levels.push(Level {
                 map: int(3) as u8,
                 tic: int(4),
@@ -294,6 +314,19 @@ impl Golden {
     /// The variants' names, in order.
     pub(crate) fn variant_names(&self) -> String {
         names(self.variants.iter().map(|v| v.name.as_str()))
+    }
+    /// Every item's demo and WADs are the files the genuine engine ran, and the skill
+    /// the port starts them with is the genuine `gameskill`.
+    pub(crate) fn every_input_is_the_genuine_runs(&self) -> bool {
+        self.items.iter().all(|i| {
+            let demo = file(&i.demo);
+            let (h, _) = demo::parse_demo_episode(&demo).expect("a demo");
+            let skill = h.start(GameMode::Registered).skill;
+            let wads = i.wads.iter().map(|w| sha256(&file(w)));
+            sha256(&demo) == i.demo_sha256
+                && wads.eq(i.wads_sha256.iter().cloned())
+                && i.gameskill.map_or(i.levels.is_empty(), |g| g == skill)
+        })
     }
     /// Every dump of every run is a capture, each later level's load dump added.
     pub(crate) fn every_dump_is_compared(&self) -> bool {
@@ -357,6 +390,9 @@ pub(crate) struct Play {
     pub(crate) unread: Vec<(usize, usize)>,
     /// Each later level's load capture with the command of the tic before the load.
     pub(crate) commanded: Vec<(usize, String)>,
+    /// The digest of the map fields at each level's load, and whether every later
+    /// capture of the level has the same.
+    pub(crate) maps: Vec<(String, bool)>,
 }
 impl Play {
     pub(crate) fn take(&mut self, s: &Simulation) {
@@ -367,6 +403,11 @@ impl Play {
             self.unread.push((level, captures.len()));
         }
         captures.push(digest(&snap));
+        let map = map_digest_of(&snap);
+        match self.maps.get_mut(level) {
+            Some((load, same)) => *same &= *load == map,
+            None => self.maps.push((map, true)),
+        }
     }
     /// The captures (level, capture) whose digest is not the golden's.
     pub(crate) fn differences(&self, item: &Item) -> Vec<(usize, usize)> {
@@ -516,8 +557,8 @@ pub(crate) fn play(item: &Item, past: usize, plant: &Plant) -> Play {
 
 /// Plays every item to its end, or to its row of `refused` (the refused session tic,
 /// the state before it kept), and requires of it: the golden's digest at every
-/// capture, each read by the DSIM49 reader; each level's map fields at its load,
-/// start and `P_Random` index; the genuine end of each level. A later level's load
+/// capture, each read by the DSIM49 reader; each level's map fields at every capture,
+/// its start and `P_Random` index; the genuine end of each level. A later level's load
 /// capture may instead equal the golden's with the command of the tic before the load
 /// ([`commanded`]).
 pub(crate) fn compare(g: &Golden, refused: &[(&str, usize, SimError)]) -> Compared {
@@ -546,11 +587,7 @@ pub(crate) fn compare(g: &Golden, refused: &[(&str, usize, SimError)]) -> Compar
         }
         for (k, l) in item.levels.iter().enumerate() {
             good &= p.starts[k] == (&l.start, l.p_random);
-            // The map fields do not depend on the player's start.
-            let start = LevelStart::Reborn {
-                p_random: l.p_random,
-            };
-            good &= map_digest(&load(item, k, start).expect("loads")) == l.map_sha256;
+            good &= p.maps[k] == (l.map_sha256.clone(), true);
         }
         let what = (p.len(), p.refusal, p.difference(item), p.ends);
         (!good).then(|| format!("{}: {what:?}", item.name))
