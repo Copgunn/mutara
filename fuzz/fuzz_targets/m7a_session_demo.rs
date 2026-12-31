@@ -1,12 +1,12 @@
 #![no_main]
 //! The demo reader with the episode byte: `doom_sim::demo::parse_demo_episode`,
-//! `DemoHeaderEpisode::start` and doom-game's `EpisodeDemo::parse` on arbitrary bytes. Never a
-//! panic. An accepted demo is 13 header bytes, 4 per command and the marker last, its fixed header
+//! `DemoHeaderEpisode::start` and doom-game's `EpisodeDemo::parse_episode_1_or_2` on arbitrary
+//! bytes. Never a panic. An accepted demo is 13 header bytes, 4 per command and the marker last, its fixed header
 //! bytes are `DEMO_HEADER`'s, and a refused header names its first differing fixed byte. `start`
 //! equals `G_InitNew`'s clamps (g_game.c:1379-1412) in every game mode. What `write_demo_episode`
 //! writes from an accepted demo reads back to the same header and commands, and is the input
 //! itself when the parameter bytes are 0 or 1. With episode byte 1 the Episode 1 reader agrees.
-//! `EpisodeDemo` accepts exactly the clamped Episode 2 and its bytes read back to it. Rust-only
+//! `EpisodeDemo` accepts exactly the clamped Episodes 1 and 2 and its bytes read back to it. Rust-only
 //! safety. Run with `-max_len=4096`.
 use doom_game::session::SessionMode;
 use doom_game::session::demo::{EpisodeDemo, EpisodeDemoError};
@@ -31,7 +31,7 @@ fuzz_target!(|data: &[u8]| {
         assert_eq!(parsed, Err(DemoError::Header { index, value }));
     }
     for mode in [SessionMode::Registered, SessionMode::Retail] {
-        let e = EpisodeDemo::parse(data, mode);
+        let e = EpisodeDemo::parse_episode_1_or_2(data, mode);
         let gm = if mode == SessionMode::Retail {
             GameMode::Retail
         } else {
@@ -39,16 +39,18 @@ fuzz_target!(|data: &[u8]| {
         };
         match (&parsed, &e) {
             (Ok((h, demo)), Ok(d)) => {
-                assert_eq!(h.start(gm).episode, 2);
-                assert_eq!((d.map, d.skill), (h.start(gm).map, h.start(gm).skill));
+                let s = h.start(gm);
+                assert!(matches!(s.episode, 1 | 2));
+                assert_eq!((d.episode, d.map, d.skill), (s.episode, s.map, s.skill));
                 assert_eq!((&d.commands, d.parameters), (&demo.commands, h.parameters));
                 if let Ok(out) = d.bytes() {
-                    assert_eq!(EpisodeDemo::parse(&out, mode).as_ref(), Ok(d));
+                    let again = EpisodeDemo::parse_episode_1_or_2(&out, mode);
+                    assert_eq!(again.as_ref(), Ok(d));
                 }
             }
             (Ok((h, _)), Err(EpisodeDemoError::Episode(n))) => {
                 assert_eq!(h.start(gm).episode, *n);
-                assert_ne!(*n, 2);
+                assert!(!matches!(*n, 1 | 2));
             }
             (Err(a), Err(EpisodeDemoError::Demo(b))) => assert_eq!(a, b),
             _ => panic!("the episode session reader disagrees with doom-sim's"),

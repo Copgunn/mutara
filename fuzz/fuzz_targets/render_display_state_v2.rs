@@ -107,7 +107,7 @@ fn start(index: usize) -> Simulation {
         LevelStart::NewGame,
         0,
     )
-    .expect("a committed room loads under wire 24")
+    .expect("a committed room loads")
 }
 
 fn display(index: usize) -> Display {

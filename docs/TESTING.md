@@ -3836,11 +3836,11 @@ with Episode 2's mode probe and admission. The tests and tools below prove it ([
 Counts and figures belong in the step's record, not here.
 
 - **Rust-only tests, in plain `cargo test`** (the committed synthetic Episode 1 WADs and demos; expectations are the genuine engine's, read from
-  `tests/reference/m6a_state.txt` and `m6a_results.json`): `crates/doom-game/tests/episode1_session.rs` (the loader `SessionData::load_episode_1_or_2`,
+  `tests/reference/m6a_state.txt` and `m6a_results.json`): `crates/doom-game/tests/episode_session_episode1.rs` (the loader `SessionData::load_episode_1_or_2`,
   the retail `SKY3` refusal, the demo reader's clamps, every item saved as `DSES` 6 and restored before every tic, the finale tics, the tenth animation),
   `crates/doom-game/tests/episode_dses6_fuzz_seeds.rs` (writes nothing unless asked) and the unit tests of `crates/doom-play/src/episode1_session_tests.rs`
   (every flag reaches the session; the recording keeps its bytes and name). Command:
-  `cargo test -p doom-game --test episode1_session` and `cargo test -p doom-play episode1_session_tests`.
+  `cargo test -p doom-game --test episode_session_episode1` and `cargo test -p doom-play episode1_session_tests`.
 - **Against the genuine engine (CI, "M6a genuine session" job and the stable and minimum-Rust jobs).** `tools/reference/episode1_session_goldens.py` runs nine
   Episode 1 items in the genuine Episode 2 runner (strict, overflow and address builds; address with leak detection **disabled**, `detect_leaks=0`),
   with planted-fault variants and the retail data variant `nosky3`, which stops the genuine engine at its first load (quirk Q-g_game-458).

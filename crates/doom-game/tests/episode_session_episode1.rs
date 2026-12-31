@@ -12,7 +12,6 @@ mod m6a;
 use doom_game::session::demo::{EpisodeDemo, EpisodeDemoError};
 use doom_game::session::finale_melt::{Configuration, FinaleMeltTicKind};
 use doom_game::session::state::DsesError;
-use doom_game::session::state_v5::SessionStateV5;
 use doom_game::session::state_v6::SessionStateV6;
 use doom_game::session::{
     DataError, ModeSetting, Session, SessionData, SessionMode, SessionSettings, StartError,
@@ -64,18 +63,13 @@ fn rename(bytes: &[u8], from: &[u8], to: &[u8]) -> Vec<u8> {
     out
 }
 
-/// `load_episode_1_or_2` admits episodes 1 and 2 only; the episode session of `DSES` 5 keeps
-/// refusing Episode 1 (its loader and its data check), and the session that admits Episode 1 runs
+/// `load_episode_1_or_2` admits episodes 1 and 2 only, and the session that admits Episode 1 runs
 /// only over that loader's Episode 1 data.
 #[test]
-fn the_episode_1_or_2_loader_admits_episode_1_and_the_older_episode_session_refuses_it() {
+fn the_episode_1_or_2_loader_admits_episode_1() {
     let files = wads();
     let refs = refs(&files);
     let reg = ModeSetting::Force(SessionMode::Registered);
-    assert!(matches!(
-        SessionData::load_episode(&refs, &[], reg, 1),
-        Err(DataError::Episode(1))
-    ));
     for e in [0u8, 3, 4, 255] {
         let r = SessionData::load_episode_1_or_2(&refs, &[], reg, e);
         assert!(matches!(r, Err(DataError::Episode(x)) if x == e), "{e}");
@@ -84,10 +78,6 @@ fn the_episode_1_or_2_loader_admits_episode_1_and_the_older_episode_session_refu
     assert_eq!(data.episode(), 1);
     let data = Arc::new(data);
     let p = GameParameters::default();
-    assert_eq!(
-        Session::new_episode(data.clone(), settings(1), p, 1).err(),
-        Some(StartError::Domain)
-    );
     assert_eq!(
         Session::new_episode_bite_on_shadowed_body(data.clone(), settings(1), p, 2).err(),
         Some(StartError::Domain)
@@ -100,12 +90,6 @@ fn the_episode_1_or_2_loader_admits_episode_1_and_the_older_episode_session_refu
             Configuration::EpisodeSessionBiteOnShadowedBody
         );
         assert_eq!((s.data().episode(), s.map()), (1, map));
-        assert!(matches!(
-            s.save_v5(),
-            Err(DsesError::Configuration(
-                Configuration::EpisodeSessionBiteOnShadowedBody
-            ))
-        ));
         assert_eq!(s.save_v6().expect("saveable").episode, 1);
     }
     // The Episode 1 data of the older configurations' loader has not made the retail sky lookup.
@@ -145,8 +129,7 @@ fn retail_episode_1_data_without_sky3_is_refused_when_it_loads() {
 
 /// The clamps of `G_InitNew` (g_game.c:1379-1412) on an Episode 1 header read by
 /// `parse_episode_1_or_2`: an episode byte 0 is episode 1, a map byte 0 map 1 and above 9 map 9,
-/// a skill above 4 is 4; an episode clamped to 3 (registered) or 4 (retail) is refused. The reader
-/// of the `DSES` 5 session keeps refusing episode 1.
+/// a skill above 4 is 4; an episode clamped to 3 (registered) or 4 (retail) is refused.
 #[test]
 fn the_episode_1_or_2_demo_reader_clamps_episode_1_headers_as_g_initnew() {
     let p = GameParameters {
@@ -189,12 +172,6 @@ fn the_episode_1_or_2_demo_reader_clamps_episode_1_headers_as_g_initnew() {
         if let Ok(d) = got {
             assert_eq!((d.parameters, d.commands.len()), (p, 3), "{line}");
         }
-    }
-    for (episode, mode) in [(0, reg), (1, reg), (1, ret)] {
-        assert_eq!(
-            EpisodeDemo::parse(&header(episode, 4, 3), mode).err(),
-            Some(EpisodeDemoError::Episode(1))
-        );
     }
 }
 
@@ -246,7 +223,6 @@ fn run(name: &str) -> Run {
         let bytes = state.encode();
         let decoded = SessionStateV6::decode(&bytes).expect("decodes");
         assert_eq!(decoded, state, "{name} tic {i}");
-        assert!(SessionStateV5::decode(&bytes).is_err());
         let restored = Session::restore_v6(data.clone(), &decoded, s.level().clone())
             .unwrap_or_else(|e| panic!("{name} tic {i}: {e:?}"));
         assert_eq!(
