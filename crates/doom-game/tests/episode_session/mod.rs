@@ -566,8 +566,14 @@ fn load_row(s: &Session, g: &Golden, tic: i64) -> Result<usize, String> {
         start: start.into(),
         map_sha256: map_digest(&s.level().snapshot()),
     };
+    // the local tools write `-` for the digest of a commercial map: the map and the start remain
     match g.loads.get(&tic) {
-        Some(l) if *l == port => Ok(1),
+        Some(l)
+            if (l.map, &l.start) == (port.map, &port.start)
+                && (l.map_sha256 == "-" || l.map_sha256 == port.map_sha256) =>
+        {
+            Ok(1)
+        }
         l => Err(format!("{port:?} genuine {l:?}")),
     }
 }
