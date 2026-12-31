@@ -207,6 +207,10 @@ jobs:
           EPISODE1_SESSION_INPUTS="$RUNNER_TEMP/episode1_session_inputs" cargo +stable test -p doom-game --release --locked --test genuine_episode1_session -- --ignored
           python3 tools/reference/demo_end_goldens.py --inputs "$RUNNER_TEMP/demo_end_inputs"
           DEMO_END_INPUTS="$RUNNER_TEMP/demo_end_inputs" cargo +stable test -p doom-game --release --locked --test genuine_demo_end -- --ignored
+      - name: Rust session of doom-play on the shadow-bite items against the genuine engine (level state after every tic over their DSIM49 goldens; inputs generated above)
+        if: env.DOCS_ONLY != 'true'
+        shell: bash
+        run: SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +stable test -p doom-game --release --locked --test genuine_shadow_bite_session -- --ignored
       - name: Reproduce isolated reference vectors and snapshot goldens
         if: env.DOCS_ONLY != 'true' && (runner.os == 'Linux')
         run: |
@@ -567,6 +571,9 @@ jobs:
           EPISODE1_SESSION_INPUTS="$RUNNER_TEMP/episode1_session_inputs" cargo +1.85.0 test -p doom-game --locked --test genuine_episode1_session -- --ignored
           python3 tools/reference/demo_end_goldens.py --inputs "$RUNNER_TEMP/demo_end_inputs"
           DEMO_END_INPUTS="$RUNNER_TEMP/demo_end_inputs" cargo +1.85.0 test -p doom-game --locked --test genuine_demo_end -- --ignored
+      - name: Rust session of doom-play on the shadow-bite items against the genuine engine (level state after every tic over their DSIM49 goldens; inputs generated above) (minimum supported Rust)
+        if: env.DOCS_ONLY != 'true'
+        run: SHADOW_BITE_INPUTS="$RUNNER_TEMP/wire33_inputs" cargo +1.85.0 test -p doom-game --locked --test genuine_shadow_bite_session -- --ignored
       - name: Documentation-only fast path
         if: env.DOCS_ONLY == 'true'
         run: echo "documentation-only change, so the build, test, evidence and example steps were skipped and the documentation check ran"
@@ -902,6 +909,9 @@ jobs:
       - name: DSIM49 reader on every genuine-encoded capture of the Episode 1 mechanism WADs (the encoder's bytes from the step above; PLATS2's last 45 pinned as refused)
         if: env.DOCS_ONLY != 'true'
         run: EPISODE1_MECHANISM_CAPTURES="$RUNNER_TEMP/episode1_mechanism_captures" cargo +stable test -p doom-sim --release --locked --lib episode1_mechanisms_genuine_tests::the_reader_reads_every_genuine_capture -- --ignored
+      - name: The easiest skills and the retail finale on them against the genuine engine over DSIM49 (SKILL0, SKILL1, FIN0 and FIN1, each item the same play in its own M6a runner and in the strict Episode 2 runner with the slot observer; strict, overflow and address builds, address with leak detection DISABLED, detect_leaks=0), and self-test
+        if: env.DOCS_ONLY != 'true'
+        run: python3 tools/reference/episode1_item_goldens.py --set skills --work "$RUNNER_TEMP/episode1_skills" --check --selftest
       - name: The stale spechit item against the genuine engine (STALESPC on E1M1 in the strict Episode 2 runner with the slot observer; the witness build's dumps equal to the strict ones, its observer showing the woken Demon's blocked move with no special line and movedir kept; DSIM49 and DSIM45 goldens; the planted staleuse build caught at the wake), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/stale_spechit_goldens.py --work "$RUNNER_TEMP/stale_spechit" --check --selftest

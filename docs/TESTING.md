@@ -2578,6 +2578,8 @@ cargo test -p doom-sim --lib wire25
   read. M5CHEAT's stream is recorded, not required: its golden was made with cheat keys that the runner and the
   simulation do not see. For SNDBTN1 and SNDBTN2, which move a plat, the plat's active slot comes from the Episode 2
   runner with its slot observer, which must write the same dumps byte for byte.
+- The self-test's faults, those in the genuine sound rows included, go through the DSIM49 encoder; one line of it, from the
+  imported tool, also compares that tool's own DSIM41 and DSIM40 projections with each other.
 - `sound_records_run` takes its texture table from `tests/reference/m5b_gfx.wad`, the last `TEXTURE1` the items' genuine
   runs load: a map with a texture that is not in it, as an IWAD's can have, is refused at its load.
 - `--selftest`, on BARON1, plants a fault in the sound stream, the records, the frame layout, one field of every state
@@ -3856,6 +3858,25 @@ python3 tools/reference/stale_spechit_goldens.py --out DIR                      
 STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --test stale_spechit -- --ignored
 ```
 
+- **The committed genuine streams through the same session** (plain `cargo test`, no generated input). `genuine_committed_sessions`
+  plays every item of the older genuine session evidence (the level chains, both finales, the whole crawl, the easiest skills, Nightmare
+  and respawning, the pauses) and compares the session rows, frames, melt steps, sound rows, mixer buffers and pause rows of
+  `tests/reference/m6a_*`, `m6a2_*`, `wire28_*` and `wire29_*`; the level states are the DSIM49 goldens `episode1_items_state.txt` and
+  `episode1_skills_state.txt`. The totals each test asserts are counts of genuine rows. The altered engines' V rows and planted stream
+  changes show that each comparison can fail. `genuine_played_sessions` plays four of the items by keys through the app, and compares the
+  pictures it shows and the demo it records. `genuine_shadow_bite_session` compares the level state after every tic of SHADBITE and
+  SHADSPEC; its inputs are generated. The shared pieces are in `tests/episode_session/` (`committed.rs` names the items):
+
+```sh
+cargo test -p doom-game --test genuine_committed_sessions --test genuine_played_sessions
+python3 tools/reference/e2_wad.py --out DIR && python3 tools/reference/shadow_bite_wad.py --out DIR
+SHADOW_BITE_INPUTS=DIR cargo test -p doom-game --test genuine_shadow_bite_session -- --ignored
+python3 tools/reference/episode1_item_goldens.py --set skills --work DIR --check --selftest   # SKILL0, SKILL1, FIN0, FIN1 over DSIM49; also --set items, mechanisms
+```
+
+- **The single level** (`crates/doom-sim/tests/single_level_items.rs`, plain `cargo test`): the DSIM49 reader reads every capture the port
+  makes of the 64 items of the sound goldens and TRUNC; and in USEAT131, whose tic 131 asks for the exit and the reborn at once, both
+  requests are kept and `advance` names the exit ([quirk 12](COMPATIBILITY.md#the-twelve-quirks-of-the-transitions-ruling-u8-reproduce-all-twelve)).
 - **The stale `spechit` item** (`STALESPC`, `crates/doom-sim/tests/stale_spechit.rs`): the episode session's constructor with episode 1 must equal the genuine
   DSIM49 goldens at every capture, and wire 29's constructor must equal the genuine DSIM45 goldens up to the wake, differ there and equal the planted `staleuse`
   build at every capture. A third test, which runs without inputs, holds the golden to the scenario's facts. The Rust runs read the generated inputs by digest.
