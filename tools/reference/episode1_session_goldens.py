@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Episode 1 in the episode session against the genuine engine: session, sound, E2, frame and pause rows and the
 DSIM49 digests of every level of the Episode 1 session items, for the Rust comparisons row for row
-(crates/doom-game/tests/episode1_session_genuine.rs). Expected values come from the genuine linuxdoom-1.10 runner and
+(crates/doom-game/tests/genuine_episode1_session.rs). Expected values come from the genuine linuxdoom-1.10 runner and
 the independent DSIM49 encoder level_snapshot_wire33.py, never from Rust output.
 
 The runner, the runs and the per-level projection are m7a_session_goldens.py's (imported read-only): the Episode 2

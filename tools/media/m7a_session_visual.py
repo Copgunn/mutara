@@ -42,16 +42,16 @@ sha = lambda b: hashlib.sha256(b).hexdigest()
 
 
 def rows_as(item):
-    """The item whose frames golden `item` reads (the `rows_as` column of its I row in m7a_session.txt)."""
+    """The item whose frames golden `item` reads (the `rows_as` column of its I row in episode2_session.txt)."""
     cols, found = None, None
-    for l in (ROOT / 'tests/reference/m7a_session.txt').read_text().splitlines():
+    for l in (ROOT / 'tests/reference/episode2_session.txt').read_text().splitlines():
         f = l.split(',')
         if f[0] == '#columns' and f[1] == 'I':
             cols = f[2:]
         elif f[0] == 'I' and f[1] == item:
             found = dict(zip(cols, f[1:]))['rows_as']
     if found is None:
-        sys.exit(f'{item}: no I row in m7a_session.txt')
+        sys.exit(f'{item}: no I row in episode2_session.txt')
     return item if found == '-' else found
 
 

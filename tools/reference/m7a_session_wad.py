@@ -2,7 +2,7 @@
 """Demos (and small IWADs) of the Episode 2 session items that e2_wad.py's items leave out: the chain and the E2M8
 exit into the finale in retail, the chain into a sky room in both modes, a pause on an Episode 2 session, G_InitNew's clamp of the demo header's episode and
 map bytes (g_game.c:1386-1412), a death and reborn reload after an intermission, and the finale after an intermission.
-Read by tools/reference/m7a_session_goldens.py.
+Read by tools/reference/m7a_session_goldens.py and episode2_session_goldens.py.
 
 Everything is drawn or written by this tool and e2_wad.py (imported read-only; its tables are extended in memory by
 install(), the module file is not changed); nothing comes from any IWAD. The files are generated, not committed:

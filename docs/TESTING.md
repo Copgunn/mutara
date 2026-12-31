@@ -3791,46 +3791,26 @@ WIRE32_INPUTS=DIR/wire32_inputs cargo test -p doom-sim --release --locked --lib 
 - `crates/doom-sim/src/wire33_on_wire32_items_tests.rs` includes `crates/doom-sim/build.rs`'s second copy of
   `wire32_genuine_tests.rs` with wire 33's constructor, the `DSIM` 49 reader and the put-back digest (each replacement must occur
   exactly once, or the test build stops); the harness file itself is unchanged.
-- Both build scripts write their copy only under the cargo feature `generated-harnesses`, which each crate's own
+- The build script writes its copy only under the cargo feature `generated-harnesses`, which the crate's own
   dev-dependency turns on whenever its tests are built. A build without tests (`cargo build -p doom-play --release`, the Windows
   build) never runs that step, so a change to a harness cannot stop it. A test build with the feature off does not compile
-  (`compile_error!` in the two including files), and one whose replacement no longer matches stops in the build script.
+  (`compile_error!` in the including file), and one whose replacement no longer matches stops in the build script.
 - The Rust-only tests, `wire33_tests.rs`, run with plain `cargo test -p doom-sim`.
 - CI: the goldens tool and the reader check are steps of the "M6a genuine session" job; the Rust comparisons run in the three
   Stable jobs (Linux, Windows, macOS) and the Minimum Rust job (the latter with `cargo +1.85.0` and no `--release`).
 
-The episode session over policy 33 (`Configuration::EpisodeSessionBiteOnShadowedBody`, saved as `DSES` 6), the one doom-play runs
-on Episode 2, against the M7a session goldens and the two shadow-bite items:
+The episode session over policy 33 (`Configuration::EpisodeSessionBiteOnShadowedBody`, saved as `DSES` 6) is the one `doom-play` runs; it is
+compared with the genuine engine in [the Episode 2 session](#the-episode-2-session-against-the-genuine-engine).
 
-```sh
-# the M7a session's inputs (as in its section below) and the shadow-bite inputs above
-M7A_SESSION_INPUTS=DIR/m7a_session_inputs cargo test -p doom-game --release --locked --test wire33_session -- --ignored
-SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-game --release --locked --test wire33_shadow_session -- --ignored
-```
-
-- `crates/doom-game/tests/wire33_session.rs` includes `crates/doom-game/build.rs`'s second copy of `tests/m7a_session.rs` with
-  the new session's constructors, `DSES` 6 in the restore round trip and in the app test's save, the app's new loader in the
-  scripted recorder and the app recording, and the put-back digest (each replacement must occur exactly once, or the test build stops). It keeps eight of the harness's tests:
-  every stream equal, the restore before every tic, the planted faults, the demo header's clamps (`CLAMPM0`, `CLAMPM10`), the
-  app recording Episode 2 through doom-play's loader, the two local play checks and the recorder; the last three do nothing
-  without `M7A_PLAY_CHECK` or `M7A_RECORD`. The harness file itself is unchanged. Its own test
-  `dses_6_is_dses_5_in_the_intermission_the_finale_and_the_melt` runs the frozen session and the new one in lock step over the
-  seven items of the restore comparison and compares `DSES` 6 with `DSES` 5 before every tic and melt step, each embedded
-  level field by field.
-- `crates/doom-game/tests/wire33_shadow_session.rs`: both items through the new session equal at every capture over both goldens,
-  the frozen episode session refusing both at session tic 35, and `DSES` 6 equal to `DSES` 5 but for its version word and the
-  level's three values, in lock step; its readers' version checks also run with plain `cargo test -p doom-game`. A fourth
-  test, written for a mutation survivor, requires `SessionStateV6::check` to refuse a start map of 0 as the decoder does.
 - **The animation** (`docs/media/wire33-shadow-bite.gif`, item SHADBITE, the Rust display's frames over a synthetic map; the frames
   are **not** compared with the genuine engine's, the readout's health and random index are, against the golden's M rows):
   `python3 tools/media/wire33_readme_visual.py --work DIR [--cargo-target DIR] [--check] [--selftest]`. A local check: it runs cargo.
-- CI runs both beside the M7a session steps, in the Stable jobs and the Minimum Rust job.
 - **Fuzz** (`wire33_dsim49`: the `DSIM` 49 reader, which the `DSIM` 48 and 47 readers must refuse on what it accepts;
-  `episode_dses6`: the `DSES` 6 reader, with the `wire32_dsim48` and `m7a_session_dses5` properties for the new versions; its
+  `episode_dses6`: the `DSES` 6 reader, with the `wire32_dsim48` properties for the new version; its
   commands are [below](#episode-1-on-the-episode-session-fold-step-2)). The
   workspace forbids `unsafe`, so the sanitizer covers only the readers. `wire33_fuzz_seeds.py` is `wire32_fuzz_seeds.py` with
   the `DSIM` 49 encoder and the two shadow-bite items added (it needs the C build and exits 1 unless every case, a shadowed
-  player body among them, has a seed); the ignored test `write_dses_6_fuzz_seeds` saves the new session's states in levels,
+  player body among them, has a seed); the ignored test `write_episode_2_dses_6_fuzz_seeds` saves the session's states in levels,
   intermissions, the finale, melts and pauses (Episode 2 `DSES` 6 states, seeds of `episode_dses6`; its command is with that
   target's, below). Seeds and corpora stay
   outside the repository; a campaign runs on a copy of the seeds. Leak detection is on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset.
@@ -3864,13 +3844,12 @@ Counts and figures belong in the step's record, not here.
 - **Against the genuine engine (CI, "M6a genuine session" job and the stable and minimum-Rust jobs).** `tools/reference/episode1_session_goldens.py` runs nine
   Episode 1 items in the genuine Episode 2 runner (strict, overflow and address builds; address with leak detection **disabled**, `detect_leaks=0`),
   with planted-fault variants and the retail data variant `nosky3`, which stops the genuine engine at its first load (quirk Q-g_game-458).
-  `crates/doom-game/tests/episode1_session_genuine.rs` is a `build.rs` copy of the M7a session harness for Episode 1, as `wire33_session.rs` is for
-  Episode 2 (the harness text is not edited; its body moves into a shared source when the older copy goes). The two build commands and the Rust run:
+  The Rust side is `crates/doom-game/tests/genuine_episode1_session.rs`, over the harness `tests/episode_session/mod.rs`. The two build commands and the Rust run:
 
 ```sh
 python3 tools/reference/episode1_session_goldens.py --work DIR --check --selftest      # CI: regenerates and compares; no IWAD
 python3 tools/reference/episode1_session_goldens.py --inputs DIR                       # the inputs of the Rust run
-EPISODE1_SESSION_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test episode1_session_genuine -- --ignored
+EPISODE1_SESSION_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test genuine_episode1_session -- --ignored
 python3 tools/reference/stale_spechit_goldens.py --work DIR --check --selftest         # the stale spechit item against the genuine engine
 python3 tools/reference/stale_spechit_goldens.py --out DIR                             # its inputs
 STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --test stale_spechit -- --ignored
@@ -3881,8 +3860,8 @@ STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --tes
   build at every capture. A third test, which runs without inputs, holds the golden to the scenario's facts. The Rust runs read the generated inputs by digest.
 - **Real maps, local only.** `episode_real.py --episode 1 --policy 33` plays the recordings under the session's policy at the simulation level
   (the example's `--policy 33`, the capture digests taken with policy 32's two values put back, so the genuine DSIM48 digests are the expectation); logs are
-  `<kind>_<mode>_e1_p33.jsonl`. `episode_session_real.py --episode 1` plays the 61 recordings through the session (`crates/doom-game/tests/episode_session_play_check.rs`,
-  the two play checks of `m7a_session.rs`, written a second time by `build.rs`), with two more sets in kind `own`, each run in its own mode: `--set chains`
+  `<kind>_<mode>_e1_p33.jsonl`. `episode_session_real.py --episode 1` plays the 61 recordings through the session (the two play checks of the
+  target `episode_session_play_check`, `crates/doom-game/tests/episode_session/play_check.rs`), with two more sets in kind `own`, each run in its own mode: `--set chains`
   (the nine chains of M6a, spliced in each mode and kept as inputs, the demo's SHA-256 logged) and `--recording FILE ..` (hand recordings, each in the
   mode its file name carries; a name without a mode token takes `--untokened-mode`, and the owner's ruling is that such a recording is replayed in both).
   What a run proves it compared is [below](#what-a-play-check-pass-counts). The work folder, the lock, the 20 GB floor and the job cap are `episode_real.py`'s; `--selftest` as for the Episode 2 runs.
@@ -3903,18 +3882,17 @@ python3 tools/local/episode_session_real.py --work DIR --summary
 ```
 
 - **Fuzz.** The target `episode_dses6` is the `DSES` 6 reader's target for **both** episodes: an accepted state is an Episode 1 or 2 state, its display re-encoded
-  as `DDSP` 6 decodes by the reader that admits both and by the Episode 2 reader exactly when the episode is 2, and the version 2 to 5 readers refuse it.
+  as `DDSP` 6 decodes by the reader that admits both and by the Episode 2 reader exactly when the episode is 2, and the version 2 to 4 readers refuse it.
   It is the reader's only target: the older one, which asserted episode 2, was retired on 2026-12-29 ([FOLD_INVESTIGATION §14.11](FOLD_INVESTIGATION.md#1411-the-owners-rulings-on-the-review-of-step-2-2026-12-29)).
-  Seeds: the Episode 2 states of `wire33_session`'s ignored test `write_dses_6_fuzz_seeds`, and the Episode 1 states of the ignored test
-  `write_episode_1_dses_6_fuzz_seeds`. The first writer puts its seeds in one folder of its own under the directory it is given, named after the
-  retired target (the test is not edited), so it is given `SEEDS/episode2` and that folder is passed as `SEEDS/episode2/*`. Seeds and
+  Seeds: the Episode 2 states of `genuine_episode2_session`'s ignored test `write_episode_2_dses_6_fuzz_seeds`, and the Episode 1 states of the ignored test
+  `write_episode_1_dses_6_fuzz_seeds`. Both write into `EPISODE_DSES6_FUZZ_SEEDS/episode_dses6`. Seeds and
   corpora stay outside the repository; a campaign runs on a copy. Leak detection is on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset. `MAX` is 300000.
 
 ```sh
-M7A_SESSION_INPUTS=DIR WIRE33_FUZZ_SEEDS=SEEDS/episode2 cargo test --release -p doom-game --locked --test wire33_session -- --ignored --exact write_dses_6_fuzz_seeds   # Episode 2 seeds
+EPISODE2_SESSION_INPUTS=DIR EPISODE_DSES6_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test genuine_episode2_session -- --ignored --exact write_episode_2_dses_6_fuzz_seeds   # Episode 2 seeds
 EPISODE_DSES6_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --locked --test episode_dses6_fuzz_seeds -- --ignored --exact write_episode_1_dses_6_fuzz_seeds   # Episode 1 seeds
 cargo +nightly fuzz build --sanitizer address episode_dses6
-cargo +nightly fuzz run episode_dses6 SEEDS/episode_dses6 SEEDS/episode2/* --sanitizer address -- -runs=0 -max_len=300000                 # seed replay, both episodes
+cargo +nightly fuzz run episode_dses6 SEEDS/episode_dses6 --sanitizer address -- -runs=0 -max_len=300000                 # seed replay, both episodes
 cargo +nightly fuzz run episode_dses6 CORPUS --sanitizer address -- -max_total_time=601 -max_len=300000 -seed=1 -timeout=20 -rss_limit_mb=2048
 ```
 
@@ -3940,7 +3918,6 @@ cargo +nightly fuzz run episode_dses6 CORPUS --sanitizer address -- -max_total_t
   `--expect-stops`. It exits 1 on those, on any failed run in the logs (even one a later run of the same recording passed),
   on a record whose session tics differ from the header's, on a unit with no header and on records of more than one head or
   dirty state. It cannot see a batch that never started.
-- `--episode 2` runs the frozen `m7a_session` target, which prints no total line and has no end row; the `compared` line says so.
 - `--selftest` also shows the count checks failing on made-up short counts, missing lines, logs, stops and selections, and
   on Episode 1 a changed end row. A pass without a count is not evidence.
 
@@ -3961,17 +3938,17 @@ The `G_Ticker` that reads a demo's end marker first runs what is pending ([compa
   marker's load; the generator accepts that run only if that report is the only difference in its error output, its
   state captures equal the strict run's, and its session, sound, E2 and pause streams are each not empty and a beginning of
   the strict run's.
-- The Rust side is the target `episode_demo_end` (`build.rs`'s copy of the session harness with the demo's end added), with
+- The Rust side is the target `genuine_demo_end` (the session harness `tests/episode_session/mod.rs` with the demo's end), with
   `DEMO_END_INPUTS`; its tests are ignored without it. CI runs `--check` in the "M6a genuine session" job and the Rust target in
   the stable and minimum-Rust jobs.
-- Tests written for mutation survivors are in `crates/doom-game/tests/episode_demo_end.rs`,
+- Tests written for mutation survivors are in `crates/doom-game/tests/genuine_demo_end.rs`,
   `crates/doom-sound/tests/chain_demo_end.rs` and `crates/doom-game/tests/episode_session_survivors.rs`; the last two run in
   plain `cargo test`.
 
 ```sh
 python3 tools/reference/demo_end_goldens.py --work DIR --check                        # CI: regenerates and compares; no IWAD
 python3 tools/reference/demo_end_goldens.py --inputs DIR                              # the inputs of the Rust run
-DEMO_END_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test episode_demo_end -- --ignored
+DEMO_END_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test genuine_demo_end -- --ignored
 ```
 
 ### The nine maps of Episode 2
@@ -4026,58 +4003,45 @@ The genuine side of the Episode 2 session (the session pull request's step 2; it
 [the M7a note](M7A_REFERENCE_INVESTIGATION.md#10-step-plan-and-size)), and the episode session compared with it.
 
 ```sh
-# the session items' demos and IWADs, generated in memory and compared with tests/reference/m7a_session_inputs.txt
-python3 tools/reference/m7a_session_wad.py --check
-# 16 items in the strict, overflow and address builds, the rendered runs, every level through the DSIM48 encoder,
-# the planted-fault variants and four self-tests (--work is outside the repository)
-python3 tools/reference/m7a_session_goldens.py --work DIR --check --selftest
+# 16 items in the strict, overflow and address builds, the rendered runs, every level through the DSIM49 encoder,
+# the planted-fault variants and five self-tests (--work is outside the repository)
+python3 tools/reference/episode2_session_goldens.py --work DIR --check --selftest
 ```
 
-- CI: both lines are a step of the "M6a genuine session" job, after the e2 step.
-- The Rust side, `crates/doom-game/tests/m7a_session.rs`, reads generated inputs (never committed) and compares every item's
-  session (with the L rows), DSIM48, frame, sound (with the Z totals the session counts), E2 and pause rows at every tic (a finished
-  run must also have every genuine session and E2 row, and an E2 row after the genuine stream's end differs; the port writes an E2
-  row on a change only, as the genuine runner does, so a reborn reload writes none), the planted faults at
-  the variants' places, the typed refusals of missing lumps, a planted sky and other episodes, and `DSES` 5's rules on an
-  intermission's leftovers. "Restored before every tic" means: saved as `DSES` 5 before every tic and melt step, the session, its
-  display (`DDSP` 6) and sound (`DSND` 4) rebuilt from those bytes, the level a clone of the live simulation accepted only when its
-  canonical bytes are the embedded DSIM48 capture (no simulation decoder exists). Three tests of the file need no inputs and run
-  with `cargo test`: `DSES` 5's animation rule against every genuine J row and its bounds, the episode demo reader, and the
-  finale's episodes with Episode 2's 1648 text tics. CI runs, in the
-  "Stable" jobs (release) and the "Minimum Rust / 1.85.0" job (debug, without the `--check` line):
+- CI: this is a step of the "M6a genuine session" job, after the e2 step. The items, runs and variants are
+  `tools/reference/m7a_session_goldens.py`'s, which is a library.
+- The goldens are `tests/reference/episode2_session.txt`, the state digests under `tests/reference/episode2_session/` and the
+  session, sound, E2, frame and pause rows under `tests/reference/m7a_session/`. The seven e2 items must reproduce their
+  `e2_genuine.txt` rows and their variants' places, or the tool fails. To rewrite the goldens after a deliberate change, run
+  the tool with `--selftest` and without `--check`.
+- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage.
+- The Rust side, `crates/doom-game/tests/genuine_episode2_session.rs` over the harness `tests/episode_session/mod.rs`, reads
+  generated inputs (never committed) and compares every item's session, DSIM49, frame, sound, E2 and pause rows at every tic,
+  again with the session saved as `DSES` 6 and restored before every tic and melt step, the planted faults at the altered
+  engines' places, the demo header's clamps, and an Episode 2 session recorded and replayed through the app. CI runs, in the
+  "Stable" jobs (release) and the "Minimum Rust / 1.85.0" job (debug):
 
 ```sh
-python3 tools/reference/m7a_session_wad.py --check
-python3 tools/reference/e2_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
-python3 tools/reference/m7a_session_wad.py --out "$RUNNER_TEMP/m7a_session_inputs"
-M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +stable test -p doom-game --release --locked --test m7a_session -- --ignored
-M7A_SESSION_INPUTS="$RUNNER_TEMP/m7a_session_inputs" cargo +1.85.0 test -p doom-game --locked --test m7a_session -- --ignored
+python3 tools/reference/episode2_session_goldens.py --inputs DIR
+EPISODE2_SESSION_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test genuine_episode2_session -- --ignored
+EPISODE2_SESSION_INPUTS=DIR cargo +1.85.0 test -p doom-game --locked --test genuine_episode2_session -- --ignored
 ```
 
-- The goldens are `tests/reference/m7a_session.txt` and the row files under `tests/reference/m7a_session/`. The seven e2 items must
-  reproduce their `e2_genuine.txt` rows and their variants' places, or the tool fails.
-- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite the goldens after a
-  deliberate change, run the tool with `--selftest` and without `--check`.
-- The same file reads each item's demo with the episode session's reader (`EpisodeDemo::parse`). It also checks the header
-  clamps (CLAMPM0 and CLAMPM10 against every stream, and CLAMPE0 refused as episode 1). It records and replays Episode 2
-  through the app in both modes, with pauses and a restart. It also covers the `VICTORY2` refusal text and the launch
-  refusals. doom-play's `--episode` tests are in `crates/doom-play/src/m7a_session_tests.rs`, and the demo reader's are in
+- doom-play's `--episode` tests are in `crates/doom-play/src/m7a_session_tests.rs`, and the demo reader's are in
   `crates/doom-sim/tests/m7a_session_demo.rs`. Both run with `cargo test`.
-- **Fuzz** (`m7a_session_demo`: `parse_demo_episode`, `DemoHeaderEpisode::start` and `EpisodeDemo::parse`; `m7a_session_dses5`:
-  the `DSES` 5 reader; `m7a_session_ddsp6`: the `DDSP` 6 reader). The workspace forbids `unsafe`, so the sanitizer covers only
-  the readers. The seeds are written outside the repository by the ignored test `write_fuzz_seeds` (each item's demo, and states
-  saved in levels, intermissions, melts, pauses and the finale); a campaign runs on a copy of them. Leak detection is on unless
+- **Fuzz** (`m7a_session_demo`: `parse_demo_episode`, `DemoHeaderEpisode::start` and `EpisodeDemo::parse_episode_1_or_2`;
+  `m7a_session_ddsp6`: the `DDSP` 6 reader). The workspace forbids `unsafe`, so the sanitizer covers only the readers. Their
+  seed writer left with the older session; it is in the tree at tag `wires-1-33`. Leak detection is on unless
   `ASAN_OPTIONS` says otherwise. The figures are in [the record](validation/M7A_SESSION.md#8-fuzzing-mutation-ci-the-pictures-and-the-hand-test).
 
 ```sh
-M7A_SESSION_INPUTS=DIR M7A_SESSION_FUZZ_SEEDS=SEEDS cargo test --release -p doom-game --test m7a_session -- --ignored --exact write_fuzz_seeds
 cargo +nightly fuzz build --sanitizer address
 cargo +nightly fuzz run TARGET SEEDS/TARGET --sanitizer address -- -runs=0 -max_len=MAX   # seed replay
 cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
 cargo +nightly fuzz run TARGET CORPUS --sanitizer none -- -max_total_time=601 -max_len=MAX -seed=1 -timeout=20 -rss_limit_mb=2048
 ```
 
-- `MAX` is 4096 for `m7a_session_demo`, 300000 for `m7a_session_dses5` and 200000 for `m7a_session_ddsp6` (a state saved in a
+- `MAX` is 4096 for `m7a_session_demo` and 200000 for `m7a_session_ddsp6` (a state saved in a
   melt holds three 64,000-byte screens). `CORPUS` is a fresh copy of `SEEDS/TARGET`.
 
 #### Checking an Episode 2 recording against the genuine engine (local only)
@@ -4106,16 +4070,8 @@ python3 tools/local/m7a_play_check.py --synthetic --record 1,2,300,registered --
   at K. Second, the genuine runs are given one more `P_Random` draw before tic K, and the first difference must again be
   at K.
 - The Rust side is the ignored test `play_check_recordings_equal_the_genuine_engine` with `M7A_PLAY_CHECK=DIR`. The scripted
-  recorder is `record_a_scripted_episode_session` with `M7A_RECORD`. Without its variable, each does nothing, so CI's
-  `--ignored` run passes over them.
-- `tools/local/wire33_play_check.py` takes the same options and runs the same genuine side, with the Rust side (the play check and
-  the scripted recorder) in the test target `wire33_session`: the episode session doom-play runs on Episode 2 since wire 33.
-  It imports `m7a_play_check.py` read-only and replaces only that test target in memory.
-
-```sh
-python3 tools/local/wire33_play_check.py --wad IWAD --recording FILE --work DIR --selftest
-python3 tools/local/wire33_play_check.py --synthetic --record 1,2,300,registered --work DIR --selftest
-```
+  recorder is `record_a_scripted_episode_session` with `M7A_RECORD`. Both are in the target `episode_session_play_check`, and
+  each fails without its variable.
 
 #### The Episode 2 session on the real maps (local only)
 

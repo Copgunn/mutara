@@ -1,7 +1,7 @@
 //! Frames of an Episode 2 session item for the record's animations (`tools/media/m7a_session_visual.py`).
 //!
 //! `--wad FILE`... `--demo LMP --mode registered|retail --out DIR` plays the demo through the episode
-//! session as the committed comparison does (`Session::new_episode`, a tic per command, screen size 10)
+//! session as the committed comparison does (`Session::new_episode_bite_on_shadowed_body`, a tic per command, screen size 10)
 //! and writes `d_TIC.raw` (the tic's frame, 320x200 palette indices) and `index.txt`
 //! (`D,tic,palette,kind`, `kind` the tic's `FinaleMeltTicKind` variant), and each step
 //! of a melt the tic started as `m_TIC_STEP.raw` with an `M,tic,step,palette,done` line. Rust only: the frames are not
@@ -37,17 +37,19 @@ fn main() -> Res<()> {
     }
     let out = out.ok_or("--out DIR is required")?;
     let lmp = demo.ok_or("--demo LMP is required")?;
-    let parsed = EpisodeDemo::parse(&lmp, mode).map_err(|e| format!("{e:?}"))?;
+    let parsed = EpisodeDemo::parse_episode_1_or_2(&lmp, mode).map_err(|e| format!("{e:?}"))?;
     let refs: Vec<&[u8]> = wads.iter().map(Vec::as_slice).collect();
-    let data = SessionData::load_episode(&refs, &[("DEMO", &lmp)], ModeSetting::Force(mode), 2)
-        .map_err(|e| format!("{e:?}"))?;
+    let data =
+        SessionData::load_episode_1_or_2(&refs, &[("DEMO", &lmp)], ModeSetting::Force(mode), 2)
+            .map_err(|e| format!("{e:?}"))?;
     let settings = SessionSettings {
         map: parsed.map,
         skill: parsed.skill,
         screenblocks: 10,
     };
-    let mut s = Session::new_episode(Arc::new(data), settings, parsed.parameters, 2)
-        .map_err(|e| format!("{e:?}"))?;
+    let mut s =
+        Session::new_episode_bite_on_shadowed_body(Arc::new(data), settings, parsed.parameters, 2)
+            .map_err(|e| format!("{e:?}"))?;
     std::fs::create_dir_all(&out)?;
     let (mut index, mut picture) = (String::new(), Frame::new());
     for &cmd in &parsed.commands {

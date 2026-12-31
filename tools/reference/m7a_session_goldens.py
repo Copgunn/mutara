@@ -1,7 +1,8 @@
-#!/usr/bin/env python3
-"""The Episode 2 session against the genuine engine: full session, sound, E2 and frame rows and DSIM48 level digests of
-every level of the Episode 2 session items, for the session's Rust comparisons row for row. Expected values come from
-the genuine linuxdoom-1.10 runner and the independent DSIM48 encoder level_snapshot_wire32.py, never from Rust output.
+"""The Episode 2 session against the genuine engine: full session, sound, E2 and frame rows and level digests of every
+level of the Episode 2 session items. A library: episode2_session_goldens.py runs these items with the DSIM49 projector
+in place of this module's and writes and checks the goldens; episode1_session_goldens.py and demo_end_goldens.py use its
+runner and projection. Expected values come from the genuine linuxdoom-1.10 runner and an independent encoder, never
+from Rust output.
 
 The runner is the Episode 2 runner with wire 30's slot observer and m6a_state's dump of each later load, as
 wire31_carry.build makes it (imported read-only; e2_build, m6b_build and m6a_state are not edited), in the strict,
@@ -39,21 +40,18 @@ a later level's capture 0 (inside its load tic, unseen by the session), the vari
 
 --selftest: an extra P_Random draw before session tic 20 of CHAIN2 (first differing capture 21, DSIM48 0:21, the G row
 of tic 20); a flipped pixel in the frame of session tic 5 of E2START (frame row 5, dumps equal); one changed session
-row in memory, which the --check comparison must name; level.episode 1 in one E2M9 capture of SECRET2, which must
+row in memory, which the comparison must name; level.episode 1 in one E2M9 capture of SECRET2, which must
 change that capture's digest and no other.
 
-Outputs (written without --check; --check regenerates and compares, writing nothing):
-  tests/reference/m7a_session.txt   DOOM-M7A-SESSION-v1: I, L, V and S rows (the #columns lines)
-  tests/reference/m7a_session/ITEM.session    the session stream (DOOM-M6A-SESSION-v1) of the plain strict run
-                              ITEM.sound      its sound stream's golden rows (m6a_goldens.golden_sound)
-                              ITEM.e2         its E2 stream (DOOM-E2-RUNNER-v1)
-                              ITEM.sbN.frames the frame stream's golden rows at size N (m6a_goldens.golden_frames)
-                              ITEM.sb10.pause the M6b stream of the rendered run (PAUSE2: the paused tics' B rows)
-                              ITEM.dsim48     C rows: level, capture, session tic, wire32_state.txt's state digest
-
-    m7a_session_goldens.py [--check] [--selftest] [--only ITEM[,ITEM]] [--work DIR] [--cc CC] [--jobs N]
+Streams (files_of; the committed ones are in tests/reference/m7a_session/):
+  ITEM.session    the session stream (DOOM-M6A-SESSION-v1) of the plain strict run
+  ITEM.sound      its sound stream's golden rows (m6a_goldens.golden_sound)
+  ITEM.e2         its E2 stream (DOOM-E2-RUNNER-v1)
+  ITEM.sbN.frames the frame stream's golden rows at size N (m6a_goldens.golden_frames)
+  ITEM.sb10.pause the M6b stream of the rendered run (PAUSE2: the paused tics' B rows)
+  ITEM.dsim48     C rows: level, capture, session tic, the state digest (episode2_session_goldens.py renames it)
 """
-import argparse, concurrent.futures, hashlib, shutil, sys
+import hashlib, sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,11 +69,10 @@ import e2_build as B                 # noqa: E402  (read-only: variant)
 import e2_goldens as G               # noqa: E402  (read-only: run, clean, place, body, item_facts, v, VARIANTS, GENUINE)
 import e2_wad as WAD                 # noqa: E402  (read-only)
 import wire30_goldens as W30G        # noqa: E402  (read-only: game_mode)
-import wire31_carry as CARRY         # noqa: E402  (read-only: build)
 import wire32_goldens as W32G        # noqa: E402  (read-only: digest, STATE)
 import m7a_session_wad as M7         # noqa: E402
 
-INDEX, SCHEMA, DIR = ROOT / 'tests/reference/m7a_session.txt', 'DOOM-M7A-SESSION-v1', ROOT / 'tests/reference/m7a_session'
+SCHEMA = 'DOOM-M7A-SESSION-v1'
 PINNED = ['E2START', 'E2STARTR', 'SWBLUE', 'SWBLUER', 'CHAIN2', 'SECRET2', 'BOSSE2M8']
 NEW = list(M7.ITEMS)
 RENDER = {**{n: [10] for n in PINNED + ['CHAIN2R', 'BOSSE8R', 'PAUSE2', 'REBORN2', 'FINALE2']}, 'CHAIN2S': [10, 11]}
@@ -341,67 +338,3 @@ def index_text(recs, variants, tests):
     rows += ['V,' + ','.join(map(str, x)) for x in variants]
     rows += [f'S,{w},{d},{int(ok)}' for w, d, ok in tests]
     return '\n'.join(head + rows) + '\n'
-
-
-def main():
-    ap = argparse.ArgumentParser(description=__doc__.split('\n')[0])
-    ap.add_argument('--check', action='store_true'); ap.add_argument('--selftest', action='store_true')
-    ap.add_argument('--only', help='authoring: these items only (nothing is written or compared)')
-    ap.add_argument('--work', type=Path, default=Path.home() / 'scratch' / 'm7a' / 'session' / 'goldens')
-    ap.add_argument('--cc', default='cc')
-    ap.add_argument('--jobs', type=int, default=4)
-    a = ap.parse_args()
-    work = a.work.resolve()
-    if work == ROOT or ROOT in work.parents: sys.exit('--work must lie outside the repository')
-    names = [n for n in PINNED + NEW if not a.only or n in a.only.split(',')]
-    inputs = work / 'inputs'
-    if inputs.exists(): shutil.rmtree(inputs)
-    inputs.mkdir(parents=True)
-    for n, b in {**WAD.files(), **M7.files()}.items(): (inputs / n).write_bytes(b)
-    M7.install()
-    bins = {b: CARRY.build(work, a.cc, b) for b in BUILDS}
-    with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
-        recs = {r['name']: r for r in ex.map(lambda n: record(n, bins, inputs, work), names)}
-    fails = [f for r in recs.values() for f in r['fails']] + twin_fails(recs)
-    for n, r in recs.items():
-        print(f"{n}: {r['tics']} tics, {len(r['strict']['digests'])} captures, levels "
-              f"{[(v['map'], max(v['tic'], 0), len(v['captures'])) for v in r['levels']]}, facts {r['facts']}")
-    todo = [(v, reps, n) for v, (reps, items, _w) in {**RERUN, **VARIANTS}.items() for n in items if n in recs]
-    todo += [(f[1], G.VARIANTS[f[1]][0], f[2]) for f in (l.split(',') for l in G.GENUINE.read_text().splitlines())
-             if f[0] == 'V' and f[2] in recs and f[2] in PINNED]
-    vbins = {v: B.variant(v, reps, work / 'build', a.cc) for v, reps in dict((v, reps) for v, reps, _n in todo).items()}
-    with concurrent.futures.ThreadPoolExecutor(a.jobs) as ex:
-        variants = sorted(ex.map(lambda t: variant_row(t[0], vbins[t[0]], t[2], recs, inputs, work), todo),
-                          key=lambda x: (x[0], x[1]))
-    e2v = {(f[1], f[2]): f[3:6] for f in (l.split(',') for l in G.GENUINE.read_text().splitlines()) if f[0] == 'V'}
-    for x in variants:
-        print(f'variant {x[0]}: {x[1]} first differs at {x[2]} {x[3]} ({x[4]}), DSIM48 {x[6]}')
-        if (x[0], x[1]) in e2v and e2v[(x[0], x[1])] != [x[2], str(x[3]), x[5]]: fails.append(f'variant {x[0]}: {x[1]} not at e2\'s place')
-    files = files_of(recs)
-    tests = selftests(bins, recs, inputs, work, files) if a.selftest else []
-    for w, d, ok in tests:
-        print(f'selftest {"pass" if ok else "FAIL"}: {w}: {d}')
-        if not ok: fails.append(f'selftest: {w}')
-    shutil.rmtree(work / 'runs', ignore_errors=True)
-    if fails: print('\n'.join(['FAILURES:'] + fails)); return 1
-    if a.only: print('--only: nothing written or compared'); return 0
-    text = index_text(recs, variants, tests)
-    size = len(text) + sum(len(t) for t in files.values())
-    if a.check:
-        old = INDEX.read_text() if INDEX.exists() else ''
-        if not a.selftest: old = ''.join(l for l in old.splitlines(keepends=True) if not l.startswith('S,'))
-        bad = compare({INDEX.name: text}, {INDEX.name: old}) + compare(files, {p.name: p.read_text() for p in DIR.glob('*')})
-        if bad: print(f'differs from the regenerated text: {", ".join(bad)}'); return 1
-        print(f'{INDEX.name} and {len(files)} files match ({len(recs)} items, {len(variants)} variant rows, {len(tests)} self-tests, '
-              f'{size} bytes)')
-    else:
-        DIR.mkdir(exist_ok=True)
-        for p in DIR.glob('*'): p.unlink()
-        for n, t in files.items(): (DIR / n).write_text(t)
-        INDEX.write_text(text)
-        print(f'wrote {INDEX.relative_to(ROOT)} and {len(files)} files ({size} bytes)')
-    return 0
-
-
-if __name__ == '__main__':
-    sys.exit(main())

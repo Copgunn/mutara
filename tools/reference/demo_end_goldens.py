@@ -2,7 +2,7 @@
 """The end of a session demo against the genuine engine: the G_Ticker that reads the marker runs the reborn and the
 pending game action first (g_game.c:611-652), then G_CheckDemoStatus quits (g_game.c:656-667, 1493-1497, 1657-1661;
 the runner's I_Quit, tools/reference/m5c_driver.c:178-182). Expected values come from the genuine runner and the
-independent DSIM49 encoder, never from Rust output (compared by crates/doom-game/tests/episode_demo_end.rs).
+independent DSIM49 encoder, never from Rust output (compared by crates/doom-game/tests/genuine_demo_end.rs).
 Runner, builds (address with ASAN_OPTIONS=detect_leaks=0: leak detection disabled, not LeakSanitizer coverage) and
 inputs are episode1_session_goldens.py's (read-only; tables extended in memory). Each item cuts an earlier script so
 its last command is the tic named: an exit (EX), a secret exit (SEC), the secret map's exit (M9), the victory (VIC,

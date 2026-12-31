@@ -903,9 +903,10 @@ becomes supported. The facts, the labels (run, read, inferred) and the decisions
   [e2_wad.py](e2_wad.py) leaves out (retail runs, a pause, the demo header's clamp, a reborn reload and the finale after an
   intermission). They are not committed; their digests are
   [m7a_session_inputs.txt](../../tests/reference/m7a_session_inputs.txt).
-- [m7a_session_goldens.py](m7a_session_goldens.py) runs those items and e2's session items in the Episode 2 runner (strict,
-  overflow and address builds) and writes their session, sound, E2 and frame rows and the `DSIM` 48 digests of every level:
-  [m7a_session.txt](../../tests/reference/m7a_session.txt) and [m7a_session](../../tests/reference/m7a_session). The commands
+- [m7a_session_goldens.py](m7a_session_goldens.py) is the library that runs those items and e2's session items in the Episode 2
+  runner (strict, overflow and address builds); [episode2_session_goldens.py](episode2_session_goldens.py) writes their session,
+  sound, E2 and frame rows, [m7a_session](../../tests/reference/m7a_session), and the `DSIM` 49 digests of every level,
+  [episode2_session.txt](../../tests/reference/episode2_session.txt) and [episode2_session](../../tests/reference/episode2_session). The commands
   are in [TESTING](../../docs/TESTING.md#the-episode-2-session-against-the-genuine-engine).
 
 ## A Demon's bite on a shadowed player against the genuine engine
