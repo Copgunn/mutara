@@ -1,198 +1,81 @@
-//! Shared by `tests/wire25_projection.rs` and `examples/sound_records_run.rs`: one
-//! demo run under wire 24 and wire 25 side by side, with the two Rust-against-Rust
-//! checks of M5c note §4.4.4 at every capture (tic 0 and every admitted tic):
-//!
-//! 1. the wire-25 capture with every `map.*` and `events.*` field removed and its
-//!    `profile` and `context.schema` set back to wire 24's equals the wire-24
-//!    capture so stripped, field for field (the projection M4b used for DSIM40);
-//! 2. wire 25's `events()` equal wire 24's with every `sfx_pdiehi` (58) replaced by
-//!    `sfx_pldeth` (57) and nothing else, and the pending events are equal.
-//!
-//! Both runs must also refuse at the same tic with the same error, if at all.
+//! One demo run on the vanilla profile, for the tests that mount this file and for
+//! `examples/sound_records_run.rs`: the level's constructor ([`build`]), the run
+//! ([`run_alone`]) and the table of the synthetic items ([`ITEMS`]).
 #![allow(dead_code)]
 
 use doom_sim::{sound::SoundRecord, *};
 
-/// `sfx_pldeth` and `sfx_pdiehi` (sounds.h:236-237, counting from `sfx_None` 0).
-pub const SFX_PLDETH: u16 = 57;
-/// See [`SFX_PLDETH`].
-pub const SFX_PDIEHI: u16 = 58;
-
-/// What one paired run observed.
+/// What one run observed.
 #[derive(Debug, Default)]
 pub struct Outcome {
-    /// Captures compared (tic 0 included).
+    /// Captures seen (tic 0 included).
     pub captures: usize,
     /// Admitted tics.
     pub tics: usize,
-    /// `sfx_pdiehi` events of wire 24 seen as `sfx_pldeth` under wire 25.
-    pub screams: usize,
-    /// Sound records of wire 25 (starts, placed starts, stops).
+    /// Sound records (starts, placed starts, stops).
     pub starts: usize,
     /// Placed starts among them.
     pub placed: usize,
     /// Stops.
     pub stops: usize,
-    /// The refused tic and its error, the same under both wires.
+    /// The refused tic and its error.
     pub refused: Option<(usize, String)>,
 }
 
-fn stripped(s: &Snapshot, wire25: bool) -> Vec<(String, Vec<u8>)> {
-    s.fields()
-        .filter(|f| !f.path().starts_with("map.") && !f.path().starts_with("events."))
-        .map(|f| {
-            let value = match (wire25, f.path()) {
-                (true, "profile") => {
-                    assert_eq!(f.value(), 25_u32.to_le_bytes(), "wire 25's profile");
-                    24_u32.to_le_bytes().to_vec()
-                }
-                (true, "context.schema") => {
-                    assert_eq!(f.value(), PLAYER_EPISODE1_V3_CONTEXT_SCHEMA);
-                    PLAYER_EPISODE1_V2_CONTEXT_SCHEMA.to_vec()
-                }
-                _ => f.value().to_vec(),
-            };
-            (f.path().to_owned(), value)
+/// The texture table of the genuine runs of [`ITEMS`] and of the session items of
+/// doom-sound's tests: `TEXTURE1` of `tests/reference/m5b_gfx.wad`, each
+/// `maptexture_t`'s name and height (r_data.c:463-533). Those runs load that WAD
+/// after the item's own, and `W_CheckNumForName` finds the last lump of a name
+/// (w_wad.c:373-388); no WAD they load after it holds a `TEXTURE1`, and none of
+/// theirs a `TEXTURE2`.
+fn texture_heights() -> TextureHeights {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../tests/reference/m5b_gfx.wad");
+    let bytes = std::fs::read(path).expect("graphics WAD");
+    let wad = doom_wad::Wad::parse(&bytes, doom_wad::Limits::default()).expect("graphics WAD");
+    let lump = wad
+        .lumps()
+        .iter()
+        .find(|l| l.name().as_bytes().starts_with(b"TEXTURE1"))
+        .expect("TEXTURE1");
+    let t = &bytes[lump.range()];
+    let int = |at: usize| i32::from_le_bytes(t[at..at + 4].try_into().expect("4 bytes")) as usize;
+    (0..int(0))
+        .map(|i| {
+            let at = int(4 + 4 * i);
+            let height = i16::from_le_bytes([t[at + 14], t[at + 15]]);
+            (t[at..at + 8].try_into().expect("8 bytes"), height)
         })
         .collect()
 }
 
-fn check(tic: usize, a: &Simulation, b: &Simulation, out: &mut Outcome) -> Result<(), String> {
-    let (sa, sb) = (a.snapshot(), b.snapshot());
-    if sa.version() != 40 || sb.version() != 41 {
-        return Err(format!(
-            "tic {tic}: versions {} and {}",
-            sa.version(),
-            sb.version()
-        ));
-    }
-    let (fa, fb) = (stripped(&sa, false), stripped(&sb, true));
-    if fa != fb {
-        let first = fa
-            .iter()
-            .zip(&fb)
-            .find(|(x, y)| x != y)
-            .map(|(x, _)| x.0.clone())
-            .unwrap_or_else(|| "field count".into());
-        return Err(format!("tic {tic}: check 1 differs at {first}"));
-    }
-    out.captures += 1;
-    let (ea, eb) = (a.events(), b.events());
-    if ea.len() != eb.len() {
-        return Err(format!(
-            "tic {tic}: check 2: {} and {} events",
-            ea.len(),
-            eb.len()
-        ));
-    }
-    for (x, y) in ea.iter().zip(eb) {
-        let fixed = match x {
-            Event::ActorState(ActorStateEvent::Sound {
-                actor,
-                sound: SFX_PDIEHI,
-            }) => {
-                out.screams += 1;
-                Event::ActorState(ActorStateEvent::Sound {
-                    actor: *actor,
-                    sound: SFX_PLDETH,
-                })
-            }
-            other => other.clone(),
-        };
-        if fixed != *y {
-            return Err(format!("tic {tic}: check 2: {x:?} against {y:?}"));
-        }
-    }
-    if a.pending_events() != b.pending_events() {
-        return Err(format!("tic {tic}: check 2: pending events differ"));
-    }
-    if !a.sound_records().is_empty() || !a.pending_sound_records().is_empty() {
-        return Err(format!("tic {tic}: wire 24 holds sound records"));
-    }
-    for r in b.sound_records() {
-        match r {
-            SoundRecord::Start { at, .. } => {
-                out.starts += 1;
-                out.placed += usize::from(at.is_some());
-            }
-            SoundRecord::Stop { .. } => out.stops += 1,
-        }
-    }
-    Ok(())
-}
-
-/// Builds one wire's simulation for `map` with the setup calls of every level run.
+/// `E1M<map_number>` as a new game starts it, set up for its first tic. `vanilla` is
+/// always true: it stays so that the callers do not change.
 pub fn build(
-    wire25: bool,
+    vanilla: bool,
     map: doom_map::Map,
     map_number: u8,
     skill: Skill,
 ) -> Result<Simulation, String> {
-    let mut s = if wire25 {
-        Simulation::original_player_episode1_v3_map(
-            map,
-            map_number,
-            skill,
-            MapContextOptions::default(),
-        )
-    } else {
-        Simulation::original_player_episode1_v2_map(
-            map,
-            map_number,
-            skill,
-            MapContextOptions::default(),
-        )
-    }
-    .map_err(|e| format!("load: {e:?}"))?;
-    s.spawn_map_things().map_err(|e| format!("things: {e:?}"))?;
-    s.initialize_player_weapons(PlayerSlot::One, WeaponInventory::default())
-        .map_err(|e| format!("weapons: {e:?}"))?;
-    s.spawn_level_specials()
-        .map_err(|e| format!("specials: {e:?}"))?;
-    Ok(s)
+    assert!(vanilla, "only the vanilla profile is built");
+    Simulation::original_player_episode2_v4_level_at(
+        map,
+        1,
+        map_number,
+        skill,
+        GameParameters::default(),
+        texture_heights(),
+        GameMode::Registered,
+        MapContextOptions::default(),
+        LevelStart::NewGame,
+        0,
+    )
+    .map_err(|e| format!("load: {e:?}"))
 }
 
-/// Runs `commands` under both wires, checking every capture; `each` sees the
-/// wire-25 simulation after every admitted tic (and once before tic 1 with tic 0).
-pub fn run_pair(
-    map: &doom_map::Map,
-    map_number: u8,
-    skill: Skill,
-    commands: &[TicCommand],
-    mut each: impl FnMut(usize, &Simulation),
-) -> Result<Outcome, String> {
-    let mut a = build(false, map.clone(), map_number, skill)?;
-    let mut b = build(true, map.clone(), map_number, skill)?;
-    let mut out = Outcome::default();
-    check(0, &a, &b, &mut out)?;
-    each(0, &b);
-    for (i, c) in commands.iter().enumerate() {
-        let tic = i + 1;
-        let cmd = [
-            *c,
-            TicCommand::default(),
-            TicCommand::default(),
-            TicCommand::default(),
-        ];
-        match (a.advance(cmd), b.advance(cmd)) {
-            (Ok(()), Ok(())) => {}
-            (Err(x), Err(y)) if x == y => {
-                out.refused = Some((tic, format!("{x:?}")));
-                break;
-            }
-            (x, y) => return Err(format!("tic {tic}: wire 24 {x:?}, wire 25 {y:?}")),
-        }
-        out.tics += 1;
-        check(tic, &a, &b, &mut out)?;
-        each(tic, &b);
-    }
-    Ok(out)
-}
-
-/// Runs `commands` under wire 25 alone (no wire-24 run, no checks 1 and 2): for a
-/// map the two wires do not load alike (the THING-loading truncation of wire 25,
-/// p_setup.c:317-337). `each` sees the simulation as in [`run_pair`]; the outcome
-/// counts captures, tics and records, and a refusal ends the run.
+/// Runs `commands`; `each` sees the simulation before the first tic (as tic 0) and
+/// after every admitted tic. The outcome counts captures, tics and records, and a
+/// refusal ends the run.
 pub fn run_alone(
     map: &doom_map::Map,
     map_number: u8,

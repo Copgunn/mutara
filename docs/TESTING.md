@@ -2553,52 +2553,39 @@ digests only.
 
 ### M5c wire 25: the sound records, against the genuine engine
 
-Wire 25 (`PlayerMonstersEpisode1V3`, DSIM41; [support](COMPATIBILITY.md#original-episode-1-part-3-canonical-sound-records-wire-25),
-[layout](STATE_FORMAT.md#dsim-v41--wire-25-canonical-sound-records)) is compared with the genuine engine through an
-independent Python encoder. The Rust side is the example `sound_records_run`, which the caller builds into a
-`CARGO_TARGET_DIR` outside the tree:
+The 64 synthetic items of the sound goldens and the THING-loading truncation map are compared with the genuine engine on
+the vanilla profile, over [DSIM49](STATE_FORMAT.md#dsim-v49--wire-33-a-bite-on-a-shadowed-player), through the independent
+encoder. The Rust side is the example `sound_records_run`, which the caller builds into a `CARGO_TARGET_DIR` outside the
+tree:
 
 ```sh
-# Rust only (no C): wire 25 against wire 24 on the 64 synthetic items (stripped captures equal; events equal except the scream), and the item table against the 64 committed streams
-cargo test -p doom-sim --release --test wire25_projection -- --nocapture   # 3 tests: the item table, the projection to wire 24, and that every capture of the T4 map decodes with the DSIM41 reader (93 of 93)
-# Rust only: the twenty unit tests of wire 25 in `wire25_tests.rs` (counted from the source: scream, sector origin arithmetic and overflow, release origin and slot 15, stop records, record order and the Unplaced refusals, THING truncation, the unloaded THING tail not counted, the DSIM41 round trip and its forged records, the forged frames of the reader: a surplus or unknown field, a stop without its removal, slot 15, and the mutation survivors' tests; four of them check the reader's cross-check of pending sound events with the records: `dsim41_reader_bounds_the_pending_event_count_by_the_field_count`, `dsim41_reader_matches_a_pending_sound_event_with_its_record`, `dsim41_reader_matches_sector_and_button_sound_events_with_their_records` and `dsim41_reader_does_not_count_a_malformed_stop_event_as_a_call`)
-cargo test -p doom-sim --lib wire25
 CARGO_TARGET_DIR=$HOME/scratch/m5c-target cargo build -p doom-sim --release --locked --example sound_records_run
-# one run: wire 24 and wire 25 side by side with checks 1 and 2; --out writes the records, --captures DIR or --capture-stream PATH the DSIM41 captures, --alone runs wire 25 without wire 24
-sound_records_run --wad WAD --map E1M1 --demo LMP [--out FILE] [--captures DIR | --capture-stream PATH] [--alone]
+# one run on the vanilla profile; --out writes the records, --captures DIR or --capture-stream PATH the DSIM49 captures
+sound_records_run --wad WAD --map E1M1 --demo LMP [--out FILE] [--captures DIR | --capture-stream PATH]
 
-# every synthetic item, genuine engine against wire 25 over DSIM41 with every sound record, plus the self-test (C and Rust; Linux)
-python3 tools/reference/m5c_wire25_check.py --binary $HOME/scratch/m5c-target/release/examples/sound_records_run --work DIR --check --selftest --jobs 4
-python3 tools/reference/m5c_wire25_check.py --binary PATH --work DIR [--only LUMP[,LUMP]] [--write]   # --write regenerates tests/reference/m5c_wire25_results.json
+# every item, genuine engine against the simulation with every sound record, plus the self-test (C and Rust; Linux); it writes no golden
+python3 tools/reference/synthetic_item_state.py --binary $HOME/scratch/m5c-target/release/examples/sound_records_run --work DIR --check --selftest --jobs 4
+python3 tools/reference/synthetic_item_state.py --binary PATH --work DIR [--only LUMP[,LUMP]]
 
-# decision T4: the THING-loading truncation map, wire 25 (matches) against wire 24 (diverges at the load capture) (C and Rust; Linux; the caller builds both examples)
-CARGO_TARGET_DIR=$HOME/scratch/m5c-target cargo build -p doom-sim --release --locked --example player_level_run
-python3 tools/reference/m5c_t4.py --sound-records PATH --player-level PATH --work DIR --check      # without --check it writes the map, script and results
-
-# the encoder and the comparator on one run (the caller has the dumps, the genuine stream and a capture directory or stream)
-python3 tools/reference/level_snapshot_m5c.py DUMPDIR --wad WAD --demo LMP --sound STREAM [--out DIR] [--compare40]
-python3 tools/reference/level_compare_m5c.py DUMPDIR RUST --wad WAD --demo LMP --sound STREAM [--values] [--json FILE]
+# Rust only: the unit tests of the records, the stop rules and the DSIM41 reader in `wire25_tests.rs`
+cargo test -p doom-sim --lib wire25
 ```
 
-- `m5c_wire25_check.py --check --selftest` took 29 seconds with `--jobs 4` once the binary was built. `--check`
-  regenerates every item's genuine dumps and sound stream, requires the M4b scripts' dumps to equal their committed
-  digests and each fresh genuine stream's rows to equal the committed golden's through its last tic, compares the Rust
-  captures with the encoder, and compares `tests/reference/m5c_wire25_results.json` (counts and digests). M5CHEAT's
-  stream is recorded, not required: its golden was made with cheat keys that the frozen runner and the simulation do
-  not see.
-- `--selftest` (75 checks) shows the comparison can fail: DSIM41 equals DSIM40 outside the three header fields and the
-  sound group on every capture of all 64 items; a changed sound number moves the group at that tic only; an unknown
-  actor, a start without positions, a stop of a sector origin, and a stream cut 10 tics short are each refused at the
-  right tic; four planted faults on BARON1 (a position bit, a swapped pair, a dropped stop, an actor origin made
-  NULL) are each reported at exactly that tic; and two planted faults in a BARON1 Rust frame's layout (the sound group
-  moved to the front of the frame, and placed before the setup records of the load capture) are reported by the
-  comparator's frame-layout check. That check (in `level_compare_m5c.py`, with the encoder placing the group after the
-  last `events.pending` field) requires per capture that every event record follows its count at once and that the
-  paths, event records set aside, are equal in order.
-- `m5c_t4.py` writes `tests/reference/m5c_t4/truncate.wad`, `TRUNC.txt` and `TRUNC.lmp` and
-  `tests/reference/m5c_t4_results.json`; `--check` regenerates the map and script in memory and compares all of them.
+- The tool imports `m5c_wire25_check.py`, `level_compare_m5c.py` and `m5c_t4.py` unchanged and gives them the DSIM49
+  encoder. Every item's genuine dumps, sound rows and counts must be those of the committed
+  `tests/reference/m5c_wire25_results.json` and `m5c_t4_results.json`; only their digests of DSIM41 projections are not
+  read. M5CHEAT's stream is recorded, not required: its golden was made with cheat keys that the runner and the
+  simulation do not see. For SNDBTN1 and SNDBTN2, which move a plat, the plat's active slot comes from the Episode 2
+  runner with its slot observer, which must write the same dumps byte for byte.
+- `sound_records_run` takes its texture table from `tests/reference/m5b_gfx.wad`, the last `TEXTURE1` the items' genuine
+  runs load: a map with a texture that is not in it, as an IWAD's can have, is refused at its load.
+- `--selftest`, on BARON1, plants a fault in the sound stream, the records, the frame layout, one field of every state
+  group, the version word, the texture table and the genuine dumps, and on SNDBTN1 in the plat's slot; each must be reported at its tic and field.
+- **Until 2026-12-30** this section's commands compared wire 25 over DSIM41 (`m5c_wire25_check.py`, `m5c_t4.py` with the
+  recorded gap of wire 24, and the test `wire25_projection`). They are reproduced at the tag `wires-1-33`, with the
+  commands as this page has them there; so is the local tool below.
 
-**Local only: the 61 real runs under wire 25** (reads an IWAD; use a scratch copy, delete it afterwards, and the
+**Local only, at the tag `wires-1-33`: the 61 real runs under wire 25** (reads an IWAD; use a scratch copy, delete it afterwards, and the
 results file holds counts, pass/fail facts and digests only):
 
 ```sh
@@ -2682,11 +2669,11 @@ python3 tools/reference/m5c_sounds_table.py                # without a flag: wri
 | `stream_replay.rs` (1) | the sound logic replayed on the 64 genuine streams, as far as each holds the positions it needs | source equivalence |
 | `session_rules.rs` (7) | a session is a fresh process; records run at `gametic` t and the update at t+1; a removal's stop frees the channel within the tic; a refused record and a refused update each leave the session equal to its clone; a start of another actor without a placement, and of the listener's own body with one, is refused (`an_unplaced_start_of_another_actor_is_refused`); a tic's draw count of 65,535 is exact and 65,536 is refused (`the_draw_count_is_exact_or_refused`) | Rust-only (the C facts cited) |
 | `detector_rules.rs` (4) | the T12 detector fires on an audibility flip at the clipping edge and on a separation-only change, does not fire on SNDBTN2's busy-slot release, and labels a session from the tic and continues | Rust-only, built from cited C facts |
-| `session_gate.rs` (1) | **the gate:** every genuine row of the 64 items, end to end from the Rust wire-25 simulation | source equivalence |
+| `session_gate.rs` (1) | **the gate:** every genuine row of the 64 items, end to end from the Rust simulation | source equivalence |
 | `state_restore.rs` (6) | saving and restoring at several tics of every item continues exactly as the unbroken run; forged states are each refused; restore checks the simulation; restore refuses a configuration other than the caller's (map 8, volume 0, 64 channels, textures 0); a linked sound saved before its frame is mixed restores; an encode of an out-of-range value never decodes as another (300 once decoded as 44) | Rust-only (consistency of the saved state; the continued rows are also equal to the genuine streams) |
 | unit tests in `src/` (2) | the schedule rule, and the mixer's volume arithmetic far outside the game's range (a fuzz finding) | Rust-only |
 
-`cargo test -p doom-sim --release --test wire25_projection` and the wire-25 unit tests above are also part of
+The unit tests named in the section before (`cargo test -p doom-sim --lib wire25`) are also part of
 `cargo test --workspace`.
 
 #### What the sound gates do not compare
@@ -2715,8 +2702,8 @@ comparison is weaker than the words would suggest.
   produced) and the doom-sound gate compares the same `Sound::tic` buffers against the genuine mixer; the comparison of the
   app's own buffers with the genuine mixer, buffer by buffer, is in `tools/reference/m5c_session.py` (the non-required CI job,
   and the local real runs), not in `cargo test`.
-- **The records of wire 25 against the genuine engine** are compared in the non-required job too
-  (`m5c_wire25_check.py`, `m5c_t4.py`); in required CI the placements are checked against the genuine C only indirectly,
+- **The simulation's sound records against the genuine engine** are compared in the non-required job too
+  (`synthetic_item_state.py`); in required CI the placements are checked against the genuine C only indirectly,
   through the doom-sound gate's full `S` rows.
 
 ### The audio probe
@@ -2785,7 +2772,7 @@ each with `--check`, and the table's `--self-test`); `m5c_starts.py --selftest` 
 against a fresh conversion of its stream; `m5c_reference.py --check --selftest --jobs 4` and
 `m5c_mixer_reference.py --check --selftest --jobs 4` (the address variants run with leak detection disabled, named in
 the step names); a release build of `player_level_run` and `m5c_rust_check.py`; a release build of `sound_records_run`,
-`m5c_wire25_check.py --check --selftest --jobs 4`, `m5c_t4.py --check` and `m5c_session.py --check --selftest --jobs 4`
+`synthetic_item_state.py --check --selftest --jobs 4` and `m5c_session.py --check --selftest --jobs 4`
 (the scripted app sessions; leak detection disabled in its address runs). It runs no IWAD tool, no `--strict32` and no
 device command. The Rust tests of `doom-sound` run in the existing Stable job on all three operating systems and in the
 Minimum Rust job as part of `--workspace`. The [mutation workflow](#ci-mutation-workflow-m4b) now also mutates
@@ -2942,7 +2929,7 @@ with `doom-game`'s tests** (CI tests each crate with its own tests only; `cross.
 CARGO_PROFILE_DEV_OPT_LEVEL=1 cargo mutants -p doom-render -p doom-sound --test-package doom-render \
   --test-package doom-sound --test-package doom-game --test-tool nextest -j 2 --timeout 600 --build-timeout 900 \
   --in-diff ~/scratch/mutants/cross.patch -o ~/scratch/mutants/cross-out -- \
-  -E 'package(doom-render) | package(doom-sound) | binary(~m6a_finale_melt) | binary(~m6a2_) | binary(m6a_chain_finale_melt)'
+  -E 'package(doom-render) | package(doom-sound) | binary(~m6a_finale_melt) | binary(~m6a2_) | binary(chain_sound_finale_melt)'
 ```
 
 ## M6a Episode 1 in one session (parts 1 and 2)
@@ -3084,15 +3071,14 @@ note §1.16.4); the `w` rows place each melt in the buffer sequence the genuine 
 python3 tools/reference/m6a_mixer.py --work DIR --check [--selftest]   # compare (writes nothing)
 python3 tools/reference/m6a_mixer.py --work DIR                        # no --check: rewrite the files
 python3 tools/reference/m6a_mixer.py --work DIR --selftest             # the planted faults alone
-cargo test -p doom-sound --test m6a_chain                              # the Rust side (and --release)
+cargo test -p doom-sound --test chain_sound                            # the Rust side (and --release)
 ```
 
 - `--selftest` plants a flipped stream bit (only that buffer's row and the stream digest differ), a start moved by a
   tic (the first difference is that start's echo row) and a `w` row with K off by one (refused); address runs use
   `ASAN_OPTIONS=detect_leaks=0` (not LeakSanitizer coverage).
-- `crates/doom-sound/tests/m6a_chain.rs` compares `doom_sound::chain::ChainSound` with the genuine sound goldens: the
-  first level of each item driven by the wire-25 simulation (a map with the W1 exit 52, which wire 25 refuses, as a
-  carrier with that special cleared, its exit tic projected from the genuine session rows), the intermission and finale
+- `crates/doom-sound/tests/chain_sound.rs` compares `doom_sound::chain::ChainSound` with the genuine sound goldens: the
+  first level of each item driven by the simulation, the intermission and finale
   tics against the finished level's simulation with the intermission's starts **projected** from the genuine S rows
   and the `M_Random` index **projected** from the genuine R rows (fixture projections until the game layer exists),
   the load tic when its only record is the carried chainsaw's start (projected), and the three music refusals; it
@@ -3114,8 +3100,8 @@ python3 tools/reference/m6a_state.py --work DIR --check [--selftest] [--jobs N] 
 python3 tools/reference/m6a_state.py --work DIR [--jobs N]                        # no --check: rewrite both
 # the Rust side (each also with --release)
 cargo test -p doom-sim --test wire26_projection --test wire26_chain
-cargo test -p doom-render --test m6a_display
-cargo test -p doom-sound --test m6a_chain
+cargo test -p doom-render --test session_display
+cargo test -p doom-sound --test chain_sound
 cargo test -p doom-game --test m6a_session --test m6a_session_rules --test m6a_state --test m6a_play \
   --test m6a_load_input
 ```
@@ -3131,8 +3117,8 @@ cargo test -p doom-game --test m6a_session --test m6a_session_rules --test m6a_s
   The genuine-side planted fault is in the same `--selftest`: the attacker set to the player's own body from the carried load
   to the first genuine write makes the load capture differ from the committed digest.
 - **What the Rust targets compare.** `wire26_projection` (wire 26 changes nothing else: wire-25 bytes equal on the new-game
-  start), `wire26_chain` (carried starts against the genuine rows), `m6a_display` (the intermission drawer's frames and the
-  `M_Random` index through the chain), `m6a_chain` (sound across levels, `DSND` v2), `m6a_session` (every item's rows,
+  start), `wire26_chain` (carried starts against the genuine rows), `session_display` (the intermission drawer's frames and the
+  `M_Random` index through the chain), `chain_sound` (sound across levels, `DSND` v2), `m6a_session` (every item's rows,
   frames at screenblocks 10 and 11, sound and mixer through the session), `m6a_session_rules` (`DSES` restore, forgeries,
   refusals, the game mode), `m6a_state` (the session's level state equals the genuine engine's on every level tic, the
   stale-attacker record), `m6a_play` (the app played by keys; see below), `m6a_load_input` (Rust-only, 4
@@ -3190,7 +3176,7 @@ cargo test -p doom-game --test m6a_session --test m6a_session_rules --test m6a_s
 cargo test -p doom-game --test m6a_finale_melt           # the pure finale and melt step against the genuine goldens
 cargo test -p doom-game --test m6a_finale_melt_display   # the finale-and-melt display, DDSP version 4 restore, planted faults
 cargo check --manifest-path fuzz/Cargo.toml --bin m6a_ddsp4   # the DDSP version 4 reader's fuzz target compiles
-cargo test -p doom-sound --test m6a_chain_finale_melt    # the finale-and-melt sound: rows, buffers, melts, DSND v3 restore, faults
+cargo test -p doom-sound --test chain_sound_finale_melt  # the finale-and-melt sound: rows, buffers, melts, DSND v3 restore, faults
 cargo test -p doom-sound --test dsnd3_reader             # the DSND version 3 reader on hand-built states
 cargo check --manifest-path fuzz/Cargo.toml --bin m6a_dsnd3   # the DSND version 3 reader's fuzz target compiles
 cargo test -p doom-game --test m6a2_session -- --nocapture         # the finale-and-melt session against every golden, both sizes
@@ -3329,7 +3315,7 @@ cargo test -p doom-game --test m6a2_full_crawl --test m6a2_melt_sb11 -- --nocapt
 The tests print their counts with `-- --nocapture`. What they compared is in the
 [investigation note](M6A_REFERENCE_INVESTIGATION.md#7-part-2-plan-size-and-decisions-for-the-owner-2026-11-23)
 and, for the test map, the owner's hand-test sessions, the fuzz runs, mutation testing and the independent read, in
-the [record](validation/M6A.md#8-the-part-2-test-map). The sound test drives each item as far as part 1's `m6a_chain` does (the
+the [record](validation/M6A.md#8-the-part-2-test-map). The sound test drives each item as far as `chain_sound` does (the
 first level, the intermission or finale after it and the next load tic; later levels need the session, in `doom-game`).
 The fuzz runs of the three part 2 readers are in the [record](validation/M6A.md#10-fuzzing-the-three-part-2-readers-again-from-new-seeds-2026-11-24).
 

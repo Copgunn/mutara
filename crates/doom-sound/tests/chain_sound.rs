@@ -1,27 +1,26 @@
-//! M6a step 6: the sound session across levels ([`doom_sound::chain::ChainSound`]) against the
+//! The sound session across levels ([`doom_sound::chain::ChainSound`]) against the
 //! genuine engine's goldens (`tests/reference/m6a_sound`, the genuine M6a runner;
-//! `tests/reference/m6a_mixer`, the genuine M5c mixer on those streams; both from
+//! `tests/reference/m6a_mixer`, the genuine mixer on those streams; both from
 //! `tools/reference/m6a_goldens.py` and `tools/reference/m6a_mixer.py`, never from Rust output),
 //! `DSND` version 2, and the refusals.
 //!
 //! What is driven and what is projected (stated per test):
 //!
-//! - **The first level of each item is driven** by the wire-25 simulation from the item's demo, its
-//!   records, listener and positions fed to the session: genuine rows against Rust rows. A map
-//!   with a W1 exit line 52, which wire 25 refuses at load (`Pursuit(Specials)`), runs as a
-//!   *carrier* with that special cleared (crossing it changes nothing else in the tic, p_spec.c:
-//!   677-680: it only sets `gameaction`); its exit tic is then taken from the genuine session rows
-//!   (a projection), while for every other map the simulation's own `LevelExited` or
-//!   `PlayerReborn` refusal of the next tic must fall on the genuine boundary.
+//! - **The first level of each item is driven** by the simulation from the item's demo, its
+//!   records, listener and positions fed to the session: genuine rows against Rust rows. The
+//!   simulation's own exit or reborn request, after which it refuses the next tic, must fall on
+//!   the genuine boundary. (A map refused at load for a W1 exit line 52 would run as a *carrier*
+//!   with that special cleared, its exit tic taken from the genuine session rows; the vanilla
+//!   profile refuses none.)
 //! - **Intermission and finale tics are driven** against the finished level's simulation (frozen
 //!   listener and origins), with the intermission's start requests **projected** from the genuine
-//!   S rows of each tic (the game layer's intermission logic is step 7) and the `M_Random` index
+//!   S rows of each tic (the game layer has the intermission logic) and the `M_Random` index
 //!   **projected** from the genuine R rows (the display owns it; `WI_Start`'s ten animation draws
 //!   come before the first tic's starts, wi_stuff.c:1838-1850, 1318-1328, 514-528).
 //! - **The load tic is driven** when the genuine tic's only records are the load-time start: the
 //!   carried chainsaw's `sfx_sawup` is **projected** from the genuine row, and the new level's body
-//!   is a wire-25 carrier of the new map (a fresh start, with no record of its own). Later levels
-//!   need wire 26's carried start and are not compared here.
+//!   is a fresh start of the new map, with no record of its own. Later levels need a carried start
+//!   and are not compared here.
 
 mod common;
 
@@ -132,7 +131,7 @@ fn map_of(file: &str, n: u8, carrier: bool) -> doom_map::Map {
     doom_map::Map::from_wad(&wad, &format!("E1M{n}"), Default::default()).expect("map")
 }
 
-/// A wire-25 simulation of map `n` after its setup calls, and whether it is a carrier.
+/// The simulation of map `n` before its first tic, and whether it is a carrier.
 fn level(file: &str, n: u8, skill: Skill) -> (Simulation, bool) {
     match wire25::build(true, map_of(file, n, false), n, skill) {
         Ok(s) => (s, false),
@@ -397,7 +396,7 @@ impl Drive {
         let mut rows = tag(rows, self.level_index);
         rows.splice(0..0, tag(k_rows, before));
         // The R row's status-bar and wipe draw counts are the display's (compared by doom-render's
-        // m6a_display test); projected here from the genuine row. Outside a level no P_Ticker or
+        // session_display test); projected here from the genuine row. Outside a level no P_Ticker or
         // ST_Ticker runs, so the C writes -1 for the two indices after them.
         let genuine_r = self.genuine.by_tic[&t]
             .iter()
@@ -507,18 +506,16 @@ impl Drive {
                 }
                 0 => {
                     let map = load.expect("load");
-                    // The boundary: the level simulation refuses the next tic (a real check unless
-                    // it is a carrier).
+                    // The boundary: the level simulation requested the reborn and refuses the next
+                    // tic. The request is read, as the episode session reads it, because `advance`
+                    // names the exit first when the tic made both (USEAT131), where `G_Ticker`
+                    // runs the reborn first (g_game.c:611-623).
                     if prev == 0 {
                         let e = self
                             .sim
                             .advance([TicCommand::default(); 4])
                             .expect_err("reborn");
-                        assert!(
-                            format!("{e:?}").contains("PlayerReborn"),
-                            "{}: {e:?}",
-                            self.name
-                        );
+                        assert!(self.sim.reborn_requested(), "{}: {e:?}", self.name);
                         out.real_boundaries += 1;
                     }
                     let rows = self.genuine.by_tic.get(&t).cloned().unwrap_or_default();
@@ -530,7 +527,7 @@ impl Drive {
                         .first()
                         .is_some_and(|r| field(r, 3) == "10" && field(r, 4) == "player");
                     if starts.len() > usize::from(sawup) {
-                        break; // tic 0's own records need wire 26
+                        break; // tic 0's own records need the carried start
                     }
                     let (carrier, _) = level(self.file, map as u8, self.skill);
                     let listener = listener_of(&carrier);
@@ -581,7 +578,7 @@ impl Drive {
                             self.push_rows(t, &ct, &load_records, true, old, true);
                             out.loads += 1;
                             out.tics += 1;
-                            break; // the new level's later tics need wire 26
+                            break; // the new level's later tics need the carried start
                         }
                     }
                 }
@@ -722,7 +719,7 @@ fn chain_rows_against_the_genuine_sound_goldens() {
                 continue;
             }
             Err(e) if name == "SKILL0" || name == "SKILL1" => {
-                // The version-2 demo parser admits skills 2 and 3 only (easy skills: step 10).
+                // The version-2 demo parser admits skills 2 and 3 only.
                 skipped.push(format!("{name}: {e}"));
                 continue;
             }
@@ -746,9 +743,10 @@ fn chain_rows_against_the_genuine_sound_goldens() {
     assert!(total.intermission_tics > 1000 && total.finale_tics > 1000 && total.loads >= 5);
 }
 
-/// The genuine mixer across boundaries: every start list of the M6a items through the Rust mixer
-/// (the M5c replay of `tests/common`), row for row equal to the genuine golden; every melt row in
-/// its place under the declared schedule; and U8 quirk 9 as a mixer observation: buffers mixed
+/// The genuine mixer across boundaries: every start list of the items through the Rust mixer
+/// (the replay of `tests/common`), row for row equal to the genuine golden; every melt row in
+/// its place under the declared schedule; and, as a mixer observation, that a level's sounds play
+/// on after it (s_sound.c:209-211): buffers mixed
 /// after the first intermission or finale tic while a channel the level started is still mixing.
 #[test]
 fn mixer_goldens_across_boundaries() {
@@ -773,7 +771,7 @@ fn mixer_goldens_across_boundaries() {
             assert!((34..=43).contains(&f[1]), "{name}: {l}");
             melts += 1;
         }
-        // Quirk 9: the first tic outside a level, and the buffers mixed after it during which a
+        // The first tic outside a level, and the buffers mixed after it during which a
         // channel the level started is still mixing (its slot busy after the buffer, and the
         // slot's latest start before that tic).
         let Some((&first, _)) = states
@@ -1068,7 +1066,7 @@ fn refusals_leave_the_session_unchanged() {
     check(&mut c, r, ChainRefusal::LoadRecord { index: 1 }, &before);
     assert_eq!(c.melt_step(), Err(ChainRefusal::NotYet(NotYet::MeltSteps)));
     assert_eq!(c, before);
-    // A start of an actor other than the listener without a placement (the M5c rule).
+    // A start of an actor other than the listener without a placement.
     let other = SoundRecord::Start {
         sfx: 1,
         origin: SoundOrigin::Actor(doom_sim::ActorId::from_parts(5, 1)),

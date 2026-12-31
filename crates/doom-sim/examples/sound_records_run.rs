@@ -1,13 +1,12 @@
-//! Wire 25's sound records of one demo run, with wire 24 alongside (M5c step 3a).
+//! The captures and sound records of one demo run on the vanilla profile.
 //!
 //! `sound_records_run --wad <path> --map E1Mn --demo <lmp> [--out <file>]` builds
-//! `original_player_episode1_v2_map` (wire 24) and `original_player_episode1_v3_map`
-//! (wire 25) for the map with the demo header's skill, runs the demo under both
-//! and, at every capture (tic 0 and every admitted tic), checks 1 and 2 of M5c note
-//! §4.4.4 (see `tests/wire25/mod.rs`): the stripped DSIM41 capture equals the
-//! stripped DSIM40 capture, and wire 25's events are wire 24's with `sfx_pdiehi`
-//! read as `sfx_pldeth`. Any difference, or a refusal under one wire only, ends
-//! the run with a non-zero status. With `--out` it writes wire 25's records, one
+//! the map with the demo header's skill and runs the demo (`tests/wire25/mod.rs`,
+//! `run_alone`). The level takes the texture table of `tests/reference/m5b_gfx.wad`,
+//! the one the synthetic items' genuine runs load, whatever `--wad` holds: a map with
+//! a texture that is not in it, as an IWAD's can have, is refused at its load
+//! (`UnknownTexture`). The original stops on a texture its own table lacks
+//! (`R_TextureNumForName`, r_data.c:718-728). With `--out` it writes the records, one
 //! row per record in the call order:
 //!
 //! - `S,tic,seq,sfx,okind,oid,placed,ox,oy,lx,ly,langle`: a start; okind `none`
@@ -21,20 +20,15 @@
 //! stream's numbering); records of explicit operations do not occur in a demo
 //! run.
 //!
-//! `--captures <dir>` (M5c step 3b, for the whole-engine comparison of wire 25
-//! against the genuine engine, tools/reference/level_compare_m5c.py) also writes
-//! every wire-25 capture as `<dir>/tic_NNNNN.bin` (the canonical DSIM41 bytes,
-//! capture N after N tics) and, when the run is refused, `<dir>/refused.txt`
-//! (`<tic> <error>`), the layout of `player_level_run --captures`.
-//! `--capture-stream <path>` writes the same captures to one stream instead (a
-//! pipe for the real-map comparison, which then needs no disk for them): per
-//! capture u32 tic, u64 length and the bytes, then a trailer u32 0xffffffff, u64
-//! length and the UTF-8 text `end` or `refused <tic> <error>`; little endian.
-//! `--alone` runs
-//! wire 25 by itself, without wire 24 and checks 1 and 2: for a map the two wires
-//! do not load alike (the THING-loading truncation, M5c decision T4). Nothing is
-//! written but `--out` and `--captures`; frozen tools and examples are untouched.
-//! Without `--wad` it prints its usage and exits successfully.
+//! `--captures <dir>` also writes every capture as `<dir>/tic_NNNNN.bin` (the
+//! canonical bytes, capture N after N tics) and, when the run is refused,
+//! `<dir>/refused.txt` (`<tic> <error>`), the layout of `player_level_run
+//! --captures`; tools/reference/synthetic_item_state.py compares them with the
+//! genuine engine. `--capture-stream <path>` writes the same captures to one stream
+//! instead: per capture u32 tic, u64 length and the bytes, then a trailer u32
+//! 0xffffffff, u64 length and the UTF-8 text `end` or `refused <tic> <error>`;
+//! little endian. Nothing is written but `--out` and the captures. Without `--wad`
+//! it prints its usage and exits successfully.
 
 #[path = "../tests/wire25/mod.rs"]
 mod wire25;
@@ -47,12 +41,12 @@ use doom_sim::{
 use std::{error::Error, fmt::Write as _, fs, io::Write as _, path::PathBuf};
 
 const USAGE: &str = "usage: sound_records_run --wad <path> --map E1Mn --demo <lmp> [--out <file>] \
-     [--captures <dir> | --capture-stream <path>] [--alone]";
+     [--captures <dir> | --capture-stream <path>]";
 
 fn main() -> Result<(), Box<dyn Error>> {
     let mut args = std::env::args().skip(1);
     let (mut wad, mut map, mut demo, mut out) = (None, None, None, None);
-    let (mut captures, mut alone, mut stream) = (None::<PathBuf>, false, None::<PathBuf>);
+    let (mut captures, mut stream) = (None::<PathBuf>, None::<PathBuf>);
     while let Some(a) = args.next() {
         let mut value = || args.next().ok_or_else(|| format!("{a} needs a value"));
         match a.as_str() {
@@ -61,7 +55,6 @@ fn main() -> Result<(), Box<dyn Error>> {
             "--demo" => demo = Some(PathBuf::from(value()?)),
             "--out" => out = Some(PathBuf::from(value()?)),
             "--captures" => captures = Some(PathBuf::from(value()?)),
-            "--alone" => alone = true,
             "--capture-stream" => stream = Some(PathBuf::from(value()?)),
             "--help" | "-h" => {
                 println!("{USAGE}");
@@ -155,11 +148,7 @@ fn main() -> Result<(), Box<dyn Error>> {
             }
         }
     };
-    let outcome = if alone {
-        wire25::run_alone(&level, number, skill, &demo.commands, each)?
-    } else {
-        wire25::run_pair(&level, number, skill, &demo.commands, each)?
-    };
+    let outcome = wire25::run_alone(&level, number, skill, &demo.commands, each)?;
     written?;
     if let (Some(dir), Some((tic, error))) = (&captures, &outcome.refused) {
         fs::write(dir.join("refused.txt"), format!("{tic} {error}\n"))?;
@@ -173,13 +162,12 @@ fn main() -> Result<(), Box<dyn Error>> {
         w.flush()?;
     }
     let summary = format!(
-        "Z,captures,{},tics,{},starts,{},placed,{},stops,{},screams_replaced,{},refused,{}",
+        "Z,captures,{},tics,{},starts,{},placed,{},stops,{},refused,{}",
         outcome.captures,
         outcome.tics,
         outcome.starts,
         outcome.placed,
         outcome.stops,
-        outcome.screams,
         outcome
             .refused
             .as_ref()

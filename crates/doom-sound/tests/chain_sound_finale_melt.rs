@@ -1,22 +1,22 @@
-//! M6a part 2: the finale-and-melt configuration of the sound session across levels
+//! The finale-and-melt configuration of the sound session across levels
 //! ([`ChainMode::FinaleAndMelt`]) against the genuine engine's goldens, `DSND` version 3, and the
 //! frozen configuration ([`ChainMode::RefusesMelt`]) beside it.
 //!
 //! The goldens are the committed genuine ones, never Rust output: `tests/reference/m6a_sound`
-//! (the genuine M6a runner's sound-logic stream), `tests/reference/m6a_mixer` (the genuine M5c
+//! (the genuine M6a runner's sound-logic stream), `tests/reference/m6a_mixer` (the genuine
 //! mixer on those streams: the buffers, and the `w` rows that place each melt between two
 //! buffers) and `tests/reference/m6a_melt` (the genuine runner under `--melt-clock unit`: one `Y`
 //! row per melt and one `V` row per melt step, so the step counts). The items are the 29 of
 //! `tests/reference/m6a_manifest.json`.
 //!
-//! **What is driven and what is projected** is exactly part 1's (`m6a_chain.rs`, whose driver
-//! this file repeats with the display added): the first level of each item by the wire-25
-//! simulation from the item's demo (a map with a W1 exit line 52 as a carrier with that special
-//! cleared, its exit tic then projected from the genuine session rows); intermission and finale
+//! **What is driven and what is projected** is exactly `chain_sound.rs`'s (whose driver this file
+//! repeats with the display added): the first level of each item by the simulation from the item's
+//! demo (a map refused at load for a W1 exit line 52 would be a carrier with that special cleared,
+//! its exit tic projected; the vanilla profile refuses none); intermission and finale
 //! tics against the finished level's simulation, the intermission's start requests and the
 //! `M_Random` index projected from the genuine S and R rows; the load tic when its only record is
-//! the carried chainsaw's `sfx_sawup` (projected), the new level's body a wire-25 carrier. Later
-//! levels need wire 26's carried start (doom-game) and are not driven here.
+//! the carried chainsaw's `sfx_sawup` (projected), the new level's body a fresh start. Later
+//! levels need a carried start (doom-game) and are not driven here.
 //!
 //! **The display** of every driven tic is added: under [`ChainMode::FinaleAndMelt`] the tic call
 //! leaves its buffer owed; when the genuine display of that tic melts (a `Y` row), one
@@ -138,7 +138,7 @@ fn map_of(file: &str, n: u8, carrier: bool) -> doom_map::Map {
     doom_map::Map::from_wad(&wad, &format!("E1M{n}"), Default::default()).expect("map")
 }
 
-/// A wire-25 simulation of map `n` after its setup calls, and whether it is a carrier.
+/// The simulation of map `n` before its first tic, and whether it is a carrier.
 fn level(file: &str, n: u8, skill: Skill) -> (Simulation, bool) {
     match wire25::build(true, map_of(file, n, false), n, skill) {
         Ok(s) => (s, false),
@@ -703,12 +703,15 @@ impl Drive {
                 }
                 0 => {
                     let map = load.expect("load");
+                    // The request is read, as the episode session reads it: `advance` names the
+                    // exit first when a tic made both (USEAT131), where `G_Ticker` runs the reborn
+                    // first (g_game.c:611-623).
                     if prev == 0 {
                         let e = self
                             .sim
                             .advance([TicCommand::default(); 4])
                             .expect_err("reborn");
-                        assert!(format!("{e:?}").contains("PlayerReborn"), "{e:?}");
+                        assert!(self.sim.reborn_requested(), "{e:?}");
                     }
                     let rows = self.genuine.by_tic.get(&t).cloned().unwrap_or_default();
                     let starts: Vec<&String> = rows
@@ -719,7 +722,7 @@ impl Drive {
                         .first()
                         .is_some_and(|r| field(r, 3) == "10" && field(r, 4) == "player");
                     if starts.len() > usize::from(sawup) {
-                        break; // tic 0's own records need wire 26
+                        break; // tic 0's own records need the carried start
                     }
                     let (carrier, _) = level(self.file, map as u8, self.skill);
                     let listener = listener_of(&carrier);
@@ -778,7 +781,7 @@ impl Drive {
                             self.push_rows(t, &ct, &load_records, true, old, true, b, n);
                             out.loads += 1;
                             out.tics += 1;
-                            break; // the new level's later tics need wire 26
+                            break; // the new level's later tics need the carried start
                         }
                     }
                 }
@@ -974,8 +977,7 @@ fn finale_and_melt_against_the_genuine_goldens() {
                 continue;
             }
             Err(e) if name == "SKILL0" || name == "SKILL1" => {
-                // The version-2 demo parser admits skills 2 and 3 only (easy skills: the next pull
-                // request).
+                // The version-2 demo parser admits skills 2 and 3 only.
                 gaps.push(format!("{name}: {e}"));
                 continue;
             }
@@ -1014,7 +1016,7 @@ fn finale_and_melt_against_the_genuine_goldens() {
     }
     eprintln!("finale and melt: {tot:?}, rows {counts:?}, gaps {gaps:?}");
     // What exists: 125 melts of 4,946 steps, 10,425 genuine buffers, 16,925 genuine tics over the
-    // 29 items. What is driven (the extent of the part 1 driver, module documentation):
+    // 29 items. What is driven (the extent of the driver, module documentation):
     assert_eq!(
         (
             tot.melts_in_goldens,
@@ -1189,7 +1191,7 @@ fn dsnd_v3_call_order_and_cross_version() {
         ),
         (c.finale_tic(0, &l, &p).map(|_| ()), ChainCall::Finale),
     ] {
-        // The state check comes first, as in part 1: in the intermission both are WrongState.
+        // The state check comes first: in the intermission both are WrongState.
         assert!(matches!(r, Err(ChainRefusal::WrongState { call: c2, .. }) if c2 == call));
     }
     let r = c.level_tic(
@@ -1330,8 +1332,8 @@ fn the_comparisons_can_fail() {
     );
 }
 
-/// Pins what the plain part 1 call `ChainSound::save` does on a `ChainMode::FinaleAndMelt` chain
-/// (owner's ruling of 2026-11-24: the plain calls keep their signatures; the checked calls
+/// Pins what the plain call `ChainSound::save` does on a `ChainMode::FinaleAndMelt` chain
+/// (the plain calls keep their signatures; the checked calls
 /// refuse by type). It gives a `DSND` version 2 blob, and version 2's `restore` refuses that blob
 /// only while a display is pending (`NotYet::MeltInProgress`, the chain_state.rs `state.melt`
 /// test); outside a pending display `restore` ACCEPTS it and yields a chain of the frozen
@@ -1408,7 +1410,7 @@ fn plain_save_on_a_finale_and_melt_chain_is_version_2() {
 }
 
 /// Pins `ChainSound::save()` taken DURING THE FINALE on a `FinaleAndMelt` chain, and what the
-/// version 2 restore of it then does (owner's ruling of 2026-11-24; the public API reaches all of
+/// version 2 restore of it then does (the public API reaches all of
 /// it). Outside a pending display the restore is accepted and gives a `RefusesMelt` chain in the
 /// finale: its next `finale_tic` runs and mixes inside the call, `melt_step` is refused
 /// (`NotYet::MeltSteps`), and it gives the sound rows and buffer the frozen configuration gives
