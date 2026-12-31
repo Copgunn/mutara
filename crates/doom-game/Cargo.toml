@@ -27,5 +27,10 @@ doom-game = { path = ".", features = ["generated-harnesses"] }
 doom-test-evidence = { path = "../doom-test-evidence" }
 serde_json = "=1.0.150"
 
+# Local only; takes the name episode_session_play_check when the target of that name goes.
+[[test]]
+name = "session_play_check"
+path = "tests/episode_session/play_check.rs"
+
 [lints]
 workspace = true
