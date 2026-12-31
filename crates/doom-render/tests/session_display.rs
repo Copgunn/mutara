@@ -201,6 +201,8 @@ impl Driver {
                 } else {
                     assert_eq!(prev_state, 0, "{at}: a level without a load");
                 }
+                assert_eq!(delta[1], 1, "{at}: one ST_Ticker draw");
+                assert_eq!(delta[3] + delta[4] + delta[5], 0, "{at}");
                 let cmd = if self.first {
                     self.commands[t as usize]
                 } else {
@@ -236,10 +238,11 @@ impl Driver {
                 n.intermission_frames += 1;
                 (wiped, Some((f.palette, f.palette_set)))
             }
-            _ => {
+            2 => {
                 n.finales += 1;
                 return false;
             }
+            s => panic!("{at}: gamestate {s}"),
         };
         assert_eq!(delta[2], if wiped { 320 } else { 0 }, "{at}: wipe draws");
         n.wipes += usize::from(wiped);

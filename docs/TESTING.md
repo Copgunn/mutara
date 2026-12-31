@@ -2294,8 +2294,9 @@ What each asserts:
   projected by the DSIM49 encoder, because the app's single level plays the vanilla profile. Every state group is
   compared at every tic but `events.*`: the runner's dumps hold no events, and its `S_StartSound` is empty. The map's
   lumps and texture heights are compared at the load. The dumps do not say which active slot a plat or ceiling mover
-  holds, so a dump with one stops the tool; no committed script has one. `--selftest` adds a changed bit in every
-  state group, another version word, a texture height, a genuine sector's light and both movers. It writes nothing.
+  holds, so a dump with one stops the tool; no committed script has one. `--selftest` adds a changed bit in each
+  state group a capture holds (no script has a moving door, floor, plat or ceiling, and only `exits_secret` has a line or
+  sector thinker), another version word, a texture height, a genuine sector's light and both movers. It writes nothing.
   Run on their own, `m5b_session.py`, `m5b_inject.py` and the local `m5b_session_real.py` still project DSIM40 and
   stop at the version word; they pass in a checkout of the tag `wires-1-33`.
 - `m5b_session.py --check` plays the four scripts of `tests/reference/m5b_sessions` through the headless app
