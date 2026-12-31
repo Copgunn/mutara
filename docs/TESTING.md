@@ -188,8 +188,8 @@ read the [complete testing archive](validation/archive/pre-m3d3j-testing.md).
 ```sh
 python3 tools/reference/blockmap_corner_wad.py --check
 python3 tools/reference/blockmap_corner_probe.py
-cargo test --locked -p doom-sim --test blockmap_corner
-cargo test --locked -p doom-sim --test blockmap_corner --release
+cargo test --locked -p doom-sim --test blockmap_corner_walk
+cargo test --locked -p doom-sim --test blockmap_corner_walk --release
 cargo test --locked -p doom-sim --test blockmap_corner_fixture
 ```
 
@@ -1557,7 +1557,7 @@ in-memory 121-THING lift room (the `P_ChangeSector` measurement at the 129 linke
 bound), and `measure_barrels.py` drives them (`--check` is the CI smoke and asserts the same
 final digest in every mode). Run measurements alone.
 
-The Rust-only tests (`player_barrels_tests`, `player_barrel_combat_tests`) cover the policy
+The Rust-only tests (`player_barrels_tests`, `barrel_combat_tests`) cover the policy
 plumbing (every M3h9 room under wires 20 and 21 with captures equal except the four
 identity fields; `decode_barrels` reading 37 only and every older reader rejecting it), the
 bounds (64 pickups and the 65th `WorkLimit`, 16 barrels and the 17th `BarrelLimit`, the
@@ -1720,16 +1720,13 @@ python3 tools/reference/test_runner_newlines.py            # both frozen contrac
 
 # genuine runner execution (C; Linux only in CI)
 python3 tools/reference/m4a_reference.py [--work DIR] [--check] [--keep-dumps] [--cc CC] [--only WAD] [--selftest TIC]
-python3 tools/reference/m4a_snapshot_goldens.py [--dumps DIR/runs | --work DIR] [--check]
 
-# the Rust side
-cargo build -p doom-sim --release --locked --example player_level_run
-python3 tools/reference/check_player_episode1.py --binary target/release/examples/player_level_run --example-args "--policy episode1" [--out DIR] [--require]
-python3 tools/reference/check_player_episode1.py --rust-root DIR   # captures already written to DIR/<SCRIPT>/
+# the Rust side: the 52 mechanism items of M4a and M4b over DSIM49, against the genuine engine
+python3 tools/reference/episode1_item_goldens.py --set mechanisms --work DIR --check
+cargo test -p doom-sim --lib episode1_mechanisms_genuine_tests
 
-# the independent projection and comparator, profile episode1 (DSIM39)
+# the independent projection, profile episode1 (DSIM39)
 python3 tools/reference/level_snapshot.py DUMP_DIR --wad WAD [--map E1M1] [--demo LMP] --profile episode1 [--out DIR]
-python3 tools/reference/level_compare.py DUMP_DIR RUST_DIR --wad WAD [--map E1M1] [--demo LMP] --profile episode1 [--values] [--json OUT]
 
 # fuzzing (the 50th target); detect_leaks=0 means LeakSanitizer is disabled, not passed
 python3 tools/seed_player_episode1_fuzz.py /tmp/doom-episode1-seeds      # 459 seeds, max_len 2404
@@ -1760,17 +1757,9 @@ What each asserts:
   disabled leak detection, not LeakSanitizer coverage. `--selftest TIC` plants an extra
   `P_Random` draw and a changed ticcmd in the manifest's self-test script and requires each
   to be first reported at that tic.
-- `m4a_snapshot_goldens.py --check` projects the strict dumps with the independent encoder
-  (policy 23, DSIM39) and requires `tests/reference/m4a_synthetic_goldens.json` (per-tic
-  digests, endings, projection stops) and the 18 `tests/reference/m4a_episode1_*.bin`
-  fixtures to equal the regenerated output. Without `--dumps` it runs the reference itself.
-- `check_player_episode1.py` runs the Rust example on every script and compares each stripped
-  capture (no `map.*`, no `events.*`) with the golden digest, then the fixtures field by field.
-  The manifest's `rust` expectation decides the range and the ending: `match`, a
-  `PlayerReborn` refusal, a witness refusal such as `PlatBlocked`, or `tbd` (informational; no script uses it now, so
-  `--require` gates all 30 scripts and 18 fixtures).
-  Without wire 23 in the example it prints "SKIP: example not available (no wire 23)" and
-  exits 0; `--require` makes that a failure.
+- **Until 2026-12-30** the scripts were compared under policy 23 over DSIM39 (`m4a_snapshot_goldens.py`,
+  `check_player_episode1.py` and `player_level_run --policy episode1`). Those commands are reproduced at the tag
+  `wires-1-33`, as this page has them there.
 - Driver columns: the M4a runner is built from `tools/reference/m4a_driver.c`, the M4a fork of
   the merged `m3h9c_driver.c` (which is unchanged). In the fork the `H` row ends with
   `secretexit` (`g_game.c:999`); `R` rows carry the removed mover's kind and sector; the `P`
@@ -1792,9 +1781,6 @@ of `tests/reference/e1m{2,3,4,6,7}_scripts/` (and E1M1's); they hold no IWAD dat
 # the genuine engine on the real maps: strict, overflow-checked and address-checked builds (plus -m32 with --strict32)
 DOOM_IWAD_DIR=/path tools/local/episode1_reference.py [--work DIR] [--map E1Mn]... [--script NAME]... [--strict32] [--jobs 1|2] [--keep-dumps] [--lmp PATH]...
 
-# the Rust side, one demo of one map (wire 23), then the per-tic comparison
-DOOM_IWAD_DIR=/path cargo run -p doom-sim --release --example player_level_run -- --wad "$DOOM_IWAD_DIR/DOOM.WAD" --map E1M2 --demo tests/reference/e1m2_scripts/M2IDLE.lmp --out RUST_DIR --captures --policy episode1
-python3 tools/reference/level_compare.py WORK/runs/strict_E1M2_M2IDLE RUST_DIR --wad "$DOOM_IWAD_DIR/DOOM.WAD" --map E1M2 --demo tests/reference/e1m2_scripts/M2IDLE.lmp --profile episode1 [--json OUT]
 ```
 
 - `--map E1Mn` (repeatable; E1M1, E1M2, E1M3, E1M4, E1M6 or E1M7) selects maps; by default every map
@@ -1812,26 +1798,17 @@ python3 tools/reference/level_compare.py WORK/runs/strict_E1M2_M2IDLE RUST_DIR -
   stair steps and raise-and-change plats, and the digests). It never records a coordinate, angle or lump
   byte. A blocked stair step or raise-and-change plat is the H7 situation: the C side runs on and Rust
   refuses the tic with `StairBlocked` or `PlatBlocked`.
-- `player_level_run --policy episode1` loads the map under wire 23 and writes `digests.txt`,
-  `stats.txt` and, on a refused tic, `refused.txt`; the comparator ends a complete run at the C side's
-  `exit` or `reborn` tic, where Rust refuses the next tic (`LevelExited`, `PlayerReborn`). Under
-  `--policy episode1` only, `stats.txt` also has a `store_high_water` line (one past the highest
-  actor-store slot that `thinker.order` names on any capture); the wire-22 output is unchanged. The demo
-  reader parses the version-110 header (13 bytes, with the episode, map and skill fields) through
-  `parse_demo_episode1(bytes, map)`, so a demo of any of the five maps runs through the example.
+- The Rust side of these recordings is `tools/local/episode_real.py --episode 1` ([below](#the-nine-maps-of-episode-2)). The
+  comparison under policy 23 (`player_level_run --policy episode1`) is reproduced at the tag `wires-1-33`.
 - Timings are taken alone on an idle machine, with no concurrent build, test or fuzz job. `--values` of
   the comparator prints map-derived values and stays local.
 
 CI path: the `stable` job of `.github/workflows/rust.yml` runs, in order, `m4a_build.py --check`,
 `test_runner_newlines.py`, `m4a_wad.py --check`, `m4a_check_wad.py --check` and
-`e1m1_scripts.py --check` (every OS, under Bash so every command's failure fails the step);
-`m4a_reference.py --check --keep-dumps --selftest 300` and
-`m4a_snapshot_goldens.py --dumps DIR/runs --check` (Linux only, one runner build); and a
-release build of `player_level_run` followed by
-`check_player_episode1.py --example-args "--policy episode1" --require` (every
-OS). All are skipped for documentation-only pushes. Local only: the opt-in `strict32` variant,
-which needs a 32-bit toolchain. Observations of the matched runs belong to the M4a evidence
-record, not to this page.
+`e1m1_scripts.py --check` (every OS, under Bash so every command's failure fails the step), and
+`m4a_reference.py --check --keep-dumps --selftest 300` (Linux only). All are skipped for documentation-only pushes.
+Local only: the opt-in `strict32` variant, which needs a 32-bit toolchain. Observations of the matched runs belong to the
+M4a evidence record, not to this page.
 ## M4b synthetic mechanism WADs
 
 The M4b [reference investigation](M4B_REFERENCE_INVESTIGATION.md) adds small synthetic
@@ -1839,10 +1816,10 @@ WADs (listed in `tests/reference/m4b_manifest.json` and `m4b_manifest2.json`) fo
 `A_BossDeath` (one WAD in the E1M8 slot), the special-line (`spechit`) limit and the skill-3
 THING filter, with their scripts run through the genuine engine. Everything here is synthetic and
 runs on a clean checkout; the observations are recorded in
-[the M4b evidence record](validation/M4B.md#synthetic-mechanism-wads-ci-evidence). The Rust side
-is wire 24 (`--policy episode1v2`): it runs the 30 M4a scripts against their DSIM40 projection
-now, and every M4b script (plan steps 4-6 admitted them all; the `PENDING` table of
-`check_player_episode1v2.py` is empty).
+[the M4b evidence record](validation/M4B.md#synthetic-mechanism-wads-ci-evidence). The Rust side plays them under the
+vanilla profile over DSIM49 (`episode1_mechanisms_genuine_tests`). The comparison under wire 24 over DSIM40
+(`m4b_snapshot_goldens.py`, `m4b_m4a_goldens.py`, `check_player_episode1v2.py`, `player_level_run --policy episode1v2`)
+is reproduced at the tag `wires-1-33`, with the commands as this page has them there.
 
 ```sh
 # generators and invariants (no compiler; every OS in CI)
@@ -1857,14 +1834,8 @@ python3 tools/reference/m4b_reference.py [--work DIR] [--check] [--keep-dumps] [
 python3 tools/reference/m4b_reference.py --work DIR --strict32   # local opt-in: also the -m32 genuine-text build, dumps must be identical; writes nothing
 python3 tools/reference/m4b_build.py --variant strict|overflow|address|all|strict32 [--out DIR]
 
-# the independent DSIM40 projection (profile episode1v2) and its goldens, from the strict dumps
-python3 tools/reference/m4b_reference.py --work /mnt/d/scratch/m4b/ref --check --keep-dumps
-python3 tools/reference/m4b_snapshot_goldens.py --dumps /mnt/d/scratch/m4b/ref/runs --check [--selftest]
-python3 tools/reference/m4b_snapshot_goldens.py [--work DIR] --check   # runs m4b_reference.py itself, deletes the dumps afterwards
-
 # the second M4b set (step 5: TELE2X, two teleports in one tic; step 7: SAWBITE, a bite on an A_Saw-flagged body; step 9: BTUNNEL, a Baron fireball through an inner wall; step 14: TELEZ, a walking monster's teleport fog z), the same tools with --set 2
 python3 tools/reference/m4b_reference.py --set 2 --work /mnt/d/scratch/m4b/ref2 --check --keep-dumps
-python3 tools/reference/m4b_snapshot_goldens.py --set 2 --dumps /mnt/d/scratch/m4b/ref2/runs --check
 python3 tools/reference/level_snapshot_m4b.py DUMP_DIR --wad WAD --demo LMP [--out DIR] [--compare39]
 ```
 
@@ -1880,89 +1851,40 @@ What each asserts:
   `P_Random` draw and a changed command at tic TIC of `TELE1` and requires each to be first
   reported at that tic.
 - `--set 2` selects the second M4b set: `tests/reference/m4b_manifest2.json`,
-  `m4b_synthetic_results2.json`, `m4b_synthetic_goldens2.json` and the `m4b2_episode1v2_*.bin`
-  fixtures. It exists so that every file of the first set stays byte-identical when scripts are
+  and `m4b_synthetic_results2.json`. It exists so that every file of the first set stays byte-identical when scripts are
   added; it has no self-test script of its own (the first set's self-tests cover the tools).
-- `m4b_snapshot_goldens.py --check` requires each strict dump set to equal the
-  `dumps_sha256` of `m4b_synthetic_results.json`, projects every script to DSIM40 with the
-  skill and map number of its demo header, checks each fixture's claim on its dump, and
-  compares `tests/reference/m4b_synthetic_goldens.json` and the 19
-  `tests/reference/m4b_episode1v2_*.bin` fixtures byte for byte. `--selftest` adds eight
-  checks: a changed field (`reactiontime` at the `TELE1` teleport) moves the first differing
-  digest to exactly that tic; an unknown row kind, an extra column, a landing out of `S_NULL`,
-  a Baron in a raise state and a skill that differs from the dump are refused; another map
-  number changes every digest; and every snapshot of every script projects to DSIM39 bytes
-  except `profile`, `context.schema`, `actors.options` and `level.map`.
-  `level_snapshot_m4b.py --compare39` runs that last check on any dump directory (for example
-  the M4a runs, locally). `test_level_snapshot_m4b.py` needs no dumps.
+- `level_snapshot_m4b.py --compare39` checks on any dump directory that every snapshot projects to DSIM39 bytes except
+  `profile`, `context.schema`, `actors.options` and `level.map`. `test_level_snapshot_m4b.py` needs no dumps.
 
-The Rust side (wire 24, DSIM40):
+The Rust side (the vanilla profile, DSIM49):
 
 ```sh
-# DSIM40 goldens of the 30 M4a scripts, from the genuine M4a dumps (C; Linux only in CI)
-python3 tools/reference/m4a_reference.py --check --keep-dumps --work /mnt/d/scratch/m4b/m4a
-python3 tools/reference/m4b_m4a_goldens.py --dumps /mnt/d/scratch/m4b/m4a/runs --check [--compare39]
+# the 52 items' genuine goldens (C; Linux only in CI) and the port against them (every OS in CI)
+python3 tools/reference/episode1_item_goldens.py --set mechanisms --work DIR --check
+cargo test -p doom-sim --lib episode1_mechanisms_genuine_tests
 
-# the Rust example under wire 24 against both goldens sets (every OS in CI)
-cargo build -p doom-sim --release --locked --example player_level_run
-python3 tools/reference/check_player_episode1v2.py --binary target/release/examples/player_level_run --out DIR --require
-python3 tools/reference/check_player_episode1v2.py --rust-root DIR [--require]   # captures already made
-
-# wire-24 soak (Rust-only, in the workspace tests) and fuzz target (M4b step 9 and 12)
-cargo test -p doom-sim --release --locked --test episode1v2_soak
+# fuzz target (M4b step 12)
 python3 tools/seed_player_episode1_v2_fuzz.py /tmp/doom-episode1v2-seeds      # seed corpus, max_len 2404
 cd fuzz && cargo +nightly fuzz run player_episode1_v2 /tmp/doom-episode1v2-corpus --sanitizer address -- -runs=0 -max_len=2404 -timeout=180 -rss_limit_mb=2048   # replay; add -max_total_time=1800 -seed=N for a coverage-guided run
-
-# one run against its dumps, field by field (any dump directory; DSIM40)
-python3 tools/reference/level_compare_m4b.py DUMP_DIR RUST_DIR --wad WAD --demo LMP [--values] [--json OUT]
 ```
 
 The README's animated recording (`docs/media/m4b-tele1-side-by-side.svg`) is generated, not
-captured: `python3 tools/media/make_readme_recording.py [--work DIR] [--cargo-target DIR] [--check]`
-builds the strict genuine runner, runs the synthetic TELE1 script through it and through
+captured: at the tag `wires-1-33`, `make_readme_recording.py [--work DIR] [--cargo-target DIR] [--check]` (in its
+`tools/media`) builds the strict genuine runner, runs the synthetic TELE1 script through it and through
 `player_level_run --policy episode1v2 --captures`, and draws the values read from the two engines'
 per-tic snapshots (it needs a C compiler and cargo, and refuses to write if any tic differs). The
 output is deterministic; `--check` compares it with the committed file.
 
-- `m4b_m4a_goldens.py --check` requires each strict M4a dump set to equal the frozen
-  `dumps_sha256` of `m4a_synthetic_results.json`, projects every M4a script to DSIM40 with the
-  skill and map of its header and compares `tests/reference/m4b_m4a_goldens.json` byte for
-  byte. `--compare39` also requires every snapshot's DSIM40 projection to equal its DSIM39
-  projection outside the four DSIM40 fields.
-- `check_player_episode1v2.py` runs every script of the M4a manifest and both M4b manifests with
-  `--policy episode1v2`, except the scripts its `PENDING` table names with the step that
-  admits them (empty since step 6), and compares each tic's stripped digest with the goldens. M4a scripts keep their
-  M4a manifest expectations; an M4b `tbd` must match, and `SPECH9` must then refuse its declared
-  tic with `SpecialCross`: since `SPECH9.lmp` ends just before that tic, the tool runs it on its
-  manifest `overrun_probe` demo (`SPECH8.lmp`, whose commands begin with SPECH9's). With
-  `--require` a missing wire 24 or a non-pending script without captures fails. It prints each
-  pending script and the step it waits for.
-- `cargo test -p doom-sim --test episode1v2_mechanism_goldens` (part of the workspace tests)
-  replays the admitted M4b scripts through the public API against the same goldens, decodes
-  every capture with the DSIM40 reader and compares each committed fixture byte for byte (with
-  the capture's event lists emptied, the fixtures' form).
-
-Real maps, local only (M4b step 4; never in CI): the local Episode 1 runner takes uncommitted
-demos with `--lmp`, E1M5, E1M8 and E1M9 included (those use the M4b runner). For example, an
-idle demo written into scratch, the genuine run and the comparison:
+Real maps, local only (never in CI): the local Episode 1 runner takes uncommitted demos with `--lmp`, E1M5, E1M8 and
+E1M9 included (those use the M4b runner). The Rust side of a real map is `tools/local/episode_real.py --episode 1`
+([below](#the-nine-maps-of-episode-2)).
 
 ```sh
-target/release/examples/player_level_run --write-idle 2100 --demo /mnt/d/scratch/m4b/M5IDLE.lmp --policy episode1v2 --map E1M5
 DOOM_IWAD_DIR=/mnt/d/DoomIWADs python3 tools/local/episode1_reference.py --work /mnt/d/scratch/m4b/real --lmp /mnt/d/scratch/m4b/M5IDLE.lmp --keep-dumps
-target/release/examples/player_level_run --wad /path/to/DOOM.WAD --map E1M5 --demo /mnt/d/scratch/m4b/M5IDLE.lmp --out /mnt/d/scratch/m4b/rust --captures --policy episode1v2
-python3 tools/reference/level_compare_m4b.py /mnt/d/scratch/m4b/real/runs/strict_E1M5_M5IDLE /mnt/d/scratch/m4b/rust --wad /path/to/DOOM.WAD --demo /mnt/d/scratch/m4b/M5IDLE.lmp --json OUT
 ```
 
 A demo's base name becomes a WAD lump name in the genuine runner, so it must have at most eight
 characters. Delete the dumps once the counts and digests are recorded.
-
-Skill 3 (step 6): `--write-idle` writes a skill-2 header, so for a hard-skill run patch the demo's
-skill byte (byte 1 of the 13-byte header; 2 becomes 3) in scratch before both runs; the genuine
-engine and wire 24 both read the skill from that header. The commands are otherwise those above
-(for example `M5IDL3.lmp` in place of `M5IDLE.lmp`), and the dumps and the demo are deleted after
-the digests are recorded.
-- `level_compare_m4b.py` is `level_compare.py`'s method over the DSIM40 projection. It is a new
-  tool, because `level_compare.py` is frozen and has no DSIM40 profile.
 
 ## README animations
 
@@ -2512,10 +2434,6 @@ python3 tools/reference/m5c_mixer_reference.py --work DIR --only NAME[,NAME]    
 python3 tools/reference/m5c_mixer_reference.py --work DIR --sessions STREAMDIR [--strict32]   # sound-logic streams through the bridge and the mixer; writes nothing
 python3 tools/reference/m5c_mixer_build.py --variant strict|overflow|address|all|strict32 --out DIR   # build the mixer driver alone
 python3 tools/reference/m5c_mixer_model.py --wad WAD --starts LIST [--schedule ticbuffers|pertic]   # the independent model on one list
-
-# the new rooms against the Rust wire-24 simulation (the caller builds the existing example first)
-CARGO_TARGET_DIR=$HOME/scratch/m5c-target cargo build -p doom-sim --release --locked --example player_level_run
-python3 tools/reference/m5c_rust_check.py --binary $HOME/scratch/m5c-target/release/examples/player_level_run [--work DIR] [--only LUMP[,LUMP]]
 ```
 
 Notes:
@@ -2537,8 +2455,6 @@ Notes:
   `m5c_mixer_sessions_results.json`; it first requires each stream's SHA-256 to equal the one in
   `tests/reference/m5c_results.json`, so regenerating the sound streams (for instance after a different ruling on
   T2, T5 or T6) changes the sessions files and not the scenario goldens.
-- `m5c_rust_check.py` needs the release build of the existing `player_level_run` example, which the caller makes
-  with a `CARGO_TARGET_DIR` outside the tree as shown; it writes nothing in the repository.
 - Use `--jobs 2` for the C jobs on the owner's machine unless told it is idle.
 
 **Local only: the real maps and the IWADs** (read an IWAD, so never in CI; use a scratch copy outside the
@@ -2568,8 +2484,6 @@ sound_records_run --wad WAD --map E1M1 --demo LMP [--out FILE] [--captures DIR |
 python3 tools/reference/synthetic_item_state.py --binary $HOME/scratch/m5c-target/release/examples/sound_records_run --work DIR --check --selftest --jobs 4
 python3 tools/reference/synthetic_item_state.py --binary PATH --work DIR [--only LUMP[,LUMP]]
 
-# Rust only: the unit tests of the records, the stop rules and the DSIM41 reader in `wire25_tests.rs`
-cargo test -p doom-sim --lib wire25
 ```
 
 - The tool imports `m5c_wire25_check.py`, `level_compare_m5c.py` and `m5c_t4.py` unchanged and gives them the DSIM49
@@ -2774,7 +2688,7 @@ the owner can make it one) runs: the generator and contract checks (`m5c_sfx.py`
 each with `--check`, and the table's `--self-test`); `m5c_starts.py --selftest` and each of the 64 committed start lists
 against a fresh conversion of its stream; `m5c_reference.py --check --selftest --jobs 4` and
 `m5c_mixer_reference.py --check --selftest --jobs 4` (the address variants run with leak detection disabled, named in
-the step names); a release build of `player_level_run` and `m5c_rust_check.py`; a release build of `sound_records_run`,
+the step names); a release build of `sound_records_run`,
 `synthetic_item_state.py --check --selftest --jobs 4` and `m5c_session.py --check --selftest --jobs 4`
 (the scripted app sessions; leak detection disabled in its address runs). It runs no IWAD tool, no `--strict32` and no
 device command. The Rust tests of `doom-sound` run in the existing Stable job on all three operating systems and in the
@@ -3097,12 +3011,10 @@ Commands for the wire, the independent encoders, the session layer and `doom-pla
 ```sh
 # Python only, reads committed files (no compiler needed)
 python3 tools/reference/m6a_melt_steps.py --check [--selftest]
-python3 tools/reference/level_snapshot_m6a.py --check --selftest        # the independent DSIM42 encoder: tests/reference/m6a_dsim42_starts.txt
 # genuine engine (C; Linux; --work outside the repository)
 python3 tools/reference/m6a_state.py --work DIR --check [--selftest] [--jobs N]   # tests/reference/m6a_state.txt and m6a_stale_attacker.txt
 python3 tools/reference/m6a_state.py --work DIR [--jobs N]                        # no --check: rewrite both
 # the Rust side (each also with --release)
-cargo test -p doom-sim --test wire26_projection --test wire26_chain
 cargo test -p doom-render --test session_display
 cargo test -p doom-sound --test chain_sound
 cargo test -p doom-game --test genuine_committed_sessions --test genuine_played_sessions
@@ -3119,21 +3031,20 @@ cargo test -p doom-game --test genuine_committed_sessions --test genuine_played_
   `the_genuine_engine_shows_what_each_item_is_made_for` requires, so a rule that stops firing fails.
   The genuine-side planted fault is in the same `--selftest`: the attacker set to the player's own body from the carried load
   to the first genuine write makes the load capture differ from the committed digest.
-- **What the Rust targets compare.** `wire26_projection` (wire 26 changes nothing else: wire-25 bytes equal on the new-game
-  start), `wire26_chain` (carried starts against the genuine rows), `session_display` (the intermission drawer's frames and the
+- **What the Rust targets compare.** `session_display` (the intermission drawer's frames and the
   `M_Random` index through the chain), `chain_sound` (sound across levels, `DSND` v2), `genuine_committed_sessions` (every item's
   rows, level state, frames at screenblocks 10 and 11, sound and mixer through the session doom-play runs) and
-  `genuine_played_sessions` (the app played by keys). Planted-fault test here: `wire26_chain`.
+  `genuine_played_sessions` (the app played by keys). `wire26_projection` and `wire26_chain`, which compared wire 26, are
+  at the tag `wires-1-33`.
 - **The three format readers on states no session produces** (reader review of 2026-11-22; Rust-only tests of the formats' own
   rules): `dsnd2_reader` in
   `doom-sound` (`DSND` version 2 on hand-built states), `d_display/session_reader_tests.rs` in `doom-render` (`DDSP` version 3:
-  run counts, the melt tag, `check`), `wire26_tests.rs` in `doom-sim` (`DSIM` 42's start group against the level) and the
+  run counts, the melt tag, `check`) and the
   intermission arithmetic test in `session/intermission.rs`.
-- **Fuzzing the three readers** (`m6a_ddsp3`, `m6a_dsnd2`, `m6a_dsim42`; decoders only, restore is not driven): the test that
+- **Fuzzing the two readers** (`m6a_ddsp3`, `m6a_dsnd2`; decoders only, restore is not driven): the test that
   wrote their seeds is at the tag `wires-1-33` (`m6a_dses_reader`), so a campaign starts from a corpus you supply:
   `cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -runs=0` (seed replay) or
-  `-- -max_total_time=240 -max_len=120000 -seed=1 -timeout=20 -rss_limit_mb=2048` (a campaign; 2048 and 131072 suit the two
-  small formats).
+  `-- -max_total_time=240 -max_len=120000 -seed=1 -timeout=20 -rss_limit_mb=2048` (a campaign; 2048 and 131072 suit them).
 - **CI job `M6a genuine session`** (ruling U15): `m6a_wad.py`, `m6a_build.py` and `m6a_melt_steps.py` with `--check`, then
   `m6a_reference.py`, `m6a_goldens.py`, `m6a_mixer.py` and `m6a_state.py` with `--check --selftest`: the genuine engine on
   the synthetic items against the committed goldens; then the part 2 golden set (`m6a2_wad.py` and `m6a2_goldens.py`
@@ -3249,36 +3160,25 @@ python3 tools/reference/wire27_wad.py --check
 # genuine engine (C; Linux; --work outside the repository): strict, overflow, address, witness and nowrap builds
 python3 tools/reference/wire27_goldens.py --work DIR --check --selftest
 # the Rust side (also with --release)
-cargo test -p doom-sim --test wire27_intercept
-cargo test -p doom-sim wire27_tests
+cargo test -p doom-sim --lib intercept_vector_tests
 # local only (read the owner's IWAD in place, never in CI)
 python3 tools/local/e1_blockmap_listings.py --iwad IWAD --check docs/validation/wire27_e1_blockmap.json
 python3 tools/local/e1_blockmap_listings.py --selftest
 ```
 
-- **Timing the witness (reported, not gated).** `wire28_witness_timing` replays one demo under wire 27 and wire 28, alternating, and prints ns per tic and the difference; run it alone on an idle machine from an ext4 build directory (section 1.17 condition 3).
-  `CARGO_TARGET_DIR=DIR cargo build -p doom-sim --example wire28_witness_timing --release --locked`, then `DIR/release/examples/wire28_witness_timing --wad tests/reference/m4b_wads/montele.wad --map E1M1 --demo tests/reference/m4b_scripts/MTELE1.lmp --runs 20`.
-  MTELE1 is skill 2 (both wires admit it) with an idle player and a walking Demon, so P_Move runs; it ends equal under both wires except `profile` and `context.schema`. Local only: `--wad "$IWAD" --map E1M1 --demo FILE` (a skill 2 or 3 demo of that map).
 - **Genuine items (CI).** `wire27_goldens.py` writes or `--check`s `wire27_state.txt` and `wire27_results.json`; its
   `--selftest` plants an extra `P_Random` draw, a witness row with a `FixedMul` result one off and a witness row with an
   unknown traverser, and each must be detected. The address build runs with `detect_leaks=0`: leak detection is disabled,
   not LeakSanitizer coverage. The CI step is in `.github/workflows/rust.yml`.
-- **`wire27_intercept` (4 tests).** Wire 27 equals the genuine engine at every tic of the eight items
-  (`wire_27_equals_the_genuine_engine_on_every_item`); wire 26 refuses each at its first wrap; the witness covers every
-  wrapping caller; planted faults are detected at their capture.
-- **`wire27_tests` in `doom-sim` (14 Rust-only unit tests, and the only evidence for the refusals).** The wrapping function
+- **`intercept_vector_tests` in `doom-sim` (12 Rust-only unit tests, and the only evidence for the refusals).** The wrapping function
   equals the checked value where that exists (the 131 genuine C rows of `m3d3a_fractions.csv` and a sweep, with a 128-bit
-  reference); hand vectors of each wrap class; each refusal named; each caller's wrapping or checking (aim and shoot against a thing stay checked); the DSIM43 identity; sight's `INT_MIN` refusal; the admitted classes against the `T` rows; the four sign pairs of a
-  wrapped saturation.
+  reference); hand vectors of each wrap class; each refusal named; each caller's wrapping or checking; sight's `INT_MIN`
+  refusal; the admitted classes against the `T` rows; the four sign pairs of a wrapped saturation. The eight items are
+  compared at every tic by `episode1_items_genuine_tests` over DSIM49.
+- **Until 2026-12-30** `wire27_intercept` compared wires 26 and 27 and `wire28_witness_timing` timed wires 27 and 28; both,
+  and the fuzz target `wire27_dsim43` with its seeds, are at the tag `wires-1-33`.
 - **Local real-map check.** `e1_blockmap_listings.py` writes counts and PASS/FAIL only (`--verbose` prints bound magnitudes
   to the terminal for local review and never to a file).
-- **Fuzzing the DSIM43 reader (a fifth target beside the four above, `wire27_dsim43`).** Decoder only. Build
-  `cargo +nightly fuzz build --sanitizer address`. Seeds are regenerated from the repository:
-  `WIRE27_FUZZ_SEEDS=DIR cargo test --release -p doom-sim --test wire27_fuzz_seeds -- --ignored write_fuzz_seeds` writes
-  three wire-27 captures of the item AIMSHOT (session tics 0, 35 and 70) under `DIR/wire27_dsim43` (outside the
-  repository). Seed replay: `cargo +nightly fuzz run wire27_dsim43 DIR/wire27_dsim43 --sanitizer address -- -runs=0`; a
-  campaign adds `-runs=N -max_len=120000 -seed=1 -timeout=20 -rss_limit_mb=2048`. Run with `ASAN_OPTIONS=detect_leaks=0`
-  (leak detection disabled; not LeakSanitizer coverage).
 - **Mutation testing** (cargo-mutants 27.1.0 with nextest, `-j 1`, as the pattern above): all of `intercept_vector.rs` with
   the filter `test(wire27) | test(wire_27) | test(intercept)`, and the lines this PR changed elsewhere in `doom-sim` with
   `--in-diff`, excluding `intercept_vector.rs` and the tests, over the full `doom-sim` suite. Counts and survivors are in
@@ -3295,29 +3195,25 @@ Commands for the synthetic items, the independent encoder, the Rust side and the
 ```sh
 # the synthetic WAD (nine map slots) and the twelve demo scripts
 python3 tools/reference/wire28_wad.py --check
-# genuine engine (C; Linux; --work outside the repository): strict, overflow and address builds, four p_inter.c variants
-python3 tools/reference/wire28_goldens.py --work DIR --check --selftest
+# genuine engine (C; Linux; --work outside the repository): strict, overflow and address builds; its items are in the Episode 1 item set
+python3 tools/reference/episode1_item_goldens.py --set items --work DIR --check
 python3 tools/reference/wire28_fin.py --work DIR --check   # FIN0 and FIN1: FINRET's demo at skills 0 and 1, to the victory
 # the Rust side (also with --release)
-cargo test -p doom-sim --lib wire28_tests
-cargo test -p doom-sim --lib wire28_genuine
+cargo test -p doom-sim --lib episode1_items_genuine_tests
 cargo test -p doom-game --test genuine_committed_sessions the_easiest_skills
 # the skills 0 and 1 animation, docs/media/wire28-skills-side-by-side.gif (--work outside the repository; --check compares; runs cargo)
 python3 tools/media/wire28_readme_visual.py --work DIR
 cargo test -p doom-play skill_tests
-# fuzz (nightly, cargo-fuzz; targets wire28_dsim44, wire28_demo3)
+# fuzz (nightly, cargo-fuzz; target wire28_demo3)
 cargo +nightly fuzz build --sanitizer address
 ```
 
-- **Genuine items (CI).** `wire28_goldens.py` writes or `--check`s `wire28_state.txt`, `wire28_skill_state.txt` and `wire28_results.json`; its
-  `--selftest` adds an extra `P_Random` draw before tic 40 of HURT0, which must be detected. The altered genuine builds (no doubling, no
-  halving, the halving after the thrust, the halving after the sector-11 cap) must each differ from strict at the capture the record lists. The
-  address build runs with `detect_leaks=0`: leak detection is disabled, not LeakSanitizer coverage. The CI step is in `.github/workflows/rust.yml`,
-  in the job "M6a genuine session". Tool details: [tools/reference/README.md](../tools/reference/README.md#wire-28-the-easy-skills-and-the-monster-escape-witness-against-the-genuine-engine).
-- **Test files.** Which tests each file holds, and what they show, is listed in [the record §8](validation/WIRE28.md#8-tests-added-and-existing-ones-touched)
-  (not repeated here): `wire28_tests.rs`, `wire28_genuine_tests.rs`, `wire28_mutant_tests.rs` (`doom-sim`; the others are at the tag
-  `wires-1-33`). `wire28_fin.py --check` above regenerates FIN0 and FIN1
-  from the genuine engine and compares them with `tests/reference/wire28_fin/`; the Rust side of both is `the_easiest_skills_equal_the_genuine_engine`.
+- **Until 2026-12-30** the twelve items were compared under wire 28 over DSIM44 (`wire28_goldens.py` with its command line,
+  `wire28_tests`, `wire28_genuine_tests`, `wire28_mutant_tests`, the fuzz target `wire28_dsim44`); those are reproduced at the
+  tag `wires-1-33`. `wire28_goldens.py` stays as the library the tools above import. Which tests each file held is in
+  [the record §8](validation/WIRE28.md#8-tests-added-and-existing-ones-touched).
+- `wire28_fin.py --check` regenerates FIN0 and FIN1 from the genuine engine and compares them with `tests/reference/wire28_fin/`;
+  the Rust side of both is `the_easiest_skills_equal_the_genuine_engine`.
 - **Mutation testing of wire 28** (cargo-mutants 27.1.0, cargo-nextest, `-j 1`, a scratch worktree on the Linux disk; counts and every
   survivor's answer in [the record §9](validation/WIRE28.md#9-mutation-testing)). The changed lines are selected by a diff of the branch's `crates/`
   against master, one run per crate over that crate's own tests:
@@ -3333,8 +3229,8 @@ cargo +nightly fuzz build --sanitizer address
   ```
   Exit code 2 means a mutant was missed; it is not a harness failure.
 - **Fuzzing the wire 28 readers.** Seeds were made by a scratch helper that is **not committed**, so a campaign starts from any corpus you
-  supply (DSIM44 captures, demos). The recorded runs used `-max_total_time=240 -seed=1 -timeout=20 -rss_limit_mb=2048` with
-  `-max_len` 131072 (`wire28_dsim44`) and 4096 (`wire28_demo3`): `cargo +nightly fuzz run TARGET CORPUS --sanitizer none --
+  supply (demos). The recorded runs used `-max_total_time=240 -seed=1 -timeout=20 -rss_limit_mb=2048` with
+  `-max_len` 4096 (`wire28_demo3`): `cargo +nightly fuzz run TARGET CORPUS --sanitizer none --
   OPTIONS` for the coverage-guided campaign, `--sanitizer address` for the sanitizer campaign (leak detection **on**, default options) and
   `-runs=0` for the seed replay. A leak plant to confirm that detection works is in [the record](validation/WIRE28.md#7-fuzzing-by-type).
 
@@ -3344,16 +3240,14 @@ Commands for the audit's tools, goldens and tests ([PR #87](https://github.com/C
 The genuine builds need a C compiler with the address and undefined-behaviour sanitizers; `--work` is outside the repository.
 
 ```sh
-# item 1: the sector-11 cap per damage path (genuine goldens, eleven items; the second line needs no genuine build)
-python3 tools/reference/audit1_cap.py --check --work "$HOME/scratch/audit1/cap"
-python3 tools/reference/audit1_cap.py --check --files
-cargo test -p doom-sim --test audit1_cap                  # also with --release
+# item 1: the sector-11 cap per damage path (the eleven items' WADs and demos; the items are in the Episode 1 item set)
+python3 tools/reference/audit1_cap.py --check
+cargo test -p doom-sim --lib episode1_items_genuine_tests  # also with --release
 # item 4: the block-walk overshoot (items SLIDE and WRAP)
 python3 tools/reference/overshoot_wad.py --check
 python3 tools/reference/overshoot_goldens.py --work DIR --check
-cargo test --locked -p doom-sim --test overshoot_walk     # also with --release
 # items 4 and 5: the in-crate tests
-cargo test --locked -p doom-sim --lib -- overshoot_walk_tests slide_checked_flag_tests   # also with --release
+cargo test --locked -p doom-sim --lib -- overshoot_walk_tests   # also with --release
 # item 6: the independent reader's differential (genuine P_InterceptVector text against intercept_vector.rs)
 python3 tools/reference/wire27_read.py --work DIR --check --selftest
 # item 7
@@ -3361,15 +3255,14 @@ cargo test -p doom-play session_writer::tests::a_stalled_disk_keeps_the_queue_bo
 cargo test -p doom-play session_writer::tests::the_stalled_disk_measurement_keeps_a_delay_that_repeats
 ```
 
-- `audit1_cap.py` writes or `--check`s `tests/reference/audit1_cap/` (WADs, demos, `cap_state.txt`, `cap_results.json`); the genuine runner is built strict, overflow and
-  address (`detect_leaks=0`: leak detection disabled, not LeakSanitizer coverage) and with the cap removed, which must differ from strict at the capture after the lethal blow.
-  `audit1_cap` compares Rust under wires 23 to 28 (whole state on 26 to 28, a projection on 23 to 25), runs a planted fault, and pins `damage_actor` on the player.
+- `audit1_cap.py` writes or `--check`s the WADs and demos of `tests/reference/audit1_cap/`. Its genuine goldens and the test
+  `audit1_cap`, which compared wires 23 to 28, are at the tag `wires-1-33`.
 - `overshoot_wad.py` writes or `--check`s the WAD and the two demos; `overshoot_goldens.py` builds strict, overflow, address, witness, observer and planted-fault runners and writes or
-  `--check`s `tests/reference/overshoot_state.txt`. `overshoot_walk` compares every capture under wires 26, 27 and 28 and runs the planted-fault self-tests; the two in-crate files pin
-  the genuine far intercept and the slide's `checked` flag (the `movement.rs:869` survivor).
+  `--check`s `tests/reference/overshoot_state.txt`. Both items are compared at every capture by `episode1_items_genuine_tests`; the in-crate file pins
+  the genuine far intercept.
 - `wire27_read.py` extracts the genuine C text and `checked_intercept` into `--work`, compares 300,000 operand sets with the counts file `tests/reference/wire27_read_stats.txt`
   (`--check`) and runs two planted faults (`--selftest`).
-- The three genuine steps and the reader are in the "M6a genuine session" job of `rust.yml`; the Rust tests run in the existing workspace test steps.
+- The genuine steps and the reader are in the "M6a genuine session" job of `rust.yml`; the Rust tests run in the existing workspace test steps.
 
 ### M6b phase 1: Nightmare and the pause
 
@@ -3410,7 +3303,7 @@ python3 tools/reference/wire29_border.py --check --selftest
 python3 tools/reference/wire29_mixer.py --check --selftest --jobs 4
 # the Rust side: the session, the frames, sound and mixer, and the simulation's genuine items
 cargo test -p doom-game --release --test genuine_committed_sessions
-cargo test -p doom-sim --release --lib nightmare_genuine_tests
+cargo test -p doom-sim --release --lib episode1_items_genuine_tests
 ```
 
 - The six genuine steps (the five above and `wire29_wrap.py`, below) are in the "M6a genuine session" job of `rust.yml`; the Rust tests run in the existing workspace
@@ -3418,7 +3311,7 @@ cargo test -p doom-sim --release --lib nightmare_genuine_tests
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage.
 
 **The fuzz targets of wire 29** (step 9; counts are in the facts of the step, not here).
-The fuzz targets are `wire29_dsim45`, `wire29_ddsp5`, `wire29_dsnd4` and `wire29_demo4`; the test that
+The fuzz targets are `wire29_ddsp5`, `wire29_dsnd4` and `wire29_demo4` (`wire29_dsim45` is at the tag); the test that
 wrote their seeds is at the tag `wires-1-33` (`wire29_fuzz_seeds`), so a campaign runs on a corpus you supply. The workspace forbids `unsafe`, so the fuzz
 campaign with AddressSanitizer is the sanitizer coverage of these readers; leak detection is on unless `ASAN_OPTIONS`
 says otherwise.
@@ -3441,22 +3334,19 @@ python3 tools/media/wire29_readme_visual.py --work DIR --check
 # (--selftest plants a flipped pixel and must exit 1)
 python3 tools/media/wire29_resp4_visual.py --work DIR --check
 # the Rust side not listed above
-cargo test -p doom-sim --lib nightmare_tests            # Rust-only rules, planted faults, DSIM45 reader rules
 cargo test -p doom-game --test genuine_committed_sessions every_pause
 cargo test -p doom-sound --test dsnd4_reader
 cargo test -p doom-play pause_key_tests                 # the Pause key, P under modern bindings, skill 4 and the flags, a Pause key held through a melt
-# local only: reads the owner's IWAD in place (a scratch copy), never in CI. Build the example first.
-cargo build --release -p doom-sim --example wire29_real
-python3 tools/local/wire29_real.py --iwad IWAD --work DIR --kind skill4,respawn,fast,both,own --jobs 5 --selftest
 ```
 
-- **What `wire29_real.py` compares.** Each recording against the genuine M6b runner at the simulation level: every level projected by the
-  `DSIM` 45 encoder, capture by capture. `--selftest` must catch a changed command and an extra `P_Random` draw. The session as `doom-play`
-  plays it, its pauses and its recordings are checked by `tools/local/episode_session_real.py`. It does **not** compare frames, sound or
-  mixer buffers on real maps; the synthetic items do that in CI.
+- **Until 2026-12-30** `wire29_real.py` with the example `wire29_real` compared recordings under wire 29 over `DSIM` 45, and
+  `nightmare_tests` and `nightmare_genuine_tests` held its rules and items; those are reproduced at the tag `wires-1-33`.
+  Today `tools/local/episode_real.py --episode 1` compares the recordings ([below](#the-nine-maps-of-episode-2)), and
+  `wire29_real.py` stays as the library it imports. The session as `doom-play` plays it, its pauses and its recordings are
+  checked by `tools/local/episode_session_real.py`.
 - **Kept genuine digests.** The genuine engine never changes, so the genuine side of each run (per-capture digests and per-tic G columns) is
   kept under `DIR/g/digests`, outside the repository and never committed. The genuine side is its own module, `tools/local/wire29_genuine.py`
-  (the runner's build, its run, the projection and the kept entries); `wire29_real.py` (the command line, the Rust side, the comparison and
+  (the runner's build, its run, the projection and the kept entries); `wire29_real.py` (the comparison and
   the report) is not in the key, so editing it keeps the entries. An entry's key covers the runner binary, the IWAD's content and file name,
   the recording, the mode, skill, parameters and switches, and the content of the keyed set: every repository file opened for reading while
   the module and its imports load (their own source, the `linuxdoom-1.10` text and the `tests/reference` tables the projection parses),
@@ -3468,7 +3358,7 @@ python3 tools/local/wire29_real.py --iwad IWAD --work DIR --kind skill4,respawn,
   IWAD-derived: they stay in scratch. The owner's ruling of 2026-11-29: figures quoted in an evidence record come from a `--no-cache` run at
   the record's final head; warm passes are for the work in between.
 - **The tests added after the first record** (each can fail; the record's [sections 15 to 17](validation/WIRE29.md#15-the-walks-step-sums-wrap-and-stepread) say how):
-  `nightmare_genuine_tests` (`WRAP`, `STEPREAD`, the barrel and missile items and the `sweep` fault), `nightmare_tests::dsim45_kills_pass_the_total_only_with_respawning` (reader rule R4)
+  `episode1_items_genuine_tests` (`WRAP`, `STEPREAD`, the barrel and missile items and the `sweep` fault)
   and, through the session, `every_pause_equals_the_genuine_engine` in `genuine_committed_sessions` (`REBORNP`, `MELTP`, `DEADEXIT`, the mixer rows).
   The pre-push rule: run every `wire29_*.py --check`, including `wire29_mixer.py`, before a push; a new session item needs its mixer golden (the gap `REBORNP` showed).
 - **Mutation testing of wire 29** follows the method below with the two judges of the record's [section 12](validation/WIRE29.md#12-mutation-testing);
@@ -3503,15 +3393,14 @@ python3 tools/reference/e2_goldens.py --work DIR --check --selftest
 id's own constants, nothing of the maps):
 
 ```sh
-cargo +1.85.0 build --release -p doom-sim --example episode2_admission
-python3 -I tools/local/episode2_census.py --iwad IWAD --admission target/release/examples/episode2_admission [--episode 2] [--json OUT]
+python3 -I tools/local/episode2_census.py --iwad IWAD [--episode 2] [--json OUT]
 ```
 
 - `episode2_census.py` prints every thing type and every line and sector special of the episode per map, each marked
   admitted by wire 29 or not; the lines that carry an episode 2 switch texture; whether the lumps and sky textures an
   Episode 2 session looks up are present; and the demo lumps' headers. Its admitted marks are a reading of the Rust source; its
   self-check exits 1 unless every type and special that Episode 1 spawns is in them.
-- `episode2_admission` loads each map on skills 0 to 4 through the wire 29 constructor and prints the first refusal.
+- `episode2_admission`, which loaded each map through the wire 29 constructor, is at the tag `wires-1-33`.
 
 ### Wire 30: Episode 2's line specials against the genuine engine
 
@@ -3522,37 +3411,27 @@ The genuine-engine tools and Rust tests of wire 30 ([PR #98](https://github.com/
 # the synthetic IWADs, graphics and demos of the first items (e2) and of the new items, generated in memory and compared with their digest files
 python3 tools/reference/e2_wad.py --check
 python3 tools/reference/wire30_wad.py --check
-# the genuine engine on every wire 30 item in the strict, overflow and address builds, the planted-fault variants, the DSIM46 projection and its self-test (--work is outside the repository)
-python3 tools/reference/wire30_goldens.py --work DIR --check --selftest
-# the inputs for the Rust comparison, then the Rust side (CI runs the first in release on the stable jobs and the second in debug on Minimum Rust)
-python3 tools/reference/e2_wad.py --out DIR/inputs
-python3 tools/reference/wire30_wad.py --out DIR/inputs
-WIRE30_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked wire30_genuine -- --ignored
-WIRE30_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-sim --locked wire30_genuine -- --ignored
+# the items of wires 30, 31 and 32 (and the wake items) in the genuine engine and the independent DSIM49 encoder
+python3 tools/reference/episode2_item_goldens.py --work DIR/items --check --selftest
+# the inputs for the Rust comparison, then the Rust side (CI runs it in release on the stable jobs and in debug on Minimum Rust)
+for t in e2 wire30 wire31 wire32; do python3 tools/reference/${t}_wad.py --out DIR/inputs; done
+EPISODE2_ITEM_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked --lib episode2_items_genuine_tests:: -- --ignored --skip the_reader_reads_every_genuine_capture
 ```
 
-- The Rust comparison is `crates/doom-sim/src/wire30_genuine_tests.rs` (ignored tests; `WIRE30_INPUTS` names the directory above). It compares every
-  capture of every item with the golden, runs each planted fault as a port that behaves like the variant, checks that each expected refusal tic is a `T` row
-  or the last capture of a `U` row, and compares the map fields with the encoder's. The Rust-only tests run with plain `cargo test -p doom-sim`:
-  `wire30_tests.rs`, `ceilings_tests.rs`, `ceilings_alias_tests.rs`, `ceilings_mutant_tests.rs`, `episode2_movers_tests.rs`,
-  `episode2_floors_tests.rs`, `episode2_service_tests.rs`, `mover_rules_wire30_tests.rs`, `wire30_reader_ceilings_tests.rs` and
-  `wire30_reader_rejections_tests.rs`.
-- CI: `wire30_goldens.py --check --selftest` is a step of the "M6a genuine session" job; the inputs are generated and digest-checked there, not committed.
-- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite the goldens after a deliberate change run
-  `wire30_goldens.py --work DIR --selftest` without `--check`.
-- **The load probe (local only; reads the owner's IWAD from a scratch copy, prints counts and refusal names only):**
-  `cargo +1.85.0 build --release -p doom-sim --example episode2_wire30_admission` then `target/release/examples/episode2_wire30_admission --wad IWAD [--episode N]`:
-  each of the nine maps on skills 0 to 4 in registered and retail through the wire 30 constructor, with the IWAD's texture table, and the counts of the load rules.
-- **Fuzz** (`wire30_dsim46`, the DSIM46 reader; the workspace forbids `unsafe`, so the sanitizer covers only the reader): `python3 tools/reference/wire30_fuzz_seeds.py OUT_DIR WORK_DIR`
-  writes the seeds outside the repository (the independent encoder's first, middle and last capture of each item; it needs the C build), then
-  `cargo +nightly fuzz build --sanitizer address` and `cargo +nightly fuzz run wire30_dsim46 OUT_DIR --sanitizer address -- -max_len=131072 -seed=1 -timeout=20 -rss_limit_mb=2048 -max_total_time=601`
-  (leak detection on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset; to replay the seeds only, add `-runs=0`).
+- **Until 2026-12-30** the items were compared under wire 30 over DSIM46 (`wire30_goldens.py` with its command line,
+  `wire30_genuine_tests`, the Rust-only `wire30_*` tests, the load probe `episode2_wire30_admission`, the fuzz target
+  `wire30_dsim46` with `wire30_fuzz_seeds.py`); those are reproduced at the tag `wires-1-33`, with the commands as this page
+  has them there. `wire30_goldens.py` stays as the library the item goldens import. The Rust-only tests that stay run with
+  plain `cargo test -p doom-sim`: `ceilings_tests.rs`, `ceilings_alias_tests.rs`, `ceilings_mutant_tests.rs`,
+  `episode2_movers_tests.rs`, `episode2_floors_tests.rs`, `mover_service_tests.rs` and `mover_rules_tests.rs`.
+- CI: the goldens and the reader check are steps of the "M6a genuine session" job; the inputs are generated and digest-checked there, not committed.
+- Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage.
 - **Mutation** (local, one heavy job): a worktree on the Linux disk, `git diff 6cab0a3f HEAD -- crates/doom-sim > MUTANTS.patch`, then
   `cargo mutants --test-tool nextest -p doom-sim --in-place --in-diff ../MUTANTS.patch --timeout 400 --build-timeout 900 --output OUT -- --lib --run-ignored all`
   (do not pass `-j`; `WIRE30_INPUTS` set; `CARGO_PROFILE_DEV_DEBUG=0`; a filter after `--`, `-E 'test(/wire30|episode2|wire_30/)'`, makes a first, cheaper pass).
   The tiers and results of the run are in the [wire 30 record](validation/WIRE30.md#8-mutation-testing).
-- **The animation** (`docs/media/wire30-crushb-side-by-side.svg`, item CRUSHB, genuine engine beside Rust, state numbers only): `python3 tools/media/wire30_readme_recording.py --work DIR`
-  writes it and `--check` regenerates it under `--work` (outside the repository) and compares; it needs a C compiler and builds the example `wire30_item_run`.
+- **The animation** (`docs/media/wire30-crushb-side-by-side.svg`, item CRUSHB, genuine engine beside Rust, state numbers only): its tool, `wire30_readme_recording.py`, and the example
+  it builds are at the tag `wires-1-33`.
 - **Instruction counts**: unchanged ([Advance benchmarks](#advance-benchmarks-m4p)); the data on wire 30's drift and the gate's policy (the owner chose measuring with one codegen unit, in a later pull request; nothing of the gate changed in wire 30) are decision J22 in the
   [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).
 
@@ -3566,32 +3445,23 @@ The genuine-engine tools and Rust tests of wire 31 ([PR #101](https://github.com
 # the synthetic IWADs, graphics and demos of the e2 items and of wire 31's items, generated in memory and compared with their digest files
 python3 tools/reference/e2_wad.py --check
 python3 tools/reference/wire31_wad.py --check
-# the genuine engine on every wire 31 item in the strict, overflow and address builds, the planted-fault variants, the DSIM47 projection and its self-test (--work is outside the repository)
-python3 tools/reference/wire31_goldens.py --work DIR/state --check --selftest
-# the two-level items CARRY (registered) and CARRYR (retail): both levels' DSIM47 goldens, the keepstr and keepcard variants, and the self-test
-python3 tools/reference/wire31_carry.py --work DIR/carry --check --selftest
+# the items' state and the two-level items CARRY and CARRYR: the Episode 2 item goldens (the command is in the wire 30 section)
 # the rendered items at screen size 10: the genuine frame streams, the presentation variants and the self-test
 python3 tools/reference/wire31_frames.py --work DIR/frames --check --selftest
-# the inputs for the Rust comparisons, then the Rust side (CI runs the first two in release on the stable jobs and the next two in debug on Minimum Rust)
+# the inputs for the Rust comparisons, then the Rust side (CI runs the first in release on the stable jobs and the second in debug on Minimum Rust)
 python3 tools/reference/e2_wad.py --out DIR/inputs
 python3 tools/reference/wire31_wad.py --out DIR/inputs
-WIRE31_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked wire31_genuine -- --ignored
 WIRE31_INPUTS=DIR/inputs cargo +stable test -p doom-render --release --locked --lib wire31_frames -- --ignored
-WIRE31_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-sim --locked wire31_genuine -- --ignored
 WIRE31_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-render --locked --lib wire31_frames -- --ignored
 ```
 
-- The Rust comparisons are `crates/doom-sim/src/wire31_genuine_tests.rs` (ignored tests; `WIRE31_INPUTS` names the directory above) and `crates/doom-render/src/wire31_frames_tests.rs`. The first compares every capture
-  of every item with the golden (the items the port refuses, up to the refusal tic), reads each capture with the DSIM47 reader, runs each planted fault as a port that behaves like the variant and checks the `T` rows;
-  the second compares every rendered frame (digest, palette, face, message) and runs the presentation faults. The Rust-only tests run with plain `cargo test -p doom-sim`: `wire31_tests.rs`, which also holds the
-  tests that kill mutation survivors.
-- CI: `wire31_wad.py --check` with `wire31_goldens.py --check --selftest`, `wire31_frames.py --check --selftest` and `wire31_carry.py --check --selftest` are steps of the "M6a genuine session" job; the inputs are generated and digest-checked there, not committed.
+- `crates/doom-render/src/wire31_frames_tests.rs` (ignored tests; `WIRE31_INPUTS` names the directory above) compares every rendered frame (digest,
+  palette, face, message) and runs the presentation faults. The state of the items is compared by `episode2_items_genuine_tests.rs`.
+- **Until 2026-12-30** the state was compared under wire 31 over DSIM47 (`wire31_goldens.py` and `wire31_carry.py` with their command lines,
+  `wire31_genuine_tests`, `wire31_tests`, the fuzz target `wire31_dsim47` with `wire31_fuzz_seeds.py`); those are reproduced at the tag
+  `wires-1-33`. Both tools stay as libraries of the item goldens.
+- CI: `wire31_wad.py --check` and `wire31_frames.py --check --selftest` are steps of the "M6a genuine session" job; the inputs are generated and digest-checked there, not committed.
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a deliberate change run the tool without `--check`.
-- **Fuzz** (`wire31_dsim47`, the DSIM47 reader; the workspace forbids `unsafe`, so the sanitizer covers only the reader): `python3 tools/reference/wire31_fuzz_seeds.py OUT_DIR WORK_DIR`
-  writes the seeds outside the repository (the independent encoder's first, middle and last capture of each item, the first capture of each of seven cases and the carried second level's start; it exits 1 if a case has no seed;
-  it needs the C build), then `cargo +nightly fuzz build --sanitizer address wire31_dsim47` and
-  `cargo +nightly fuzz run wire31_dsim47 OUT_DIR --sanitizer address -- -max_len=131072 -seed=1 -timeout=20 -rss_limit_mb=2048 -max_total_time=601`
-  (leak detection on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset; to replay the seeds only, add `-runs=0`; a coverage-guided run uses `--sanitizer none` on the build and the run). No CI step runs the fuzz target; CI checks only that the fuzz workspace is formatted.
 - **Mutation** (local, one heavy job): a clone on the Linux disk, a patch of the changed non-test source (`git diff 27cfea84 HEAD -- crates/doom-sim/src crates/doom-render/src ':!*wire31_tests.rs' ':!*wire31_genuine_tests.rs' ':!*wire31_frames_tests.rs'`), then
   `cargo mutants --test-tool nextest -p doom-sim --in-diff MUTANTS.patch --timeout 400 --build-timeout 900 --cargo-arg=--lib --output OUT -- -E 'FILTER'`
   (do not pass `-j`; `WIRE30_INPUTS` and `WIRE31_INPUTS` set; `CARGO_PROFILE_DEV_DEBUG=0`; the filter names the wire 31 test modules for a first, cheaper pass; `--iterate` with a wider filter or `-- --run-ignored all` judges the misses again). The tiers and results of the run
@@ -3609,27 +3479,21 @@ The genuine-engine tools and Rust tests of wire 32 ([PR #103](https://github.com
 ```sh
 # the synthetic IWADs, graphics and demos of the wire 32 items, generated in memory and compared with their digest file
 python3 tools/reference/wire32_wad.py --check
-# the genuine engine on the 53 items in the strict, overflow and address builds, the planted-fault variants, the DSIM48 projection, the self-test, and every capture's DSIM48 bytes written for the reader check (--work is outside the repository)
-python3 tools/reference/wire32_goldens.py --work DIR/state --check --selftest --emit DIR/captures
-# the items that keep wire 30 and 31 as they are (WAKEHIT, WAKEROCK over DSIM46 and DSIM47, BERFULL over DSIM47)
-python3 tools/reference/wire32_wake_goldens.py --work DIR/wake --check --selftest
-# the inputs for the Rust comparisons, then the Rust side (CI runs the reader check and the first comparison in release on the stable jobs and the second in debug on Minimum Rust)
-python3 tools/reference/e2_wad.py --out DIR/inputs
-python3 tools/reference/wire32_wad.py --out DIR/inputs
-WIRE32_CAPTURES=DIR/captures cargo +stable test -p doom-sim --release --locked --lib wire32_genuine_tests::the_dsim48_reader_reads -- --ignored
-WIRE32_INPUTS=DIR/inputs cargo +stable test -p doom-sim --release --locked --lib -- --ignored wire32_genuine_tests::wire_32_equals wire32_genuine_tests::the_floating wire32_genuine_tests::the_cacodemon wire32_genuine_tests::the_cacograv wire32_genuine_tests::the_bite wire32_genuine_tests::the_float_branch wire32_genuine_tests::the_head_attack wire32_genuine_tests::the_press wire32_genuine_tests::the_killfloat wire32_genuine_tests::the_floatlow wire32_genuine_tests::the_null_target wire32_genuine_tests::the_lost_soul wire32_genuine_tests::the_target_sweep wire32_genuine_tests::the_soul_item_faults wire32_genuine_tests::the_wake_clear wire32_genuine_tests::the_cyberdemon_faults wire32_genuine_tests::the_boss wire32_genuine_tests::the_berserk wire32_wake_genuine_tests::
+# the genuine engine on the 53 items in the strict, overflow and address builds, the planted-fault variants, the DSIM48 projection, and the self-test (--work is outside the repository)
+python3 tools/reference/wire32_goldens.py --work DIR/state --check --selftest
+# the port on the same items, and on the wake items, over DSIM49: the Episode 2 item goldens and tests (the commands are in the wire 30 section)
 ```
 
-- The second `cargo test` line is the filter list of the CI steps (the Linux and Minimum Rust jobs, the latter with `cargo +1.85.0` and no `--release`; `the_dsim48_reader_reads` is left out because it needs `WIRE32_CAPTURES`). The comparisons are `crates/doom-sim/src/wire32_genuine_tests.rs` and `wire32_wake_genuine_tests.rs` (ignored tests; `WIRE32_INPUTS` names the directory above): every capture of every item against the golden (the items the port refuses, up to the refusal tic), the `DSIM` 48 reader on every capture, each planted fault run as a port that behaves like the variant, and the `T` rows. The Rust-only tests run with plain `cargo test -p doom-sim`: `wire32_tests.rs`, `wire32_line_clear_tests.rs`, `wire32_change_sector_tests.rs`, `wire32_reader_boundary_tests.rs`, `wire32_reader_mutation_tests.rs` and `wire32_mutation_tests.rs` (the last two pin the mutation survivors; the record's section 9 lists them). Nothing in them is compared with the genuine engine.
-- CI: `wire32_wad.py --check`, `wire32_goldens.py --check --selftest --emit` and `wire32_wake_goldens.py --check --selftest` are steps of the "M6a genuine session" job, followed by the `DSIM` 48 reader check; the inputs are generated and digest-checked there, not committed.
+- `episode2_items_genuine_tests.rs` compares every capture of every item with the golden, runs the planted faults and the `T` rows and reads every genuine
+  capture. The Rust-only tests that stay run with plain `cargo test -p doom-sim`: `wire32_line_clear_tests.rs`, `wire32_change_sector_tests.rs` and
+  `monster_rules_tests.rs`.
+- **Until 2026-12-30** the port was compared under wire 32 over DSIM48 (`wire32_genuine_tests`, `wire32_wake_genuine_tests` with `wire32_wake_goldens.py`,
+  the `DSIM` 48 reader check, the fuzz target `wire32_dsim48`); those are reproduced at the tag `wires-1-33`. The genuine DSIM48 golden and its tool stay:
+  the DSIM49 items and the recordings are compared with it.
+- CI: `wire32_wad.py --check` and `wire32_goldens.py --check --selftest` are steps of the "M6a genuine session" job; the inputs are generated and digest-checked there, not committed.
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a deliberate change run the tool without `--check`.
 - **The animations** (`docs/media/wire32-cyberdemon-volley.gif` and `docs/media/wire32-e2m8-exit.gif`, items CYBVOLL and BOSSE2M8, the Rust display's frames over synthetic maps; the frames are **not** compared with the genuine engine, the state behind them is): `python3 tools/media/wire32_readme_visual.py --work DIR [--cargo-target DIR]`
   writes them and `--check` regenerates both under `--work` (outside the repository) and compares; it builds the `wire32_frames` example of `doom-render` with cargo.
-- **Fuzz** (`wire32_dsim48`, the DSIM48 reader; the workspace forbids `unsafe`, so the sanitizer covers only the reader): `python3 tools/reference/wire32_fuzz_seeds.py OUT_DIR WORK_DIR`
-  writes the seeds outside the repository (the independent encoder's first, middle and last capture of each item and the first capture of each of sixteen cases; it exits 1 if a case has no seed;
-  it needs the C build), then `cargo +nightly fuzz build --sanitizer address wire32_dsim48` and
-  `cargo +nightly fuzz run wire32_dsim48 OUT_DIR --sanitizer address -- -max_len=131072 -seed=1 -timeout=20 -rss_limit_mb=2048 -max_total_time=601`
-  (leak detection on: leave `ASAN_OPTIONS` and `LSAN_OPTIONS` unset; to replay the seeds only, add `-runs=0`; a coverage-guided run uses `--sanitizer none` on the build and the run). No CI step runs the fuzz target; CI checks only that the fuzz workspace is formatted.
 - Mutation and instruction-count commands for wire 32 are recorded with their figures in the [wire 32 record](validation/WIRE32.md); the records of earlier wires hold the form ([wire 31](#wire-31-the-episode-2-things-against-the-genuine-engine)).
 - The real-map form of the same policy is [the next section](#the-nine-maps-of-episode-2).
 
@@ -3650,7 +3514,7 @@ python3 tools/reference/shadow_bite_goldens.py --work DIR/shadow_bite --check --
 
 - The state file is `tests/reference/shadow_bite_state.txt` (its I, C, S, M and V rows are described in the tool's header); the
   inputs' digests are `tests/reference/shadow_bite_inputs.txt`.
-- CI: both commands are steps of the "M6a genuine session" job, after `wire32_wake_goldens.py`.
+- CI: both commands are steps of the "M6a genuine session" job, after `wire32_goldens.py`.
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a
   deliberate change run the tool without `--check`.
 
@@ -3658,31 +3522,23 @@ python3 tools/reference/shadow_bite_goldens.py --work DIR/shadow_bite --check --
 
 Policy 33 (`PlayerMonstersEpisode2V4`, `DSIM` 49) on SHADBITE and SHADSPEC against two goldens from the genuine engine and an
 independent encoder: `shadow_bite_state.txt` over `DSIM` 48, which a wire 33 capture equals with the version word, `profile` and
-`context.schema` put back, and `wire33_state.txt` over `DSIM` 49; and wire 32's 53 items under wire 33.
+`context.schema` put back, and `wire33_state.txt` over `DSIM` 49.
 
 ```sh
 # the genuine engine on both items (strict build), the DSIM48 and DSIM49 projections, the two variants, the self-test; --emit writes the DSIM49 captures
 python3 tools/reference/wire33_goldens.py --work DIR/wire33 --check --selftest --emit DIR/wire33_captures
 # the DSIM49 reader on every genuine-encoded capture
-WIRE33_CAPTURES=DIR/wire33_captures cargo test -p doom-sim --release --locked --lib wire33_genuine_tests::the_dsim49_reader_reads -- --ignored
+WIRE33_CAPTURES=DIR/wire33_captures cargo test -p doom-sim --release --locked --lib shadow_bite_genuine_tests::the_dsim49_reader_reads -- --ignored
 # the inputs (not committed), then the Rust comparisons
 python3 tools/reference/e2_wad.py --out DIR/wire33_inputs
 python3 tools/reference/shadow_bite_wad.py --out DIR/wire33_inputs
-SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-sim --release --locked --lib -- --ignored wire33_genuine_tests::wire_33_equals wire33_genuine_tests::the_shadow_faults wire33_genuine_tests::policies_23_to_32
-# wire 32's items under wire 33, with WIRE32_INPUTS from the wire 32 section
-WIRE32_INPUTS=DIR/wire32_inputs cargo test -p doom-sim --release --locked --lib -- --ignored wire33_on_wire32_items_tests::
+SHADOW_BITE_INPUTS=DIR/wire33_inputs cargo test -p doom-sim --release --locked --lib -- --ignored shadow_bite_genuine_tests::wire_33_equals shadow_bite_genuine_tests::the_shadow_faults
 ```
 
-- `crates/doom-sim/src/wire33_genuine_tests.rs`: both items equal at every capture over both goldens, `faceshadow` and
-  `shadowmiss` planted in the port and caught at captures 20 and 36, and policies 23 to 32 refusing both items at the first bite.
-- `crates/doom-sim/src/wire33_on_wire32_items_tests.rs` includes `crates/doom-sim/build.rs`'s second copy of
-  `wire32_genuine_tests.rs` with wire 33's constructor, the `DSIM` 49 reader and the put-back digest (each replacement must occur
-  exactly once, or the test build stops); the harness file itself is unchanged.
-- The build script writes its copy only under the cargo feature `generated-harnesses`, which the crate's own
-  dev-dependency turns on whenever its tests are built. A build without tests (`cargo build -p doom-play --release`, the Windows
-  build) never runs that step, so a change to a harness cannot stop it. A test build with the feature off does not compile
-  (`compile_error!` in the including file), and one whose replacement no longer matches stops in the build script.
-- The Rust-only tests, `wire33_tests.rs`, run with plain `cargo test -p doom-sim`.
+- `crates/doom-sim/src/shadow_bite_genuine_tests.rs`: both items equal at every capture over both goldens, `faceshadow` and
+  `shadowmiss` planted in the port and caught at captures 20 and 36. That policies 23 to 32 refused both items at the first
+  bite is shown at the tag `wires-1-33`, with the build script that ran wire 32's harness under wire 33.
+- The Rust-only tests, `vanilla_profile_tests.rs`, run with plain `cargo test -p doom-sim`.
 - CI: the goldens tool and the reader check are steps of the "M6a genuine session" job; the Rust comparisons run in the three
   Stable jobs (Linux, Windows, macOS) and the Minimum Rust job (the latter with `cargo +1.85.0` and no `--release`).
 
@@ -3692,8 +3548,7 @@ compared with the genuine engine in [the Episode 2 session](#the-episode-2-sessi
 - **The animation** (`docs/media/wire33-shadow-bite.gif`, item SHADBITE, the Rust display's frames over a synthetic map; the frames
   are **not** compared with the genuine engine's, the readout's health and random index are, against the golden's M rows):
   `python3 tools/media/wire33_readme_visual.py --work DIR [--cargo-target DIR] [--check] [--selftest]`. A local check: it runs cargo.
-- **Fuzz** (`wire33_dsim49`: the `DSIM` 49 reader, which the `DSIM` 48 and 47 readers must refuse on what it accepts;
-  `episode_dses6`: the `DSES` 6 reader, with the `wire32_dsim48` properties for the new version; its
+- **Fuzz** (`wire33_dsim49`: the `DSIM` 49 reader; `episode_dses6`: the `DSES` 6 reader, with the same properties; its
   commands are [below](#episode-1-on-the-episode-session-fold-step-2)). The
   workspace forbids `unsafe`, so the sanitizer covers only the readers. `wire33_fuzz_seeds.py` is `wire32_fuzz_seeds.py` with
   the `DSIM` 49 encoder and the two shadow-bite items added (it needs the C build and exits 1 unless every case, a shadowed
@@ -3739,7 +3594,7 @@ python3 tools/reference/episode1_session_goldens.py --inputs DIR                
 EPISODE1_SESSION_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test genuine_episode1_session -- --ignored
 python3 tools/reference/stale_spechit_goldens.py --work DIR --check --selftest         # the stale spechit item against the genuine engine
 python3 tools/reference/stale_spechit_goldens.py --out DIR                             # its inputs
-STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --test stale_spechit -- --ignored
+STALE_SPECHIT_INPUTS=DIR cargo +stable test -p doom-sim --release --locked --test spent_use_line -- --ignored
 ```
 
 - **The committed genuine streams through the same session** (plain `cargo test`, no generated input). `genuine_committed_sessions`
@@ -3764,9 +3619,9 @@ python3 tools/reference/episode1_item_goldens.py --set skills --work DIR --check
 - **The single level** (`crates/doom-sim/tests/single_level_items.rs`, plain `cargo test`): the DSIM49 reader reads every capture the port
   makes of the 64 items of the sound goldens and TRUNC; and in USEAT131, whose tic 131 asks for the exit and the reborn at once, both
   requests are kept and `advance` names the exit ([quirk 12](COMPATIBILITY.md#the-twelve-quirks-of-the-transitions-ruling-u8-reproduce-all-twelve)).
-- **The stale `spechit` item** (`STALESPC`, `crates/doom-sim/tests/stale_spechit.rs`): the episode session's constructor with episode 1 must equal the genuine
-  DSIM49 goldens at every capture, and wire 29's constructor must equal the genuine DSIM45 goldens up to the wake, differ there and equal the planted `staleuse`
-  build at every capture. A third test, which runs without inputs, holds the golden to the scenario's facts. The Rust runs read the generated inputs by digest.
+- **The stale `spechit` item** (`STALESPC`, `crates/doom-sim/tests/spent_use_line.rs`): the episode session's constructor with episode 1 must equal the genuine
+  DSIM49 goldens at every capture. A second test, which runs without inputs, holds the golden to the scenario's facts. The Rust runs read the generated
+  inputs by digest.
 - **Real maps, local only.** `episode_real.py --episode 1 --policy 33` plays the recordings under the session's policy at the simulation level
   (the example's `--policy 33`, the capture digests taken with policy 32's two values put back, so the genuine DSIM48 digests are the expectation); logs are
   `<kind>_<mode>_e1_p33.jsonl`. `episode_session_real.py --episode 1` plays the 61 recordings through the session (the two play checks of the
@@ -3862,7 +3717,7 @@ DEMO_END_INPUTS=DIR cargo +stable test -p doom-game --release --locked --test ge
 
 ### The nine maps of Episode 2
 
-Policy 32 against the genuine engine on recordings of the real Episode 2 maps, at the simulation level (wire 32, step 8; the figures are in
+Policy 33 against the genuine engine on recordings of the real Episode 2 maps, at the simulation level (written for wire 32, whose figures are in
 the [wire 32 record](validation/WIRE32.md#6-the-nine-maps-the-load-table-and-the-real-recordings)). The real-map passes read the IWAD from scratch copies and never run in CI; the synthetic form and the script check do.
 
 ```sh
@@ -3884,8 +3739,8 @@ python3 tools/local/episode_limits.py --iwad-dir IWADDIR --work DIR --jobs 2    
 - **What it compares.** `tools/local/episode_genuine.py` is the genuine side: the Episode 2 runner with wire 30's slot observer and the
   later loads' dumps, every level of a run projected by the `DSIM` 48 encoder, the kept digests of `wire29_genuine.py` (reused through its
   own globals: it reopens that module's keyed set, so every module and table of the Episode 2 side is in the key; wire 29's own entries
-  are never hits). `crates/doom-sim/examples/episode_real.rs` plays the same demo under policy 32 and the two are compared level by level,
-  capture by capture (`wire29_real.compare`). On the real maps a Rust refusal is a typed stop, not a failure: it is counted by its error
+  are never hits). `crates/doom-sim/examples/episode_real.rs` plays the same demo under policy 33 and the two are compared level by level,
+  capture by capture (`wire29_real.compare`), the version word, profile and context put back to policy 32's. On the real maps a Rust refusal is a typed stop, not a failure: it is counted by its error
   (a freed read by its kind), the map at the stop, the skill and the mode. Playing past a freed read is not built. Failures: a differing
   capture or level, a complete run whose levels are not the genuine engine's, a projection refusal, an unclean genuine run, a failed Rust
   run. On the synthetic items nothing may end early: a Rust refusal fails the item, and each must give its pinned captures and levels
@@ -4299,14 +4154,14 @@ cargo build -p doom-sim --examples --release --locked
 python3 -I tools/reference/check_player_level_advance.py \
   --binary target/release/examples/player_level_advance
 target/release/examples/player_level_advance --wad "$IWAD" --map E1M1 \
-  --demo tests/reference/e1m1_scripts/WALK.lmp --policy episode1
+  --demo tests/reference/e1m1_scripts/WALK.lmp --policy 33
 ```
 
 `IWAD` is a local read-only path; never upload its bytes or captures. With a
 scratch `CARGO_TARGET_DIR`, use that directory's `release/examples` path instead.
-The check uses six DSIM38 and thirty DSIM39 synthetic cases. Successful call
-counts, refusal boundaries and final stripped hashes come from frozen genuine-C
-projections (the pre-refusal fixtures supply the two H7 prefixes), not Rust output.
+The check uses six DSIM38 synthetic cases (thirty more under wire 23 are at the tag
+`wires-1-33`). Successful call counts, refusal boundaries and final stripped hashes come
+from frozen genuine-C projections, not Rust output.
 It checks final states, not the complete per-tic sequences covered by the existing
 comparators. No existing fixture changes.
 
@@ -4402,7 +4257,8 @@ code-generation units and added `memcpy` calls (M5c, [record](validation/M5C.md#
 failed once for placement alone. The measurements behind J22 and the options that were not chosen are in the
 [M7a note](M7A_REFERENCE_INVESTIGATION.md#wire-30-choices-taken-without-a-ruling-j1-to-j23).
 
-**`timing`** (local only, needs an IWAD copy in scratch). Times `player_level_advance --policy episode1v2`
+**`timing`** (local only, needs an IWAD copy in scratch; since 2026-12-30 it runs at the tag `wires-1-33` only, because it
+plays wire 24, which has left master). Times `player_level_advance --policy episode1v2`
 over the 61 real-map cases of `tests/reference/m4b_real_results.json` (DEMO1 is extracted from the IWAD copy
 and patched as M4b recorded, then checked against the recorded digest), in rotated order, behind an idle gate
 (no stray build/test/fuzz/Valgrind process, a quiet CPU, 1-minute load below a limit). Every final digest and
@@ -4412,6 +4268,7 @@ result as not performance evidence. Output: `bench_timing.json` and `bench_timin
 per tic, digests) in `--out-dir`.
 
 ```sh
+# in a checkout of the tag wires-1-33
 python3 -I tools/bench_advance.py timing --binary ~/scratch/m4p/target/release/examples/player_level_advance \
   --iwad ~/scratch/m4p/iwad/DOOM.WAD --out-dir ~/scratch/m4p/harness --reps 5
 ```
