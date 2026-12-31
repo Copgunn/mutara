@@ -26,7 +26,7 @@ does or where its source defines no result (the U rows):
     which wraps as the original's compiler did, is the claim.
 
 --set mechanisms runs the synthetic mechanism WADs instead: m4a_manifest.json's nine (doors, floors, plats, stairs and
-donuts, exits, weapons, items, Spectres, a large map) and the twenty of m4b_manifest.json and m4b_manifest2.json
+donuts, exits, weapons, items, Spectres, a large map) and the eighteen of m4b_manifest.json and m4b_manifest2.json
 (teleports, telefrags, Barons, A_BossDeath, the skills, special lines crossed at once), an item named WAD/SCRIPT. Their
 own runners (m4a_build.py, m4b_build.py) have no renderer, status bar or music, and their WADs no lumps for them:
 the Episode 2 runner gets those from the resource PWADs of m6b_wad.SHARED, loaded after the item's unchanged WAD
