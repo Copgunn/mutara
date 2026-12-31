@@ -10,8 +10,12 @@
 //! tic -1), the paused frames and music calls (`ITEM.sbN.pause`) and, where the suite says so, what
 //! the demo's end runs and leaves. An item whose I row names a twin (`rows_as`) reads the twin's
 //! session and sound files, and the twin's frames where it has none.
+//!
+//! [`committed`] plays the items whose streams are committed under another layout, with every melt's
+//! pictures and every mixer buffer.
 #![allow(dead_code, reason = "each test target uses a subset")]
 
+pub mod committed;
 #[path = "../../../doom-sound/tests/common/rows.rs"]
 mod rows;
 pub mod table;
@@ -22,19 +26,21 @@ use doom_game::session::demo_end::DemoEndKind;
 use doom_game::session::finale_melt::{
     Configuration, FinaleMeltTicKind as Kind, FinaleMeltTicReport,
 };
+use doom_game::session::sound::SoundWitness;
 use doom_game::session::state_v6::SessionStateV6;
 use doom_game::session::{
     ModeSetting, PlantedFault, Session, SessionData, SessionMode, SessionSettings, SessionWitness,
 };
-use doom_render::f_finale::{E1TEXT, E2TEXT, FinaleScreens};
-use doom_render::{Frame, GameState, SCREENHEIGHT, SCREENWIDTH};
+use doom_render::f_finale::{DrawRefusal, E1TEXT, E2TEXT, FinaleScreens};
+use doom_render::{Frame, GameState, ResourceError, SCREENHEIGHT, SCREENWIDTH, SessionError};
 use doom_sim::{
     ActorId, GameParameters, PlayerBodyState, PlayerSlot, Snapshot, StateField, TicCommand,
 };
+use doom_sound::chain::ChainRefusal;
 use doom_sound::chain_pause::{MUSIC_HANDLE, MusicCall};
 use doom_sound::logic::{ChannelStop, SoundOrigin, SoundRecord};
 use doom_test_evidence::sha256;
-use rows::{Carry, stream_rows_with};
+use rows::{Carry, GoldenWriter, drain, stream_rows_with};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -206,18 +212,7 @@ impl Suite {
     /// (g_game.c:1379-1412), the data of the episode it starts.
     pub fn load(&self, name: &str, sb: u8, mode: SessionMode) -> Loaded {
         let (files, lmp) = self.bytes(name);
-        let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
-        let demo = EpisodeDemo::parse_episode_1_or_2(&lmp, mode).expect("an Episode 1 or 2 demo");
-        let (lump, setting) = (format!("{name}.lmp"), ModeSetting::Force(mode));
-        let lumps = [(lump.as_str(), lmp.as_slice())];
-        let data = SessionData::load_episode_1_or_2(&refs, &lumps, setting, demo.episode)
-            .expect("session data");
-        let settings = SessionSettings {
-            map: demo.map,
-            skill: demo.skill,
-            screenblocks: sb,
-        };
-        (Arc::new(data), demo.commands, settings, demo.parameters)
+        load_files(name, &files, &lmp, sb, mode)
     }
 
     /// The item in its own mode at screen size 10.
@@ -233,6 +228,22 @@ impl Suite {
         cmds.iter().for_each(|&c| tic(&mut s, c));
         (s, cmds.len() as u64)
     }
+}
+
+/// [`Suite::load`] of an item's files.
+pub fn load_files(name: &str, files: &[Vec<u8>], lmp: &[u8], sb: u8, mode: SessionMode) -> Loaded {
+    let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
+    let demo = EpisodeDemo::parse_episode_1_or_2(lmp, mode).expect("an Episode 1 or 2 demo");
+    let (lump, setting) = (format!("{name}.lmp"), ModeSetting::Force(mode));
+    let lumps = [(lump.as_str(), lmp)];
+    let data = SessionData::load_episode_1_or_2(&refs, &lumps, setting, demo.episode)
+        .expect("session data");
+    let settings = SessionSettings {
+        map: demo.map,
+        skill: demo.skill,
+        screenblocks: sb,
+    };
+    (Arc::new(data), demo.commands, settings, demo.parameters)
 }
 
 /// A new session on the data's episode.
@@ -517,14 +528,19 @@ pub enum Compared {
 
 /// The frames golden of an item at screen size `sb` (its own file, else its twin's), by tic. Not
 /// read: the origin names (N rows) and the messages the HUD takes (X rows), whose text every frame's
-/// digest holds and whose `message_on` its P row.
+/// digest holds and whose `message_on` its P row; nor the message a run ends with (an E row).
 pub fn read_frames(suite: &Suite, name: &str, sb: u8) -> Option<BTreeMap<i64, GoldenFrame>> {
     let file = |n: &str| format!("{n}.sb{sb}.frames");
     let names = [file(name), file(&suite.index_row(name)["rows_as"])];
     let path = names.into_iter().find(|p| suite.has_stream(p))?;
+    Some(parse_frames(&path, &suite.stream(&path)))
+}
+
+/// The frames of a golden's text by tic (`path` names it in a failure).
+fn parse_frames(path: &str, text: &str) -> BTreeMap<i64, GoldenFrame> {
     let mut out: BTreeMap<i64, GoldenFrame> = BTreeMap::new();
-    let skip = |l: &&str| ["#", "N,", "X,"].iter().any(|p| l.starts_with(p));
-    for l in suite.stream(&path).lines().filter(|l| !skip(l)) {
+    let skip = |l: &&str| (["#", "N,", "X,", "E,"].iter()).any(|p| l.starts_with(p));
+    for l in text.lines().filter(|l| !skip(l)) {
         let c: Vec<&str> = l.split(',').collect();
         let n = |i: usize| -> i64 { c[i].parse().unwrap_or_else(|_| panic!("{path}: {l}")) };
         let at = n(1);
@@ -562,23 +578,101 @@ pub fn read_frames(suite: &Suite, name: &str, sb: u8) -> Option<BTreeMap<i64, Go
         let flagged = g.f.get(2).copied().unwrap_or(0);
         assert_eq!(g.flagged.len() as i64, flagged, "{path}: U rows at {tic}");
     }
-    Some(out)
+    out
 }
 
-/// The genuine goldens of one run.
+/// A melt of a melt golden: its Y row and the picture's digest and `done` of each V row.
+#[derive(Clone, Debug)]
+pub struct GoldenMelt {
+    pub start: String,
+    pub end: String,
+    pub palette: i64,
+    pub palette_set: i64,
+    pub steps: Vec<(String, bool)>,
+}
+
+/// The melts of a golden's text by the tic whose display started them. The genuine runner's clock
+/// gives each step one tick there (`--melt-clock unit`; d_main.c:329-344 waits for the next tick).
+fn parse_melts(path: &str, text: &str) -> BTreeMap<i64, GoldenMelt> {
+    let rows = Rows::parse(text);
+    let mut melts: BTreeMap<i64, GoldenMelt> = BTreeMap::new();
+    for y in rows.of("Y") {
+        assert_eq!(y["clock"], "unit", "{path}");
+        let melt = GoldenMelt {
+            start: y["start_sha256"].clone(),
+            end: y["end_sha256"].clone(),
+            palette: int(y, "palette"),
+            palette_set: int(y, "palette_set"),
+            steps: Vec::new(),
+        };
+        melts.insert(int(y, "tic"), melt);
+    }
+    for v in rows.of("V") {
+        let m = melts.get_mut(&int(v, "tic")).expect("a Y row's melt");
+        let at = (int(v, "step"), int(v, "tics"));
+        assert_eq!(at, (m.steps.len() as i64 + 1, 1), "{path}: {v:?}");
+        m.steps.push((v["sha256"].clone(), int(v, "done") == 1));
+    }
+    melts
+}
+
+/// The sound rows of a golden's text by tic.
+fn parse_sound(text: &str) -> BTreeMap<i64, Vec<String>> {
+    let mut sound: BTreeMap<i64, Vec<String>> = BTreeMap::new();
+    let skip = |l: &&str| (["#", "Z,", "W,", "LV,", "E,"].iter()).any(|p| l.starts_with(p));
+    for l in text.lines().filter(|l| !skip(l)) {
+        let tic = l.split(',').nth(1).and_then(|t| t.parse().ok()).expect(l);
+        sound.entry(tic).or_default().push(l.to_owned());
+    }
+    sound
+}
+
+/// The B rows of a pause golden's text, and its MP rows by tic.
+fn parse_pause(text: &str) -> (Rows, BTreeMap<i64, Vec<String>>) {
+    let mut mp: BTreeMap<i64, Vec<String>> = BTreeMap::new();
+    for l in text.lines().filter(|l| l.starts_with("MP,")) {
+        let f: Vec<&str> = l.split(',').collect();
+        let calls = mp.entry(f[1].parse().unwrap()).or_default();
+        calls.push(format!("{},{}", f[2], f[3]));
+    }
+    (Rows::parse(text), mp)
+}
+
+/// The genuine goldens of one run; a stream a set of items lacks is `None` or empty, and is not
+/// compared.
+#[derive(Default)]
 pub struct Golden {
     pub session: Rows,
-    captures: BTreeMap<i64, (i64, i64, String)>,
+    /// Each session tic's state digest, with its level and capture.
+    pub captures: BTreeMap<i64, (i64, i64, String)>,
     pub frames: Option<BTreeMap<i64, GoldenFrame>>,
     sound: BTreeMap<i64, Vec<String>>,
     pub sound_rows: usize,
+    /// The Z rows (the totals) of the session and sound files.
+    totals: [String; 2],
     /// The E and MU rows, in order.
     pub e2: Vec<String>,
     /// The B rows of the paused frames, and the MP rows (the music calls) by tic.
-    pause: Option<(Rows, BTreeMap<i64, Vec<String>>)>,
+    pub pause: Option<(Rows, BTreeMap<i64, Vec<String>>)>,
+    pub melts: Option<BTreeMap<i64, GoldenMelt>>,
+    /// The mixer golden's rows, without the driver's device and queue rows (`d`, `q`).
+    pub mixer: Option<Vec<String>>,
+    /// The tic at which the genuine engine ends in `I_Error`, and its message.
+    stop: Option<(usize, String)>,
 }
 
 impl Golden {
+    /// Leaves the rows before `tic`: a run that ends in `I_Error` there has no totals, and its mixer
+    /// golden is another run's.
+    pub fn keep_before(&mut self, tic: i64) {
+        self.session = self.session.before(tic);
+        self.frames.as_mut().map(|f| f.split_off(&tic));
+        self.melts.as_mut().map(|m| m.split_off(&tic));
+        self.sound.split_off(&tic);
+        self.sound_rows = self.sound.values().map(Vec::len).sum();
+        (self.totals, self.mixer) = (Default::default(), None);
+    }
+
     pub fn paused_frames(&self) -> usize {
         self.pause.as_ref().map_or(0, |p| p.0.of("B").len())
     }
@@ -587,38 +681,44 @@ impl Golden {
         let calls = self.pause.as_ref().map(|p| p.1.values().map(Vec::len));
         calls.map_or(0, Iterator::sum)
     }
+
+    /// The number of genuine session rows of the kinds compared at every tic.
+    fn session_rows(&self) -> usize {
+        let kinds = ["G", "C", "F", "I", "J"].map(|k| self.session.of(k).len());
+        kinds.iter().sum()
+    }
+
+    /// The genuine buffers: the mixer golden's `b` rows and the repeats of its `r` rows.
+    fn buffers(&self) -> u64 {
+        let rows = self.mixer.iter().flatten();
+        rows.map(|l| match l.split(' ').collect::<Vec<_>>()[..] {
+            ["b", ..] => 1,
+            ["r", n, ..] => n.parse().expect("a repeat"),
+            _ => 0,
+        })
+        .sum()
+    }
 }
 
 pub fn golden(suite: &Suite, name: &str, sb: u8) -> Golden {
     let twin = suite.index_row(name)["rows_as"].clone();
-    let mut sound: BTreeMap<i64, Vec<String>> = BTreeMap::new();
-    let skip = |l: &&str| ["#", "Z,", "W,", "LV,"].iter().any(|p| l.starts_with(p));
-    let text = suite.stream(&format!("{twin}.sound"));
-    for l in text.lines().filter(|l| !skip(l)) {
-        let tic = l.split(',').nth(1).and_then(|t| t.parse().ok()).expect(l);
-        sound.entry(tic).or_default().push(l.to_owned());
-    }
+    let [session, heard] = ["session", "sound"].map(|x| suite.stream(&format!("{twin}.{x}")));
+    let sound = parse_sound(&heard);
     let pause = format!("{name}.sb{sb}.pause");
+    let e2 = suite.stream(&format!("{name}.e2"));
+    let rows = |l: &&str| l.starts_with("E,") || l.starts_with("MU,");
+    let e2: Vec<String> = e2.lines().filter(rows).map(String::from).collect();
+    assert!(!e2.is_empty() && !sound.is_empty(), "{name}: empty streams");
     Golden {
-        session: Rows::parse(&suite.stream(&format!("{twin}.session"))),
+        session: Rows::parse(&session),
         captures: suite.captures(name).0,
         frames: read_frames(suite, name, sb),
         sound_rows: sound.values().map(Vec::len).sum(),
         sound,
-        e2: (suite.stream(&format!("{name}.e2")).lines())
-            .filter(|l| l.starts_with("E,") || l.starts_with("MU,"))
-            .map(String::from)
-            .collect(),
-        pause: suite.has_stream(&pause).then(|| {
-            let text = suite.stream(&pause);
-            let mut mp: BTreeMap<i64, Vec<String>> = BTreeMap::new();
-            for l in text.lines().filter(|l| l.starts_with("MP,")) {
-                let f: Vec<&str> = l.split(',').collect();
-                let calls = mp.entry(f[1].parse().unwrap()).or_default();
-                calls.push(format!("{},{}", f[2], f[3]));
-            }
-            (Rows::parse(&text), mp)
-        }),
+        totals: [z_row(&session), z_row(&heard)],
+        e2,
+        pause: (suite.has_stream(&pause)).then(|| parse_pause(&suite.stream(&pause))),
+        ..Golden::default()
     }
 }
 
@@ -655,6 +755,11 @@ pub struct Drive {
     pub music_calls: usize,
     pub l_rows: usize,
     pub z_totals: usize,
+    /// Melts whose screens, palette and every step's picture are equal, and those steps.
+    pub melts: usize,
+    pub melt_steps: usize,
+    /// Mixer buffers, once every mixer row is equal.
+    pub buffers: u64,
     /// The demo's ends whose X row is equal.
     pub end_rows: usize,
     pub refusal: Option<(usize, SessionWitness)>,
@@ -674,32 +779,67 @@ impl Drive {
         })
     }
 
-    /// Every stream equal and nothing refused, and each count the goldens' own.
-    fn assert_whole(&self, suite: &Suite, name: &str, sb: u8) {
-        assert_eq!(self.first, BTreeMap::new(), "{name} sb{sb}");
-        let tics = usize::try_from(int(&suite.index_row(name), "tics")).unwrap();
-        assert_eq!((self.tics, &self.refusal), (tics, &None), "{name}");
-        let g = golden(suite, name, sb);
-        assert_eq!(self.captures, suite.seen_captures(name), "{name}: captures");
-        assert_eq!(self.e2_rows, g.e2.len(), "{name}: E2 rows");
+    /// Every stream equal to the genuine run's end (`tics` tics, then its stop, if any), and each
+    /// count the goldens' own.
+    fn assert_equals(&self, g: &Golden, tics: usize, run: &str) {
+        assert_eq!(self.first, BTreeMap::new(), "{run}");
+        let stopped = self.refusal.as_ref().map(|(t, w)| (*t, stop_text(w, *t)));
+        let stop = g.stop.clone().map(|(t, m)| (t, Some(m)));
+        assert_eq!((self.tics, stopped), (tics, stop), "{run}");
+        assert_eq!(self.session_rows, g.session_rows(), "{run}: session rows");
+        assert_eq!(self.e2_rows, g.e2.len(), "{run}: E2 rows");
         // The load at a demo's end has an L row too.
-        assert_eq!(self.l_rows, g.session.of("L").len(), "{name}: L rows");
+        assert_eq!(self.l_rows, g.session.of("L").len(), "{run}: L rows");
+        assert_eq!(self.sound_rows, g.sound_rows, "{run}: sound rows");
+        assert_eq!(self.paused_frames, g.paused_frames(), "{run}: paused");
+        assert_eq!(self.music_calls, g.music_calls(), "{run}: music calls");
+        let steps = g
+            .melts
+            .iter()
+            .flat_map(|m| m.values().map(|m| m.steps.len()));
+        let melts = g.melts.as_ref().map_or(0, BTreeMap::len);
+        let want = (melts, steps.sum(), g.buffers());
+        assert_eq!((self.melts, self.melt_steps, self.buffers), want, "{run}");
+        assert_eq!(
+            (self.frames, self.frames_masked, self.frames_undefined),
+            (g.frames.as_ref().map_or(0, BTreeMap::len), 0, 0),
+            "{run}: a synthetic frame is compared by its digest, never masked or undefined"
+        );
+    }
+
+    /// [`Self::assert_equals`] for an item of a suite: every capture its index counts, the sound
+    /// totals, the demo's end where the suite has it, and one frame a tic.
+    fn assert_whole(&self, suite: &Suite, name: &str, sb: u8) {
+        let g = golden(suite, name, sb);
+        let tics = usize::try_from(int(&suite.index_row(name), "tics")).unwrap();
+        self.assert_equals(&g, tics, &format!("{name} sb{sb}"));
+        assert_eq!(self.captures, suite.seen_captures(name), "{name}: captures");
         assert_eq!(self.z_totals, 5, "{name}: Z totals");
-        assert_eq!(self.sound_rows, g.sound_rows, "{name}: sound rows");
-        assert_eq!(self.paused_frames, g.paused_frames(), "{name}: paused");
-        assert_eq!(self.music_calls, g.music_calls(), "{name}: music calls");
         assert_eq!(self.end_rows, usize::from(suite.demo_end), "{name}: end");
         let frames = if suite.unrendered.contains(&name) {
             0
         } else {
             tics
         };
-        assert_eq!(g.frames.as_ref().map_or(0, BTreeMap::len), frames, "{name}");
-        assert_eq!(
-            (self.frames, self.frames_masked, self.frames_undefined),
-            (frames, 0, 0),
-            "{name}: a synthetic frame is compared by its digest, never masked or undefined"
-        );
+        assert_eq!(self.frames, frames, "{name}");
+    }
+}
+
+/// The message of the `I_Error` a refusal at tic `tic` stands for: a missing song at its
+/// `S_ChangeMusic` (`W_GetNumForName`, w_wad.c:405-406) or a missing lump of the finale's display.
+fn stop_text(w: &SessionWitness, tic: usize) -> Option<String> {
+    match w {
+        SessionWitness::Display(SessionError::Finale(e)) => Some(e.to_string()),
+        SessionWitness::FinaleText(DrawRefusal::Lump(ResourceError::LumpNotFound(name))) => {
+            Some(format!("W_GetNumForName: {name} not found!"))
+        }
+        SessionWitness::Sound(SoundWitness::Chain(ChainRefusal::MusicMissing {
+            music,
+            tic: Some(t),
+        })) if *t == tic as u64 => {
+            Some(format!("W_GetNumForName: {} not found!", music.lump_name()))
+        }
+        _ => None,
     }
 }
 
@@ -870,7 +1010,7 @@ fn frame_rows(
         i64::from(c.drawseg_drops),
         i64::from(c.vissprite_drop),
     ];
-    let compared = compare_pixels(gf, px, flagged, f.view.switch_parity_unknown)?;
+    let compared = compare_pixels(gf, px, flagged, f.view.switch_parity_unknown);
     let status = [
         i64::from(f.palette),
         f.palette_set.map_or(-1, i64::from),
@@ -884,13 +1024,14 @@ fn frame_rows(
         && [gf.q[0], gf.q[1]] == [draws[0], draws[2]]
         && f.view.newly_mapped == gf.mapped
         && status[..] == gf.status[..]
+        && compared.is_ok()
     {
-        Ok(compared)
-    } else {
-        Err(format!(
-            "level frame differs: F {fields:?} flagged {flagged:?}"
-        ))
+        return compared;
     }
+    // The port's F row after its tic, as the genuine runner writes a frame without undefined reads.
+    let fields = fields.map(|v| v.to_string()).join(",");
+    let row = format!("{},-,{fields},0", sha256(px));
+    Err(format!("level frame differs: {row}, flagged {flagged:?}"))
 }
 
 /// The sound rows of tic `tic` rebuilt from the session's report.
@@ -1008,10 +1149,10 @@ fn pause_rows(
                 ("rndindex", i64::from(s.display().random_index())),
                 ("drawn", 1),
             ];
-            let frame = b["frame_sha256"] == sha256(s.frame().pixels());
+            let frame = sha256(s.frame().pixels());
             match check(Some(b), "B", &got) {
-                Ok(()) if frame => d.paused_frames += 1,
-                e => d.differ("pause", tic, format!("{e:?}, frame equal {frame}")),
+                Ok(()) if b["frame_sha256"] == frame => d.paused_frames += 1,
+                e => d.differ("pause", tic, format!("{e:?}, frame {frame}")),
             }
         }
         (p, b) => d.differ("pause", tic, format!("paused {p}, B row {}", b.is_some())),
@@ -1028,19 +1169,87 @@ fn pause_rows(
     d.music_calls += calls.len();
 }
 
+/// The Z row of a golden's text (empty when the run ends in `I_Error`).
+fn z_row(text: &str) -> String {
+    let z = text.lines().find(|l| l.starts_with("Z,"));
+    z.unwrap_or_default().to_owned()
+}
+
 /// The value after `key` in a Z row's name-value pairs.
-fn z_value<'a>(text: &'a str, key: &str) -> Option<&'a str> {
-    let z = text.lines().find(|l| l.starts_with("Z,")).expect("a Z row");
+fn z_value<'a>(z: &'a str, key: &str) -> Option<&'a str> {
     let mut fields = z.split(',').skip_while(|f| *f != key);
     fields.nth(1)
+}
+
+/// The melt that tic `tic`'s display started, stepped to its end: its screens, palette and pictures
+/// against the genuine rows (d_main.c:327-344), and the buffer owed after its last step.
+fn melt_rows(
+    s: &mut Session,
+    r: &FinaleMeltTicReport,
+    melts: &BTreeMap<i64, GoldenMelt>,
+    writer: Option<&mut GoldenWriter>,
+    tic: i64,
+) -> Result<usize, String> {
+    let (Some(g), true) = (melts.get(&tic), s.melt_in_progress()) else {
+        let (port, genuine) = (s.melt_in_progress(), melts.contains_key(&tic));
+        return match (port, genuine) {
+            (false, false) => Ok(0),
+            _ => Err(format!("a melt {port} genuine {genuine}")),
+        };
+    };
+    let (start, end) = s.display().melt_screens().expect("a melt");
+    let palette = i64::from(s.display().melt_palette().expect("a melt"));
+    let set = r.palette_set.map_or(-1, i64::from);
+    let screens = (sha256(start), sha256(end), palette, set);
+    if screens != (g.start.clone(), g.end.clone(), g.palette, g.palette_set) {
+        return Err(format!("the screens or palette {palette} set {set} differ"));
+    }
+    let (mut picture, mut steps) = (Frame::new(), Vec::new());
+    while s.melt_in_progress() {
+        let m = s.melt_step(&mut picture).expect("a melt step");
+        steps.push((sha256(picture.pixels()), m.done));
+        if let Some(b) = &m.buffer {
+            if !m.done {
+                return Err(format!("a buffer at step {}", m.step));
+            }
+            if let Some(w) = writer {
+                w.buffer(tic as u64, b, s.sound().sound().mixer().mask());
+            }
+            break;
+        }
+    }
+    if steps != g.steps {
+        let k = (0..).find(|k| steps.get(*k) != g.steps.get(*k)).unwrap();
+        return Err(format!("the picture of step {} differs", k + 1));
+    }
+    Ok(steps.len())
 }
 
 pub fn drive(suite: &Suite, name: &str, o: &Opts) -> Drive {
     let sb = if o.sb == 0 { 10 } else { o.sb };
     let mode = o.mode.unwrap_or_else(|| suite.mode_of(name));
-    let (data, cmds, settings, parameters) = suite.load(name, sb, mode);
-    let twin = suite.index_row(name)["rows_as"].clone();
-    let g = golden(suite, name, sb);
+    let end = suite.demo_end.then(|| {
+        let pause = format!("{name}.sb{sb}.pause");
+        let held = suite.has_stream(&pause).then(|| suite.stream(&pause));
+        let e2 = suite.stream(&format!("{name}.e2"));
+        (
+            e2,
+            held.is_none_or(|z| !z.lines().any(|l| l.ends_with(",paused_at_end,0"))),
+        )
+    });
+    let loaded = suite.load(name, sb, mode);
+    drive_run(loaded, &golden(suite, name, sb), suite.digest, end, o)
+}
+
+/// Drives a loaded item against its goldens; `end` is the text with the X row of the demo's end and
+/// whether the pause holds there, where the genuine streams have it.
+fn drive_run(
+    (data, cmds, settings, parameters): Loaded,
+    g: &Golden,
+    digest: fn(&Snapshot) -> String,
+    end: Option<(String, bool)>,
+    o: &Opts,
+) -> Drive {
     let mut s = start(data.clone(), settings, parameters);
     if let Some(f) = o.fault {
         s.plant_fault(f);
@@ -1048,12 +1257,18 @@ pub fn drive(suite: &Suite, name: &str, o: &Opts) -> Drive {
     let mut d = Drive::default();
     // The M_Random draws (sound, status bar, wipe, intermission); the loads and wipes.
     let (mut draws, mut counts) = ([0i64; 4], [1i64, 0]);
-    let compare = |d: &mut Drive, tic: i64, got: String| match g.captures.get(&tic) {
-        Some((_, _, w)) if *w == got => d.captures += 1,
-        Some((l, c, _)) => d.differ("capture", tic, format!("{l}:{c} {got}")),
-        None => d.differ("capture", tic, "no golden capture".into()),
+    let compare = |d: &mut Drive, tic: i64, s: &Session| {
+        if g.captures.is_empty() {
+            return;
+        }
+        let got = digest(&s.level().snapshot());
+        match g.captures.get(&tic) {
+            Some((_, _, w)) if *w == got => d.captures += 1,
+            Some((l, c, _)) => d.differ("capture", tic, format!("{l}:{c} {got}")),
+            None => d.differ("capture", tic, "no golden capture".into()),
+        }
     };
-    compare(&mut d, -1, (suite.digest)(&s.level().snapshot()));
+    compare(&mut d, -1, &s);
     d.l_rows += d.judge("session", -1, l_row(&s, &g.session, -1));
     let (mut music, mut last_e) = (String::new(), [-1i64; 5]);
     let mut e2 = e2_rows(&s, -1, None, &mut music);
@@ -1061,6 +1276,8 @@ pub fn drive(suite: &Suite, name: &str, o: &Opts) -> Drive {
     let actor = |s: &Session| s.level().sound_listener().map(|l| l.actor);
     let mut listener = actor(&s);
     let mut unseen = Frame::new();
+    let new_writer = |s: &Session| GoldenWriter::new(s.sound().sound().mixer().sound_set());
+    let mut writer = g.mixer.as_ref().map(|_| new_writer(&s));
     for (t, &cmd) in cmds.iter().enumerate() {
         if o.restore {
             s = round_trip(&s, &data, &mut d);
@@ -1087,7 +1304,7 @@ pub fn drive(suite: &Suite, name: &str, o: &Opts) -> Drive {
             d.l_rows += d.judge("session", tic, l_row(&s, &g.session, tic));
         }
         if level {
-            compare(&mut d, tic, (suite.digest)(&s.level().snapshot()));
+            compare(&mut d, tic, &s);
         }
         if let Some(frames) = &g.frames {
             match frame_rows(&s, &r, frames.get(&tic), &draws) {
@@ -1100,18 +1317,36 @@ pub fn drive(suite: &Suite, name: &str, o: &Opts) -> Drive {
             }
         }
         let genuine = g.sound.get(&tic).map_or(&[][..], Vec::as_slice);
+        let first_seq = run.carry.seq;
         let rust = sound_rows(&s, &r, &mut run, listener, tic, &draws);
-        d.sound_rows += run.rows(&mut d, tic, &rust, genuine);
+        if let Some(w) = &mut writer {
+            w.starts(&r.sound.sound, first_seq);
+            if let Some(b) = &r.sound.sound.buffer {
+                w.buffer(tic as u64, b, s.sound().sound().mixer().mask());
+            }
+        }
+        if !g.sound.is_empty() {
+            d.sound_rows += run.rows(&mut d, tic, &rust, genuine);
+        }
         listener = actor(&s);
         e2.extend(e2_rows(&s, tic, Some(&mut last_e), &mut music));
         if let Some(pause) = &g.pause {
             pause_rows(&s, pause, tic, &mut d);
         }
+        if let Some(melts) = &g.melts {
+            let steps = melt_rows(&mut s, &r, melts, writer.as_mut(), tic);
+            let steps = d.judge("melt", tic, steps);
+            d.melts += usize::from(steps > 0);
+            d.melt_steps += steps;
+        }
         while s.melt_in_progress() {
             if o.restore {
                 s = round_trip(&s, &data, &mut d);
             }
-            s.melt_step(&mut unseen).expect("a melt step");
+            let m = s.melt_step(&mut unseen).expect("a melt step");
+            if let (Some(w), Some(b)) = (&mut writer, &m.buffer) {
+                w.buffer(tic as u64, b, s.sound().sound().mixer().mask());
+            }
         }
         d.tics += 1;
         if o.until.is_some_and(|u| d.first.contains_key(u)) {
@@ -1121,7 +1356,8 @@ pub fn drive(suite: &Suite, name: &str, o: &Opts) -> Drive {
     // The demo's end: the G_Ticker that reads the marker runs the pending reborn or game action
     // first (g_game.c:611-667), and the runner stops inside it: the music, a load's L row, capture
     // 0 and S_Start's stops, the session's totals, and the state left.
-    if suite.demo_end && d.refusal.is_none() && o.until.is_none() {
+    let ended = d.refusal.is_none() && o.until.is_none();
+    if let Some((x, held)) = end.filter(|_| ended) {
         let tic = d.tics as i64;
         if o.restore {
             s = round_trip(&s, &data, &mut d);
@@ -1135,7 +1371,7 @@ pub fn drive(suite: &Suite, name: &str, o: &Opts) -> Drive {
                 e2.extend(e2_rows(&s, tic, None, &mut music));
                 if load {
                     d.l_rows += d.judge("session", tic, l_row(&s, &g.session, tic));
-                    let got = (suite.digest)(&s.level().snapshot());
+                    let got = digest(&s.level().snapshot());
                     if g.captures
                         .get(&tic)
                         .is_none_or(|c| (c.1, &c.2) != (0, &got))
@@ -1147,27 +1383,8 @@ pub fn drive(suite: &Suite, name: &str, o: &Opts) -> Drive {
                 let k = tag(k.collect(), run.ordinal);
                 let genuine = g.sound.get(&tic).map_or(&[][..], Vec::as_slice);
                 d.sound_rows += run.rows(&mut d, tic, &k, genuine);
-                let text = suite.stream(&format!("{twin}.session"));
-                let z = text.lines().find(|l| l.starts_with("Z,"));
-                let (e, m) = (s.data().episode(), s.map());
-                let got = format!(
-                    "Z,loads,{},wipes,{},snd_draws,{},st_draws,{},wipe_draws,{},wi_draws,{},\
-                     fin_draws,0,other_draws,0,gamestate,{},episode,{e},map,{m}",
-                    counts[0],
-                    counts[1],
-                    draws[0],
-                    draws[1],
-                    draws[2],
-                    draws[3],
-                    state_of(&s)
-                );
-                if z != Some(got.as_str()) {
-                    d.differ("session", tic, format!("{got} genuine {z:?}"));
-                }
-                d.end_rows += d.judge("end", tic, end_row(suite, name, tic, end_state(&s)));
+                d.end_rows += d.judge("end", tic, x_row(&x, tic, end_state(&s)));
                 if let Some((_, mp)) = &g.pause {
-                    let z = suite.stream(&format!("{name}.sb{sb}.pause"));
-                    let held = !z.lines().any(|l| l.ends_with(",paused_at_end,0"));
                     let calls = s.sound().music_calls().len();
                     if (s.paused(), calls) != (held, mp.get(&tic).map_or(0, Vec::len)) {
                         d.differ(
@@ -1181,34 +1398,70 @@ pub fn drive(suite: &Suite, name: &str, o: &Opts) -> Drive {
             }
         }
     }
-    let complete = d.refusal.is_none() && o.until.is_none();
-    if complete {
+    // A run the genuine engine ends in I_Error at that tic has every row too, but no totals.
+    let stopped = (d.refusal.as_ref()).and_then(|(t, w)| Some((*t, stop_text(w, *t)?)));
+    let genuine_stop = stopped.is_some() && stopped == g.stop;
+    let complete = o.until.is_none() && (d.refusal.is_none() || genuine_stop);
+    let last = d.tics as i64;
+    if complete && !g.totals[0].is_empty() {
+        let (e, m) = (s.data().episode(), s.map());
+        let got = format!(
+            "Z,loads,{},wipes,{},snd_draws,{},st_draws,{},wipe_draws,{},wi_draws,{},\
+             fin_draws,0,other_draws,0,gamestate,{},episode,{e},map,{m}",
+            counts[0],
+            counts[1],
+            draws[0],
+            draws[1],
+            draws[2],
+            draws[3],
+            state_of(&s)
+        );
+        if g.totals[0] != got {
+            d.differ("session", last, format!("{got} genuine {}", g.totals[0]));
+        }
+    }
+    if complete && !g.totals[1].is_empty() {
         // The sound file's Z totals the session counts: the draws by kind and the tics.
-        let text = suite.stream(&format!("{twin}.sound"));
         for (k, v) in [
             ("snd_draws", draws[0]),
             ("st_draws", draws[1]),
             ("wipe_draws", draws[2]),
             ("other_draws", 0),
-            ("updates", d.tics as i64),
+            ("updates", last),
         ] {
-            let genuine = z_value(&text, k);
+            let genuine = z_value(&g.totals[1], k);
             if genuine == Some(v.to_string().as_str()) {
                 d.z_totals += 1;
             } else {
                 d.differ("sound", -1, format!("Z {k} {v} genuine {genuine:?}"));
             }
         }
+    }
+    if complete {
         // A finished run has every genuine session row (the L rows are counted apart).
-        let kinds = ["G", "C", "F", "I", "J"].map(|k| g.session.of(k).len());
-        let (rows, total) = (d.session_rows, kinds.iter().sum::<usize>());
+        let (rows, total) = (d.session_rows, g.session_rows());
         if rows != total {
             d.differ("session", -1, format!("{rows} rows, genuine {total}"));
         }
     }
+    if let (Some(mut w), Some(want), true) = (writer, &g.mixer, complete) {
+        drain(s.sound().sound(), &mut w);
+        let (buffers, got) = (w.buffers(), w.finish());
+        match (0..want.len().max(got.len())).find(|i| want.get(*i) != got.get(*i)) {
+            None => d.buffers = buffers,
+            Some(i) => {
+                let what = format!("row {i}: {:?} genuine {:?}", got.get(i), want.get(i));
+                d.differ("mixer", -1, what);
+            }
+        }
+    }
     // The sky and music rows in order: equal rows counted, the first differing one by its tic; a
     // port row after the genuine stream's end differs, and a finished run lacking a row too.
-    let rows = e2.len().max(if complete { g.e2.len() } else { 0 });
+    let rows = match (g.e2.is_empty(), complete) {
+        (true, _) => 0,
+        (_, true) => e2.len().max(g.e2.len()),
+        (_, false) => e2.len(),
+    };
     for k in 0..rows {
         let (a, b) = (e2.get(k), g.e2.get(k));
         if a != b {
@@ -1232,7 +1485,10 @@ pub fn end_state(s: &Session) -> [bool; 4] {
 /// The state `got` after the end at tic `tic` equals the genuine X row
 /// (tools/reference/demo_end_state.py), which must be there.
 pub fn end_row(suite: &Suite, name: &str, tic: i64, got: [bool; 4]) -> Result<usize, String> {
-    let text = suite.stream(&format!("{name}.e2"));
+    x_row(&suite.stream(&format!("{name}.e2")), tic, got)
+}
+
+fn x_row(text: &str, tic: i64, got: [bool; 4]) -> Result<usize, String> {
     let x: Vec<&str> = text.lines().filter(|l| l.starts_with("X,")).collect();
     let [p, m, d, e] = got.map(u8::from);
     let got = format!("X,{tic},{p},{m},{d},{e}");

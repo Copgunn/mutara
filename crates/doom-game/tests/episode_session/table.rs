@@ -50,6 +50,17 @@ impl Rows {
         self.by_kind.get(kind).map_or(&[], Vec::as_slice)
     }
 
+    /// The rows before `tic`, of the kinds that have a `tic` column.
+    pub fn before(&self, tic: i64) -> Self {
+        let mut rows = Self::default();
+        for (key, at) in self.by_tic.iter().filter(|(k, _)| k.1 < tic) {
+            let of = rows.by_kind.entry(key.0.clone()).or_default();
+            rows.by_tic.insert(key.clone(), of.len());
+            of.push(self.by_kind[&key.0][*at].clone());
+        }
+        rows
+    }
+
     /// The row of a kind at a tic.
     pub fn at(&self, kind: &str, tic: i64) -> Option<&Row> {
         let at = self.by_tic.get(&(kind.to_owned(), tic))?;
