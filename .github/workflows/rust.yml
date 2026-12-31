@@ -189,6 +189,10 @@ jobs:
         run: |
           python3 tools/reference/stale_spechit_goldens.py --out "$RUNNER_TEMP/stale_spechit_inputs"
           STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +stable test -p doom-sim --release --locked --test stale_spechit -- --ignored
+      - name: Rust run of the woken monster of STALESPC under the vanilla profile (equal to its genuine DSIM49 goldens at every capture; inputs from the step above)
+        if: env.DOCS_ONLY != 'true'
+        shell: bash
+        run: STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +stable test -p doom-sim --release --locked --lib episode1_items_genuine_tests::a_monster_woken_after_a_spent_use -- --ignored
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams, and the planted presentation faults caught (inputs generated and checked by digest)
         if: env.DOCS_ONLY != 'true'
         shell: bash
@@ -567,6 +571,10 @@ jobs:
         run: |
           python3 tools/reference/stale_spechit_goldens.py --out "$RUNNER_TEMP/stale_spechit_inputs"
           STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +1.85.0 test -p doom-sim --locked --test stale_spechit -- --ignored
+      - name: Rust run of the woken monster of STALESPC under the vanilla profile (equal to its genuine DSIM49 goldens at every capture; inputs from the step above)
+        if: env.DOCS_ONLY != 'true'
+        shell: bash
+        run: STALE_SPECHIT_INPUTS="$RUNNER_TEMP/stale_spechit_inputs" cargo +1.85.0 test -p doom-sim --locked --lib episode1_items_genuine_tests::a_monster_woken_after_a_spent_use -- --ignored
       - name: Rust wire-31 frames of the rendered Episode 2 items against the genuine frame streams (minimum supported Rust)
         if: env.DOCS_ONLY != 'true'
         run: WIRE31_INPUTS="$RUNNER_TEMP/wire31_inputs" cargo +1.85.0 test -p doom-render --locked --lib wire31_frames -- --ignored
@@ -923,6 +931,12 @@ jobs:
       - name: DSIM49 reader on every genuine-encoded capture of the Episode 2 items (the encoder's bytes from the step above)
         if: env.DOCS_ONLY != 'true'
         run: EPISODE2_ITEM_CAPTURES="$RUNNER_TEMP/episode2_item_captures" cargo +stable test -p doom-sim --release --locked --lib episode2_items_genuine_tests::the_reader_reads_every_genuine_capture -- --ignored
+      - name: The Episode 1 items against the genuine engine over DSIM49 (level chains, the block walk's int arithmetic, the easiest skill, Nightmare, respawning and the pause, freed corpses and the sector-11 cap; each item the same play in its own M6a or M6b runner and in the strict Episode 2 runner with the slot observer; strict, overflow and address builds, address with leak detection DISABLED, detect_leaks=0; the planted-fault variants), and self-test
+        if: env.DOCS_ONLY != 'true'
+        run: python3 tools/reference/episode1_item_goldens.py --work "$RUNNER_TEMP/episode1_items" --check --selftest --emit "$RUNNER_TEMP/episode1_item_captures"
+      - name: DSIM49 reader on every genuine-encoded capture of the Episode 1 items (the encoder's bytes from the step above)
+        if: env.DOCS_ONLY != 'true'
+        run: EPISODE1_ITEM_CAPTURES="$RUNNER_TEMP/episode1_item_captures" cargo +stable test -p doom-sim --release --locked --lib episode1_items_genuine_tests::the_reader_reads_every_genuine_capture -- --ignored
       - name: The stale spechit item against the genuine engine (STALESPC on E1M1 in the strict Episode 2 runner with the slot observer; the witness build's dumps equal to the strict ones, its observer showing the woken Demon's blocked move with no special line and movedir kept; DSIM49 and DSIM45 goldens; the planted staleuse build caught at the wake), and self-test
         if: env.DOCS_ONLY != 'true'
         run: python3 tools/reference/stale_spechit_goldens.py --work "$RUNNER_TEMP/stale_spechit" --check --selftest

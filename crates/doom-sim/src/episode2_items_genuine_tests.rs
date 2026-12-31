@@ -10,10 +10,9 @@
 //! for the reader check, the encoder's captures from `EPISODE2_ITEM_CAPTURES`
 //! (its `--emit DIR`). Capture `j` is the state after `j` session tics; a refusal
 //! at session tic `N` keeps capture `N`. The digest is the golden's `#state` rule.
+use crate::genuine_support_tests::*;
 use crate::*;
-use doom_test_evidence::sha256;
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 struct Item {
@@ -44,38 +43,6 @@ struct Golden {
     stops: Vec<(String, String, String, usize)>,
     /// `T` rows: item, the session tic a port must refuse.
     pins: Vec<(String, usize)>,
-}
-const SKILLS: [Skill; 5] = [
-    Skill::Baby,
-    Skill::Easy,
-    Skill::Medium,
-    Skill::Hard,
-    Skill::Nightmare,
-];
-
-fn repo(path: &str) -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
-        .join(path)
-}
-/// The fields of a golden's rows, its schema line checked.
-fn rows(name: &str, schema: &str) -> Vec<Vec<String>> {
-    let text = std::fs::read_to_string(repo("tests/reference").join(name)).expect(name);
-    assert_eq!(
-        text.lines().next(),
-        Some(format!("#schema,{schema}").as_str())
-    );
-    text.lines()
-        .filter(|l| !l.starts_with('#'))
-        .map(|l| l.split(',').map(str::to_owned).collect())
-        .collect()
-}
-fn mode(name: &str) -> GameMode {
-    match name {
-        "registered" => GameMode::Registered,
-        "retail" => GameMode::Retail,
-        _ => panic!("game mode {name}"),
-    }
 }
 fn golden() -> Golden {
     let mut g = Golden::default();
@@ -120,42 +87,9 @@ impl Golden {
     }
 }
 
+/// A file of `episode2_item_goldens.py --inputs DIR`.
 fn input(name: &str) -> Vec<u8> {
-    let path = if name.starts_with("tests/") {
-        repo(name)
-    } else {
-        let dir = std::env::var_os("EPISODE2_ITEM_INPUTS");
-        PathBuf::from(dir.expect("EPISODE2_ITEM_INPUTS: episode2_item_goldens.py --inputs DIR"))
-            .join(name)
-    };
-    std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()))
-}
-fn wad(bytes: &[u8]) -> doom_wad::Wad<'_> {
-    doom_wad::Wad::parse(bytes, doom_wad::Limits::default()).expect("wad")
-}
-/// `R_InitTextures`' table from the item's WADs in load order: the last
-/// `TEXTURE1` and `TEXTURE2`, each `maptexture_t`'s name and height (r_data.c:463-533).
-fn textures(wads: &[String]) -> TextureHeights {
-    let mut last: [Option<Vec<u8>>; 2] = [None, None];
-    for w in wads {
-        let bytes = input(w);
-        let wad = wad(&bytes);
-        for (k, name) in ["TEXTURE1", "TEXTURE2"].into_iter().enumerate() {
-            if let Some(i) = wad.find(name) {
-                last[k] = wad.data(i).map(<[u8]>::to_vec);
-            }
-        }
-    }
-    let word = |b: &[u8], at: usize| i32::from_le_bytes(b[at..at + 4].try_into().unwrap());
-    let mut out = Vec::new();
-    for lump in last.iter().flatten() {
-        for k in 0..word(lump, 0) as usize {
-            let at = word(lump, 4 + 4 * k) as usize;
-            let name: [u8; 8] = lump[at..at + 8].try_into().unwrap();
-            out.push((name, i16::from_le_bytes([lump[at + 14], lump[at + 15]])));
-        }
-    }
-    out
+    genuine_support_tests::input(name, "EPISODE2_ITEM_INPUTS")
 }
 /// The item's demo commands and its episode's map `map` loaded with `start`.
 fn load(
@@ -189,44 +123,13 @@ fn load(
     (s.expect(&item.name), d.commands)
 }
 fn level(item: &Item) -> (Simulation, Vec<TicCommand>) {
-    let table = textures(&item.wads);
+    let table = textures(&item.wads, input);
     load(item, item.map, LevelStart::NewGame, 0, table)
 }
 fn step(s: &mut Simulation, c: TicCommand) -> Result<(), SimError> {
     assert_eq!(c.buttons & BT_SPECIAL, 0, "no pause or save byte");
     let none = TicCommand::default();
     s.advance([c, none, none, none])
-}
-
-fn framed<'a>(out: &mut Vec<u8>, fields: impl Iterator<Item = &'a StateField>) {
-    for f in fields {
-        out.extend((f.path().len() as u32).to_le_bytes());
-        out.extend(f.path().as_bytes());
-        out.extend((f.value().len() as u64).to_le_bytes());
-        out.extend(f.value());
-    }
-}
-fn digest(snap: &Snapshot) -> String {
-    assert_eq!(snap.version(), 49);
-    let kept = |f: &&StateField| !f.path().starts_with("map.") && !f.path().starts_with("events.");
-    let mut body = b"DSIM".to_vec();
-    body.extend(49_u32.to_le_bytes());
-    body.extend((snap.fields().filter(kept).count() as u64).to_le_bytes());
-    framed(&mut body, snap.fields().filter(kept));
-    let sounds = |f: &&StateField| f.path().starts_with("events.sounds.");
-    framed(&mut body, snap.fields().filter(sounds));
-    sha256(&body)
-}
-fn map_digest(s: &Simulation) -> String {
-    let (snap, mut body) = (s.snapshot(), Vec::new());
-    framed(
-        &mut body,
-        snap.fields().filter(|f| f.path().starts_with("map.")),
-    );
-    sha256(&body)
-}
-fn read(bytes: &[u8]) -> Result<u32, DiagnosticError> {
-    Diagnostic::decode_episode2_v4(bytes, DiagnosticLimits::default()).map(|d| d.version())
 }
 
 /// One play of an item to its last capture (one tic past it when the genuine run
@@ -271,27 +174,6 @@ fn play(item: &Item, past: usize) -> Play {
     p.difference = (p.digests.iter().zip(&item.captures)).position(|(a, b)| a != b);
     p
 }
-/// Runs `f` for 0 to `n` on four threads and returns what it reported.
-fn each(n: usize, f: impl Fn(usize) -> Option<String> + Sync) -> Vec<String> {
-    let (next, out) = (AtomicUsize::new(0), Mutex::new(Vec::new()));
-    std::thread::scope(|scope| {
-        for _ in 0..4 {
-            scope.spawn(|| {
-                loop {
-                    let i = next.fetch_add(1, Ordering::Relaxed);
-                    if i >= n {
-                        break;
-                    }
-                    if let Some(what) = f(i) {
-                        out.lock().unwrap().push(what);
-                    }
-                }
-            });
-        }
-    });
-    out.into_inner().unwrap()
-}
-
 const fn scale(e: MapScaleError) -> SimError {
     SimError::MapScale(e)
 }
@@ -365,7 +247,7 @@ fn every_item_equals_the_genuine_engine_up_to_its_end() {
     assert_eq!(compared.into_inner(), want);
     eprintln!("{} items, {want} captures equal", g.items.len());
     // One texture's height changed changes the map digest: the comparison can fail.
-    let mut table = textures(&g.items[0].wads);
+    let mut table = textures(&g.items[0].wads, input);
     table[0].1 += 1;
     let (s, _) = load(&g.items[0], g.items[0].map, LevelStart::NewGame, 0, table);
     assert_ne!(map_digest(&s), g.items[0].map_sha256);
@@ -420,16 +302,6 @@ fn the_golden_pins_every_refusal_and_every_variant() {
     }
 }
 
-/// Runs a play with one fault planted.
-type Under = fn(&mut dyn FnMut());
-macro_rules! faults {
-    ($m:ident: $($f:ident)*) => {
-        [$((
-            stringify!($f).to_lowercase(),
-            (|f: &mut dyn FnMut()| crate::$m::with_fault(crate::$m::Fault::$f, f)) as Under,
-        )),*]
-    };
-}
 /// The planted faults, each named for the genuine engine's variant it is the
 /// port's form of (the C line of each is at its definition).
 fn planted() -> [Vec<(String, Under)>; 2] {
@@ -673,7 +545,7 @@ fn carried(
     let next = &levels[1];
     assert_eq!(start.p_random, next.p_random);
     (start.attack_down, start.use_down) = next.latches;
-    let (start, table) = (LevelStart::Carried(start), textures(&item.wads));
+    let (start, table) = (LevelStart::Carried(start), textures(&item.wads, input));
     let (mut t, _) = load(item, next.map, start, next.gametic, table);
     plant(&mut t, &s);
     out.push(take(&t));
