@@ -73,8 +73,7 @@ use crate::FsHost;
 use crate::keys::Mute;
 use crate::write_stats::{Kind, Timed, WriteTimes};
 use doom_game::app::{
-    App, AudioSink, FinaleMeltSessionTicReport, Host, MeltStepShown, Mode, SessionTicReport,
-    TicReport, Timestamp,
+    App, AudioSink, FinaleMeltSessionTicReport, Host, MeltStepShown, Mode, TicReport, Timestamp,
 };
 use doom_game::input::Event;
 use doom_game::input::TicCommand;
@@ -537,14 +536,7 @@ impl<H: Host> Host for LoggedHost<H> {
     fn audio(&mut self) -> Option<&mut dyn AudioSink> {
         self.host.audio()
     }
-    /// The same lines as [`Host::tic`]'s for an M6a session tic.
-    fn session_tic(&mut self, r: &SessionTicReport<'_>) {
-        let tic = r.report.tic;
-        self.log.game_events_at(tic, r.events);
-        self.log.executed_at(tic, r.executed);
-        self.host.session_tic(r);
-    }
-    /// The same lines for a tic of the finale-and-melt configuration (M6a part 2).
+    /// The same lines as [`Host::tic`]'s for a session tic.
     fn finale_melt_tic(&mut self, r: &FinaleMeltSessionTicReport<'_>) {
         let tic = r.report.tic;
         self.log.game_events_at(tic, r.events);

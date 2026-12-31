@@ -4,8 +4,7 @@
 //! serve Episodes 1 and 2, whose texts differ in length and so in the tic of stage 1
 //! (f_finale.c:241).
 //!
-//! **Reached by the finale-and-melt configuration only** (`super::finale_melt`); the frozen
-//! session still refuses the victory tic ([`super::NotYet::Victory`]). These pure functions are
+//! Called by the session's victory and finale tics ([`super::finale_melt`]). These pure functions are
 //! proven against the genuine engine's committed session rows. The rest of `F_StartFinale`
 //! belongs to the session: `gameaction = ga_nothing`, `gamestate = GS_FINALE`,
 //! `viewactive` and `automapactive` false (f_finale.c:98-101) and `S_ChangeMusic(mus_victor)`

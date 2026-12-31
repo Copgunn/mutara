@@ -63,8 +63,6 @@ pub enum DsesError {
     SoundRestore(ChainStateError),
     /// Save: the session ended through a rule-2 refusal, or holds a planted fault.
     NotSaveable,
-    /// Save: only the episode session is saved. Nothing is written.
-    Configuration(super::finale_melt::Configuration),
     /// The embedded display's melt in progress and the embedded sound's pending
     /// display disagree (a session mixes the owed buffer exactly when its melt ends, so a saved
     /// state has a pending display exactly when it has a melt in progress).

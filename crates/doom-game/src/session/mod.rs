@@ -1,19 +1,10 @@
-//! M6a: one single-player Episode 1 session across levels in the game layer (owner's ruling
+//! M6a: one single-player session of Episode 1 or 2 across levels in the game layer (owner's ruling
 //! U2 = B1; M6a note §4.1, §4.2): the `G_Ticker` of linuxdoom-1.10 (g_game.c:605-748) for the
-//! tics in which no level runs, the loads and the reborns, over wire 26 (doom-sim's carried
-//! level start), the session display (doom-render, `DDSP` version 3) and the session's sound.
+//! tics in which no level runs, the loads and the reborns, over doom-sim's carried
+//! level start, the session display (doom-render, `DDSP` version 6) and the session's sound. The
+//! victory, the finale and every wipe's melt are in [`finale_melt`].
 //!
-//! **Two configurations** (owner's ruling V1 of 2026-11-23, [`finale_melt::Configuration`]):
-//! what this documentation describes is the frozen one of part 1 ([`Session::new`],
-//! [`Session::tic`], `DSES` version 1), which keeps every refusal below. The second,
-//! [`Session::new_finale_and_melt`], runs the same tics and adds the victory, the Episode 1
-//! finale and every wipe's melt ([`finale_melt`], once `DSES` version 2). The third,
-//! [`Session::new_finale_and_melt_wire28`], is the second on wire 28, with skills 0 and 1
-//! (once `DSES` version 3). The fourth, [`Session::new_finale_and_melt_wire29`], is the
-//! third on wire 29, with skill 4, the `-respawn` and `-fast` parameters and the original's pause
-//! (once `DSES` version 4; **the pause** below).
-//!
-//! **One session tic** ([`Session::tic`]), in the C's order:
+//! **One session tic** ([`Session::tic_finale_and_melt`]), in the C's order:
 //!
 //! 1. **The reborn first** (g_game.c:611-614): when the level's dead player pressed use
 //!    (`PST_REBORN`, p_user.c:227-228), `G_DoReborn` sets `gameaction = ga_loadlevel`
@@ -24,8 +15,7 @@
 //!    tic's command (g_game.c:664-669, 729-734).
 //! 2. **A pending completion** (`ga_completed`, set by the level's exit): `G_DoCompleted`
 //!    (g_game.c:1020-1141): `G_PlayerFinishLevel` (779-792) on the carried player; on map 8
-//!    `ga_victory`, whose `F_StartFinale` is **not yet** built (a typed refusal of this tic with
-//!    nothing changed: the finale comes after the owner's hand test); on map 9 `didsecret`
+//!    `ga_victory` and `F_StartFinale` ([`finale_melt`]); on map 9 `didsecret`
 //!    (1039-1042); `wminfo` (1064-1131); `WI_Start`; then this tic's `WI_Ticker` with this tic's
 //!    command (736-738). This is the first intermission tic.
 //! 3. **A pending world-done** (`ga_worlddone`, set by the previous tic's `WI_Ticker` through
@@ -35,7 +25,7 @@
 //!    reborn start (g_game.c:477-480); then its tic 0 with this tic's command.
 //! 4. Otherwise the level's tic (`advance`) or `WI_Ticker`.
 //!
-//! Every load passes wire 26 the session's `gametic` of its tic (`levelstarttic = gametic`,
+//! Every load passes doom-sim the session's `gametic` of its tic (`levelstarttic = gametic`,
 //! g_game.c:470), so the level's turbo test reads `gametic` as the C does (below).
 //!
 //! Then the sound (`S_UpdateSounds` and the due buffer, with the finished level's listener and
@@ -50,7 +40,7 @@
 //!
 //! **Refusals** (note §4.8): every refusal of the session layer itself (a `BT_SPECIAL` or other
 //! inadmissible command, see below, a map that does not load or is not admitted at its load
-//! tic, a missing music lump, a missing intermission picture, the E1M8 victory) is made before
+//! tic, a missing music lump, a missing intermission picture) is made before
 //! anything changes: the whole session is as before the tic. A load tic
 //! builds and runs the new level on the side and commits only when everything succeeded. In a
 //! level tic the simulation commits its tic before the sound and the display run; a sound or
@@ -58,19 +48,18 @@
 //! last good tic (M5c's second-set rule 2), and the session takes no further tic.
 //!
 //! **The command domain** (owner's ruling 2 of 2026-11-22): a command is judged by what reads it
-//! in its `G_Ticker`. `BT_SPECIAL` (the original's pause and save, g_game.c:698-724) is refused in
-//! every game state. A command that reaches `P_Ticker` (a level tic, or the new level's tic 0 of
+//! in its `G_Ticker`. The save command (`BT_SPECIAL` with `BTS_SAVEGAME`, g_game.c:713-719) is
+//! refused in every game state. A command that reaches `P_Ticker` (a level tic, or the new level's tic 0 of
 //! a load tic) must be in wire 24's domain ([`crate::app::wire24_admits`]), as before. A command
 //! read by `WI_Ticker` (the completion tic and every later intermission tic) is otherwise
 //! accepted whatever it holds: `WI_checkForAccelerate` reads only bits 0 (`BT_ATTACK`) and 1
 //! (`BT_USE`) of its buttons (wi_stuff.c:1470-1498), and nothing else in the intermission reads
-//! the command but the turbo test below. The finale is still a typed "not yet" refusal; the Doom 1
+//! the command but the turbo test below. The Doom 1
 //! finale reads no command (`F_Ticker`, f_finale.c:207-249, reads one for Doom II only), so the
-//! same rule (`BT_SPECIAL` refused, everything else accepted) applies there when it is built
-//! (`command_domain`).
+//! same rule applies there (`command_domain_wire29`).
 //!
 //! **The turbo message** (g_game.c:671-679; owner's ruling 1 of 2026-11-22) tests `gametic`, the
-//! session's tic count: wire 26 reads the load's `gametic` plus the level tic, so a level after a
+//! session's tic count: doom-sim reads the load's `gametic` plus the level tic, so a level after a
 //! load gets the message on the C's tics, a load tic included (the load's `P_SpawnPlayer` clears
 //! `message`, p_mobj.c:676, before the test sets it in the same `G_Ticker`, g_game.c:617-650 then
 //! 671-679). Outside a level the test still runs (it precedes the game-state switch) and sets the
@@ -78,7 +67,7 @@
 //! in a level only, g_game.c:729-733, d_main.c:270-271) and which the next load's `P_SpawnPlayer`
 //! clears before any `HU_Ticker`; the session therefore keeps no message outside a level.
 //!
-//! **The pause** (wire 29 only, M6b rulings N5 and N6; docs/M6B_REFERENCE_INVESTIGATION.md §4).
+//! **The pause** (M6b rulings N5 and N6; docs/M6B_REFERENCE_INVESTIGATION.md §4).
 //! The session owns `paused` ([`Session::paused`]). In `G_Ticker`'s order (g_game.c:605-748): the
 //! reborn and the game actions first, a load's `G_DoLoadLevel` clearing `paused` (g_game.c:494,
 //! with no resume call); then the turbo test; then each command with `BT_SPECIAL` and low bits 01
@@ -100,7 +89,7 @@
 //! while paused carries the `M_PAUSE` picture (d_main.c:303-311; a missing picture is refused at
 //! the tic whose frame would first show it, the genuine engine's stop), and the sound makes the
 //! toggle's music call (s_sound.c:497-513). Both count the level's paused tics in their saved
-//! states (`DDSP` version 5, `DSND` version 4, inside `DSES` version 4).
+//! states (`DDSP` version 6, `DSND` version 4, inside `DSES` version 6).
 //!
 //! A load tic whose command pauses runs no tic of the new level, so the load's sound records (a
 //! carried chainsaw's `sfx_sawup`, p_pspr.c:145-146, started inside `P_SetupLevel`) are given to
@@ -166,7 +155,7 @@ impl SessionMode {
     }
 }
 
-/// How the mode was chosen (recorded with the session, `DSES` v1).
+/// How the mode was chosen (recorded with the session, `DSES`).
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum ModeSource {
     /// The default: [`probe_game_mode`] on the IWAD.
@@ -250,7 +239,7 @@ impl fmt::Display for DataError {
 impl std::error::Error for DataError {}
 
 /// Everything a session loads once from the WADs: the declared game mode, the renderer's
-/// resources, the nine Episode 1 maps (each loaded, or the error its load tic will refuse with),
+/// resources, the nine maps of the episode (each loaded, or the error its load tic will refuse with),
 /// the sound data and the music lumps present.
 #[derive(Clone, Debug)]
 pub struct SessionData {
@@ -260,39 +249,23 @@ pub struct SessionData {
     sound_set: Arc<SoundSet>,
     textures: u32,
     music: MusicLumps,
-    /// `gameepisode` of the maps: 1, or [`Self::load_episode_1_or_2`]'s.
+    /// `gameepisode` of the maps.
     episode: Episode,
     /// The textures' names and heights in `numtextures` order (r_data.c:480, 530, 533, 556),
     /// which the Episode 2 levels read (`raiseToTexture`, p_floor.c:376-400).
     heights: doom_sim::TextureHeights,
-    /// Loaded by [`Self::load_episode_1_or_2`]: the data of the episode session that admits
-    /// Episode 1, its sky looked up as every load of the declared mode looks it up.
-    episode_1_or_2: bool,
 }
 
 impl SessionData {
-    /// Loads `wads` (the IWAD first; later files take precedence, as `W_AddFile` order does) with
-    /// the game mode `setting` (the probe by default; ruling U4).
-    pub fn load(wads: &[&[u8]], setting: ModeSetting) -> Result<Self, DataError> {
-        Self::load_with(wads, &[], setting)
-    }
-
-    /// [`Self::load`] with extra single-lump files after the WADs (`W_AddFile` of a non-WAD file,
-    /// as `-playdemo` adds its demo: `(file name, bytes)`).
-    pub fn load_with(
-        wads: &[&[u8]],
-        lumps: &[(&str, &[u8])],
-        setting: ModeSetting,
-    ) -> Result<Self, DataError> {
-        Self::load_in(wads, lumps, setting, Episode::One)
-    }
-
-    /// The data of the episode session ([`Session::new_episode_bite_on_shadowed_body`]):
-    /// [`Self::load_with`] for episode 1 or 2 (another is [`DataError::Episode`]). Episode 2's is
+    /// The data of the episode session ([`Session::new_episode_bite_on_shadowed_body`]): loads
+    /// `wads` (the IWAD first; later files take precedence, as `W_AddFile` order does), then the
+    /// single-lump files `lumps` (`W_AddFile` of a non-WAD file, as `-playdemo` adds its demo:
+    /// `(file name, bytes)`), with the game mode `setting` (the probe by default; ruling U4),
+    /// for episode 1 or 2 (another is [`DataError::Episode`]). Episode 2's is
     /// the maps `E2M1` to `E2M9`, the music `D_E2M1` to `D_E2M9` (s_sound.c:235-236), and the sky
     /// of `G_InitNew` and `G_DoLoadLevel` in the declared mode (g_game.c:458-464, 1464-1478;
     /// doom-render's `Resources::select_episode2_sky`). Episode 1's is
-    /// [`Self::load_with`]'s maps `E1M1` to `E1M9`, music `D_E1M1` to `D_E1M9`
+    /// the maps `E1M1` to `E1M9`, music `D_E1M1` to `D_E1M9`
     /// (s_sound.c:235-236) and sky `SKY1` (`G_InitNew`, g_game.c:1465-1469), with the lookup
     /// every retail load makes: `G_DoLoadLevel` tests `gamemode == pack_plut`, whose value is
     /// `retail`'s (doomdef.h:38-57), and looks up `SKY3`, then `SKY1` below map 12
@@ -309,13 +282,12 @@ impl SessionData {
             2 => Episode::Two,
             e => return Err(DataError::Episode(e)),
         };
-        let mut data = Self::load_in(wads, lumps, setting, episode)?;
+        let data = Self::load_in(wads, lumps, setting, episode)?;
         if episode == Episode::One && data.mode.mode == SessionMode::Retail {
             data.res
                 .texture_num_for_name(b"SKY3")
                 .map_err(DataError::Resources)?;
         }
-        data.episode_1_or_2 = true;
         Ok(data)
     }
 
@@ -390,11 +362,10 @@ impl SessionData {
             music,
             episode,
             heights,
-            episode_1_or_2: false,
         })
     }
 
-    /// `gameepisode` of the maps (1, or [`Self::load_episode_1_or_2`]'s).
+    /// `gameepisode` of the maps.
     pub fn episode(&self) -> u8 {
         self.episode.number()
     }
@@ -432,36 +403,20 @@ impl SessionData {
 pub struct SessionSettings {
     /// The start map, 1..=9 (any, as vanilla's warp; ruling U14).
     pub map: u8,
-    /// The skill byte: 2 or 3; also 0 or 1 in the wire 28 and 29 configurations, and 4 in the
-    /// wire 29 configuration.
+    /// The skill byte, 0 to 4.
     pub skill: u8,
     /// Screenblocks, 10 or 11 (decision S14).
     pub screenblocks: u8,
 }
 
-/// Original behaviour not built yet (after the owner's hand test, M6a note §6.5): each is a
-/// typed refusal with the whole session preserved, never a silent no-op.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
-pub enum NotYet {
-    /// `ga_victory` → `F_StartFinale` (g_game.c:639-641, 1033-1038; f_finale.c:96-191): the
-    /// tic after E1M8's exit is refused before anything changes.
-    Victory,
-    /// A saved session in the finale (`DSES` v1 has room for it).
-    Finale,
-    /// The easy skills 0 and 1 (M6a step 10, ruling U12).
-    EasySkill,
-}
-
 /// Why a session could not start (before tic 0). Nothing is built.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum StartError {
-    /// The map is outside 1..=9, the skill outside 0..=3, or screenblocks outside 10..=11.
+    /// The map is outside 1..=9, the skill outside 0..=4, or screenblocks outside 10..=11.
     Domain,
-    /// Not yet admitted.
-    NotYet(NotYet),
     /// The start map does not load.
     Map(MapLoadError),
-    /// Wire 26 refuses the start map.
+    /// doom-sim refuses the start map.
     Admission(LevelStartError),
     /// The start map's music lump is missing: the genuine engine stops at its first load
     /// (U10 (i)).
@@ -473,14 +428,12 @@ pub enum StartError {
 /// What refused a session tic.
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum SessionWitness {
-    /// The command holds `BT_SPECIAL` (g_game.c:698-724: the original's pause, M6b, and save,
-    /// a later milestone): never recorded, refused in a replayed demo.
+    /// The command is the original's save (`BT_SPECIAL` with `BTS_SAVEGAME`, g_game.c:713-719; a
+    /// later milestone): never recorded, refused in a replayed demo.
     Special,
     /// A command that reaches `P_Ticker` (a level tic or a load tic) is outside wire 24's domain
     /// (module documentation; the intermission accepts it).
     Command,
-    /// Not yet built.
-    NotYet(NotYet),
     /// The map of a load tic does not load.
     Map {
         /// The map.
@@ -488,7 +441,7 @@ pub enum SessionWitness {
         /// Why.
         error: MapLoadError,
     },
-    /// Wire 26 refuses the map of a load tic.
+    /// doom-sim refuses the map of a load tic.
     Admission {
         /// The map.
         map: u8,
@@ -520,20 +473,15 @@ pub enum SessionWitness {
     /// carried chainsaw's `sfx_sawup`, p_pspr.c:145-146), which the genuine engine starts in that
     /// `G_Ticker`; not followed. Nothing changed.
     DemoEndLoadSound,
-    /// The call belongs to the other configuration ([`Configuration`]): a frozen session has no
-    /// melt step and no finale-and-melt tic, and a finale-and-melt session runs its tics through
-    /// [`Session::tic_finale_and_melt`] only. Nothing changed.
-    Configuration(Configuration),
-    /// [`Configuration::FinaleAndMelt`]: a tic asked for while a melt is in progress (the melt
+    /// A tic asked for while a melt is in progress (the melt
     /// loop runs no `G_Ticker`, d_main.c:329-344; M6a note §1.16.1). Nothing changed.
     MeltInProgress,
-    /// [`Configuration::FinaleAndMelt`]: a melt step asked for with no melt in progress. Nothing
-    /// changed.
+    /// A melt step asked for with no melt in progress. Nothing changed.
     NoMelt,
-    /// [`Configuration::FinaleAndMelt`]: `F_Ticker` refused the finale tic
+    /// `F_Ticker` refused the finale tic
     /// ([`finale::FinaleRefusal`]). Nothing changed.
     Finale(finale::FinaleRefusal),
-    /// [`Configuration::FinaleAndMelt`]: the text crawl's frame (`F_TextWrite`, f_finale.c:261-327)
+    /// The text crawl's frame (`F_TextWrite`, f_finale.c:261-327)
     /// was refused (rule 2); a missing `FLOOR4_8` stops the genuine engine there too.
     FinaleText(doom_render::f_finale::DrawRefusal),
 }
@@ -643,7 +591,7 @@ struct Completed {
     didsecret: bool,
 }
 
-/// A fault planted by the evidence self-tests (`tests/m6a_session.rs`), to prove that the
+/// A fault planted by the evidence self-tests, to prove that the
 /// comparison with the genuine goldens fails when the session is wrong. Never set by the app;
 /// a session holding one cannot be saved.
 #[doc(hidden)]
@@ -651,8 +599,6 @@ struct Completed {
 pub enum PlantedFault {
     /// A carried start with one point of health less.
     CarriedHealth,
-    /// The exit checked before the reborn (the reverse of g_game.c:611-623).
-    ExitBeforeReborn,
     /// The tenth animation draw of `WI_Start` skipped.
     SkippedAnimationDraw,
     /// The kill count of the tally one too high after each step in `sp_state` 2.
@@ -663,22 +609,20 @@ pub enum PlantedFault {
     /// Every load at `gametic` 0, so the turbo test reads `leveltime` (step 7's model, without
     /// its refusal).
     TurboLeveltime,
-    /// Wire 24's command domain applied in every game state (step 7's rule).
-    IntermissionDomain,
-    /// [`Configuration::FinaleAndMelt`]: the victory tic runs `F_StartFinale` but not the first
+    /// The victory tic runs `F_StartFinale` but not the first
     /// `F_Ticker` (as if the finale began one tic late; g_game.c:740-742 runs it in the same
     /// `G_Ticker`).
     FinaleLate,
-    /// [`Configuration::FinaleAndMelt`]: `F_Ticker`'s forced wipe at stage 1 (f_finale.c:245) not
+    /// `F_Ticker`'s forced wipe at stage 1 (f_finale.c:245) not
     /// made.
     NoArtWipe,
-    /// [`Configuration::FinaleAndMelt`]: a tic asked for during a melt runs, the melt finished
+    /// A tic asked for during a melt runs, the melt finished
     /// unseen first (the melt loop runs no tic, d_main.c:329-344).
     TicInMelt,
-    /// [`Configuration::FinaleAndMelt`]: the first melt step of a display mixes the owed buffer
+    /// The first melt step of a display mixes the owed buffer
     /// (doom-sound's `ChainFault::MixInMelt`; d_main.c:397-405 mix after the display).
     MixInMelt,
-    /// [`Configuration::FinaleAndMeltWire29`], the altered genuine engines of
+    /// The altered genuine engines of
     /// `tools/reference/m6b_goldens.py`: `pause_mask`, only the byte 0x81 toggles (g_game.c:704).
     PauseMask,
     /// `pause_keep`: a level load keeps `paused` (g_game.c:494).
@@ -726,28 +670,6 @@ pub enum PlantedFault {
     DemoEndStops,
 }
 
-/// Which domain judges a command, by the part of `G_Ticker` that reads it (module
-/// documentation).
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
-enum Reader {
-    /// `P_Ticker`: a level tic, or a load tic's tic 0.
-    Level,
-    /// `WI_Ticker` (and, when it is built, the Doom 1 `F_Ticker`).
-    NonLevel,
-}
-
-/// The command check of ruling 2: `BT_SPECIAL` in every game state, wire 24's domain only for a
-/// command `P_Ticker` reads.
-fn command_domain(cmd: &TicCommand, reader: Reader) -> Result<(), SessionWitness> {
-    if cmd.buttons & BT_SPECIAL != 0 {
-        return Err(SessionWitness::Special);
-    }
-    if reader == Reader::Level && !crate::app::wire24_admits(cmd) {
-        return Err(SessionWitness::Command);
-    }
-    Ok(())
-}
-
 /// The command check of wire 29 (ruling N5 (a); module documentation): the save command is
 /// refused in every game state; a command `P_Ticker` reads (`level_reads`) must be in wire 24's
 /// domain, a special byte judged without its buttons; every other command is accepted (`WI_Ticker`
@@ -767,7 +689,7 @@ fn command_domain_wire29(cmd: &TicCommand, level_reads: bool) -> Result<(), Sess
     Ok(())
 }
 
-/// One single-player Episode 1 session (module documentation).
+/// One single-player session (module documentation).
 #[derive(Clone, Debug)]
 pub struct Session {
     data: Arc<SessionData>,
@@ -798,48 +720,23 @@ pub struct Session {
     ended: Option<Refusal>,
     /// A planted fault (self-tests only).
     fault: Option<PlantedFault>,
-    /// The configuration chosen at construction (owner's ruling V1 of 2026-11-23).
+    /// The configuration.
     config: Configuration,
-    /// `finalestage` and `finalecount` in the finale ([`Configuration::FinaleAndMelt`] only).
+    /// `finalestage` and `finalecount` in the finale.
     finale: Option<FinaleView>,
-    /// `respawnparm` and `fastparm` ([`Configuration::FinaleAndMeltWire29`]; the default in every
-    /// other configuration).
+    /// `respawnparm` and `fastparm`.
     parameters: GameParameters,
-    /// `paused` (g_game.c:121; [`Configuration::FinaleAndMeltWire29`] only, module documentation).
+    /// `paused` (g_game.c:121; module documentation).
     paused: bool,
     /// Wire 29: the current level's load tic was paused, so its tic 0 has not run and will
     /// publish the load's sound records again (module documentation).
     head_owed: bool,
 }
 
-fn skill_of(byte: u8) -> Result<Skill, StartError> {
-    match byte {
-        2 => Ok(Skill::Medium),
-        3 => Ok(Skill::Hard),
-        0 | 1 => Err(StartError::NotYet(NotYet::EasySkill)),
-        _ => Err(StartError::Domain),
-    }
-}
-
 impl Session {
-    /// A new game on `settings.map` (`G_InitNew` → `G_DoLoadLevel`, g_game.c:1412-1484): the
-    /// map's music looked up, wire 26's new-game start, a fresh session display (`DDSP` version
-    /// 3) and sound. Nothing runs yet: [`Self::tic`] runs tic 0.
-    pub fn new(data: Arc<SessionData>, settings: SessionSettings) -> Result<Self, StartError> {
-        Self::new_in(data, settings, Configuration::RefusesFinaleAndMelt)
-    }
-
-    /// [`Self::new`] in configuration `config`: the display and the sound are built in the
-    /// matching configuration (doom-render's `SessionConfig`, doom-sound's `ChainMode`).
-    pub(crate) fn new_in(
-        data: Arc<SessionData>,
-        settings: SessionSettings,
-        config: Configuration,
-    ) -> Result<Self, StartError> {
-        Self::new_in_with(data, settings, config, GameParameters::default())
-    }
-
-    /// [`Self::new_in`] with wire 29's `parameters` (the default for every other configuration).
+    /// A new game on `settings.map` (`G_InitNew` → `G_DoLoadLevel`, g_game.c:1412-1484) with
+    /// `parameters`: the map's music looked up, the new-game start, a fresh session display and
+    /// sound. Nothing runs yet: [`Self::tic_finale_and_melt`] runs tic 0.
     pub(crate) fn new_in_with(
         data: Arc<SessionData>,
         settings: SessionSettings,
@@ -850,9 +747,6 @@ impl Session {
             return Err(StartError::Domain);
         }
         let skill = config.skill(settings.skill)?;
-        if !config.admits(&data) {
-            return Err(StartError::Domain);
-        }
         let sound = config
             .new_sound(&data, i32::from(settings.map))
             .map_err(|e| StartError::Sound(SoundWitness::Chain(e)))?;
@@ -1028,63 +922,6 @@ impl Session {
             _ => {}
         }
         self.fault = Some(fault);
-    }
-
-    /// Runs one session tic with `cmd` (module documentation). A session of the finale-and-melt
-    /// configuration runs its tics through [`Self::tic_finale_and_melt`] and refuses this call
-    /// ([`SessionWitness::Configuration`], nothing changed).
-    pub fn tic(&mut self, cmd: TicCommand) -> Result<TicReport, Refusal> {
-        let tic = self.gametic;
-        let refuse = |witness| Refusal { tic, witness };
-        if self.config != Configuration::RefusesFinaleAndMelt {
-            return Err(refuse(SessionWitness::Configuration(self.config)));
-        }
-        if self.ended.is_some() {
-            return Err(refuse(SessionWitness::Ended));
-        }
-        let fault = self.fault;
-        let check = |reader| {
-            let reader = if fault == Some(PlantedFault::IntermissionDomain) {
-                Reader::Level
-            } else {
-                reader
-            };
-            command_domain(&cmd, reader)
-        };
-        let r = match self.gamestate() {
-            GameState::Level => {
-                let exit_first = self.fault == Some(PlantedFault::ExitBeforeReborn)
-                    && self.level.level_exit_request().is_some();
-                if self.level.reborn_requested() && !exit_first {
-                    let p_random = self.level.rng().indices()[0];
-                    check(Reader::Level).and_then(|()| {
-                        self.load_tic(
-                            cmd,
-                            self.map,
-                            LevelStart::Reborn { p_random },
-                            LevelChange::Reborn,
-                            0,
-                            false,
-                        )
-                    })
-                } else if let Some(exit) = self.level.level_exit_request() {
-                    check(Reader::NonLevel).and_then(|()| self.completion_tic(cmd, exit))
-                } else {
-                    check(Reader::Level).and_then(|()| self.level_tic(cmd, false))
-                }
-            }
-            GameState::Intermission if self.world_done => {
-                check(Reader::Level).and_then(|()| self.world_done_tic(cmd, false))
-            }
-            GameState::Intermission => {
-                check(Reader::NonLevel).and_then(|()| self.intermission_tic(cmd))
-            }
-            // When the finale is built its tics take `Reader::NonLevel` (module documentation).
-            GameState::Finale => {
-                check(Reader::NonLevel).and(Err(SessionWitness::NotYet(NotYet::Victory)))
-            }
-        };
-        r.map_err(refuse)
     }
 
     /// A level tic: `P_Ticker` (or, `paused`, the simulation's paused tic), then sound and
@@ -1370,9 +1207,6 @@ impl Session {
         cmd: TicCommand,
         exit: LevelExit,
     ) -> Result<TicReport, SessionWitness> {
-        if self.map == 8 && self.fault != Some(PlantedFault::VictoryAsIntermission) {
-            return Err(SessionWitness::NotYet(NotYet::Victory));
-        }
         let Completed {
             carried,
             wminfo,

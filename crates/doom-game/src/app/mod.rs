@@ -25,30 +25,21 @@
 //! same typed refusal path as every other ([`Witness::Sound`]). [`GameData::load`] runs
 //! no sound session, with the display under the sound-free, wipe-free contract.
 //!
-//! The M6a session (owner's rulings U2, U4–U7): game data loaded with [`GameData::load_session`]
+//! The M6a session (owner's rulings U2, U4–U7): game data loaded with
+//! [`GameData::load_episode_session_bite_on_shadowed_body`]
 //! makes every session of the app (and every restart, a new game) a [`crate::session::Session`]
 //! started at the data's map and skill in the declared game mode: exits, intermissions, carried
-//! starts and reborns run as the compared session runs them, and only the player's quit, a
+//! starts and reborns run as the compared session runs them, the victory, the finale and every
+//! wipe's melt too (one melt step per tic of wall time; the schedule, the input held during a melt
+//! and the sound are in the documentation of the private module `finale_melt`, summarised at
+//! [`App::melt_in_progress`]), and only the player's quit, a
 //! refusal or the tic cap ends it. The recorder is the same: one demo per session, a command every
 //! tic in every game state, under the file name [`crate::session::demo::session_mode_name`] with
 //! the mode's token. A session refusal ends the session through the same typed path
-//! ([`Witness::Session`]), the end screen saying plainly what is not built yet.
-//!
-//! The M6a part 2 app (owner's ruling V1 of 2026-11-23): game data loaded with
-//! [`GameData::load_finale_and_melt_session`] runs every session in the session's finale-and-melt
-//! configuration (the victory, the Episode 1 finale and every wipe's melt, one melt step per tic of
-//! wall time; the schedule, the input held during a melt and the sound are in the documentation of
-//! the private module `finale_melt`, summarised at [`App::melt_in_progress`]). Data loaded with
-//! [`GameData::load_session`] keeps the frozen app exactly, its "not built yet" stop at E1M8's
-//! exit included, for the frozen tests and tools. [`GameData::load_wire28_session`] runs the same
-//! app in the session's wire 28 configuration (decision D3 of 2026-11-25: the finale and the melt
-//! over wire 28, skills 0 to 3). [`GameData::load_wire29_session`] runs it in the wire 29
-//! configuration (M6b rulings N1, N4 and N7): skills 0 to 4 with the `-respawn` and `-fast`
-//! parameters, and the Pause key sends the original's pause command ([`App::key`]).
-//! [`GameData::load_episode_session_bite_on_shadowed_body`] runs the same app in the episode
-//! session (Episode 1 or 2: its maps, intermission, sky, finale and music, the demo's episode byte
-//! and its file name), whose policy also plays a bite on a shadowed player body. What doom-play
-//! plays.
+//! ([`Witness::Session`]). Skills 0 to 4 with the `-respawn` and `-fast` parameters are played, and
+//! the Pause key sends the original's pause command ([`App::key`]). The session is Episode 1's or
+//! 2's (its maps, intermission, sky, finale and music, the demo's episode byte and its file name).
+//! What doom-play plays.
 
 mod audio;
 mod finale_melt;
@@ -58,7 +49,8 @@ mod recorder;
 mod screens;
 
 pub use audio::{AudioSink, RecordingSink, SinkCall};
-/// `respawnparm` and `fastparm`, as [`GameData::load_wire29_session`] takes them.
+/// `respawnparm` and `fastparm`, as [`GameData::load_episode_session_bite_on_shadowed_body`] takes
+/// them.
 pub use doom_sim::GameParameters;
 #[doc(hidden)]
 pub use finale_melt::AppFault;
@@ -79,8 +71,8 @@ pub use screens::{
 use crate::input::{Event, EventLayer, Input, InputError, MouseButton, Preset, RecordedTic, keys};
 use crate::session::finale_melt::Configuration;
 use crate::session::{
-    ModeSetting, ModeSource, NotYet, Session, SessionData, SessionMode, SessionSettings,
-    SessionWitness, StartError, TicKind,
+    ModeSetting, ModeSource, Session, SessionData, SessionMode, SessionSettings, SessionWitness,
+    StartError,
 };
 use doom_render::hu_stuff::Message;
 use doom_render::{
@@ -178,29 +170,12 @@ pub trait Host {
         None
     }
     /// Called after every committed session tic of game data loaded with
-    /// [`GameData::load_session`] (M6a), instead of [`Host::tic`]: for headless verification and
-    /// doom-play's input log.
-    fn session_tic(&mut self, _report: &SessionTicReport<'_>) {}
-    /// Called after every committed session tic of game data loaded with
-    /// [`GameData::load_finale_and_melt_session`] (M6a part 2), instead of
-    /// [`Host::session_tic`]: for headless verification and doom-play's input log.
+    /// [`GameData::load_episode_session_bite_on_shadowed_body`], instead of
+    /// [`Host::tic`]: for headless verification and doom-play's input log.
     fn finale_melt_tic(&mut self, _report: &FinaleMeltSessionTicReport<'_>) {}
     /// Called after every melt step the app showed (game data loaded with
-    /// [`GameData::load_finale_and_melt_session`]); no tic ran and no command was built.
+    /// [`GameData::load_episode_session_bite_on_shadowed_body`]); no tic ran and no command was built.
     fn melt_step(&mut self, _report: &MeltStepShown<'_>) {}
-}
-
-/// One committed session tic, as [`Host::session_tic`] receives it (M6a).
-#[derive(Clone, Copy, Debug)]
-pub struct SessionTicReport<'a> {
-    /// The events posted before the tic's command was built.
-    pub events: &'a [Event],
-    /// The executed command: the demo's re-read copy.
-    pub executed: TicCommand,
-    /// The session after the tic.
-    pub session: &'a Session,
-    /// What the session tic did.
-    pub report: &'a crate::session::TicReport,
 }
 
 /// What the sound session did in a committed tic (M5c).
@@ -392,9 +367,11 @@ pub enum LoadError {
     Admission(SimError),
     /// The simulation refused the level's start.
     LevelStart(LevelStartError),
-    /// [`GameData::load_session`]: the session data could not be loaded.
+    /// [`GameData::load_episode_session_bite_on_shadowed_body`]: the session data could
+    /// not be loaded.
     Session(crate::session::DataError),
-    /// [`GameData::load_session`]: the session cannot start (before tic 0; nothing ran).
+    /// [`GameData::load_episode_session_bite_on_shadowed_body`]: the session cannot start
+    /// (before tic 0; nothing ran).
     SessionStart(StartError),
     /// [`GameData::load_with_sound`]: the sound data could not be loaded (`I_InitSound`'s
     /// fatal case, or a resource bound).
@@ -439,99 +416,30 @@ pub struct GameData {
     start: Simulation,
     map: u8,
     skill: u8,
-    /// With [`Self::load_session`]: the M6a session data every session starts from.
+    /// With [`Self::load_episode_session_bite_on_shadowed_body`]: the session data every session
+    /// starts from.
     session: Option<Arc<SessionData>>,
-    /// The session's configuration ([`Self::load_session`]: the frozen one;
-    /// [`Self::load_finale_and_melt_session`]: the finale and the melt).
+    /// The session's configuration.
     config: Configuration,
-    /// `respawnparm` and `fastparm` ([`Self::load_wire29_session`]; the default otherwise).
+    /// `respawnparm` and `fastparm` ([`Self::load_episode_session_bite_on_shadowed_body`]; the
+    /// default otherwise).
     parameters: GameParameters,
 }
 
 impl GameData {
-    /// The M6a session (owner's rulings U2, U4, U6; M6a note §4.10): `wads` (the IWAD first) in
-    /// the game mode `setting` (the declared probe by default, ruling U4), every session a new
-    /// game on `E1M<map>` at `skill`. A start the session refuses (a map outside 1..=9, the easy
-    /// skills not built yet, a map wire 26 does not admit, the first map's music missing) is
-    /// refused here, before any window, as the genuine engine's first load stops. The frame assets
-    /// are the start map's level tables and the 14 palettes (the picture's palette lookup); the
-    /// start simulation is the session's new game, which [`App`] never advances.
-    pub fn load_session(
-        wads: &[&[u8]],
-        setting: ModeSetting,
-        map: u8,
-        skill: u8,
-    ) -> Result<Self, LoadError> {
-        Self::load_session_in(
-            wads,
-            setting,
-            map,
-            skill,
-            Configuration::RefusesFinaleAndMelt,
-        )
-    }
-
-    /// [`Self::load_session`] in the session's finale-and-melt configuration (owner's ruling V1
-    /// of 2026-11-23; M6a part 2): every session of the app a
-    /// [`crate::session::Session::new_finale_and_melt`], with the victory, the Episode 1 finale and
-    /// every wipe's melt shown one step per tic of wall time. What doom-play played before wire
-    /// 28. The same starts are refused (the easy skills stay refused here: they are
-    /// [`Self::load_wire28_session`]'s).
-    pub fn load_finale_and_melt_session(
-        wads: &[&[u8]],
-        setting: ModeSetting,
-        map: u8,
-        skill: u8,
-    ) -> Result<Self, LoadError> {
-        Self::load_session_in(wads, setting, map, skill, Configuration::FinaleAndMelt)
-    }
-
-    /// [`Self::load_finale_and_melt_session`] in the session's wire 28 configuration (decision D3
-    /// of 2026-11-25): every session a [`crate::session::Session::new_finale_and_melt_wire28`],
-    /// the same finale, melt, display and sound over wire 28, with skills 0 and 1 admitted
-    /// besides 2 and 3 and its demo written by the wire 28 writer ([`Recorder::new_v3`]). What
-    /// doom-play plays. Nightmare (4) is refused as before.
-    pub fn load_wire28_session(
-        wads: &[&[u8]],
-        setting: ModeSetting,
-        map: u8,
-        skill: u8,
-    ) -> Result<Self, LoadError> {
-        Self::load_session_in(
-            wads,
-            setting,
-            map,
-            skill,
-            Configuration::FinaleAndMeltWire28,
-        )
-    }
-
-    /// [`Self::load_wire28_session`] in the session's wire 29 configuration (M6b rulings N1, N4
-    /// and N7): every session a [`crate::session::Session::new_finale_and_melt_wire29`] with
-    /// skills 0 to 4 and `parameters` (`-respawn`, `-fast`), its demo written by the wire 29
-    /// writer with both parameter bytes ([`Recorder::new_v4`]); the Pause key sends the original's
-    /// pause command ([`App::key`]). A restart is a new process's new game (ruling N4): a fresh
-    /// session, the fast table a function of the skill and `parameters`. What doom-play plays.
-    pub fn load_wire29_session(
-        wads: &[&[u8]],
-        setting: ModeSetting,
-        map: u8,
-        skill: u8,
-        parameters: GameParameters,
-    ) -> Result<Self, LoadError> {
-        let config = Configuration::FinaleAndMeltWire29;
-        Self::load_session_with(wads, setting, map, skill, config, parameters)
-    }
-
     /// The episode session ([`crate::session::Session::new_episode_bite_on_shadowed_body`]):
     /// `wads` loaded for episode `episode`, 1 or 2 ([`SessionData::load_episode_1_or_2`]), every
-    /// session a new game on `E<episode>M<map>` at `skill` with `parameters`, over
-    /// `PlayerMonstersEpisode2V4`, as [`Self::load_wire29_session`] runs Episode 1 (the same pause,
-    /// finale, melt, sound and restart), its demo written with the episode byte
-    /// ([`Recorder::new_episode`]) under [`crate::session::demo::episode_session_name`]. Episode
-    /// 1's demo, written with the episode byte 1, has the bytes of [`Self::load_wire29_session`]'s (doom-sim's `write_demo_episode`) and its
-    /// file name the same `E1M<map>-skill<n>-<mode>-<time>.lmp`
-    /// ([`crate::session::demo::session_mode_name`]). What doom-play plays.
+    /// session a new game on `E<episode>M<map>` at `skill` (0 to 4) with `parameters` (`-respawn`,
+    /// `-fast`), over `PlayerMonstersEpisode2V4`, its demo written with the episode byte and both
+    /// parameter bytes
+    /// ([`Recorder::new_episode`]) under [`crate::session::demo::episode_session_name`]; the Pause
+    /// key sends the original's pause command ([`App::key`]). A start the session refuses (a map
+    /// outside 1..=9, a skill above 4, a map the simulation does not admit, the first map's music
+    /// missing) is refused here, before any window, as the genuine engine's first load stops. The
+    /// frame assets are the start map's level tables and the 14 palettes (the picture's palette
+    /// lookup); the start simulation is the session's new game, which [`App`] never advances. A
+    /// restart is a new process's new game (ruling N4): a fresh session, the fast table a function
+    /// of the skill and `parameters`. What doom-play plays.
     pub fn load_episode_session_bite_on_shadowed_body(
         wads: &[&[u8]],
         setting: ModeSetting,
@@ -543,34 +451,6 @@ impl GameData {
         let data = SessionData::load_episode_1_or_2(wads, &[], setting, episode);
         let config = Configuration::EpisodeSessionBiteOnShadowedBody;
         Self::with_data(data, map, skill, config, parameters)
-    }
-
-    fn load_session_in(
-        wads: &[&[u8]],
-        setting: ModeSetting,
-        map: u8,
-        skill: u8,
-        config: Configuration,
-    ) -> Result<Self, LoadError> {
-        let none = GameParameters::default();
-        Self::load_session_with(wads, setting, map, skill, config, none)
-    }
-
-    fn load_session_with(
-        wads: &[&[u8]],
-        setting: ModeSetting,
-        map: u8,
-        skill: u8,
-        config: Configuration,
-        parameters: GameParameters,
-    ) -> Result<Self, LoadError> {
-        Self::with_data(
-            SessionData::load(wads, setting),
-            map,
-            skill,
-            config,
-            parameters,
-        )
     }
 
     fn with_data(
@@ -606,37 +486,31 @@ impl GameData {
         })
     }
 
-    /// The session's configuration (meaningful for data loaded with [`Self::load_session`] or
-    /// [`Self::load_finale_and_melt_session`]).
+    /// The session's configuration (meaningful for data loaded with
+    /// [`Self::load_episode_session_bite_on_shadowed_body`]).
     pub fn session_configuration(&self) -> Configuration {
         self.config
     }
 
-    /// Whether every session runs the finale-and-melt configuration.
+    /// Whether this data runs sessions, with the finale and the melt.
     fn finale_and_melt(&self) -> bool {
-        self.session.is_some() && self.config.melts()
+        self.session.is_some()
     }
 
-    /// An empty recording of this data's sessions, bounded at `cap` tics: written by the wire 28
-    /// demo writer in the wire 28 configuration ([`Recorder::new_v3`]), by the earlier one
-    /// otherwise.
+    /// An empty recording of this data's sessions, bounded at `cap` tics
+    /// ([`Recorder::new_episode`]), or of its single level ([`Recorder::new`]).
     fn recorder(&self, cap: usize) -> Recorder {
-        if self.session.is_some() && self.config.episode_session() {
+        if self.session.is_some() {
             let e = self.episode();
             Recorder::new_episode(e, self.map, self.skill, self.parameters, cap)
-        } else if self.original_pause() {
-            Recorder::new_v4(self.map, self.skill, self.parameters, cap)
-        } else if self.session.is_some() && self.config == Configuration::FinaleAndMeltWire28 {
-            Recorder::new_v3(self.map, self.skill, cap)
         } else {
             Recorder::new(self.map, self.skill, cap)
         }
     }
 
-    /// Whether the Pause key sends the original's pause command (the wire 29 configuration and
-    /// the episode session).
+    /// Whether the Pause key sends the original's pause command (the episode session).
     fn original_pause(&self) -> bool {
-        self.session.is_some() && self.config.pauses()
+        self.session.is_some()
     }
 
     /// `gameepisode` of every session: [`Self::load_episode_session_bite_on_shadowed_body`]'s,
@@ -645,12 +519,13 @@ impl GameData {
         self.session.as_ref().map_or(1, |d| d.episode())
     }
 
-    /// `respawnparm` and `fastparm` of every session ([`Self::load_wire29_session`]).
+    /// `respawnparm` and `fastparm` of every session.
     pub fn parameters(&self) -> GameParameters {
         self.parameters
     }
 
-    /// The declared game mode, for data loaded with [`Self::load_session`].
+    /// The declared game mode, for data loaded with
+    /// [`Self::load_episode_session_bite_on_shadowed_body`].
     pub fn session_mode(&self) -> Option<crate::session::DeclaredMode> {
         self.session.as_ref().map(|d| d.mode())
     }
@@ -764,7 +639,7 @@ impl GameData {
             map,
             skill,
             session: None,
-            config: Configuration::RefusesFinaleAndMelt,
+            config: Configuration::EpisodeSessionBiteOnShadowedBody,
             parameters: GameParameters::default(),
         })
     }
@@ -836,8 +711,7 @@ pub enum Witness {
     /// The sound session refused the tic (M5c, decision T11: where the C aborts or reads memory
     /// it does not own, at the exact start; and the T12 slot-15 release).
     Sound(SessionRefusal),
-    /// The M6a session refused the tic ([`crate::session::Session::tic`]), a typed "not yet"
-    /// refusal included.
+    /// The session refused the tic ([`crate::session::Session::tic_finale_and_melt`]).
     Session(Box<SessionWitness>),
     /// A restart's new M6a session could not start.
     SessionStart(StartError),
@@ -864,7 +738,6 @@ fn start_message(e: &StartError) -> String {
         StartError::Domain => {
             "the session plays E1M1 to E1M9 at skill 0 to 4, screenblocks 10 or 11".into()
         }
-        StartError::NotYet(n) => not_yet_message(*n),
         StartError::Map(e) => format!("the start map could not be loaded: {e:?}"),
         StartError::Admission(e) => format!(
             "the simulation does not admit the start map at this skill yet ({e:?}). The game \
@@ -877,24 +750,11 @@ fn start_message(e: &StartError) -> String {
     }
 }
 
-/// A plain sentence for original behaviour the session does not build yet.
-fn not_yet_message(n: NotYet) -> String {
-    match n {
-        NotYet::Victory => "E1M8 is complete. The finale that follows it (the text screen and \
-                            the picture) is not built yet. The \
-                            session stops here, nothing was played differently from the original."
-            .into(),
-        NotYet::Finale => "the finale is not built yet".into(),
-        NotYet::EasySkill => "the easy skills (0 and 1) are not built yet".into(),
-    }
-}
-
 /// A plain sentence for a refused M6a session tic.
 fn session_message(w: &SessionWitness) -> String {
     use crate::session::sound::SoundWitness;
     use doom_sound::chain::ChainRefusal;
     match w {
-        SessionWitness::NotYet(n) => not_yet_message(*n),
         SessionWitness::Admission { map, error } => format!(
             "E1M{map} is not admitted at this skill yet ({error:?}). The game stops at its load \
              instead of playing it differently from the original."
@@ -1071,12 +931,12 @@ pub struct App {
     /// Earlier sessions of this run (before a restart) that the layout detector of decision T12
     /// labelled layout-dependent.
     layout_earlier: u64,
-    /// With [`GameData::load_session`]: the current M6a session (none only when its start was
-    /// refused); `sim` and `frames` are then unused.
+    /// With [`GameData::load_episode_session_bite_on_shadowed_body`]: the current session
+    /// (none only when its start was refused); `sim` and `frames` are then unused.
     session: Option<Box<Session>>,
-    /// The finale-and-melt configuration's state (unused by the frozen app).
+    /// The session's melt and finale state (unused by single-level data).
     melt: finale_melt::AppMelt,
-    /// `sendpause` (g_game.c:563): the Pause key went down in the wire 29 configuration; the next
+    /// `sendpause` (g_game.c:563): the Pause key went down in a session; the next
     /// command built carries the pause command ([`App::key`]).
     sendpause: bool,
 }
@@ -1124,12 +984,6 @@ fn new_session(
     parameters: GameParameters,
 ) -> Result<Session, StartError> {
     match config {
-        Configuration::RefusesFinaleAndMelt => Session::new(data, settings),
-        Configuration::FinaleAndMelt => Session::new_finale_and_melt(data, settings),
-        Configuration::FinaleAndMeltWire28 => Session::new_finale_and_melt_wire28(data, settings),
-        Configuration::FinaleAndMeltWire29 => {
-            Session::new_finale_and_melt_wire29(data, settings, parameters)
-        }
         Configuration::EpisodeSessionBiteOnShadowedBody => {
             let episode = data.episode();
             Session::new_episode_bite_on_shadowed_body(data, settings, parameters, episode)
@@ -1260,7 +1114,8 @@ impl App {
         }
     }
 
-    /// The current M6a session, for data loaded with [`GameData::load_session`].
+    /// The current session, for data loaded with
+    /// [`GameData::load_episode_session_bite_on_shadowed_body`].
     pub fn session(&self) -> Option<&Session> {
         self.session.as_deref()
     }
@@ -1297,11 +1152,7 @@ impl App {
             Mode::Ended(Ending::TicCap) => "; at the session length cap".into(),
             _ => String::new(),
         };
-        let finale = if self.finale_and_melt() {
-            self.finale_summary(mode.mode, e)
-        } else {
-            String::new()
-        };
+        let finale = self.finale_summary(mode.mode, e);
         let p = self.data.parameters;
         let parameters = [(p.respawn, " -respawn"), (p.fast, " -fast")]
             .iter()
@@ -1501,8 +1352,8 @@ impl App {
     /// `q` or Esc quits. In the finale-and-melt configuration a key that arrives during a melt
     /// is held and handled when the melt ends ([`App::melt_in_progress`]).
     ///
-    /// In the wire 29 configuration ([`GameData::load_wire29_session`], M6b ruling N7) the Pause
-    /// key is the original's: its key-down while playing sets `sendpause` (`G_Responder`,
+    /// In a session ([`GameData::load_episode_session_bite_on_shadowed_body`], M6b ruling
+    /// N7) the Pause key is the original's: its key-down while playing sets `sendpause` (`G_Responder`,
     /// g_game.c:561-565), and the next command built has its buttons replaced by
     /// [`PAUSE_COMMAND`], its movement kept (`G_BuildTiccmd`, g_game.c:426-430), and is recorded
     /// in the demo; the session toggles its `paused` with it (g_game.c:698-708). Esc and a focus
@@ -1656,12 +1507,7 @@ impl App {
         };
         let none = TicCommand::default();
         if self.data.session.is_some() {
-            let committed = if self.finale_and_melt() {
-                self.finale_melt_tic(executed, host)
-            } else {
-                self.session_tic(executed, host)
-            };
-            if let Err(ending) = committed {
+            if let Err(ending) = self.finale_melt_tic(executed, host) {
                 return self.end(ending, host);
             }
         } else {
@@ -1697,49 +1543,6 @@ impl App {
             self.save(host);
         } else if self.recorded() && host.appends() {
             self.append(host);
-        }
-    }
-
-    /// One M6a session tic with the executed command: the frame, the buffer to the host's sink and
-    /// [`Host::session_tic`]. A refusal made before anything changed drops the recorded command,
-    /// as a simulation refusal does; a refusal after the level's simulation committed its tic
-    /// (the session's rule 2, `Session::ended`) keeps it, so the demo replays to the same refusal.
-    fn session_tic(&mut self, executed: TicCommand, host: &mut dyn Host) -> Result<(), Ending> {
-        let Some(s) = self.session.as_deref_mut() else {
-            return Ok(());
-        };
-        match s.tic(executed) {
-            Ok(r) => {
-                self.palette = r.palette;
-                self.drawn = true;
-                // `G_DoLoadLevel` clears the command-building state (g_game.c:490-496) inside
-                // `G_Ticker` (617-623), after this tic's command was built (d_net.c:408): the
-                // command executed, and the next one is built from the cleared state. The layer
-                // forgets its held keys with it, so a repeat passes and always-run is posted again.
-                if matches!(r.kind, TicKind::Load { .. }) {
-                    self.input.load_level();
-                    self.layer.load_level();
-                }
-                if let (Some(b), Some(sink)) = (r.sound.sound.buffer.as_ref(), host.audio()) {
-                    sink.buffer(b);
-                }
-                host.session_tic(&SessionTicReport {
-                    events: &self.events,
-                    executed,
-                    session: s,
-                    report: &r,
-                });
-                Ok(())
-            }
-            Err(refusal) => {
-                if s.ended().is_none() {
-                    self.recorder.drop_last();
-                }
-                Err(Ending::Refused {
-                    tic: refusal.tic,
-                    witness: Witness::Session(Box::new(refusal.witness)),
-                })
-            }
         }
     }
 
@@ -1826,14 +1629,7 @@ impl App {
             Ending::Died => lines.push(("YOU DIED".into(), YELLOW)),
             Ending::TicCap => lines.push(("SESSION LENGTH CAP REACHED".into(), YELLOW)),
             Ending::Refused { tic, witness } if self.data.session.is_some() => {
-                let not_yet = matches!(witness, Witness::Session(w) if matches!(**w, SessionWitness::NotYet(_)))
-                    || matches!(witness, Witness::SessionStart(StartError::NotYet(_)));
-                let head = if not_yet {
-                    "NOT BUILT YET"
-                } else {
-                    "TIC REFUSED"
-                };
-                lines.push((head.into(), if not_yet { YELLOW } else { RED }));
+                lines.push(("TIC REFUSED".into(), RED));
                 lines.push((format!("SESSION TIC {tic}:"), WHITE));
                 for l in screens::wrap(&self.witness_text(witness))
                     .into_iter()

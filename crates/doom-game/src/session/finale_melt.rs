@@ -1,14 +1,7 @@
-//! M6a part 2: the finale-and-melt configuration of the session ([`Configuration::FinaleAndMelt`],
-//! owner's rulings V1 to V3 of 2026-11-23 and the melt rulings of 2026-11-21), saved as `DSES`
-//! version 2 ([`super::state_v2`]).
-//!
-//! The frozen configuration ([`Configuration::RefusesFinaleAndMelt`], [`Session::new`],
-//! [`Session::tic`], `DSES` version 1) keeps every refusal of part 1. This one runs the same
-//! session layer over wire 27 (doom-sim's `PlayerMonstersEpisode1V5`, captures DSIM43: wire 26 with
-//! the traces' wrapping `P_InterceptVector`, which the real E1M8 needs to reach the victory; the
-//! owner's ruling of 2026-11-24, which replaces the "wire 26, DSIM42" of ruling V2; the frozen
-//! configuration stays on wire 26 and DSIM42), with doom-render's `SessionConfig::FinaleAndMelt` display (`DDSP` version 4) and doom-sound's
-//! `ChainMode::FinaleAndMelt` sound (`DSND` version 3), and adds:
+//! The session's tic with the finale, the melt and the pause ([`Configuration`]), saved as `DSES`
+//! version 6 ([`super::state_v6`]): the session layer of [`super`] over doom-sim's
+//! `PlayerMonstersEpisode2V4` (captures DSIM49), with doom-render's episode display (`DDSP`
+//! version 6) and doom-sound's episode sound (`DSND` version 4), and:
 //!
 //! - **The victory and the finale** (M6a note §1.8). On the tic after E1M8's exit, `G_Ticker`'s
 //!   action loop runs `G_DoCompleted` (g_game.c:1020-1038: `G_PlayerFinishLevel` on the player,
@@ -34,7 +27,7 @@
 //!   the buffer owed by the tic, if one was due, is mixed after the melt's last picture
 //!   (`I_UpdateSound` and `I_SubmitSound` after `D_Display`, d_main.c:395-405), and is handed out
 //!   with that last step ([`MeltStepReport::buffer`]). A tic whose display does not wipe mixes its
-//!   buffer before it returns, so its report carries it as the frozen session's does.
+//!   buffer before it returns, so its report carries it.
 //!
 //! **Driving it** (what the app does, one pass of `D_DoomLoop` at a time): call
 //! [`Session::tic_finale_and_melt`] with the tic's command; show the report's frame
@@ -47,57 +40,31 @@
 use super::finale;
 use super::sound::{self as session_sound, Music};
 use super::{
-    BT_SPECIAL, CarriedPlayer, PlantedFault, Reader, Refusal, Session, SessionData,
-    SessionSettings, SessionWitness, StartError, TicKind, TicReport, command_domain,
-    command_domain_wire29,
+    BT_SPECIAL, CarriedPlayer, PlantedFault, Refusal, Session, SessionData, SessionSettings,
+    SessionWitness, StartError, TicKind, TicReport, command_domain_wire29,
 };
 use doom_map::Map;
-use doom_render::{Display, FinaleView, Frame, GameMode, GameState, SessionError};
+use doom_render::{Display, FinaleView, Frame, GameState, SessionError};
 use doom_sim::{
     GameParameters, LevelExit, LevelStart, LevelStartError, MapContextOptions, Simulation, Skill,
     StartKind, TicCommand,
 };
 use doom_sound::chain::{ChainSound, ChainTic, IntermissionSound};
-use doom_sound::chain_melt::{ChainFault, ChainMode};
+use doom_sound::chain_melt::ChainFault;
 use doom_sound::mixer::Buffer;
 use std::sync::Arc;
 
 /// The `M_Random` draws of one wipe (f_wipe.c:159-166), modulo the 256 entries of the index.
 const WIPE_INDEX_STEP: u8 = (320 % 256) as u8;
 
-/// Which session (owner's ruling V1 of 2026-11-23: the new behaviour is a second configuration
-/// beside the frozen one, which keeps every refusal).
+/// Which session.
 #[derive(Clone, Copy, Debug, Eq, PartialEq, Hash)]
 pub enum Configuration {
-    /// M6a part 1, frozen ([`Session::new`], [`Session::tic`], `DSES` version 1): the victory,
-    /// the finale and the easy skills are typed "not yet" refusals; every wipe's melt takes no
-    /// time.
-    RefusesFinaleAndMelt,
-    /// M6a part 2 ([`Session::new_finale_and_melt`], [`Session::tic_finale_and_melt`],
-    /// [`Session::melt_step`], `DSES` version 2): the victory and the Episode 1 finale, and every
-    /// wipe's melt one step per tic (module documentation), over wire 27 (DSIM43). The easy
-    /// skills stay refused (a later pull request, wire 28).
-    FinaleAndMelt,
-    /// Wire 28 (decision D3 of 2026-11-25, recorded for the owner;
-    /// [`Session::new_finale_and_melt_wire28`], [`Session::tic_finale_and_melt`],
-    /// [`Session::melt_step`], once `DSES` version 3): [`Self::FinaleAndMelt`]'s
-    /// finale, melt, display and sound in every respect, over wire 28 (doom-sim's
-    /// `PlayerMonstersEpisode1V6`, captures DSIM44): skills 0 and 1 admitted besides 2 and 3
-    /// (ruling U12 (iii); p_mobj.c:743-751, p_inter.c:95-101, 799-800) and spawn rule S'' with
-    /// the monster escape witness, a refuse-the-tic stop (M6a note §1.17, option 1).
-    /// Nightmare (4) stays refused ([`super::StartError::Domain`]).
-    FinaleAndMeltWire28,
-    /// Wire 29 (M6b step 6; [`Session::new_finale_and_melt_wire29`],
-    /// [`Session::tic_finale_and_melt`], [`Session::melt_step`], once `DSES`
-    /// version 4): [`Self::FinaleAndMeltWire28`] over wire 29 (doom-sim's
-    /// `PlayerMonstersEpisode1V7`, captures DSIM45): skill 4 admitted besides 0 to 3, the `-respawn`
-    /// and `-fast` parameters (rulings N1, N10), and the original's pause (rulings N5, N6:
-    /// the session owns `paused`; module documentation of [`super`] and [`Session::paused`]).
-    FinaleAndMeltWire29,
     /// The episode session ([`Session::new_episode_bite_on_shadowed_body`],
     /// [`Session::tic_finale_and_melt`], [`Session::melt_step`], `DSES` version 6 in
-    /// [`super::state_v6`]): [`Self::FinaleAndMeltWire29`]'s session, skills, parameters, pause,
-    /// display and sound on the maps of Episode 1 or 2 ([`SessionData::load_episode_1_or_2`]),
+    /// [`super::state_v6`]): skills 0 to 4, the `-respawn` and `-fast` parameters, the original's
+    /// pause, the finale and every wipe's melt one step per tic (module documentation), on the
+    /// maps of Episode 1 or 2 ([`SessionData::load_episode_1_or_2`]),
     /// over doom-sim's `PlayerMonstersEpisode2V4` (captures DSIM49) in the declared mode, which
     /// also plays a Demon's or Spectre's bite on a player body that carries the
     /// partial-invisibility sphere's `MF_SHADOW` (p_enemy.c:935-948, p_inter.c:300-305). The
@@ -108,72 +75,23 @@ pub enum Configuration {
 }
 
 impl Configuration {
-    /// doom-sound's configuration of the session's sound.
-    pub(crate) fn chain_mode(self) -> ChainMode {
-        match self {
-            Self::RefusesFinaleAndMelt => ChainMode::RefusesMelt,
-            Self::FinaleAndMelt
-            | Self::FinaleAndMeltWire28
-            | Self::FinaleAndMeltWire29
-            | Self::EpisodeSessionBiteOnShadowedBody => ChainMode::FinaleAndMelt,
-        }
-    }
-
-    /// Whether a session of this configuration runs over `data`: Episode 2's data, or Episode
-    /// 1's of [`SessionData::load_episode_1_or_2`], for
-    /// [`Self::EpisodeSessionBiteOnShadowedBody`]; Episode 1's for every other configuration.
-    pub(crate) fn admits(self, data: &SessionData) -> bool {
-        match (self, data.episode()) {
-            (Self::EpisodeSessionBiteOnShadowedBody, 2) => true,
-            (Self::EpisodeSessionBiteOnShadowedBody, e) => e == 1 && data.episode_1_or_2,
-            (_, e) => e == 1,
-        }
-    }
-
-    /// Whether this is the episode session, whose demo carries the episode byte and whose state
-    /// holds the episode (`DSES` version 6).
-    pub(crate) fn episode_session(self) -> bool {
-        self == Self::EpisodeSessionBiteOnShadowedBody
-    }
-
-    /// Whether the session runs `G_Ticker`'s special buttons and the pause.
-    pub(crate) fn pauses(self) -> bool {
-        matches!(
-            self,
-            Self::FinaleAndMeltWire29 | Self::EpisodeSessionBiteOnShadowedBody
-        )
-    }
-
-    /// Whether the session shows the finale and melts (both configurations but the frozen one):
-    /// its tics run through [`Session::tic_finale_and_melt`] and [`Session::melt_step`].
-    pub fn melts(self) -> bool {
-        self != Self::RefusesFinaleAndMelt
-    }
-
-    /// The skill of the settings' skill byte in this configuration: 2 and 3 in every one, 0
-    /// (`sk_baby`) and 1 (`sk_easy`) under wires 28 and 29 and the episode session only; the two
-    /// older configurations refuse them as before (`NotYet::EasySkill`); 4 (`sk_nightmare`) under
-    /// wire 29 and the episode session only, and
-    /// every other configuration refuses 4 and above (`StartError::Domain`). A byte above 4 is the
-    /// demo reader's to clamp (g_game.c:1379-1380), not the session's.
+    /// The skill of the settings' skill byte: 0 to 4 (`sk_baby` to `sk_nightmare`); above 4 is
+    /// refused (`StartError::Domain`). A byte above 4 is the demo reader's to clamp
+    /// (g_game.c:1379-1380), not the session's.
     pub(crate) fn skill(self, byte: u8) -> Result<Skill, StartError> {
-        use Configuration::EpisodeSessionBiteOnShadowedBody as S;
-        match (self, byte) {
-            (Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29 | S, 0) => Ok(Skill::Baby),
-            (Self::FinaleAndMeltWire28 | Self::FinaleAndMeltWire29 | S, 1) => Ok(Skill::Easy),
-            (Self::FinaleAndMeltWire29 | S, 4) => Ok(Skill::Nightmare),
-            _ => super::skill_of(byte),
+        match byte {
+            0 => Ok(Skill::Baby),
+            1 => Ok(Skill::Easy),
+            2 => Ok(Skill::Medium),
+            3 => Ok(Skill::Hard),
+            4 => Ok(Skill::Nightmare),
+            _ => Err(StartError::Domain),
         }
     }
 
-    /// The level of this configuration loaded in the `G_Ticker` whose `gametic` is `gametic`:
-    /// wire 26 (`PlayerMonstersEpisode1V4`, DSIM42) for the frozen configuration, wire 27
-    /// (`PlayerMonstersEpisode1V5`, DSIM43) for the finale and the melt, wire 28
-    /// (`PlayerMonstersEpisode1V6`, DSIM44) for [`Self::FinaleAndMeltWire28`] and wire 29
-    /// (`PlayerMonstersEpisode1V7`, DSIM45, with `parameters`) for [`Self::FinaleAndMeltWire29`];
-    /// the older configurations take no parameters (always the default).
-    /// [`Self::EpisodeSessionBiteOnShadowedBody`] builds `PlayerMonstersEpisode2V4` (DSIM49) with
-    /// `data`'s episode, texture heights and declared mode.
+    /// The level loaded in the `G_Ticker` whose `gametic` is `gametic`:
+    /// `PlayerMonstersEpisode2V4` (DSIM49) with `data`'s episode, texture heights and declared
+    /// mode, and `parameters`.
     pub(crate) fn level_at(
         self,
         data: &SessionData,
@@ -183,65 +101,25 @@ impl Configuration {
         start: LevelStart,
         gametic: u64,
     ) -> Result<Simulation, LevelStartError> {
-        let build = match self {
-            Self::EpisodeSessionBiteOnShadowedBody => {
-                let mode = match data.mode.mode {
-                    super::SessionMode::Registered => doom_sim::GameMode::Registered,
-                    super::SessionMode::Retail => doom_sim::GameMode::Retail,
-                };
-                return Simulation::original_player_episode2_v4_level_at(
-                    map,
-                    data.episode.number(),
-                    map_number,
-                    skill,
-                    parameters,
-                    data.heights.clone(),
-                    mode,
-                    MapContextOptions::default(),
-                    start,
-                    gametic,
-                );
-            }
-            Self::RefusesFinaleAndMelt => Simulation::original_player_episode1_v4_level_at,
-            Self::FinaleAndMelt => Simulation::original_player_episode1_v5_level_at,
-            Self::FinaleAndMeltWire28 => Simulation::original_player_episode1_v6_level_at,
-            Self::FinaleAndMeltWire29 => {
-                return Simulation::original_player_episode1_v7_level_at(
-                    map,
-                    map_number,
-                    skill,
-                    parameters,
-                    MapContextOptions::default(),
-                    start,
-                    gametic,
-                );
-            }
+        let mode = match data.mode.mode {
+            super::SessionMode::Registered => doom_sim::GameMode::Registered,
+            super::SessionMode::Retail => doom_sim::GameMode::Retail,
         };
-        build(
+        Simulation::original_player_episode2_v4_level_at(
             map,
+            data.episode.number(),
             map_number,
             skill,
+            parameters,
+            data.heights.clone(),
+            mode,
             MapContextOptions::default(),
             start,
             gametic,
         )
     }
 
-    /// doom-render's configuration of the session display in game mode `mode`.
-    pub(crate) fn display_config(self, mode: GameMode) -> doom_render::SessionConfig {
-        match self {
-            Self::RefusesFinaleAndMelt => doom_render::SessionConfig::RefusesFinaleAndMelt,
-            Self::FinaleAndMelt
-            | Self::FinaleAndMeltWire28
-            | Self::FinaleAndMeltWire29
-            | Self::EpisodeSessionBiteOnShadowedBody => {
-                doom_render::SessionConfig::FinaleAndMelt { mode }
-            }
-        }
-    }
-
-    /// The session display of this configuration over `data` and the first level (wire 29: the
-    /// pause display, `DDSP` version 5).
+    /// The session display over `data` and the first level (`DDSP` version 6).
     pub(crate) fn new_display(
         self,
         data: &SessionData,
@@ -249,23 +127,16 @@ impl Configuration {
         cfg: doom_render::DisplayConfig,
     ) -> Result<Display, doom_render::ResourceError> {
         let mode = data.mode.mode.game_mode();
-        match self {
-            Self::FinaleAndMeltWire29 => {
-                Display::new_session_pause(data.res.clone(), level, cfg, mode)
-            }
-            Self::EpisodeSessionBiteOnShadowedBody => Display::new_session_pause_episode_1_or_2(
-                data.res.clone(),
-                level,
-                cfg,
-                mode,
-                data.episode.number(),
-            ),
-            _ => Display::new_session_with(data.res.clone(), level, cfg, self.display_config(mode)),
-        }
+        Display::new_session_pause_episode_1_or_2(
+            data.res.clone(),
+            level,
+            cfg,
+            mode,
+            data.episode.number(),
+        )
     }
 
-    /// The sound session of this configuration over `data` on map `map` (wire 29: the pause
-    /// session, `DSND` version 4).
+    /// The sound session over `data` on map `map` (`DSND` version 4).
     pub(crate) fn new_sound(
         self,
         data: &SessionData,
@@ -273,18 +144,11 @@ impl Configuration {
     ) -> Result<ChainSound, doom_sound::chain::ChainRefusal> {
         let (set, music) = (data.sound_set.clone(), data.music);
         let config = doom_sound::chain::ChainConfig::fresh(data.textures);
-        match self {
-            Self::FinaleAndMeltWire29 => ChainSound::new_pause(set, music, config, map),
-            Self::EpisodeSessionBiteOnShadowedBody => {
-                ChainSound::new_pause_episode(set, music, config, map, data.episode.number())
-            }
-            _ => ChainSound::new_with(set, music, config, map, self.chain_mode()),
-        }
+        ChainSound::new_pause_episode(set, music, config, map, data.episode.number())
     }
 }
 
-/// What a tic of a finale-and-melt session was: the frozen session's kinds and the two it
-/// refuses.
+/// What a session tic was.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum FinaleMeltTicKind {
     /// A level tic.
@@ -307,17 +171,6 @@ pub enum FinaleMeltTicKind {
 }
 
 impl FinaleMeltTicKind {
-    /// The frozen session's kind of the same tic (None for the two kinds it refuses).
-    pub fn frozen(self) -> Option<TicKind> {
-        Some(match self {
-            Self::Level => TicKind::Level,
-            Self::Load { map, start } => TicKind::Load { map, start },
-            Self::Completion => TicKind::Completion,
-            Self::Intermission => TicKind::Intermission,
-            Self::Victory | Self::Finale => return None,
-        })
-    }
-
     fn of(kind: TicKind) -> Self {
         match kind {
             TicKind::Level => Self::Level,
@@ -328,8 +181,8 @@ impl FinaleMeltTicKind {
     }
 }
 
-/// What one tic of a finale-and-melt session presented: everything the frozen session's
-/// [`TicReport`] holds, with the same meaning, and the finale's state.
+/// What one session tic presented: everything [`TicReport`] holds, with the same meaning, and
+/// the finale's state.
 #[derive(Clone, Debug)]
 pub struct FinaleMeltTicReport {
     /// The session tic (`gametic` before it).
@@ -350,14 +203,13 @@ pub struct FinaleMeltTicReport {
     /// The intermission's sound starts, in call order.
     pub wi_starts: Vec<IntermissionSound>,
     /// What the sound did. `sound.buffer` is the buffer mixed in this call: the tic's due buffer
-    /// when its display did not melt (as in the frozen session); None when it melts (the buffer,
+    /// when its display did not melt; None when it melts (the buffer,
     /// if one was due, comes with the melt's last step, [`MeltStepReport::buffer`]).
     pub sound: ChainTic,
     /// `finalestage` and `finalecount` after the tic (None outside the finale).
     pub finale: Option<FinaleView>,
-    /// [`Configuration::FinaleAndMeltWire29`]: `paused` after the tic's `G_Ticker`, so that its
-    /// frame carries the `M_PAUSE` picture (d_main.c:303-311). Always false in the other
-    /// configurations.
+    /// `paused` after the tic's `G_Ticker`, so that its frame carries the `M_PAUSE` picture
+    /// (d_main.c:303-311).
     pub paused: bool,
 }
 
@@ -398,48 +250,13 @@ pub struct MeltStepReport {
 }
 
 impl Session {
-    /// A new game in the finale-and-melt configuration (module documentation): as
-    /// [`Session::new`], with the display in doom-render's `SessionConfig::FinaleAndMelt` (the
-    /// declared game mode picks the finale's art screen) and the sound in
-    /// `ChainMode::FinaleAndMelt`. Skills 0 and 1 are refused as the frozen session refuses them.
-    pub fn new_finale_and_melt(
-        data: Arc<SessionData>,
-        settings: SessionSettings,
-    ) -> Result<Self, StartError> {
-        Self::new_in(data, settings, Configuration::FinaleAndMelt)
-    }
-
-    /// A new game in the wire 28 configuration ([`Configuration::FinaleAndMeltWire28`]): as
-    /// [`Session::new_finale_and_melt`], with the levels on wire 28 and skills 0 to 3 admitted.
-    pub fn new_finale_and_melt_wire28(
-        data: Arc<SessionData>,
-        settings: SessionSettings,
-    ) -> Result<Self, StartError> {
-        Self::new_in(data, settings, Configuration::FinaleAndMeltWire28)
-    }
-
-    /// A new game in the wire 29 configuration ([`Configuration::FinaleAndMeltWire29`]): as
-    /// [`Session::new_finale_and_melt_wire28`] with the levels on wire 29, skills 0 to 4 admitted
-    /// and the `-respawn` and `-fast` `parameters`, constant for the session as `respawnparm` and
-    /// `fastparm` are for a game (g_game.c:1416-1428).
-    pub fn new_finale_and_melt_wire29(
-        data: Arc<SessionData>,
-        settings: SessionSettings,
-        parameters: GameParameters,
-    ) -> Result<Self, StartError> {
-        Self::new_in_with(
-            data,
-            settings,
-            Configuration::FinaleAndMeltWire29,
-            parameters,
-        )
-    }
-
     /// A new game of episode `episode`, 1 or 2, in
     /// [`Configuration::EpisodeSessionBiteOnShadowedBody`] over
     /// [`SessionData::load_episode_1_or_2`]'s data for that episode (other data is
-    /// [`StartError::Domain`]): as [`Session::new_finale_and_melt_wire29`] on map `settings.map` of
-    /// the episode, over `PlayerMonstersEpisode2V4`, saved as `DSES` version 6. Episode 1
+    /// [`StartError::Domain`]) on map `settings.map` of the episode, at skill 0 to 4 with the
+    /// `-respawn` and `-fast` `parameters`, constant for the session as `respawnparm` and
+    /// `fastparm` are for a game (g_game.c:1416-1428), over `PlayerMonstersEpisode2V4`, saved as
+    /// `DSES` version 6. Episode 1
     /// runs every episode-dependent part from its episode: maps `E1M1` to `E1M9` and their music
     /// (s_sound.c:235-236), the E1M8 victory and its finale (g_game.c:1033-1038, `A_BossDeath`'s
     /// Barons of Hell, p_enemy.c:1609-1756; f_finale.c:116-120), E1M3's secret exit to E1M9 and
@@ -458,14 +275,12 @@ impl Session {
         Self::new_in_with(data, settings, config, parameters)
     }
 
-    /// `respawnparm` and `fastparm` (the default outside [`Configuration::FinaleAndMeltWire29`]
-    /// and [`Configuration::EpisodeSessionBiteOnShadowedBody`]).
+    /// `respawnparm` and `fastparm`.
     pub fn parameters(&self) -> GameParameters {
         self.parameters
     }
 
-    /// `paused` after the last tic (always false outside [`Configuration::FinaleAndMeltWire29`]
-    /// and [`Configuration::EpisodeSessionBiteOnShadowedBody`]).
+    /// `paused` after the last tic.
     pub fn paused(&self) -> bool {
         self.paused
     }
@@ -481,21 +296,16 @@ impl Session {
     }
 
     /// Whether the last tic's display started a melt that has not ended: the next call must be
-    /// [`Self::melt_step`] (always false in the frozen configuration).
+    /// [`Self::melt_step`].
     pub fn melt_in_progress(&self) -> bool {
         self.display.melt_in_progress()
     }
 
-    /// Runs one session tic of the finale-and-melt configuration with `cmd` (module
-    /// documentation; the frozen [`Session::tic`]'s order, plus the victory and the finale).
-    /// Refused, with nothing changed, in the frozen configuration
-    /// ([`SessionWitness::Configuration`]) and during a melt ([`SessionWitness::MeltInProgress`]).
+    /// Runs one session tic with `cmd` (module documentation, and [`super`]'s for the order).
+    /// Refused, with nothing changed, during a melt ([`SessionWitness::MeltInProgress`]).
     pub fn tic_finale_and_melt(&mut self, cmd: TicCommand) -> Result<FinaleMeltTicReport, Refusal> {
         let tic = self.gametic;
         let refuse = |witness| Refusal { tic, witness };
-        if !self.config.melts() {
-            return Err(refuse(SessionWitness::Configuration(self.config)));
-        }
         if self.ended.is_some() {
             return Err(refuse(SessionWitness::Ended));
         }
@@ -508,53 +318,10 @@ impl Session {
                 self.melt_step(&mut unseen)?;
             }
         }
-        if self.config.pauses() {
-            return self.tic_wire29(cmd).map_err(refuse);
-        }
-        let check = |reader| command_domain(&cmd, reader);
-        let frozen = FinaleMeltTicReport::of;
-        let r = match self.gamestate() {
-            GameState::Level => {
-                if self.level.reborn_requested() {
-                    let p_random = self.level.rng().indices()[0];
-                    check(Reader::Level)
-                        .and_then(|()| {
-                            self.load_tic(
-                                cmd,
-                                self.map,
-                                doom_sim::LevelStart::Reborn { p_random },
-                                doom_render::LevelChange::Reborn,
-                                0,
-                                false,
-                            )
-                        })
-                        .map(frozen)
-                } else if let Some(exit) = self.level.level_exit_request() {
-                    check(Reader::NonLevel).and_then(|()| {
-                        if self.map == 8 {
-                            self.victory_tic(exit)
-                        } else {
-                            self.completion_tic(cmd, exit).map(frozen)
-                        }
-                    })
-                } else {
-                    check(Reader::Level)
-                        .and_then(|()| self.level_tic(cmd, false))
-                        .map(frozen)
-                }
-            }
-            GameState::Intermission if self.world_done => check(Reader::Level)
-                .and_then(|()| self.world_done_tic(cmd, false))
-                .map(frozen),
-            GameState::Intermission => check(Reader::NonLevel)
-                .and_then(|()| self.intermission_tic(cmd))
-                .map(frozen),
-            GameState::Finale => check(Reader::NonLevel).and_then(|()| self.finale_tic()),
-        };
-        r.map_err(refuse)
+        self.tic_wire29(cmd).map_err(refuse)
     }
 
-    /// One tic of [`Configuration::FinaleAndMeltWire29`]: [`Self::tic_finale_and_melt`]'s order
+    /// One tic: [`Self::tic_finale_and_melt`]'s order
     /// with `G_Ticker`'s special buttons between the game actions and the game-state switch
     /// (g_game.c:605-748; the pause in [`super`]'s module documentation). `paused` changes only
     /// with a tic that succeeds.
@@ -644,15 +411,11 @@ impl Session {
     /// the next picture into `out` (64,000 palette indices), shown under the melt's palette; on
     /// the last step the melt ends and the tic's owed buffer is mixed (d_main.c:397-405). No tic
     /// runs, no command is read and no sound is updated (d_main.c:329-344). Refused, with nothing
-    /// changed: in the frozen configuration ([`SessionWitness::Configuration`]), after a rule-2
-    /// refusal ([`SessionWitness::Ended`]) and with no melt in progress
+    /// changed: after a rule-2 refusal ([`SessionWitness::Ended`]) and with no melt in progress
     /// ([`SessionWitness::NoMelt`]).
     pub fn melt_step(&mut self, out: &mut Frame) -> Result<MeltStepReport, Refusal> {
         let tic = self.gametic;
         let refuse = |witness| Refusal { tic, witness };
-        if !self.config.melts() {
-            return Err(refuse(SessionWitness::Configuration(self.config)));
-        }
         if self.ended.is_some() {
             return Err(refuse(SessionWitness::Ended));
         }
@@ -686,16 +449,15 @@ impl Session {
         })
     }
 
-    /// In the finale-and-melt configuration, after the frame: when the display did not start a
-    /// melt, the tic's owed buffer is mixed now and put in the report (the order of
-    /// d_main.c:392-405 with no melt in between). The frozen configuration mixes inside the tic.
+    /// After the frame: when the display did not start a melt, the tic's owed buffer is mixed now
+    /// and put in the report (the order of d_main.c:392-405 with no melt in between).
     pub(super) fn mix_unless_melting(
         &self,
         display: &Display,
         sound: &mut ChainSound,
         ts: &mut ChainTic,
     ) -> Result<(), SessionWitness> {
-        if self.config.melts() && !display.melt_in_progress() {
+        if !display.melt_in_progress() {
             ts.sound.buffer = sound
                 .mix_after_display()
                 .map_err(|e| SessionWitness::Sound(e.into()))?;
@@ -745,14 +507,9 @@ impl Session {
         }
         let mut display = self.display.clone();
         display.begin_finale().map_err(SessionWitness::Display)?;
-        // `gameepisode` (f_finale.c:116-137): Episode 1's finale in the Episode 1
-        // configurations, the episode's in an episode session.
+        // `gameepisode` (f_finale.c:116-137).
         let episode = i32::from(self.data.episode());
-        let view = match self.config {
-            Configuration::EpisodeSessionBiteOnShadowedBody => finale::start_episode(episode),
-            _ => finale::start(episode),
-        }
-        .map_err(SessionWitness::Finale)?;
+        let view = finale::start_episode(episode).map_err(SessionWitness::Finale)?;
         Ok((carried, display, view))
     }
 

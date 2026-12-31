@@ -1,7 +1,5 @@
-//! The app in the session's finale-and-melt configuration (owner's ruling V1 of 2026-11-23:
-//! [`crate::session::finale_melt::Configuration::FinaleAndMelt`], chosen by
-//! [`super::GameData::load_finale_and_melt_session`]; the frozen app over
-//! [`super::GameData::load_session`] is unchanged).
+//! The app over a session ([`super::GameData::load_episode_session_bite_on_shadowed_body`]), with
+//! the finale and every wipe's melt.
 //!
 //! **The schedule** (M6a note §1.16.1, declared and accepted by the owner on 2026-11-21). Each tic
 //! of wall time (1/35 s, the app's tic clock) is one *slot*. A slot runs one game tic, or, while a
@@ -52,7 +50,7 @@ use doom_sim::TicCommand;
 /// key is left stuck.
 pub const MAX_HELD_IN_MELT: usize = 4 * NUMKEYS;
 
-/// One committed tic of the finale-and-melt configuration, as [`Host::finale_melt_tic`]
+/// One committed session tic, as [`Host::finale_melt_tic`]
 /// receives it.
 #[derive(Clone, Copy, Debug)]
 pub struct FinaleMeltSessionTicReport<'a> {
@@ -77,7 +75,7 @@ pub struct MeltStepShown<'a> {
     pub picture: &'a Frame,
 }
 
-/// A fault planted by the app's evidence tests (`tests/m6a2_play.rs`) to prove that they fail
+/// A fault planted by the app's evidence tests to prove that they fail
 /// when the app is wrong. Never set by doom-play.
 #[doc(hidden)]
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -148,13 +146,13 @@ impl AppMelt {
 }
 
 impl App {
-    /// Whether this app runs the finale-and-melt configuration.
+    /// Whether this app runs a session.
     pub(super) fn finale_and_melt(&self) -> bool {
         self.data.finale_and_melt()
     }
 
-    /// Whether a melt is in progress (always false in the frozen configuration). The
-    /// finale-and-melt configuration in short (M6a note §1.16; the owner's rulings of 2026-11-21
+    /// Whether a melt is in progress. The
+    /// session in short (M6a note §1.16; the owner's rulings of 2026-11-21
     /// and 2026-11-23): each tic of wall time runs one game tic or, while a melt is in progress,
     /// one melt step, whose picture [`App::frame`] and [`App::picture`] present under the melt's
     /// palette; the tic whose display wipes shows its melt's first step in the same update; no
@@ -287,9 +285,10 @@ impl App {
         }
     }
 
-    /// One committed tic of the finale-and-melt session with the executed command (the frozen
-    /// [`App::session_tic`]'s rules: a refusal made before anything changed drops the recorded
-    /// command; a rule-2 refusal keeps it).
+    /// One committed tic of the session with the executed command. A refusal made before
+    /// anything changed drops the recorded command, as a simulation refusal does; a refusal after
+    /// the level's simulation committed its tic (the session's rule 2, `Session::ended`) keeps it,
+    /// so the demo replays to the same refusal.
     pub(super) fn finale_melt_tic(
         &mut self,
         executed: TicCommand,
@@ -303,8 +302,10 @@ impl App {
                 self.palette = r.palette;
                 self.drawn = true;
                 self.melt.showing = false;
-                // As the frozen app: `G_DoLoadLevel` clears the command-building state
-                // (g_game.c:490-496) after this tic's command was built.
+                // `G_DoLoadLevel` clears the command-building state (g_game.c:490-496) inside
+                // `G_Ticker` (617-623), after this tic's command was built (d_net.c:408): the
+                // command executed, and the next one is built from the cleared state. The layer
+                // forgets its held keys with it, so a repeat passes and always-run is posted again.
                 if matches!(r.kind, FinaleMeltTicKind::Load { .. }) {
                     self.input.load_level();
                     self.layer.load_level();

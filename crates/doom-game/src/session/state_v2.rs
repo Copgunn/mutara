@@ -771,9 +771,6 @@ impl Session {
     /// embedded pause fields. Refused after a rule-2 refusal or with a planted fault
     /// ([`DsesError::NotSaveable`]).
     pub(super) fn save_parts(&self) -> Result<(SessionStateV2, PauseParts), DsesError> {
-        if !self.config.episode_session() {
-            return Err(DsesError::Configuration(self.config));
-        }
         if self.ended.is_some() || self.fault.is_some() {
             return Err(DsesError::NotSaveable);
         }
@@ -833,7 +830,7 @@ impl Session {
         if data.mode != state.mode {
             return Err(DsesError::Mode);
         }
-        if data.episode() != layout.episode() || !layout.config().admits(&data) {
+        if data.episode() != layout.episode() {
             return Err(DsesError::Inconsistent("the session data's episode"));
         }
         if level.snapshot().canonical_bytes() != state.level {

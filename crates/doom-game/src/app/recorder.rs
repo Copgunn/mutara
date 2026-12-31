@@ -11,7 +11,6 @@
 use crate::input::{RecordedTic, read_ticcmd_bytes};
 use doom_sim::demo::{
     DemoError, parse_demo_episode1_v2, write_demo_episode, write_demo_episode1_v2,
-    write_demo_episode1_v3, write_demo_episode1_v4,
 };
 use doom_sim::{
     BT_ATTACK, BT_CHANGE, BT_SPECIAL, BT_USE, BT_WEAPONMASK, GameParameters, TicCommand,
@@ -73,9 +72,7 @@ pub struct Recorder {
     skill: u8,
     cap: usize,
     commands: Vec<TicCommand>,
-    /// [`Recorder::new_v3`]: the file is written by the wire 28 writer (skills 0 to 3).
-    v3: bool,
-    /// [`Recorder::new_v4`]: the wire 29 writer with these parameter bytes.
+    /// [`Recorder::new_episode`]: the parameter bytes written.
     v4: Option<GameParameters>,
     /// [`Recorder::new_episode`]: the episode byte written.
     episode: Option<u8>,
@@ -89,34 +86,15 @@ impl Recorder {
             skill,
             cap,
             commands: Vec::new(),
-            v3: false,
             v4: None,
             episode: None,
         }
     }
 
-    /// [`Recorder::new`] for the session's wire 28 configuration: the file is written by doom-sim's
-    /// `write_demo_episode1_v3`, which also admits skills 0 and 1 and for skills 2 and 3 writes
-    /// [`Recorder::new`]'s bytes.
-    pub fn new_v3(map: u8, skill: u8, cap: usize) -> Self {
-        Self {
-            v3: true,
-            ..Self::new(map, skill, cap)
-        }
-    }
-
-    /// [`Recorder::new`] for the session's wire 29 configuration (M6b rulings N1, N5): the file is
-    /// written by doom-sim's `write_demo_episode1_v4` (skills 0 to 4, the `respawnparm` and
-    /// `fastparm` bytes of `parameters`), and [`PAUSE_COMMAND`] is recorded ([`wire29_admits`]).
-    pub fn new_v4(map: u8, skill: u8, parameters: GameParameters, cap: usize) -> Self {
-        Self {
-            v4: Some(parameters),
-            ..Self::new(map, skill, cap)
-        }
-    }
-
-    /// [`Recorder::new_v4`] for the episode session: the file is written by doom-sim's
-    /// `write_demo_episode` with the episode byte `episode` (`G_BeginRecording`, g_game.c:1557).
+    /// [`Recorder::new`] for the episode session: the file is written by doom-sim's
+    /// `write_demo_episode` (skills 0 to 4, the `respawnparm` and `fastparm` bytes of
+    /// `parameters`) with the episode byte `episode` (`G_BeginRecording`, g_game.c:1557), and
+    /// [`PAUSE_COMMAND`] is recorded ([`wire29_admits`]).
     pub fn new_episode(
         episode: u8,
         map: u8,
@@ -125,12 +103,13 @@ impl Recorder {
         cap: usize,
     ) -> Self {
         Self {
+            v4: Some(parameters),
             episode: Some(episode),
-            ..Self::new_v4(map, skill, parameters, cap)
+            ..Self::new(map, skill, cap)
         }
     }
 
-    /// Whether this recording admits `cmd`: [`wire29_admits`] for [`Recorder::new_v4`],
+    /// Whether this recording admits `cmd`: [`wire29_admits`] for [`Recorder::new_episode`],
     /// [`wire24_admits`] otherwise.
     pub fn admits(&self, cmd: &TicCommand) -> bool {
         if self.v4.is_some() {
@@ -144,10 +123,6 @@ impl Recorder {
     fn write(&self, commands: &[TicCommand]) -> Result<Vec<u8>, DemoError> {
         if let (Some(e), Some(p)) = (self.episode, self.v4) {
             write_demo_episode(e, self.map, self.skill, p, commands)
-        } else if let Some(p) = self.v4 {
-            write_demo_episode1_v4(self.map, self.skill, p, commands)
-        } else if self.v3 {
-            write_demo_episode1_v3(self.map, self.skill, commands)
         } else {
             write_demo_episode1_v2(self.map, self.skill, commands)
         }

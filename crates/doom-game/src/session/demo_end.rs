@@ -3,7 +3,6 @@
 //! `G_CheckDemoStatus` ends the playback (g_game.c:656-667, 1493-1497, 1657-1661; `I_Quit` under
 //! `-playdemo`, d_main.c:1135-1138). [`Session::end_demo`] runs that part of the tic; nothing
 //! after it runs: no ticker, no sound update and no display.
-use super::finale_melt::Configuration;
 use super::{Completed, Refusal, Session, SessionWitness};
 use doom_render::{GameState, LevelChange};
 use doom_sim::{LevelExit, LevelStart};
@@ -42,11 +41,10 @@ pub struct DemoEndReport {
 }
 
 impl Session {
-    /// Runs the end of the demo (module documentation) in
-    /// [`Configuration::EpisodeSessionBiteOnShadowedBody`] and ends the session: every later tic,
+    /// Runs the end of the demo (module documentation) and ends the session: every later tic,
     /// melt step or save is refused ([`SessionWitness::Ended`],
     /// [`super::state::DsesError::NotSaveable`]). Refused with nothing
-    /// changed in another configuration, after the session ended, during a melt, for a load
+    /// changed after the session ended, during a melt, for a load
     /// whose `P_SetupLevel` starts a sound (a carried chainsaw's `sfx_sawup`, p_pspr.c:145-146),
     /// which is not followed ([`SessionWitness::DemoEndLoadSound`]), and wherever the pending
     /// action would be refused in a tic: a level that does not load, a missing music lump or
@@ -55,9 +53,6 @@ impl Session {
     pub fn end_demo(&mut self) -> Result<DemoEndReport, Refusal> {
         let tic = self.gametic;
         let refuse = |witness| Refusal { tic, witness };
-        if self.config != Configuration::EpisodeSessionBiteOnShadowedBody {
-            return Err(refuse(SessionWitness::Configuration(self.config)));
-        }
         if self.ended.is_some() {
             return Err(refuse(SessionWitness::Ended));
         }

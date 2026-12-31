@@ -80,7 +80,7 @@ impl FrameAssets {
         })
     }
 
-    /// The assets of an M6a session's start map from its loaded parts (`GameData::load_session`):
+    /// The assets of an M6a session's start map from its loaded parts (`GameData::load_episode_session_bite_on_shadowed_body`):
     /// the resources, the start map's level tables and the display's PLAYPAL.
     pub(crate) fn from_parts(res: Arc<Resources>, level: Arc<Level>, playpal: Vec<u8>) -> Self {
         Self {
