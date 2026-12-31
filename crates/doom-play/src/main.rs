@@ -14,8 +14,6 @@ mod episode;
 #[cfg(test)]
 mod episode1_session_tests;
 mod input_log;
-#[cfg(test)]
-mod key_repeat_tests;
 mod keys;
 #[cfg(all(test, unix))]
 mod kill_tests;
@@ -26,18 +24,18 @@ mod melt_mutant_tests;
 #[cfg(test)]
 mod melt_tests;
 mod mouse_forward;
+#[cfg(test)]
+mod pause_key_tests;
 mod session_file;
 #[cfg(test)]
 mod session_tests;
 mod session_writer;
+#[cfg(test)]
+mod skill_tests;
 mod tic_stats;
 mod window;
 #[cfg(test)]
 mod window_handler_tests;
-#[cfg(test)]
-mod wire28_tests;
-#[cfg(test)]
-mod wire29_tests;
 mod write_stats;
 
 use audio::{Output, Trial, Volume};
@@ -741,9 +739,9 @@ mod tests {
             "--iwad a --map 0",
             "--iwad a --map E1M10",
             // 2026-11-25: wire 28 admits skill 1, so "--iwad a --skill 1" left this list of
-            // refused arguments (accepted now: wire28_tests.rs). 2026-11-27: wire 29 admits
+            // refused arguments (accepted now: skill_tests.rs). 2026-11-27: wire 29 admits
             // skill 4, so "--iwad a --skill 4" and "--iwad a --skill nightmare" left it too
-            // (accepted now: wire29_tests.rs).
+            // (accepted now: pause_key_tests.rs).
             "--iwad a --gamma 5",
             "--iwad a --screenblocks 9",
             "--iwad a --aspect wide",

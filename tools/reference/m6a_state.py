@@ -474,7 +474,7 @@ def attacker_selftest(binary, items_by_name, work, base, lv):
     # the gate compares the field, on ATTACK (whose genuine carried load holds the stale attacker and fires the rule):
     # players[0].attacker the player's own body (a live thinker, so the rule must not fire) from that load to the
     # level's first genuine write; the load capture must differ from the committed D row, which the unchanged
-    # projection (and Rust, tests/m6a_state.rs) equals
+    # projection (and Rust) equals
     committed = {(f[1], int(f[2]), int(f[4])): f[6] for f in (l.split(',') for l in RESULTS.read_text().splitlines())
                  if f[0] == 'D'}
     atk = items_by_name['ATTACK']

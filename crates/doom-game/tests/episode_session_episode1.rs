@@ -92,18 +92,6 @@ fn the_episode_1_or_2_loader_admits_episode_1() {
         assert_eq!((s.data().episode(), s.map()), (1, map));
         assert_eq!(s.save_v6().expect("saveable").episode, 1);
     }
-    // The Episode 1 data of the older configurations' loader has not made the retail sky lookup.
-    let older = Arc::new(SessionData::load(&refs, reg).expect("Episode 1 data"));
-    assert_eq!(
-        Session::new_episode_bite_on_shadowed_body(older.clone(), settings(1), p, 1).err(),
-        Some(StartError::Domain)
-    );
-    let s = Session::new_episode_bite_on_shadowed_body(data, settings(1), p, 1).expect("starts");
-    let state = s.save_v6().expect("saveable");
-    assert!(matches!(
-        Session::restore_v6(older, &state, s.level().clone()),
-        Err(DsesError::Inconsistent("the session data's episode"))
-    ));
 }
 
 /// In retail, `G_DoLoadLevel` compares the game mode with `pack_plut`, whose value is `retail`'s

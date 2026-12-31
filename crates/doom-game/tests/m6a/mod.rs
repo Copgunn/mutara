@@ -155,7 +155,7 @@ pub fn data(item: &Item, mode: Option<SessionMode>) -> Arc<SessionData> {
         m => panic!("mode {m}"),
     });
     Arc::new(
-        SessionData::load_with(&refs, &[(&item.lmp, &lmp)], ModeSetting::Force(mode))
+        SessionData::load_episode_1_or_2(&refs, &[(&item.lmp, &lmp)], ModeSetting::Force(mode), 1)
             .expect("session data"),
     )
 }

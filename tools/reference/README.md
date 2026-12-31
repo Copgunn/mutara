@@ -863,7 +863,7 @@ DOOM2.WAD).
   (the M6a items SKILL0 and SKILL1 through `m6a_state.py`'s state variant, read-only, over DSIM44) and
   [wire28_results.json](../../tests/reference/wire28_results.json) (the observed pickups, hits, the escape and the stuck
   imps). Two in-process overrides are declared in its `OVERRIDES`. The Rust side is
-  `cargo test -p doom-sim --lib wire28_genuine` and `cargo test -p doom-game --test wire28_genuine`.
+  `cargo test -p doom-sim --lib wire28_genuine` and `cargo test -p doom-game --test genuine_committed_sessions the_easiest_skills`.
 
 ## M6b phase 1: Nightmare and the original's pause against the genuine engine
 

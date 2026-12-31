@@ -54,27 +54,16 @@ fn admits_pause(data: GameData) -> bool {
     app.recorder().admits(&pause)
 }
 
-/// Pins `Configuration::episode_session` returning `true` (`session/finale_melt.rs:144`): the
-/// recording of the earlier session configurations stays the earlier writers' (the plain,
-/// finale-and-melt and wire 28 recorders admit no pause command), while the pause-key
-/// configuration's recording admits it. Were every session configuration written by the episode
-/// recorder, the three earlier ones would admit the pause command too. The public API reaches
+/// The pause-key configuration's recording admits the pause command. The public API reaches
 /// it through the recorder the app holds.
 #[test]
 fn only_the_pause_key_configuration_records_the_pause_command() {
     let files = files();
     let refs: Vec<&[u8]> = files.iter().map(Vec::as_slice).collect();
     let mode = ModeSetting::Probe;
-    let older = [
-        GameData::load_session(&refs, mode, 1, 2).unwrap(),
-        GameData::load_finale_and_melt_session(&refs, mode, 1, 2).unwrap(),
-        GameData::load_wire28_session(&refs, mode, 1, 2).unwrap(),
-    ];
-    for data in older {
-        assert!(!admits_pause(data));
-    }
     let both = GameParameters::default();
-    let data = GameData::load_wire29_session(&refs, mode, 1, 2, both).unwrap();
+    let data =
+        GameData::load_episode_session_bite_on_shadowed_body(&refs, mode, 1, 1, 2, both).unwrap();
     assert!(admits_pause(data));
 }
 

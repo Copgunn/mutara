@@ -2932,7 +2932,7 @@ with `doom-game`'s tests** (CI tests each crate with its own tests only; `cross.
 CARGO_PROFILE_DEV_OPT_LEVEL=1 cargo mutants -p doom-render -p doom-sound --test-package doom-render \
   --test-package doom-sound --test-package doom-game --test-tool nextest -j 2 --timeout 600 --build-timeout 900 \
   --in-diff ~/scratch/mutants/cross.patch -o ~/scratch/mutants/cross-out -- \
-  -E 'package(doom-render) | package(doom-sound) | binary(~m6a_finale_melt) | binary(~m6a2_) | binary(chain_sound_finale_melt)'
+  -E 'package(doom-render) | package(doom-sound) | binary(genuine_committed_sessions) | binary(chain_sound_finale_melt)'
 ```
 
 ## M6a Episode 1 in one session (parts 1 and 2)
@@ -3105,8 +3105,7 @@ python3 tools/reference/m6a_state.py --work DIR [--jobs N]                      
 cargo test -p doom-sim --test wire26_projection --test wire26_chain
 cargo test -p doom-render --test session_display
 cargo test -p doom-sound --test chain_sound
-cargo test -p doom-game --test m6a_session --test m6a_session_rules --test m6a_state --test m6a_play \
-  --test m6a_load_input
+cargo test -p doom-game --test genuine_committed_sessions --test genuine_played_sessions
 ```
 
 - **Generators.** `m6a_wad.py`, `m6a_goldens.py`, `m6a_mixer.py` and `m6a_reference.py` take `--check` (and `--selftest`) as
@@ -3115,34 +3114,24 @@ cargo test -p doom-game --test m6a_session --test m6a_session_rules --test m6a_s
   a previous level's rows kept, and the cases of the stale-attacker rule below); each must be caught.
 - **The stale-attacker rule** (owner's ruling of 2026-11-22; [note §5](M6A_REFERENCE_INVESTIGATION.md#owner-rulings-of-2026-11-22-the-stale-attacker)):
   `m6a_state.py` projects the C's dangling `players[0].attacker` as NULL only when four conditions hold, prints the loads
-  it fired on and writes them to `tests/reference/m6a_stale_attacker.txt`. The Rust test
-  `the_stale_attacker_rule_fired_on_attacks_carried_load_only` requires exactly those rows, so a rule that stops firing fails.
+  it fired on and writes them to `tests/reference/m6a_stale_attacker.txt`. `episode1_item_goldens.py` states that load in its
+  golden's `stale_attacker_cleared` fact, which the `doom-sim` test
+  `the_genuine_engine_shows_what_each_item_is_made_for` requires, so a rule that stops firing fails.
   The genuine-side planted fault is in the same `--selftest`: the attacker set to the player's own body from the carried load
   to the first genuine write makes the load capture differ from the committed digest.
 - **What the Rust targets compare.** `wire26_projection` (wire 26 changes nothing else: wire-25 bytes equal on the new-game
   start), `wire26_chain` (carried starts against the genuine rows), `session_display` (the intermission drawer's frames and the
-  `M_Random` index through the chain), `chain_sound` (sound across levels, `DSND` v2), `m6a_session` (every item's rows,
-  frames at screenblocks 10 and 11, sound and mixer through the session), `m6a_session_rules` (`DSES` restore, forgeries,
-  refusals, the game mode), `m6a_state` (the session's level state equals the genuine engine's on every level tic, the
-  stale-attacker record), `m6a_play` (the app played by keys; see below), `m6a_load_input` (Rust-only, 4
-  tests of the app's event layer at an exit load and a reborn load: a held key is dropped after the load tic until a keydown
-  arrives, the keyboard's repeat is that keydown, and always-run and its keydown in the input log survive the load; the
-  C fact is g_game.c:490-496; the same through the window's key path is `cargo test -p doom-play key_repeat`, 5 Rust-only
-  tests in `key_repeat_tests.rs`: a repeat through `key_event` sets a held key again after a load, a key held through a pause
-  or a focus loss is released and is down again at its next repeat after the resume, and a held Esc, Pause, R or Q acts once
-  on the pause and end screens). Planted-fault tests: `wire26_chain`, `m6a_session`, `m6a_state` and `m6a_play`.
-- **The four format readers on states no session produces** (reader review of 2026-11-22; Rust-only tests of the formats' own
-  rules): `m6a_dses_reader` in `doom-game` (`DSES`: forged states refused by rule name; every committed item saved, decoded
-  and restored at every tic, so the rules refuse nothing a session saves; the saved `secretexit` byte), `dsnd2_reader` in
+  `M_Random` index through the chain), `chain_sound` (sound across levels, `DSND` v2), `genuine_committed_sessions` (every item's
+  rows, level state, frames at screenblocks 10 and 11, sound and mixer through the session doom-play runs) and
+  `genuine_played_sessions` (the app played by keys). Planted-fault test here: `wire26_chain`.
+- **The three format readers on states no session produces** (reader review of 2026-11-22; Rust-only tests of the formats' own
+  rules): `dsnd2_reader` in
   `doom-sound` (`DSND` version 2 on hand-built states), `d_display/session_reader_tests.rs` in `doom-render` (`DDSP` version 3:
   run counts, the melt tag, `check`), `wire26_tests.rs` in `doom-sim` (`DSIM` 42's start group against the level) and the
-  intermission arithmetic test in `session/intermission.rs`. Locally, on a real-map set:
-  `M6A_REFERENCE_DIR=DIR cargo test --release -p doom-game --test m6a_dses_reader -- --ignored real_maps` decodes the saved
-  state at every tic and restores every 35th.
-- **Fuzzing the four readers** (`m6a_dses`, `m6a_ddsp3`, `m6a_dsnd2`, `m6a_dsim42`; decoders only, restore is not driven):
-  `M6A_FUZZ_SEEDS=DIR cargo test --release -p doom-game --test m6a_dses_reader -- --ignored write_fuzz_seeds` writes three
-  seeds per target under `DIR` (outside the repository), then per target
-  `cargo +nightly fuzz run TARGET DIR/TARGET --sanitizer address -- -runs=0` (seed replay) or
+  intermission arithmetic test in `session/intermission.rs`.
+- **Fuzzing the three readers** (`m6a_ddsp3`, `m6a_dsnd2`, `m6a_dsim42`; decoders only, restore is not driven): the test that
+  wrote their seeds is at the tag `wires-1-33` (`m6a_dses_reader`), so a campaign starts from a corpus you supply:
+  `cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -runs=0` (seed replay) or
   `-- -max_total_time=240 -max_len=120000 -seed=1 -timeout=20 -rss_limit_mb=2048` (a campaign; 2048 and 131072 suit the two
   small formats).
 - **CI job `M6a genuine session`** (ruling U15): `m6a_wad.py`, `m6a_build.py` and `m6a_melt_steps.py` with `--check`, then
@@ -3152,96 +3141,37 @@ cargo test -p doom-game --test m6a_session --test m6a_session_rules --test m6a_s
   disabled in its address variants.
 - **Real maps, local only** (reads the owner's IWAD, never in CI): `tools/local/m6a_session_real.py --set single|chains --mode
   registered|retail --out DIR [--work DIR] [--only NAME,..] [--jobs N]` runs the genuine engine on a scratch copy of the IWAD
-  named for the mode and writes goldens in the layout of `tests/reference`. The gates then read them:
-  `M6A_REFERENCE_DIR=DIR cargo test --release -p doom-game --test m6a_session --test m6a_state -- --ignored real_maps`.
-  `M6A_REAL_ONLY=NAME,..` runs only the named runs, to split a gate. Building chain CH2 takes about 7 minutes longer than the
+  named for the mode and writes goldens in the layout of `tests/reference`. The tests that read them are at the tag
+  `wires-1-33`; `tools/local/episode_session_real.py --episode 1` compares the same runs on the session `doom-play` runs. Building chain CH2 takes about 7 minutes longer than the
   others: its reborn press is moved, one idle tic at a time and one genuine run each, to the first reload that begins with
   `P_Random` index 0, so that E1M2's committed walk plays as in a new game and reaches the exit
-  ([record §5.2](validation/M6A.md#52-chain-ch2-rebuilt)). The `*_catches_a_planted_fault` tests (carried health,
-  carried bob) must catch the fault on every run that has a carried start. `--out` and `--work` must not exist.
-- **The played session** (`m6a_play`): `GameData::load_session` driven by key presses through the headless `App`; its demo
-  is compared byte for byte or by prefix with the committed genuine demos, every tic's picture and `G` columns against the
-  genuine goldens, and a replay through a fresh session must reach the same `DSES` bytes or refusal. Set `M6A_PLAY_OUT=DIR`
-  to write the secret-exit session's demo there.
-  A session `doom-play` recorded is checked against the genuine engine by `tools/local/episode_session_real.py --recording`
+  ([record §5.2](validation/M6A.md#52-chain-ch2-rebuilt)). `--out` and `--work` must not exist.
+- **Recordings.** A session `doom-play` recorded is checked against the genuine engine by `tools/local/episode_session_real.py --recording`
   (local only).
 
 ### Part 2: the finale and the melt
 
 ```sh
-cargo test -p doom-game --test m6a_finale_melt           # the pure finale and melt step against the genuine goldens
-cargo test -p doom-game --test m6a_finale_melt_display   # the finale-and-melt display, DDSP version 4 restore, planted faults
 cargo check --manifest-path fuzz/Cargo.toml --bin m6a_ddsp4   # the DDSP version 4 reader's fuzz target compiles
 cargo test -p doom-sound --test chain_sound_finale_melt  # the finale-and-melt sound: rows, buffers, melts, DSND v3 restore, faults
 cargo test -p doom-sound --test dsnd3_reader             # the DSND version 3 reader on hand-built states
 cargo check --manifest-path fuzz/Cargo.toml --bin m6a_dsnd3   # the DSND version 3 reader's fuzz target compiles
-cargo test -p doom-game --test m6a2_session -- --nocapture         # the finale-and-melt session against every golden, both sizes
-cargo test -p doom-game --test m6a2_session_rules -- --nocapture   # DSES v2 restore, refusals with their state, the v2 reader
-cargo test -p doom-game --test m6a2_wire27 -- --nocapture          # the eight wire 27 items through both sessions, DSES v2 embeds DSIM43
+cargo test -p doom-game --test genuine_committed_sessions          # the finale and every melt against every golden, both sizes
+cargo test -p doom-game --test genuine_intercept_session           # the eight wrapped intercepts through the session, every tic's state
 cargo check --manifest-path fuzz/Cargo.toml --bin m6a2_dses2       # the DSES version 2 reader's fuzz target compiles
-M6A2_FUZZ_SEEDS=DIR cargo test --release -p doom-game --test m6a2_session_rules -- --ignored write_fuzz_seeds_part2_local   # seeds for the three part 2 targets under DIR (outside the repository)
 cargo +nightly fuzz run TARGET DIR/TARGET --sanitizer address -- -runs=0   # seed replay, per TARGET: m6a2_dses2, m6a_ddsp4, m6a_dsnd3
 cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=240 -max_len=300000 -seed=1 -timeout=20 -rss_limit_mb=2048   # a campaign on a copy of the seeds (-max_len above the largest seed, about 213 KB)
 ```
 
-`m6a2_session` drives every drivable item of both golden sets (the 29 part 1 items, FULLREG and FULLRET) through
-`Session::new_finale_and_melt` at screenblocks 10 and 11 and compares every session row (G, C, I, J, F), frame, melt step,
-sound row and mixer buffer, and at screenblocks 10 every level tic's whole state where `m6a_state.txt` has the item; it
-asserts the totals against the goldens' own and names what is not driven (SKILL0 and SKILL1, whose demos the session refuses
-until the easy skills exist). The session runs on wire 27, so its level captures are `DSIM` 43; they are compared with the
-`DSIM` 42 goldens of `m6a_state.txt` under wire 26's names (the version, `profile` and `context.schema` are the only values
-that name the wire: an explicit fixture projection), and `m6a2_wire27` compares them unprojected with wire 27's genuine
-`DSIM` 43 goldens. FULLREG's and FULLRET's buffers are compared with FINREG's and FINRET's genuine mixer goldens,
-which the test may do because their genuine sound streams are byte-identical (asserted) and the font WAD holds no sound. Both
-targets also run with `--release`.
-
-The app in the finale-and-melt configuration (what `doom-play` plays) and doom-play's side of the melt:
+doom-play's side of the melt (Rust-only checks of its presentation, with no genuine counterpart: the device side is outside
+every claim):
 
 ```sh
-cargo test -p doom-game --test m6a2_play -- --nocapture   # the app played by keys against the goldens; input held in a melt; faults
 cargo test -p doom-play melt_tests -- --nocapture         # the sound queue, the exit lines, the input log and --tic-stats in a melt
 ```
 
-`m6a2_play` drives `GameData::load_finale_and_melt_session` through the headless `App` by key presses made from the
-committed scripts (the up arrow, the space bar and Ctrl), one update per tic of wall time: CHAIN (to its first turn) and
-FINRET at screenblocks 10, REBHELD, FULLREG and NOHELP2 at 11. It compares the recorded demo with the committed one, every tic's
-frame, palette and G row and every melt step's picture, `done` flag and palette with the genuine goldens, the picture
-presented after every update with the genuine sequence under the declared schedule, and the demo's replay through a fresh
-session (`DSES` version 2 bytes, or the same refusal). It also checks the pacing (one slot per update, the melt's first step
-in its tic's slot), that the sink gets no buffer during a melt, the finale staying until the quit with the pause and R,
-the `HELP2` stop with the demo saved, the tic cap in the finale, keys and buttons held during a melt and delivered in
-order, motion ignored, the app's own keys held, and five planted faults (a key dropped in a melt, motion accumulated
-across one, a command built in a melt step, a melt step skipped by the pacing, a burst after a melt). `melt_tests` are
-Rust-only checks of doom-play's presentation (no genuine counterpart: the device side is outside every claim). Both also
-run with `--release`.
-
-The frozen part 1 formats (`DSIM` 42, `DDSP` v3, `DSND` v2, `DSES` v1) are pinned byte for byte by
-one test and one fixture:
-
-```sh
-cargo test -p doom-game --test m6a_frozen_bytes -- --nocapture   # also with --release
-```
-
-It compares SHA-256 digests of the full encoded bytes with `tests/reference/m6a_frozen_bytes.txt`
-(schema in [STATE_FORMAT](STATE_FORMAT.md)). The fixture is a regression pin, generated once by
-the same test file run on master at 25cdb3ba (part 1, before the finale and melt) in a scratch
-worktree, never on the part 2 branch:
-
-```sh
-git worktree add ~/scratch/m6a2/master-pins 25cdb3ba
-cp crates/doom-game/tests/m6a_frozen_bytes.rs ~/scratch/m6a2/master-pins/crates/doom-game/tests/
-cd ~/scratch/m6a2/master-pins
-CARGO_TARGET_DIR=<the repository's target> M6A_FROZEN_BYTES_WRITE=$HOME/scratch/m6a2/m6a_frozen_bytes.txt \
-  cargo test --release -p doom-game --test m6a_frozen_bytes the_frozen -- --nocapture
-```
-
-Copy the written file to `tests/reference/` only to add a pin; a digest that differs on a later
-branch is a change of a frozen format, never a reason to regenerate. If a test binary was built in
-the scratch worktree into a shared target directory, touch the test file before running it in the
-repository (`CARGO_MANIFEST_DIR` is fixed at compile time).
-
 **The part 2 golden set** (owner's ruling V9 of 2026-11-23 and its addition of 2026-11-23). New files only, read only by
-new tests: the part 1 goldens, WADs, scripts and manifest stay byte for byte and are still compared by the part 1 tests.
+new tests: the part 1 goldens, WADs, scripts and manifest stay byte for byte and are still compared by their own tests.
 `tools/reference/m6a2_wad.py` draws a narrow heads-up font of our own (`tests/reference/m6a2_wads/m6a2_font.wad`, the 63
 `STCFN` patches; nothing from an IWAD) in which every line of the Episode 1 text fits in 320 pixels, and writes
 `tests/reference/m6a2_manifest.json` (`DOOM-M6A2-MANIFEST-v1`): the items `FULLREG` and `FULLRET` (the part 1 `FINALE`
@@ -3261,8 +3191,8 @@ python3 tools/reference/m6a2_goldens.py --work DIR [--jobs N]                   
 python3 tools/reference/m6a2_goldens.py --work DIR --only NAME[,NAME]               # a subset; writes nothing
 python3 tools/reference/m6a2_goldens.py --work DIR --selftest                       # the planted faults alone
 
-# the Rust side (each also with --release)
-cargo test -p doom-game --test m6a2_full_crawl --test m6a2_melt_sb11 -- --nocapture
+# the Rust side (also with --release)
+cargo test -p doom-game --test genuine_committed_sessions -- --nocapture
 ```
 
 - **Full crawl.** Each new item gets exactly the part 1 record (`m6a_goldens.item_record`: strict at screenblocks 10
@@ -3286,16 +3216,11 @@ cargo test -p doom-game --test m6a2_full_crawl --test m6a2_melt_sb11 -- --nocapt
   first drawn), three faults in the crawl model (a newline as a space, the line step 12, one character too few; each
   caught at its tic) and a dropped step and a moved `M_Random` index in copies of `CHAIN.sb11.melt`.
   `ASAN_OPTIONS=detect_leaks=0`: the address runs are not LeakSanitizer coverage.
-- `m6a2_full_crawl` compares the two items at screenblocks 10 and 11 (frames, palettes, the index, the finale's stage and
-  count on every finale tic, every melt) and plants a newline treated as a space and the line step off by one (in a
-  test-side copy of `F_TextWrite` first shown equal to the drawer on every text frame), the crawl one character short on
-  the tic of the last character, and a melt column off by one at screenblocks 11. `m6a2_melt_sb11` compares every part 1
-  item at screenblocks 11 with its melts and plants a column off by one, a dropped step and a wrong palette there.
 - **CI**: the job `M6a genuine session` runs `m6a2_wad.py --check --selftest` and `m6a2_goldens.py --check --selftest`
   in one added step after its part 1 steps (Linux only; leak detection disabled in its address variants).
 - **The victory-tic display stop** (2026-11-25): `python3 tools/reference/m6a2_victory_stops.py --work DIR --check --selftest`
   runs the genuine engine on the three sets without the crawl's flat or font and compares with the committed record (a
-  further step of the same CI job); `cargo test -p doom-game --test m6a2_victory_stops` compares Rust with that record.
+  further step of the same CI job); `genuine_committed_sessions` compares Rust with that record.
 
 The tests print their counts with `-- --nocapture`. What they compared is in the
 [investigation note](M6A_REFERENCE_INVESTIGATION.md#7-part-2-plan-size-and-decisions-for-the-owner-2026-11-23)
@@ -3377,11 +3302,10 @@ python3 tools/reference/wire28_fin.py --work DIR --check   # FIN0 and FIN1: FINR
 # the Rust side (also with --release)
 cargo test -p doom-sim --lib wire28_tests
 cargo test -p doom-sim --lib wire28_genuine
-cargo test -p doom-game --test wire28_genuine
-cargo test -p doom-game --test wire28_session
+cargo test -p doom-game --test genuine_committed_sessions the_easiest_skills
 # the skills 0 and 1 animation, docs/media/wire28-skills-side-by-side.gif (--work outside the repository; --check compares; runs cargo)
 python3 tools/media/wire28_readme_visual.py --work DIR
-cargo test -p doom-play wire28
+cargo test -p doom-play skill_tests
 # fuzz (nightly, cargo-fuzz; targets wire28_dsim44, wire28_dses3, wire28_demo3)
 cargo +nightly fuzz build --sanitizer address
 ```
@@ -3392,9 +3316,9 @@ cargo +nightly fuzz build --sanitizer address
   address build runs with `detect_leaks=0`: leak detection is disabled, not LeakSanitizer coverage. The CI step is in `.github/workflows/rust.yml`,
   in the job "M6a genuine session". Tool details: [tools/reference/README.md](../tools/reference/README.md#wire-28-the-easy-skills-and-the-monster-escape-witness-against-the-genuine-engine).
 - **Test files.** Which tests each file holds, and what they show, is listed in [the record §8](validation/WIRE28.md#8-tests-added-and-existing-ones-touched)
-  (not repeated here): `wire28_tests.rs`, `wire28_genuine_tests.rs`, `wire28_mutant_tests.rs` (`doom-sim`), `wire28_genuine.rs`,
-  `wire28_session.rs`, `wire28_mutants.rs` (`doom-game`) and `wire28_tests.rs` (`doom-play`). `wire28_fin.py --check` above regenerates FIN0 and FIN1
-  from the genuine engine and compares them with `tests/reference/wire28_fin/`; the Rust side of both is the second test of `wire28_genuine.rs`.
+  (not repeated here): `wire28_tests.rs`, `wire28_genuine_tests.rs`, `wire28_mutant_tests.rs` (`doom-sim`; the others are at the tag
+  `wires-1-33`). `wire28_fin.py --check` above regenerates FIN0 and FIN1
+  from the genuine engine and compares them with `tests/reference/wire28_fin/`; the Rust side of both is `the_easiest_skills_equal_the_genuine_engine`.
 - **Mutation testing of wire 28** (cargo-mutants 27.1.0, cargo-nextest, `-j 1`, a scratch worktree on the Linux disk; counts and every
   survivor's answer in [the record §9](validation/WIRE28.md#9-mutation-testing)). The changed lines are selected by a diff of the branch's `crates/`
   against master, one run per crate over that crate's own tests:
@@ -3434,8 +3358,6 @@ cargo test --locked -p doom-sim --test overshoot_walk     # also with --release
 cargo test --locked -p doom-sim --lib -- overshoot_walk_tests slide_checked_flag_tests   # also with --release
 # item 6: the independent reader's differential (genuine P_InterceptVector text against intercept_vector.rs)
 python3 tools/reference/wire27_read.py --work DIR --check --selftest
-# items 8a and 8b
-cargo test -p doom-game --test audit1
 # item 7
 cargo test -p doom-play session_writer::tests::a_stalled_disk_keeps_the_queue_bounded_and_loses_no_tic
 cargo test -p doom-play session_writer::tests::the_stalled_disk_measurement_keeps_a_delay_that_repeats
@@ -3449,7 +3371,6 @@ cargo test -p doom-play session_writer::tests::the_stalled_disk_measurement_keep
   the genuine far intercept and the slide's `checked` flag (the `movement.rs:869` survivor).
 - `wire27_read.py` extracts the genuine C text and `checked_intercept` into `--work`, compares 300,000 operand sets with the counts file `tests/reference/wire27_read_stats.txt`
   (`--check`) and runs two planted faults (`--selftest`).
-- `audit1.rs` pins that the version 3 demo readers accept a button byte the writers refuse, and that `diagnostic_bytes` refuses the captures of wires 27 and 28.
 - The three genuine steps and the reader are in the "M6a genuine session" job of `rust.yml`; the Rust tests run in the existing workspace test steps.
 
 ### M6b phase 1: Nightmare and the pause
@@ -3490,7 +3411,7 @@ python3 tools/reference/wire29_border.py --check --selftest
 # the genuine mixer on the M6b and wire 29 sound streams
 python3 tools/reference/wire29_mixer.py --check --selftest --jobs 4
 # the Rust side: the session, the frames, sound and mixer, and the simulation's genuine items
-cargo test -p doom-game --release --test wire29_session --test wire29_frames
+cargo test -p doom-game --release --test genuine_committed_sessions
 cargo test -p doom-sim --release --lib nightmare_genuine_tests
 ```
 
@@ -3499,15 +3420,12 @@ cargo test -p doom-sim --release --lib nightmare_genuine_tests
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage.
 
 **Restore and continue, and the five fuzz targets of wire 29** (step 9; counts are in the facts of the step, not here).
-`cargo test -p doom-game --test wire29_restore` saves and restores a `DSES` 4 state at every tic of four windows (a pause,
-the respawn gate and the fogs, the loads that clear a pause) and steps the restored session beside the unbroken one.
-The fuzz targets are `wire29_dsim45`, `wire29_dses4`, `wire29_ddsp5`, `wire29_dsnd4` and `wire29_demo4`; their seeds are
-written outside the repository, and a campaign runs on a copy of them. The workspace forbids `unsafe`, so the fuzz
+The fuzz targets are `wire29_dsim45`, `wire29_dses4`, `wire29_ddsp5`, `wire29_dsnd4` and `wire29_demo4`; the test that
+wrote their seeds is at the tag `wires-1-33` (`wire29_fuzz_seeds`), so a campaign runs on a corpus you supply. The workspace forbids `unsafe`, so the fuzz
 campaign with AddressSanitizer is the sanitizer coverage of these readers; leak detection is on unless `ASAN_OPTIONS`
 says otherwise.
 
 ```sh
-WIRE29_FUZZ_SEEDS=DIR cargo test --release -p doom-game --test wire29_fuzz_seeds -- --ignored write_fuzz_seeds
 cargo +nightly fuzz build --sanitizer address
 cargo +nightly fuzz run TARGET DIR/TARGET --sanitizer address -- -runs=0   # seed replay, per TARGET
 cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=600 -max_len=300000 -seed=1 -timeout=20 -rss_limit_mb=2048
@@ -3526,9 +3444,9 @@ python3 tools/media/wire29_readme_visual.py --work DIR --check
 python3 tools/media/wire29_resp4_visual.py --work DIR --check
 # the Rust side not listed above
 cargo test -p doom-sim --lib nightmare_tests            # Rust-only rules, planted faults, DSIM45 reader rules
-cargo test -p doom-game --test wire29_display --test wire29_restore --test wire29_session --test wire29_frames
+cargo test -p doom-game --test genuine_committed_sessions every_pause
 cargo test -p doom-sound --test dsnd4_reader
-cargo test -p doom-play wire29                          # the Pause key, P under modern bindings, skill 4 and the flags, a Pause key held through a melt, the freed-read end screen
+cargo test -p doom-play pause_key_tests                 # the Pause key, P under modern bindings, skill 4 and the flags, a Pause key held through a melt
 # local only: reads the owner's IWAD in place (a scratch copy), never in CI. Build the example first.
 cargo build --release -p doom-sim --example wire29_real
 python3 tools/local/wire29_real.py --iwad IWAD --work DIR --kind skill4,respawn,fast,both,own --jobs 5 --selftest
@@ -3552,9 +3470,8 @@ python3 tools/local/wire29_real.py --iwad IWAD --work DIR --kind skill4,respawn,
   IWAD-derived: they stay in scratch. The owner's ruling of 2026-11-29: figures quoted in an evidence record come from a `--no-cache` run at
   the record's final head; warm passes are for the work in between.
 - **The tests added after the first record** (each can fail; the record's [sections 15 to 17](validation/WIRE29.md#15-the-walks-step-sums-wrap-and-stepread) say how):
-  `nightmare_genuine_tests` (`WRAP`, `STEPREAD`, the barrel and missile items and the `sweep` fault), `nightmare_tests::dsim45_kills_pass_the_total_only_with_respawning` (reader rule R4),
-  `wire29_frames` (`REBORNP`, `MELTP`, `DEADEXIT`, the mixer rows), `wire29_session` (`MELTP`; `later_levels_equal_the_genuine_dsim45_captures`, 5 items),
-  `wire29_restore` (`a_first_level_restored_paused_before_its_tic_0_continues_as_the_unbroken_one`), and in `doom-play` `wire29_tests`.
+  `nightmare_genuine_tests` (`WRAP`, `STEPREAD`, the barrel and missile items and the `sweep` fault), `nightmare_tests::dsim45_kills_pass_the_total_only_with_respawning` (reader rule R4)
+  and, through the session, `every_pause_equals_the_genuine_engine` in `genuine_committed_sessions` (`REBORNP`, `MELTP`, `DEADEXIT`, the mixer rows).
   The pre-push rule: run every `wire29_*.py --check`, including `wire29_mixer.py`, before a push; a new session item needs its mixer golden (the gap `REBORNP` showed).
 - **Mutation testing of wire 29** follows the method below with the two judges of the record's [section 12](validation/WIRE29.md#12-mutation-testing);
   its results and survivors are recorded there.
@@ -3933,7 +3850,7 @@ The `G_Ticker` that reads a demo's end marker first runs what is pending ([compa
   `DEMO_END_INPUTS`; its tests are ignored without it. CI runs `--check` in the "M6a genuine session" job and the Rust target in
   the stable and minimum-Rust jobs.
 - Tests written for mutation survivors are in `crates/doom-game/tests/genuine_demo_end.rs`,
-  `crates/doom-sound/tests/chain_demo_end.rs` and `crates/doom-game/tests/episode_session_survivors.rs`; the last two run in
+  `crates/doom-sound/tests/chain_demo_end.rs` and `crates/doom-game/tests/episode_session_pause_and_display.rs`; the last two run in
   plain `cargo test`.
 
 ```sh
