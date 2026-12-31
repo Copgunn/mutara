@@ -1,5 +1,7 @@
 # M7a: Episode 2, The Shores of Hell: reference investigation
 
+*Added 2026-12-30:* fold step 3 removed wires 30 to 32 and session configuration 5 from master; what this note says about that code is reproduced in a checkout of the tag `wires-1-33`.
+
 Phase 1 note for the next milestone: Episode 2 of the original DOOM, E2M1 to E2M9, played as exactly as Episode 1 is now. The name M7a is proposed here (decision K1) and used until the owner rules. Phase 1 investigates, lists what needs the owner's ruling, builds the genuine-engine evidence that no ruling can change, and stops. Nothing under any crate's `src` changes in this phase, no existing test, fixture, golden or trace changes, and wires 1 to 29 and every merged format version stay as they are.
 
 The behavioural authority is the original id Software Linux DOOM 1.10 at `a77dfb96cb91780ca334d0d4cfd86957558007e0`; every `file:line` without a directory is in `linuxdoom-1.10/`. Milestone status lives in [ROADMAP](ROADMAP.md), support in [COMPATIBILITY](COMPATIBILITY.md), schemas in [STATE_FORMAT](STATE_FORMAT.md) and commands in [TESTING](TESTING.md) (see the [documentation authority map](README.md#documentation-authority)).

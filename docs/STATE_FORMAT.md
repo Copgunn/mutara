@@ -1,5 +1,8 @@
 # Canonical diagnostic state format: DSIM versions 1–42
 
+*Added 2026-12-30:* what master reads since fold step 3: `DSIM` 20 to 38 and 49, `DSES` 6, `DDSP` 1 to 6, `DSND` 1 to 4 (and `DRST`).
+`DSIM` 39 to 48 and `DSES` 1 to 5 are read at the tag `wires-1-33`.
+
 This is a diagnostic/replay comparison format for explicit simulation profiles,
 not a DOOM savegame or network/demo format. A field schema change requires an
 intentional format-version change and reviewed golden updates. All integers
@@ -2083,6 +2086,8 @@ replay and C-comparison facts, not per-capture invariants).
 
 ## DSIM v39 — Episode 1, part 1: every special, keys, items, powers and the rocket launcher
 
+*Added 2026-12-30:* the `DSIM` 39 to 48 readers, writers and constructors left master in fold step 3; those ten sections describe the tag `wires-1-33`. What `DSIM` 49 inherits from them is still its layout.
+
 `PlayerMonstersEpisode1V1` captures are version 39; `Diagnostic::decode_episode1` is its
 explicit reader. Version 39 selects policy 23 (`PlayerMonstersEpisode1V1`, wire 23), the
 unchanged original registry schema, layout selector 17 (as versions 20–38) and context
@@ -2180,6 +2185,8 @@ the domains above. Reader limitations as for v38: it does not re-run the load ru
 replay the engine, so it cannot check a floor's destination or a power's history.
 
 ## DSIM v40 — Episode 1, part 2: teleporters, the Baron of Hell, `A_BossDeath` and hard skill
+
+*Added 2026-12-30:* `DSIM` 40 left master in fold step 3; this section describes the tag `wires-1-33`.
 
 `PlayerMonstersEpisode1V2` captures are version 40. Version 40 selects policy 24
 (`PlayerMonstersEpisode1V2`, wire 24; [M4b decision I2](M4B_REFERENCE_INVESTIGATION.md#5-owner-decisions-i1i13-with-recommendations)),
@@ -2403,6 +2410,8 @@ are replay and C-comparison facts, not per-capture invariants.
 
 ## DSIM v41 — wire 25: canonical sound records
 
+*Added 2026-12-30:* `DSIM` 41 left master in fold step 3; this section describes the tag `wires-1-33`.
+
 `PlayerMonstersEpisode1V3` captures are version 41. Version 41 selects policy 25
 (`PlayerMonstersEpisode1V3`, wire 25; decision T3 of the
 [M5c investigation](M5C_REFERENCE_INVESTIGATION.md#5-owner-decisions-t1t16-with-recommendations)),
@@ -2502,6 +2511,8 @@ there, not by the reader.
 
 ## DSIM v42 — wire 26: the level start
 
+*Added 2026-12-30:* `DSIM` 42 left master in fold step 3; this section describes the tag `wires-1-33`.
+
 `PlayerMonstersEpisode1V4` captures are version 42. Version 42 selects policy 26 (wire 26, owner's ruling U2 = B1 of the
 [M6a investigation](M6A_REFERENCE_INVESTIGATION.md#5-owner-decisions-u1u15-with-recommendations)), the unchanged registry schema,
 layout selector 17 and context `PLAYER-MONSTERS-EPISODE1-4-v1` (29 bytes). **Frozen-reader rule:** every earlier reader,
@@ -2550,6 +2561,8 @@ it only with the exit request.
 
 ## DSIM v43 — wire 27: the wrapping `P_InterceptVector`
 
+*Added 2026-12-30:* `DSIM` 43 left master in fold step 3; this section describes the tag `wires-1-33`.
+
 `PlayerMonstersEpisode1V5` captures are version 43 (wire 27, [rule](COMPATIBILITY.md#wire-27-the-wrapping-p_interceptvector),
 [evidence](validation/WIRE27.md)). **The layout is the DSIM42 layout field for field, including the `level.start.*` group;
 exactly three values differ:**
@@ -2569,6 +2582,8 @@ reader is fuzzed ([TESTING](TESTING.md#wire-27-the-wrapping-p_interceptvector)).
 unchanged.
 
 ## DSIM v44 — wire 28: the easy skills and E1M7 on skill 3
+
+*Added 2026-12-30:* `DSIM` 44 left master in fold step 3; this section describes the tag `wires-1-33`.
 
 `PlayerMonstersEpisode1V6` captures are version 44 (wire 28, [rule](COMPATIBILITY.md#wire-28-the-easy-skills-and-e1m7-on-skill-3),
 [evidence](validation/WIRE28.md)). **The layout is the DSIM43 layout field for field; exactly three values differ** (decision D1;
@@ -2592,6 +2607,8 @@ constructors `original_player_episode1_v6_level` and `_at`. The independent enco
 reader is fuzzed ([TESTING](TESTING.md#wire-28-the-easy-skills-and-e1m7-on-skill-3)). DSIM1-43 bytes, encoders and fixtures are unchanged.
 
 ## DSIM v45 — wire 29: Nightmare and the original's pause
+
+*Added 2026-12-30:* `DSIM` 45 left master in fold step 3; this section describes the tag `wires-1-33`.
 
 `PlayerMonstersEpisode1V7` captures are version 45 (wire 29, [rule](COMPATIBILITY.md#wire-29-nightmare-respawn-fast-and-the-originals-pause),
 [evidence](validation/WIRE29.md)). **The layout is the DSIM44 layout field for field, plus two fields; nothing is removed or reordered**
@@ -2619,6 +2636,8 @@ built only by the wire 29 level-start constructor (`original_player_episode1_v7_
 `tools/reference/level_snapshot_wire29.py`. The reader is fuzzed (`wire29_dsim45`). DSIM1-44 bytes, encoders and fixtures are unchanged.
 
 ## DSIM v46 — wire 30: Episode 2's line specials and movers
+
+*Added 2026-12-30:* `DSIM` 46 left master in fold step 3; this section describes the tag `wires-1-33`.
 
 `PlayerMonstersEpisode2V1` captures are version 46 (wire 30, [rule](COMPATIBILITY.md#wire-30-episode-2s-line-specials-and-movers),
 [evidence](validation/WIRE30.md)).
@@ -2656,6 +2675,8 @@ a plat's `status`, `type`, speed and wait agree with the type and the thinker fu
 **Frozen-reader rule:** the v45 reader and every older one refuse 46 (`Version`); the v46 reader reads 46 only. A DSIM46 writer is built only by the wire 30 constructor. The independent encoder is `tools/reference/level_snapshot_wire30.py`. The reader is fuzzed (`wire30_dsim46`). DSIM1-45 bytes, encoders and fixtures are unchanged.
 
 ## DSIM v47 — wire 31: the Episode 2 things
+
+*Added 2026-12-30:* `DSIM` 47 left master in fold step 3; this section describes the tag `wires-1-33`.
 
 `PlayerMonstersEpisode2V2` captures are version 47 (wire 31, [rule](COMPATIBILITY.md#wire-31-the-episode-2-things),
 [evidence](validation/WIRE31.md)). **The layout is the DSIM46 layout field for field, plus one field; nothing is removed or reordered.** Every other
@@ -2707,6 +2728,8 @@ writer is built only by the wire 31 constructor (`Simulation::original_player_ep
 DSIM1-46 bytes, encoders and fixtures are unchanged.
 
 ## DSIM v48 — wire 32: the Episode 2 monsters
+
+*Added 2026-12-30:* `DSIM` 48 left master in fold step 3; this section describes the tag `wires-1-33`.
 
 `PlayerMonstersEpisode2V3` captures are version 48 (wire 32, [PR #103](https://github.com/Copgunn/mutara/pull/103), merged; the rule is in
 [COMPATIBILITY](COMPATIBILITY.md#wire-32-the-episode-2-monsters) and the choices Y1 to Y37, which the owner signed as written on 2026-12-18 (Y22 and Y26 on 2026-12-16), are in
@@ -2763,6 +2786,8 @@ DSIM1-48 bytes, encoders and fixtures are unchanged.
 
 ## Session formats of wire 29 (`DSES` 4, `DDSP` 5, `DSND` 4, demo version 4)
 
+*Added 2026-12-30:* `DSES` 4 and its configuration left master in fold step 3; `DDSP` 5, `DSND` 4 and demo version 4 stay.
+
 All four are written and read by the wire 29 configuration only (`Configuration::FinaleAndMeltWire29`). **Earlier versions keep their bytes
 and rules:** their readers refuse the new versions (`Version(4)` for `DSES` 3, `DDSP` 4 refuses 5 and `DSND` 3 refuses 4) and the new readers
 refuse the old ones. Each is fuzzed (`wire29_dses4`, `wire29_ddsp5`, `wire29_dsnd4`, `wire29_demo4`). The code's module documents hold the
@@ -2787,6 +2812,8 @@ only `DSND` 4; the older `save_v*` functions refuse a pause session. New refusal
 restored session continues as the unbroken one ([record §10](validation/WIRE29.md#10-restore-and-continue)).
 
 ## Session formats of the episode session (`DSES` 5, `DDSP` 6)
+
+*Added 2026-12-30:* `DSES` 5 and its reader left master in fold step 3 (its layout is the base of `DSES` 6, and `DDSP` 6 stays).
 
 Written and read by the episode session only (`Configuration::EpisodeSession`, Episode 2). **Earlier versions keep their bytes and
 rules:** `DSES` 4's reader refuses version 5 (`Version(5)`), `DDSP` 5's refuses 6, and the new readers refuse the old versions; each
@@ -2820,6 +2847,8 @@ an episode display restores its intermission graphics from `wbs->epsd` = episode
 `ChainStateError::Episode` for a sound restore of an episode other than 1 or 2.
 
 ## Session format of the shadowed-bite session (`DSES` 6)
+
+*Added 2026-12-30:* `DSES` 5, `DSIM` 48 and the frozen configuration named below left master in fold step 3; `DSES` 6 is the only session state master writes or reads.
 
 Written and read by the Episode 2 session that runs on wire 33 (`Configuration::EpisodeSessionBiteOnShadowedBody`, which
 `doom-play` plays on Episode 2 since wire 33). **`DSES` 6 is `DSES` 5's layout and rules, [above](#session-formats-of-the-episode-session-dses-5-ddsp-6),
@@ -3161,6 +3190,8 @@ music lumps, sound set and simulation, then rebuilds a pending display as pendin
 
 ## Session state (`DSES` version 1, M6a)
 
+*Added 2026-12-30:* `DSES` 1 and its reader left master in fold step 3; this section describes the tag `wires-1-33`.
+
 Written by `Session::save` (`doom-game`, owner's ruling U2 = B1), read by `SessionState::decode`, restored by
 `Session::restore(data, state, level)`. It holds the session group (what exists only between levels in the C) and embeds the
 level's `DSIM` version 42 capture, `DDSP` version 3 and `DSND` version 2. `doom-sim` has no restore from its capture, so a
@@ -3223,6 +3254,8 @@ debug and a release build cannot differ on them.
 
 ## Session state (`DSES` version 2, M6a part 2)
 
+*Added 2026-12-30:* `DSES` 2 and its reader left master in fold step 3; this section describes the tag `wires-1-33`.
+
 Written by `Session::save_v2`, read by `SessionStateV2::decode`, restored by `Session::restore_v2(data, state, level)`, for
 a session of the finale-and-melt configuration only (`Session::new_finale_and_melt`, owner's rulings V1 and V3 of
 2026-11-23), at any point between two calls: in a level, on a load tic, in the intermission, in both finale stages and in the
@@ -3280,6 +3313,8 @@ finale adds none.
 
 ## Session state (`DSES` version 3, wire 28)
 
+*Added 2026-12-30:* `DSES` 3 and its reader left master in fold step 3; this section describes the tag `wires-1-33`.
+
 Written by `Session::save_v3`, read by `SessionStateV3::decode`, restored by `Session::restore_v3(data, state, level)`, for a session of the
 wire 28 configuration only (`Session::new_finale_and_melt_wire28`; decisions D2 and D3), at any point between two calls, melt included.
 **Versions 1 and 2 keep their bytes and rules**: their readers refuse version 3 (`Version(3)`), the version 3 reader refuses both
@@ -3312,6 +3347,8 @@ Digests come from the genuine runner's dumps through the independent encoder, ne
 
 ## Wire 30 golden files
 
+*Added 2026-12-30:* fold step 3 removed some files this table lists; they are read at the tag `wires-1-33`.
+
 | File | Schema | Rows |
 | --- | --- | --- |
 | `tests/reference/wire30_state.txt` | `DOOM-WIRE30-STATE-v1` | `I,item,game_mode,map,skill,tics,run_captures,dumps_sha256,captures,wads,map_sha256,sequence_sha256`: one per item; `C,item,capture,state_sha256`: the genuine strict build's DSIM46 state after each tic, through the independent encoder; `V,variant,item,e2_place,first_differing_capture,variant_state_sha256` (the planted faults); `U,item,build,file:line,runtime_error,captures_written` (a sanitizer build stopped at the original's own `I_Error` or overflow, its dumps equal to the strict run's first ones); `T,item,refusal_tic,fact` (the session tic of each pinned refusal, found from the strict dumps) |
@@ -3320,6 +3357,8 @@ Digests come from the genuine runner's dumps through the independent encoder, ne
 Digests come from the genuine runner's dumps through the independent encoder, never from Rust output; the state digest leaves out `map.*` and `events.*`, and the map's own digest is the `I` row's `map_sha256` column, which the Rust test compares with the port's. Commands: [TESTING](TESTING.md#wire-30-episode-2s-line-specials-against-the-genuine-engine).
 
 ## Wire 31 golden files
+
+*Added 2026-12-30:* fold step 3 removed some files this table lists; they are read at the tag `wires-1-33`.
 
 | File | Schema | Rows |
 | --- | --- | --- |
@@ -3332,6 +3371,8 @@ Digests come from the genuine runner's dumps through the independent encoder, ne
 first 13 items of `wire31_state.txt` are the phase 1 items of the investigation; the rest are `wire31_wad.py`'s. Commands: [TESTING](TESTING.md#wire-31-the-episode-2-things-against-the-genuine-engine).
 
 ## Wire 32 golden files
+
+*Added 2026-12-30:* fold step 3 removed some files this table lists; they are read at the tag `wires-1-33`.
 
 | File | Schema | Rows |
 | --- | --- | --- |
@@ -3353,6 +3394,8 @@ investigation's Lost Soul, Cacodemon, Cyberdemon and boss-death rows (`e2_wad.py
 Digests come from the genuine runner's dumps through an independent encoder, never from Rust output. Commands: [TESTING](TESTING.md#wire-33-a-bite-on-a-shadowed-player-against-the-genuine-engine).
 
 ## M6a golden files that hold state digests
+
+*Added 2026-12-30:* fold step 3 removed some files this table lists; they are read at the tag `wires-1-33`.
 
 | File | Schema | Rows |
 | --- | --- | --- |
@@ -3378,6 +3421,8 @@ A session tic is the 0-based index of a tic; a refusal at session tic N keeps ca
 dumps, never from Rust output.
 
 ## Wire 28 golden files
+
+*Added 2026-12-30:* fold step 3 removed some files this table lists; they are read at the tag `wires-1-33`.
 
 | File | Schema | Rows |
 | --- | --- | --- |

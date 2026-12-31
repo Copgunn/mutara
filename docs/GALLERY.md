@@ -15,7 +15,7 @@ because the game's own maps are id's and cannot be redistributed. Back to the [R
 
 ![The original C engine and the Rust engine replay the same synthetic test run side by side; every tic matches.](media/m4b-tele1-side-by-side.svg)
 
-*Game logic: one synthetic run in the original's code and in Rust, tic by tic ([how](TESTING.md#m4b-synthetic-mechanism-wads)).*
+*Game logic: one synthetic run in the original's code and in Rust, tic by tic ([how](TESTING.md#m4b-synthetic-mechanism-wads)). Its script is [at the tag `wires-1-33`](https://github.com/Copgunn/mutara/blob/wires-1-33/tools/media/make_readme_recording.py).*
 
 ![The same recorded commands on a synthetic map at skill 0 and skill 1 side by side with their per-pixel difference; the runs part at tic 32.](media/wire28-skills-side-by-side.gif)
 
@@ -23,7 +23,7 @@ because the game's own maps are id's and cannot be redistributed. Back to the [R
 
 ![A scrolling table with one row per shown tic: the player's and a Baron's health and a crusher's ceiling height and direction, as the original C engine and the Rust engine report them, with both state digests and a check mark where they match.](media/wire30-crushb-side-by-side.svg)
 
-*A crusher comes down on the player and a Baron: the original's numbers beside Rust's, tic by tic (every 6th tic shown, every tic around the crusher's bottom step), and every state matches ([how](TESTING.md#wire-30-episode-2s-line-specials-against-the-genuine-engine)).*
+*A crusher comes down on the player and a Baron: the original's numbers beside Rust's, tic by tic (every 6th tic shown, every tic around the crusher's bottom step), and every state matches ([how](TESTING.md#wire-30-episode-2s-line-specials-against-the-genuine-engine)). Its script is [at the tag `wires-1-33`](https://github.com/Copgunn/mutara/blob/wires-1-33/tools/media/wire30_readme_recording.py).*
 
 ![A synthetic hall drawn by the Rust engine, beside a readout of the tic and the Cyberdemon's state and a panel of the pixels changed since the last tic: the Cyberdemon fires its three rockets, the later two at the dead player's body.](media/wire32-cyberdemon-volley.gif)
 

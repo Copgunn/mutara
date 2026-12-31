@@ -1,5 +1,7 @@
 # M4a reference investigation: Episode 1, map by map, against the genuine engine
 
+*Added 2026-12-30:* fold step 3 removed wire 23 from master; what this note says about that code is reproduced in a checkout of the tag `wires-1-33`.
+
 Phase 1 note for milestone M4a, the first of the Episode 1 milestones that follow the E1M1
 work ([M3h9c note](M3H9C_REFERENCE_INVESTIGATION.md)): the milestone that takes the
 whole-engine harness of M3h9c from one real map to the rest of Episode 1 (E1M2–E1M9 of the

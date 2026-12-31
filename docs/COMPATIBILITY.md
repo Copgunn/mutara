@@ -91,16 +91,16 @@ number in brackets is the policy's identifier in saved test snapshots; the earli
 | `PlayerMonstersE1M1V1` (20) | Two-sided scrolling walls and E1M1's seven static decoration types (lamps, pillars, candelabras, corpses and gore) | [E1M1 decorations](#original-monsters-with-two-sided-scrolling-walls-and-static-decorations) |
 | `PlayerMonstersBarrelsV1` (21) | Exploding barrels with the original's radius attack and chain reactions, 64 pickups, every map-thing angle and the relaxed spawn rule | [Barrels](#original-monsters-with-exploding-barrels-pickup-scale-and-every-thing-angle) |
 | `PlayerMonstersLevelV1` (22) | The player start at its place in the map's thing list, with its angle; the full player think, including damage-flash decay and the dead player's turn toward its attacker: the real E1M1 run | [Level runs](#original-level-runs-the-player-start-in-lump-order-and-the-full-player-think-wire-22) |
-| `PlayerMonstersEpisode1V1` (23) | Episode 1, part 1: every door, floor, lift, stair, donut, light and exit special, keys, powerups, chainsaw, rocket launcher and Spectre: the real E1M2-E1M4, E1M6 and E1M7 runs | [Episode 1, part 1](#original-episode-1-part-1-every-door-floor-plat-stair-donut-light-and-exit-special-keys-items-powers-chainsaw-rocket-launcher-and-spectre-wire-23) |
-| `PlayerMonstersEpisode1V2` (24) | Episode 1, part 2: teleporters, the Baron of Hell and the E1M8 boss floor, hard skill: the real E1M5, E1M8, E1M9 and `DEMO1` runs | [Episode 1, part 2](#original-episode-1-part-2-teleporters-the-baron-of-hell-a_bossdeath-and-hard-skill-wire-24) |
-| `PlayerMonstersEpisode1V3` (25) | Episode 1, part 3: wire 24 plus canonical sound records, the sound origins, the corrected hard-death scream and the original's THING-loading stop; it makes no sound itself. `doom-play` ran on it when it was the newest; today it runs the episode session on wire 33 for Episode 1 and Episode 2 alike | [Wire 25](#original-episode-1-part-3-canonical-sound-records-wire-25) |
-| `PlayerMonstersEpisode1V4` (26) | Episode 1, part 4 (M6a): wire 25 plus a level start (new game, carried player or reborn), the walk exits 52 and 124 and the session's `gametic` for the turbo test; the level chain, played by `doom-play`; skills 2 and 3 only. It stays the wire of part 1's session configuration, which the libraries keep | [One session](#episode-1-as-one-session-m6a) |
-| `PlayerMonstersEpisode1V5` (27) | Episode 1, part 5: wire 26 with `P_InterceptVector`'s `int` wrap reproduced for the caller and wrap-class pairs a genuine item takes, and refused for every other; sight stays checked; the real E1M8 skill 2 sessions that wire 26 refuses. M6a part 2's finale-and-melt session, which `doom-play` played until wire 28, ran on this wire (no new wire for the finale and the melt; pull request #80) | [Wire 27](#wire-27-the-wrapping-p_interceptvector) |
-| `PlayerMonstersEpisode1V6` (28) | Episode 1, part 6: wire 27 plus skills 0 and 1 (double ammunition and halved damage at skill 0), the Demon bite taking the sector-11 cap, and E1M7 on skill 3 (spawn rule S'' with the monster escape witness); `DSIM` 44. The session configuration on this wire, which `doom-play` played for every skill until wire 29; nightmare stays refused | [Wire 28](#wire-28-the-easy-skills-and-e1m7-on-skill-3) |
-| `PlayerMonstersEpisode1V7` (29) | Episode 1, part 7 (M6b): wire 28 plus skill 4 (Nightmare), the `-respawn` and `-fast` options, the corpse respawn, kills above the level total, the original's pause (a command byte with bit 7, the paused tic, the turbo message against the session's `gametic`) and the block-walk's wrapping step sum; `DSIM` 45, `DSES` 4, `DDSP` 5, `DSND` 4, demo version 4. The session configuration on this wire, which `doom-play` played for every skill of Episode 1 until the episode session took Episode 1 over (wire 33's rules), with the Pause key sending the original's command | [Wire 29](#wire-29-nightmare-respawn-fast-and-the-originals-pause) |
-| `PlayerMonstersEpisode2V1` (30) | Episode 2, part 1 (M7a): wire 29 plus the 23 line specials of Episode 2 that no wire admitted (crushers 73, 74, 77 and the crushing floor 56; close doors 3 and 75 and switch doors 29 and 61; plats 10, 21, 14, 87 and the stop line 89; floors 19, 102, 37, 30, 58, 59; lights 13 and 104; the gun line 24; the -1 line), the three load rules of K8, and the game mode (registered or retail) as an input with the switch list of `P_InitSwitchList`; `DSIM` 46. No Episode 2 map loads yet: things are wire 31, monsters wire 32, the session pull request 5 | [Wire 30](#wire-30-episode-2s-line-specials-and-movers) |
-| `PlayerMonstersEpisode2V2` (31) | Episode 2, part 2 (M7a): wire 30 plus the Episode 2 things: the plasma rifle and cells with `P_CheckAmmo`'s whole order, the three skull keys, berserk and invulnerability with the colour map in play, the 27 decorations with thing 23 and the hanging things, and plats 20 and 22 refusing at the first read of the never-written `low`; `DSIM` 47. Monsters (wire 32) and the session (pull request 5) are not in it; no claim is made that an Episode 2 map loads | [Wire 31](#wire-31-the-episode-2-things) |
-| `PlayerMonstersEpisode2V3` (32) | Episode 2, part 3 (M7a): wire 31 plus the Episode 2 monsters and the episode number: the Cacodemon with floating, the Lost Soul's charge, slam and removal, the Cyberdemon (radius 40, its rocket volley), `A_BossDeath` by episode with the E2M8 exit, and a monster's line clears outside its own turn; `DSIM` 48. The session, intermission, finale and sky of Episode 2 are a session configuration on this wire, not part of it ([the Episode 2 session](#the-episode-2-session-m7a)); the nine maps are compared at the simulation level only by the wire itself, and some states the original leaves undefined are typed refusals | [Wire 32](#wire-32-the-episode-2-monsters) |
+| `PlayerMonstersEpisode1V1` (23) | **Left master in fold step 3; at the tag.** Episode 1, part 1: every door, floor, lift, stair, donut, light and exit special, keys, powerups, chainsaw, rocket launcher and Spectre: the real E1M2-E1M4, E1M6 and E1M7 runs | [Episode 1, part 1](#original-episode-1-part-1-every-door-floor-plat-stair-donut-light-and-exit-special-keys-items-powers-chainsaw-rocket-launcher-and-spectre-wire-23) |
+| `PlayerMonstersEpisode1V2` (24) | **Left master in fold step 3; at the tag.** Episode 1, part 2: teleporters, the Baron of Hell and the E1M8 boss floor, hard skill: the real E1M5, E1M8, E1M9 and `DEMO1` runs | [Episode 1, part 2](#original-episode-1-part-2-teleporters-the-baron-of-hell-a_bossdeath-and-hard-skill-wire-24) |
+| `PlayerMonstersEpisode1V3` (25) | **Left master in fold step 3; at the tag.** Episode 1, part 3: wire 24 plus canonical sound records, the sound origins, the corrected hard-death scream and the original's THING-loading stop; it makes no sound itself. `doom-play` ran on it when it was the newest; today it runs the episode session on wire 33 for Episode 1 and Episode 2 alike | [Wire 25](#original-episode-1-part-3-canonical-sound-records-wire-25) |
+| `PlayerMonstersEpisode1V4` (26) | **Left master in fold step 3; at the tag.** Episode 1, part 4 (M6a): wire 25 plus a level start (new game, carried player or reborn), the walk exits 52 and 124 and the session's `gametic` for the turbo test; the level chain, played by `doom-play`; skills 2 and 3 only. It stays the wire of part 1's session configuration, which the libraries keep | [One session](#episode-1-as-one-session-m6a) |
+| `PlayerMonstersEpisode1V5` (27) | **Left master in fold step 3; at the tag.** Episode 1, part 5: wire 26 with `P_InterceptVector`'s `int` wrap reproduced for the caller and wrap-class pairs a genuine item takes, and refused for every other; sight stays checked; the real E1M8 skill 2 sessions that wire 26 refuses. M6a part 2's finale-and-melt session, which `doom-play` played until wire 28, ran on this wire (no new wire for the finale and the melt; pull request #80) | [Wire 27](#wire-27-the-wrapping-p_interceptvector) |
+| `PlayerMonstersEpisode1V6` (28) | **Left master in fold step 3; at the tag.** Episode 1, part 6: wire 27 plus skills 0 and 1 (double ammunition and halved damage at skill 0), the Demon bite taking the sector-11 cap, and E1M7 on skill 3 (spawn rule S'' with the monster escape witness); `DSIM` 44. The session configuration on this wire, which `doom-play` played for every skill until wire 29; nightmare stays refused | [Wire 28](#wire-28-the-easy-skills-and-e1m7-on-skill-3) |
+| `PlayerMonstersEpisode1V7` (29) | **Left master in fold step 3; at the tag.** Episode 1, part 7 (M6b): wire 28 plus skill 4 (Nightmare), the `-respawn` and `-fast` options, the corpse respawn, kills above the level total, the original's pause (a command byte with bit 7, the paused tic, the turbo message against the session's `gametic`) and the block-walk's wrapping step sum; `DSIM` 45, `DSES` 4, `DDSP` 5, `DSND` 4, demo version 4. The session configuration on this wire, which `doom-play` played for every skill of Episode 1 until the episode session took Episode 1 over (wire 33's rules), with the Pause key sending the original's command | [Wire 29](#wire-29-nightmare-respawn-fast-and-the-originals-pause) |
+| `PlayerMonstersEpisode2V1` (30) | **Left master in fold step 3; at the tag.** Episode 2, part 1 (M7a): wire 29 plus the 23 line specials of Episode 2 that no wire admitted (crushers 73, 74, 77 and the crushing floor 56; close doors 3 and 75 and switch doors 29 and 61; plats 10, 21, 14, 87 and the stop line 89; floors 19, 102, 37, 30, 58, 59; lights 13 and 104; the gun line 24; the -1 line), the three load rules of K8, and the game mode (registered or retail) as an input with the switch list of `P_InitSwitchList`; `DSIM` 46. No Episode 2 map loads yet: things are wire 31, monsters wire 32, the session pull request 5 | [Wire 30](#wire-30-episode-2s-line-specials-and-movers) |
+| `PlayerMonstersEpisode2V2` (31) | **Left master in fold step 3; at the tag.** Episode 2, part 2 (M7a): wire 30 plus the Episode 2 things: the plasma rifle and cells with `P_CheckAmmo`'s whole order, the three skull keys, berserk and invulnerability with the colour map in play, the 27 decorations with thing 23 and the hanging things, and plats 20 and 22 refusing at the first read of the never-written `low`; `DSIM` 47. Monsters (wire 32) and the session (pull request 5) are not in it; no claim is made that an Episode 2 map loads | [Wire 31](#wire-31-the-episode-2-things) |
+| `PlayerMonstersEpisode2V3` (32) | **Left master in fold step 3; at the tag.** Episode 2, part 3 (M7a): wire 31 plus the Episode 2 monsters and the episode number: the Cacodemon with floating, the Lost Soul's charge, slam and removal, the Cyberdemon (radius 40, its rocket volley), `A_BossDeath` by episode with the E2M8 exit, and a monster's line clears outside its own turn; `DSIM` 48. The session, intermission, finale and sky of Episode 2 are a session configuration on this wire, not part of it ([the Episode 2 session](#the-episode-2-session-m7a)); the nine maps are compared at the simulation level only by the wire itself, and some states the original leaves undefined are typed refusals | [Wire 32](#wire-32-the-episode-2-monsters) |
 | `PlayerMonstersEpisode2V4` (33) | Episode 2, part 4: wire 32 plus one rule, a Demon's or Spectre's bite on a player holding partial invisibility (`MF_SHADOW`) played as the original plays it (every policy from 23 to 32 refuses that tic); `DSIM` 49. The episode session runs on this wire (`DSES` 6), for Episode 2 and, since the fold's step 2 (draft PR #111), Episode 1 | [Wire 33](#wire-33-a-bite-on-a-shadowed-player) |
 
 ### The fold: proofs pinned to a tag
@@ -108,7 +108,7 @@ number in brackets is the policy's identifier in saved test snapshots; the earli
 By the owner's ruling of 2026-12-19 ([fold investigation](FOLD_INVESTIGATION.md#121-the-owners-rulings-2026-12-19), decision AC2), "a proof is pinned
 to a tagged commit" replaces "every policy is frozen forever and stays on master". What that means for support:
 
-- **Today nothing is removed.** All 33 policies and the 20 profiles before them are on master and behave as their sections say.
+- **Removed so far (2026-12-30, fold step 3):** policies 23 to 32, session configurations 1 to 5, `DSES` 1 to 5 and `DSIM` 39 to 48. Policies 1 to 22 and 33 and the older profiles are on master.
 - **The tag** `wires-1-33` ([roadmap](ROADMAP.md#the-fold-into-one-vanilla-profile)) is the last commit at which every policy from 1 to 33 and every older profile exists as its
   evidence record describes. A section below that says a policy is frozen, or left unpatched by rule, is true of master while that
   policy is on master and stays true at the tag afterwards.
@@ -2358,6 +2358,8 @@ per-tic comparison covers the rest of the capture.
 
 ## Original Episode 1, part 1: every door, floor, plat, stair, donut, light and exit special, keys, items, powers, chainsaw, rocket launcher and Spectre (wire 23)
 
+*Added 2026-12-30:* fold step 3 removed wire 23 and `DSIM` 39 from master; what follows describes the tag `wires-1-33`.
+
 **Status: merged (M4a, PR #57, 2026-11-10; see [ROADMAP](ROADMAP.md#m4a-episode-1-part-1-proven-against-the-genuine-engine)).** The command-domain
 lift, the version-110 demo header for maps 1-9 and the real-map Rust runs are done. Against the genuine
 engine, Rust matches tic for tic on the 25 authored scripts of E1M2, E1M3, E1M4, E1M6 and E1M7 and on the
@@ -2575,6 +2577,8 @@ and for the observations [validation/M4A.md](validation/M4A.md); Rust-only tests
 
 ## Original Episode 1, part 2: teleporters, the Baron of Hell, `A_BossDeath` and hard skill (wire 24)
 
+*Added 2026-12-30:* fold step 3 removed wire 24 and `DSIM` 40 from master; what follows describes the tag `wires-1-33`.
+
 **Status: merged (M4b, PR #58, 2026-11-14; see the
 [note](M4B_REFERENCE_INVESTIGATION.md#6-plan-size-estimate-and-cap) and [ROADMAP](ROADMAP.md)).** Wire 24 is wire 23 plus teleportation, the Baron of Hell, `A_BossDeath`
 and hard skill (skills 2 and 3, decision I4). Skills 1, 4 and 5 are refused at load, as listed below.
@@ -2744,6 +2748,8 @@ genuine engine under wire 24, and the local real-map runs) are in
 the goldens and fixtures in `cargo test`.
 
 ## Original Episode 1, part 3: canonical sound records (wire 25)
+
+*Added 2026-12-30:* fold step 3 removed wire 25 and `DSIM` 41 from master; what follows describes the tag `wires-1-33`.
 
 **Status: merged (M5c, [PR #63](https://github.com/Copgunn/DOOM/pull/63), 2026-11-19); milestone status is in [ROADMAP](ROADMAP.md).** Wire 25 is wire 24 plus
 what sound needs, and **nothing else** (decisions T3 and T4, confirmed by the owner on 2026-11-18). It makes no
@@ -3741,6 +3747,8 @@ summary of raw button downs and ups on quit. A test shows it changes neither the
 
 ## Episode 1 as one session (M6a)
 
+*Added 2026-12-30:* fold step 3 removed wire 26 and session configurations 1 and 2, with their loaders and `DSES` 1 and 2; what this section says of them describes the tag `wires-1-33`.
+
 **Status: M6a part 1, the playable level chain (PR #65; the owner's ruling of 2026-11-22 moves the finale, the melt
 pictures, the easy skills and E1M7 on skill 3 to part 2, a separate pull request; it was to take wire 27, which is now the [intercept wrap](#wire-27-the-wrapping-p_interceptvector), and the easy skills and E1M7 move to wire 28 by the owner's ruling of 2026-11-24).
 Part 2 (pull request #80, merged 2026-11-25 after the owner's hand test) builds the finale and the melt in a second
@@ -3948,6 +3956,8 @@ The rows are in the [quirk register](QUIRKS.md).
 
 ## Wire 27: the wrapping `P_InterceptVector`
 
+*Added 2026-12-30:* fold step 3 removed wire 27 and `DSIM` 43 (and the wires 23 to 26 named below) from master; what follows describes the tag `wires-1-33`.
+
 **Status: implemented ([PR #82](https://github.com/Copgunn/DOOM/pull/82), merged 2026-11-24).** `PlayerMonstersEpisode1V5` (27, `DSIM` 43,
 constructors `original_player_episode1_v5_level` and `_at`) is wire 26 in every respect except the rule below. Wires 1-26 and
 `DSIM` 42 are unchanged byte for byte. It exists because two real E1M8 skill 2 sessions that the owner recorded are refused
@@ -4022,6 +4032,8 @@ the trace start does not hold when the walk overshoots. No code or certificate c
 
 ## Wire 28: the easy skills and E1M7 on skill 3
 
+*Added 2026-12-30:* fold step 3 removed wire 28, `DSIM` 44 and its session configuration from master; what follows describes the tag `wires-1-33`.
+
 **Status: implemented and merged ([PR #86](https://github.com/Copgunn/DOOM/pull/86), 2026-11-26).** `PlayerMonstersEpisode1V6` (28, `DSIM` 44,
 constructors `original_player_episode1_v6_level` and `_at`) is wire 27 in every respect except the rules below. Wires 1-27, `DSIM` 42 and 43,
 `DDSP` 3 and 4, `DSND` 2 and 3 and `DSES` 1 and 2 are unchanged byte for byte. It is the "wire 28" of the owner's rulings of 2026-11-22 to
@@ -4061,6 +4073,8 @@ skipped the cap (p_inter.c:836-842) in `strike_player`, where the genuine engine
 
 ## Wire 29: Nightmare, respawn, fast and the original's pause
 
+*Added 2026-12-30:* fold step 3 removed wire 29, `DSIM` 45, `DSES` 4 and its session configuration from master; what follows describes the tag `wires-1-33`.
+
 **Status: implemented and merged ([PR #89](https://github.com/Copgunn/mutara/pull/89), 2026-11-28).** `PlayerMonstersEpisode1V7` (29,
 `DSIM` 45, constructor `original_player_episode1_v7_level_at`) is wire 28 in every respect except the rules below. Wires 1 to 28, `DSIM` 42 to 44,
 `DDSP` 3 and 4, `DSND` 2 and 3, `DSES` 1 to 3 and the demo readers of versions 2 and 3 are unchanged byte for byte (a run, not only a reading:
@@ -4097,6 +4111,8 @@ skipped the cap (p_inter.c:836-842) in `strike_player`, where the genuine engine
   session stops here instead of guessing." and saves the demo complete up to that tic (test `wire29_tests::a_freed_read_ends_the_session_with_its_reason_and_the_demo_saved`, run). No real-map replay and no hand recording ended here (run: the counts are in
   [record §8](validation/WIRE29.md#8-real-maps-and-the-session)); it is shown on synthetic items only. A labelled non-vanilla option that plays on past it is decision D50, **not in this PR**
   ([record §18](validation/WIRE29.md#18-decisions-d50-to-d53)). Quirk rows [Q-p_mobj-408](quirks/p_mobj.c.md), Q-p_user-200.
+  *Added 2026-12-30 (correction):* `doom-play` has not shown that friendly end screen since it moved onto the episode session: the app matches only
+  `SimError::FreedRead`, and the episode session returns `FreedReadOf(..)`, shown by its raw name. The session still stops there ([owed after step 3](ROADMAP.md#the-fold-into-one-vanilla-profile)).
   (2) **A missing or malformed M_PAUSE** refuses the first paused tic. (3) **A missile farther from the map's origin than 32,767 units less margins** (D17) is refused.
   (4) **The pause picture below screen size 10** and sizes below 10 are not drawn: the session admits 10 and 11 only (the picture's place is
   compared at 10 and 9). (5) **Table histories (N4):** a second `-fast` game in one process, a loaded save and the level-warp cheat are not
@@ -4115,6 +4131,8 @@ skipped the cap (p_inter.c:836-842) in `strike_player`, where the genuine engine
   Mutation testing of the diff is done and its six survivors are each answered in [record §12](validation/WIRE29.md#12-mutation-testing). An independent read of the diff was made once and its eight findings are answered in [record §17](validation/WIRE29.md#17-the-independent-read-eight-findings).
 
 ## Wire 30: Episode 2's line specials and movers
+
+*Added 2026-12-30:* fold step 3 removed wire 30 and `DSIM` 46 from master; what follows describes the tag `wires-1-33`.
 
 **Status: implemented on [PR #98](https://github.com/Copgunn/mutara/pull/98) (opened as a draft 2026-12-01; merged).**
 `PlayerMonstersEpisode2V1` (30, `DSIM` 46, constructor `original_player_episode2_v1_level_at`, reader `Diagnostic::decode_episode2_v1`) is wire 29
@@ -4146,6 +4164,8 @@ in every respect except the rules below. Wires 1 to 29 and `DSIM` 42 to 45 are u
 - **Evidence and its limits:** genuine-engine items, planted faults, the load probe, fuzzing and the independent review are in the [wire 30 record](validation/WIRE30.md); every item is synthetic. Rust-only: the 31st plat and ceiling, `LineBuffer`, a floor 30 at the height domain. Not covered: shareware and commercial, a real Episode 2 map's play, the Episode 2 session, the sky.
 
 ## Wire 31: the Episode 2 things
+
+*Added 2026-12-30:* fold step 3 removed wire 31 and `DSIM` 47 from master; what follows describes the tag `wires-1-33`.
 
 **Status: implemented on [PR #101](https://github.com/Copgunn/mutara/pull/101) (opened as a draft 2026-12-02; merged).**
 `PlayerMonstersEpisode2V2` (31, `DSIM` 47, constructor `original_player_episode2_v2_level_at`, reader `Diagnostic::decode_episode2_v2`) is wire 30
@@ -4198,6 +4218,8 @@ line clears only from its own turn in the thinker list, so two cases differ from
 
 ## Wire 32: the Episode 2 monsters
 
+*Added 2026-12-30:* fold step 3 removed wire 32 and `DSIM` 48 from master; what follows describes the tag `wires-1-33`.
+
 **Status: implemented and merged ([PR #103](https://github.com/Copgunn/mutara/pull/103), 2026-12-17); the owner signed the choices Y1 to Y37 as written on 2026-12-18 (Y22 and Y26 on 2026-12-16).**
 `PlayerMonstersEpisode2V3` (32, `DSIM` 48, constructor `original_player_episode2_v3_level_at`, which takes the episode, reader `Diagnostic::decode_episode2_v3`) is wire 31
 in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are unchanged. It carries the owner's rulings K1 to K12 and the later ones in the
@@ -4226,6 +4248,8 @@ in every respect except the rules below. Wires 1 to 31 and `DSIM` 42 to 47 are u
 
 ## Wire 33: a bite on a shadowed player
 
+*Added 2026-12-30:* fold step 3 removed wires 23 to 32 from master; the refusal and the comparisons named for them below are at the tag `wires-1-33`.
+
 **Status: implemented on [PR #108](https://github.com/Copgunn/mutara/pull/108), merged 2026-12-19.**
 `PlayerMonstersEpisode2V4` (33, `DSIM` 49, constructor `original_player_episode2_v4_level_at`, reader `Diagnostic::decode_episode2_v4`) is wire 32 in every
 respect except the rule below. Wires 1 to 32 and `DSIM` 42 to 48 are unchanged. It answers a refused tic the owner met in hand play on E2M4 ([investigation](E2M4_REFUSAL_INVESTIGATION.md),
@@ -4242,6 +4266,8 @@ rulings AA1 to AA6 of 2026-12-18; the choices AB1 to AB17 are in the note: all w
 - **Evidence and its limits:** two synthetic genuine-engine items (a Demon's and a Spectre's bite), wire 32's 53 items and the M7a session's evidence re-run under wire 33, and the owner's recording replayed with commands appended are in the [wire 33 record](validation/WIRE33.md). The 488-run Episode 2 real-map matrix is wire 32's and was not re-run under wire 33 (the owner's ruling). The bite itself is no quirk of the original, which plays it; the register row for the facing draws (Q-p_enemy-782 on the [p_enemy.c page](quirks/p_enemy.c.md)) records where it is reproduced.
 
 ## The Episode 2 session (M7a)
+
+*Added 2026-12-30:* fold step 3 removed configuration `EpisodeSession` (wire 32, `DSES` 5); only the wire 33 configuration (`DSES` 6) is on master.
 
 **Status: implemented and merged ([PR #104](https://github.com/Copgunn/mutara/pull/104), 2026-12-18); the owner's hand test of the Windows build was done on 2026-12-18 and his three recordings, the only real-map evidence of an exit, replay equal to the genuine engine ([record §8.1](validation/M7A_SESSION.md#81-the-hand-test-and-the-replay-of-its-recordings-2026-12-18)); he signed the choices Z1 to Z23 as written on 2026-12-18; D50 stays open and unsigned.**
 `doom-play --episode 2` plays Episode 2 as one session, in registered and in retail mode: a new session configuration
@@ -4341,6 +4367,8 @@ spawns each draw a random number for their first state's duration, p_mobj.c:787-
 that truncates; for wires 12-24 the gap above stands unchanged.
 
 ## Known gap: the player's hard-death scream in the sound events of wires 22-24
+
+*Added 2026-12-30:* wires 23 and 24 left master in fold step 3 and wire 25 with them; on master this gap is wire 22's.
 
 In the original, `A_PlayerScream` plays `sfx_pdiehi` for a player death below -50 health only in commercial mode
 (linuxdoom-1.10/p_enemy.c:1994-2007); otherwise it plays `sfx_pldeth`. The Rust simulation's sound event, in wires

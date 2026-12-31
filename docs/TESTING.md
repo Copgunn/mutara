@@ -2592,6 +2592,7 @@ python3 tools/reference/m5c_sounds_table.py                # without a flag: wri
 
 The unit tests named in the section before (`cargo test -p doom-sim --lib wire25`) are also part of
 `cargo test --workspace`.
+*Added 2026-12-30:* that filter's tests left master in fold step 3; it runs at the tag only.
 
 #### What the sound gates do not compare
 
@@ -3146,6 +3147,7 @@ LeakSanitizer report, and `ASAN_OPTIONS=detect_leaks=0` let the same binary pass
 ([record](validation/M6A.md#143-leak-detection-in-the-fuzz-runs-of-the-three-part-2-readers-a-planted-leak)). To repeat
 it, plant a leak in a scratch copy, never in the repository. The C address builds are a separate matter and unchanged:
 they run with `ASAN_OPTIONS=detect_leaks=0`, which is not LeakSanitizer coverage.
+*Added 2026-12-30:* the `m6a2_dses2` target left master in fold step 3; it runs at the tag only.
 
 ### Wire 27: the wrapping `P_InterceptVector`
 
@@ -3462,6 +3464,7 @@ WIRE31_INPUTS=DIR/inputs cargo +1.85.0 test -p doom-render --locked --lib wire31
   `wires-1-33`. Both tools stay as libraries of the item goldens.
 - CI: `wire31_wad.py --check` and `wire31_frames.py --check --selftest` are steps of the "M6a genuine session" job; the inputs are generated and digest-checked there, not committed.
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage. To rewrite a golden after a deliberate change run the tool without `--check`.
+- *Added 2026-12-30:* the next command names test modules that left master in fold step 3; it runs at the tag only.
 - **Mutation** (local, one heavy job): a clone on the Linux disk, a patch of the changed non-test source (`git diff 27cfea84 HEAD -- crates/doom-sim/src crates/doom-render/src ':!*wire31_tests.rs' ':!*wire31_genuine_tests.rs' ':!*wire31_frames_tests.rs'`), then
   `cargo mutants --test-tool nextest -p doom-sim --in-diff MUTANTS.patch --timeout 400 --build-timeout 900 --cargo-arg=--lib --output OUT -- -E 'FILTER'`
   (do not pass `-j`; `WIRE30_INPUTS` and `WIRE31_INPUTS` set; `CARGO_PROFILE_DEV_DEBUG=0`; the filter names the wire 31 test modules for a first, cheaper pass; `--iterate` with a wider filter or `-- --run-ignored all` judges the misses again). The tiers and results of the run
@@ -3754,7 +3757,7 @@ python3 tools/local/episode_limits.py --iwad-dir IWADDIR --work DIR --jobs 2    
 - **Disk and the job cap.** Before each batch the tool stops below `--min-free-gb` (20) free on `/mnt/c` and prints the work folder's size;
   where there is no `/mnt/c` (CI) it says so and checks no floor. `--work` must lie outside the repository, `/mnt` and the IWAD folder,
   and a lock file lets one process at a time use it (`episode_limits.py` takes the same lock and floor).
-  `--jobs` is clamped to 5. The job-cap trial runs only on a warm folder, alone on the machine, in A-B-A order: `--measure --jobs 5`,
+  `--jobs` is clamped to 12 (5 until 2026-12-30). The job-cap trial runs only on a warm folder, alone on the machine, in A-B-A order: `--measure --jobs 5`,
   `--cap-trial --jobs 8`, `--measure --jobs 5` with the same runs; each prints the wall time, the peak summed Pss of its process tree, the
   largest VmHWM, the lowest MemAvailable and the swap used.
 - **Limits.** `tools/local/episode_limits.py` builds a counters variant of the strict Episode 2 runner (`e2_build.variant`: read-only
@@ -3859,7 +3862,7 @@ python3 tools/local/episode_session_real.py --work ~/scratch/m7a/real --summary
 
 - The genuine outputs are kept in the work folder under a key of everything that decides them, so each genuine run is made
   once and a pass cut short resumes cheaply. `--no-cache` neither reads nor keeps them; use it for the record's figures.
-- The work folder rules, the lock, the 20 GB floor on `/mnt/c` and the job cap of 5 are `episode_real.py`'s. The work
+- The work folder rules, the lock, the 20 GB floor on `/mnt/c` and the job cap are `episode_real.py`'s. The work
   folder must also be empty or hold the marker file `.episode_session_real`.
 - Frames are compared as Episode 1's real maps were (decision R4): a frame with flagged columns of undefined reads by its
   digest with those columns zeroed, the columns equal; a frame the genuine runner excludes whole or refuses, or whose

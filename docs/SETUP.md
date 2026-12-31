@@ -130,7 +130,9 @@ Episode 1 matrix is 61 recordings in one kind and one game mode, each played by 
 and by the Rust engine and compared tic by tic.
 
 Seen: the unit of kind `own` in retail mode, with `--selftest`, passed in 837 s at 5 jobs, the most
-the committed tool allows. With that cap lifted by a wrapper that is not committed it took 481 s at
+the committed tool allowed then.
+*Added 2026-12-30:* the cap is 12 since fold step 3 (the owner's ruling: 12 for every local batch on this machine; the 2-job rule was for the old laptop).
+With that cap lifted by a wrapper that is not committed it took 481 s at
 12 jobs and 430 s at 24 ([record](validation/FOLD_STEP2.md#125-the-gates-and-the-proof-runs-2026-12-30)).
 On an older laptop with 6 cores, another unit of the same 61 recordings took 3,194 s at 5 jobs
 ([record](validation/FOLD_STEP2.md#2-the-real-map-matrix), unit 10).

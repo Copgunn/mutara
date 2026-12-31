@@ -362,6 +362,9 @@ point at run time.
 | `session` | `Sound`, one per session: a tic's records, the update and the due buffer, transactionally | g_game.c:727-733 and d_main.c:392-400 in order |
 | `state` | `DSND` version 1, its checks and restore, which takes the caller's own configuration and refuses another ([layout](STATE_FORMAT.md#sound-session-state-dsnd-version-1-m5c)) | none (this port's own) |
 
+*Added 2026-12-30:* since fold step 3 wire 25 and `DSIM` 41 are at the tag `wires-1-33`; master's simulation is the vanilla profile and the
+records are in `DSIM` 49 (`tools/reference/synthetic_item_state.py` compares the synthetic items).
+
 **How a tic's canonical sound records leave the simulation and reach the session.** Under wire 25 each place where
 the original calls `S_StartSound` or `S_StopSound` makes a record at that call, with the origin's and the listener's
 positions read at that moment (the audibility rule depends on where they are in the middle of the tic, which a wire-24

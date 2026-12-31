@@ -1,5 +1,7 @@
 # M6b: Nightmare skill and the original's pause: reference investigation
 
+*Added 2026-12-30:* fold step 3 removed wire 29 and session configuration 4 from master; what this note says about that code is reproduced in a checkout of the tag `wires-1-33`.
+
 Phase 1 note for milestone M6b, named by the owner's ruling of 2026-11-21: the Nightmare skill and the original's pause command. Phase 1 investigates, lists what needs the owner's ruling, builds the genuine-engine evidence that no ruling can change, and stops. Nothing under any crate's `src` changes in this phase, no existing test, fixture, golden or trace changes, and wires 1 to 28 and every merged format version stay as they are.
 
 The behavioural authority is the original id Software Linux DOOM 1.10 at `a77dfb96cb91780ca334d0d4cfd86957558007e0`; every `file:line` without a directory is in `linuxdoom-1.10/`. Milestone status lives in [ROADMAP](ROADMAP.md), support in [COMPATIBILITY](COMPATIBILITY.md), schemas in [STATE_FORMAT](STATE_FORMAT.md) and commands in [TESTING](TESTING.md) (see the [documentation authority map](README.md#documentation-authority)).

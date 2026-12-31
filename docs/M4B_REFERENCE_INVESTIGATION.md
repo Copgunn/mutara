@@ -1,5 +1,7 @@
 # M4b: the rest of Episode 1 (teleporters, the Baron, A_BossDeath, hard skill, DEMO1): reference investigation
 
+*Added 2026-12-30:* fold step 3 removed wire 24 from master; what this note says about that code is reproduced in a checkout of the tag `wires-1-33`.
+
 Phase 1 note for milestone M4b, the second of the Episode 1 milestones that follow the whole-engine harness
 ([M3h9c note](M3H9C_REFERENCE_INVESTIGATION.md), [M4a note](M4A_REFERENCE_INVESTIGATION.md)). M4a took the
 harness to E1M1–E1M4, E1M6 and E1M7 on medium skill. M4b adds what E1M5, E1M8 and E1M9 still need, hard skill, and the
