@@ -3158,8 +3158,7 @@ cargo test -p doom-sound --test dsnd3_reader             # the DSND version 3 re
 cargo check --manifest-path fuzz/Cargo.toml --bin m6a_dsnd3   # the DSND version 3 reader's fuzz target compiles
 cargo test -p doom-game --test genuine_committed_sessions          # the finale and every melt against every golden, both sizes
 cargo test -p doom-game --test genuine_intercept_session           # the eight wrapped intercepts through the session, every tic's state
-cargo check --manifest-path fuzz/Cargo.toml --bin m6a2_dses2       # the DSES version 2 reader's fuzz target compiles
-cargo +nightly fuzz run TARGET DIR/TARGET --sanitizer address -- -runs=0   # seed replay, per TARGET: m6a2_dses2, m6a_ddsp4, m6a_dsnd3
+cargo +nightly fuzz run TARGET DIR/TARGET --sanitizer address -- -runs=0   # seed replay, per TARGET: m6a_ddsp4, m6a_dsnd3
 cargo +nightly fuzz run TARGET CORPUS --sanitizer address -- -max_total_time=240 -max_len=300000 -seed=1 -timeout=20 -rss_limit_mb=2048   # a campaign on a copy of the seeds (-max_len above the largest seed, about 213 KB)
 ```
 
@@ -3306,7 +3305,7 @@ cargo test -p doom-game --test genuine_committed_sessions the_easiest_skills
 # the skills 0 and 1 animation, docs/media/wire28-skills-side-by-side.gif (--work outside the repository; --check compares; runs cargo)
 python3 tools/media/wire28_readme_visual.py --work DIR
 cargo test -p doom-play skill_tests
-# fuzz (nightly, cargo-fuzz; targets wire28_dsim44, wire28_dses3, wire28_demo3)
+# fuzz (nightly, cargo-fuzz; targets wire28_dsim44, wire28_demo3)
 cargo +nightly fuzz build --sanitizer address
 ```
 
@@ -3333,10 +3332,9 @@ cargo +nightly fuzz build --sanitizer address
     --file crates/doom-sim/src/demon.rs --re '^crates/doom-sim/src/demon\.rs:154:35: replace && with \|\| in strike_player$' --output OUT
   ```
   Exit code 2 means a mutant was missed; it is not a harness failure.
-- **Fuzzing the three wire 28 readers.** Seeds were made by a scratch helper that is **not committed** (one is: `fuzz/corpus/wire28_dses3/skill_and_level`,
-  a refused `DSES` 3 state, [provenance](../fuzz/corpus/README.md#wire-28-dses-version-3-seed)), so a campaign starts from any corpus you
-  supply (DSIM44 captures, `DSES` 3 states, demos). The recorded runs used `-max_total_time=240 -seed=1 -timeout=20 -rss_limit_mb=2048` with
-  `-max_len` 131072 (`wire28_dsim44`), 300000 (`wire28_dses3`) and 4096 (`wire28_demo3`): `cargo +nightly fuzz run TARGET CORPUS --sanitizer none --
+- **Fuzzing the wire 28 readers.** Seeds were made by a scratch helper that is **not committed**, so a campaign starts from any corpus you
+  supply (DSIM44 captures, demos). The recorded runs used `-max_total_time=240 -seed=1 -timeout=20 -rss_limit_mb=2048` with
+  `-max_len` 131072 (`wire28_dsim44`) and 4096 (`wire28_demo3`): `cargo +nightly fuzz run TARGET CORPUS --sanitizer none --
   OPTIONS` for the coverage-guided campaign, `--sanitizer address` for the sanitizer campaign (leak detection **on**, default options) and
   `-runs=0` for the seed replay. A leak plant to confirm that detection works is in [the record](validation/WIRE28.md#7-fuzzing-by-type).
 
@@ -3419,8 +3417,8 @@ cargo test -p doom-sim --release --lib nightmare_genuine_tests
   test steps.
 - Address runs use `detect_leaks=0`: leak detection is disabled, which is not LeakSanitizer coverage.
 
-**Restore and continue, and the five fuzz targets of wire 29** (step 9; counts are in the facts of the step, not here).
-The fuzz targets are `wire29_dsim45`, `wire29_dses4`, `wire29_ddsp5`, `wire29_dsnd4` and `wire29_demo4`; the test that
+**The fuzz targets of wire 29** (step 9; counts are in the facts of the step, not here).
+The fuzz targets are `wire29_dsim45`, `wire29_ddsp5`, `wire29_dsnd4` and `wire29_demo4`; the test that
 wrote their seeds is at the tag `wires-1-33` (`wire29_fuzz_seeds`), so a campaign runs on a corpus you supply. The workspace forbids `unsafe`, so the fuzz
 campaign with AddressSanitizer is the sanitizer coverage of these readers; leak detection is on unless `ASAN_OPTIONS`
 says otherwise.

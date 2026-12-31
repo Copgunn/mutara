@@ -5,12 +5,9 @@
 //! the embedded level's `level.episode`, its skill byte and parameters are the level's, its display
 //! re-encoded as `DDSP` 6 decodes to the same display by the reader that admits both episodes (and
 //! by the Episode 2 reader exactly when the episode is 2), its encoding decodes to an equal state
-//! and encodes to itself, and the version 2 to 4 readers refuse it. Rust-only safety. Restore is
+//! and encodes to itself. Rust-only safety. Restore is
 //! not driven here: it needs the level's simulation, and no simulation decoder exists. Run with
 //! `-max_len` above the largest seed.
-use doom_game::session::state_v2::SessionStateV2;
-use doom_game::session::state_v3::SessionStateV3;
-use doom_game::session::state_v4::SessionStateV4;
 use doom_game::session::state_v6::SessionStateV6;
 use doom_render::SessionDisplayStateV6;
 use doom_sim::{Diagnostic, DiagnosticLimits};
@@ -52,7 +49,4 @@ fuzz_target!(|data: &[u8]| {
     let again = SessionStateV6::decode(&bytes).expect("an accepted state re-encodes to one");
     assert_eq!(again, state);
     assert_eq!(again.encode(), bytes);
-    assert!(SessionStateV4::decode(&bytes).is_err());
-    assert!(SessionStateV3::decode(&bytes).is_err());
-    assert!(SessionStateV2::decode(&bytes).is_err());
 });
