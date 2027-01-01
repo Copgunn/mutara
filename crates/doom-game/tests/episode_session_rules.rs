@@ -256,3 +256,85 @@ fn restore_refuses_another_level() {
     let r = Session::restore_v6(data, &st, other.level().clone());
     assert!(matches!(r, Err(DsesError::LevelMismatch)), "{:?}", r.err());
 }
+
+/// The reader's answer to `bytes` is the named refusal of a value or a rule.
+fn reader_refuses(bytes: &[u8], want: &DsesError) {
+    let r = SessionStateV6::decode(bytes);
+    let got = r.as_ref().err().map(|e| format!("{e:?}"));
+    assert_eq!(got, Some(format!("{want:?}")));
+}
+
+/// The encoding of `st` with the byte at which `other` first differs from it set to `byte`: the
+/// place of the one field `other` changes, found without counting the layout's offsets.
+fn with_byte(st: &SessionStateV6, other: Forge, byte: u8) -> Vec<u8> {
+    let mut changed = st.clone();
+    other(&mut changed);
+    let (mut bytes, changed) = (st.encode(), changed.encode());
+    let at = bytes.iter().zip(&changed).position(|(a, b)| a != b);
+    bytes[at.unwrap()] = byte;
+    bytes
+}
+
+/// The reader takes only 0, 1 or 2 for the carried player's tag and the game state, only 0 or 1
+/// for the finale's tag, and no byte after the sound's blob.
+#[test]
+fn unknown_tags_and_trailing_bytes_are_refused() {
+    let (_, level, _) = session_where(|s, _| s.gamestate() == GameState::Level && s.gametic() == 5);
+    SessionStateV6::decode(&level.encode()).unwrap();
+    let (_, inter, _) = session_where(|_, st| st.base.gamestate == GameState::Intermission);
+    let (_, finale, _) = session_of("FINRET", |s, _| s.gamestate() == GameState::Finale);
+    reader_refuses(
+        &with_byte(&inter, |s| s.base.carried = None, 3),
+        &DsesError::Value("carried"),
+    );
+    reader_refuses(
+        &with_byte(&level, |s| s.base.gamestate = GameState::Finale, 3),
+        &DsesError::Value("gamestate"),
+    );
+    reader_refuses(
+        &with_byte(&finale, |s| s.base.finale = None, 2),
+        &DsesError::Value("finale"),
+    );
+    let mut longer = level.encode();
+    longer.push(0);
+    reader_refuses(&longer, &DsesError::Trailing);
+}
+
+/// The reader's domains of `screenblocks` (10 or 11), `gameaction` (0, 6 or 8), `finalestage`
+/// (0 or 1) and `finalecount` (not negative), each refused by name before any rule that ties the
+/// field to another.
+#[test]
+fn values_outside_their_domains_are_refused() {
+    let (_, st, _) = session_of("FINRET", |s, _| s.gamestate() == GameState::Finale);
+    let forgeries: [(Forge, &str); 5] = [
+        (|s| s.base.settings.screenblocks = 9, "screenblocks"),
+        (|s| s.base.settings.screenblocks = 12, "screenblocks"),
+        (|s| s.base.gameaction = 7, "gameaction"),
+        (|s| s.base.finale.as_mut().unwrap().stage = 2, "finalestage"),
+        (
+            |s| s.base.finale.as_mut().unwrap().count = -1,
+            "finalecount",
+        ),
+    ];
+    for (forge, name) in forgeries {
+        let mut f = st.clone();
+        forge(&mut f);
+        reader_refuses(&f.encode(), &DsesError::Value(name));
+    }
+}
+
+/// On the art screen (`finalestage` 1, f_finale.c:244) `finalecount` restarts at 0
+/// (f_finale.c:243) and is still fixed by the session tics: one more is refused.
+#[test]
+fn an_art_screen_count_off_the_session_tics_is_refused() {
+    let (_, st, _) = session_of("FINRET", |_, st| {
+        st.base.finale.is_some_and(|f| f.stage == 1)
+    });
+    SessionStateV6::decode(&st.encode()).unwrap();
+    let mut f = st.clone();
+    f.base.finale.as_mut().unwrap().count += 1;
+    reader_refuses(
+        &f.encode(),
+        &DsesError::Inconsistent("finalecount and the finale's tics"),
+    );
+}

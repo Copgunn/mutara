@@ -102,7 +102,7 @@ fn the_owed_buffer_reaches_the_sink_when_a_melt_ends() {
 fn a_restart_forgets_the_melts_and_the_finale() {
     let item = m6a::item("FINRET");
     let lmp = std::fs::read(m6a::root(&item.lmp)).unwrap();
-    // the 13-byte header, then four bytes a command (G_ReadDemoTiccmd, g_game.c:1500-1510)
+    // the 13-byte header, then four bytes a command (G_ReadDemoTiccmd, g_game.c:1491-1503)
     let commands: Vec<[bool; 3]> = (lmp[13..lmp.len() - 1].chunks(4))
         .map(|c| [c[0] == 25, c[3] & 2 != 0, c[3] & 1 != 0])
         .collect();
