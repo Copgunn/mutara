@@ -199,7 +199,7 @@ fn witness(e: &SimError) -> bool {
 }
 
 /// The closed vertex rectangle (minimum and maximum x and y over all VERTEXES, in
-/// fixed point): the room every actor centre is checked against.
+/// fixed point): the room every actor centre is checked against under wire 24.
 type Room = [[i32; 2]; 2];
 
 fn room_of(m: &doom_map::Map) -> Room {
@@ -212,8 +212,8 @@ fn room_of(m: &doom_map::Map) -> Room {
     [[x[0], y[0]], [x[1], y[1]]]
 }
 
-/// The one declared case of `Monster(Arithmetic)`:
-/// the state the refused tic kept holds at least one actor centre outside
+/// The one declared case of `Monster(Arithmetic)` (the same predicate as the wire-24
+/// soak's): the state the refused tic kept holds at least one actor centre outside
 /// the vertex rectangle, and every such actor is a Baron fireball (`MT_BRUISERSHOT`,
 /// speed 15, radius 6: info.c:1524–1548) that is still a flying missile
 /// (`MF_MISSILE`, cleared by `P_ExplodeMissile`, p_mobj.c:101), whose momentum is at
