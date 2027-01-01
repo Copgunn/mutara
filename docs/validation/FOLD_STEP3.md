@@ -70,6 +70,13 @@ record except the commit, the wall time and how inputs were obtained: tics, capt
   masked digest to change; its output says so).
 - **Genuine side.** The before pass read no kept genuine output. The after pass ran it fresh for 1,696 recordings. The other 53 (one unit: Episode 1,
   skill 0, retail) read output the same after pass had stored before it was interrupted. The chain demos built by the before pass were reused, their digests compared.
+- **The one field that differs, and why it is not behaviour** *(added 2026-12-31, at the owner's question)*. The first comparison of every field showed one
+  field different on all 18 chains and nowhere else: `chain_demo`, which is `built` in the before pass and `kept` in the after pass. It is written by the
+  tool (`tools/local/episode_session_real.py`, where it sets the chain runs up) and says where the chain's input demo came from: spliced in that run, or the
+  file already in the work folder. The after pass was given the before pass's work folders, so it found the nine demos of each mode and reused them. The
+  field beside it, `chain_demo_sha256`, the SHA-256 of that demo, is compared and is equal on all 18, so both passes replayed the same commands; tics,
+  captures and the digest over the genuine expectation are equal too. The field describes an input's origin, as the commit and the wall time do, and no
+  output of the Rust or the genuine side; the comparison leaves it out with them, and with it out 1,749 of 1,749 records are equal.
 - **Split run.** The after pass ran 16 units on 2026-12-30 and 31; the machine was then shut down for maintenance (build output deleted, result files
   kept); the other 183 ran on 2026-12-31 (driver wall 5,339 s).
 - **Memory.** Lowest available-memory samples: 10,820 MB before, 4,759 MB after; the 2 GB floor was not reached.
